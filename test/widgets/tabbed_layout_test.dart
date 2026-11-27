@@ -906,6 +906,56 @@ void main() {
       expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
     });
 
+    testWidgets('the last channel scrolls clear of the arrow fade', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final tabs = ValueNotifier<List<String>>([
+        for (var i = 0; i < 20; i++) 'channel $i with a long name',
+      ]);
+      addTearDown(tabs.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder<List<String>>(
+              valueListenable: tabs,
+              builder: (_, items, _) => TabbedLayout(
+                tabs: items,
+                selectedIndex: 0,
+                stripBubbles: true,
+                onSelectedIndexChanged: (_) {},
+                pageBuilder: (_, _) => const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final strip = find.descendant(
+        of: find.byType(TabBar),
+        matching: find.byType(Scrollable),
+      );
+      final position = tester.state<ScrollableState>(strip).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getRect(find.text('channel 19 with a long name')).right,
+        lessThanOrEqualTo(
+          tester
+                  .getRect(find.byKey(const ValueKey('strip_bubble_tabs')))
+                  .right -
+              26 +
+              0.5,
+        ),
+        reason: 'the arrow must not cover the last channel at max scroll',
+      );
+    });
+
     testWidgets('an overscroll on a short page does not retract the bubbles', (
       tester,
     ) async {

@@ -265,7 +265,8 @@ class TabbedLayoutState extends State<TabbedLayout>
   static const double _bubbleArrowWidth = 24;
   static const double _bubbleArrowBackingWidth = _bubbleArrowWidth + 2;
   static const double _bubbleFadeWidth = 48;
-  static const double _bubbleArrowSpacer = 0;
+  // End padding lets the last tab scroll clear of the arrow's fade.
+  static const double _bubbleArrowSpacer = _bubbleArrowBackingWidth;
   static const _jumpDuration = Motion.slow;
   // Longest span animated in one go. Longer jumps land within this distance
   // first, so the flight only builds a few pages (as ViewPager2 does).
