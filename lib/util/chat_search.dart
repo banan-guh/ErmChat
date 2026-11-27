@@ -3,9 +3,9 @@ import '../models/twitch_message.dart';
 /// Which fields a chat search matches against.
 enum ChatSearchScope { all, messages, chatters }
 
-final _userToken = RegExp(r'(?:^|\s)user:(\S+)');
+final _userToken = RegExp(r'(?:^|\s)(?:user|from):(\S+)');
 
-/// A chat search, lowercased. `user:name` in the query limits it to chatters
+/// A chat search, lowercased. `user:name` or `from:name` limits it to chatters
 /// whose login or display name holds name, with the rest matched against the
 /// text; otherwise [ChatSearchScope] picks the fields. Only a search for a
 /// chatter alone matches system rows, by their text naming the chatter, so

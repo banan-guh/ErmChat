@@ -840,6 +840,22 @@ void main() {
       );
     });
 
+    test('from: is an alias for user:', () {
+      const query = ChatSearchFilter(query: 'hi from:BOB there');
+      expect(searchMatches(searchMsg('hi there', login: 'bob'), query), isTrue);
+      expect(searchMatches(searchMsg('hi there'), query), isFalse);
+
+      expect(ChatQuery.parse('from:b', ChatSearchScope.messages).user, 'b');
+      expect(
+        ChatQuery.parse(
+          'from:bo',
+          ChatSearchScope.messages,
+        ).narrows(ChatQuery.parse('user:b', ChatSearchScope.messages)),
+        isTrue,
+        reason: 'the aliases parse to the same filter',
+      );
+    });
+
     test('visibleMessages reflects a message inserted mid-search', () {
       final chat = Chat();
       chat.ensure('test');
