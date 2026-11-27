@@ -81,6 +81,9 @@ class FfzEmoteProvider {
     };
     if (scales.isEmpty) return null;
     final isAnimated = animatedUrls != null && animatedUrls.isNotEmpty;
+    final width = (item['width'] as num?)?.toDouble();
+    final height = (item['height'] as num?)?.toDouble();
+    final hasSize = width != null && height != null && width > 0 && height > 0;
     // A modifier stacks on the emote before it; its flags say whether it
     // draws as an overlay or applies effects instead (offsets ignored).
     final isZeroWidth = item['modifier'] == true;
@@ -91,6 +94,8 @@ class FfzEmoteProvider {
       meta: FfzMeta(
         ownerChannel: ownerChannel,
         effects: isZeroWidth ? (flags is num ? flags.toInt() : 0) : null,
+        relativeScale: hasSize ? height / 32 : 1.0,
+        aspectRatio: hasSize ? width / height : 1.0,
       ),
       scales: scales,
       isAnimated: isAnimated,

@@ -285,6 +285,26 @@ void main() {
       expect(result.single.scope, EmoteScope.channel);
     });
 
+    test('keeps dimensions as aspect ratio and scale', () {
+      final wide = FfzEmoteProvider.parseEmote({
+        'id': 123,
+        'name': 'Wide',
+        'width': 28,
+        'height': 34,
+        'urls': {'1': '$base/1'},
+      })!;
+      expect(wide.aspectRatio, closeTo(28 / 34, 1e-9));
+      expect(wide.relativeScale, closeTo(34 / 32, 1e-9));
+
+      final unknown = FfzEmoteProvider.parseEmote({
+        'id': 124,
+        'name': 'Unknown',
+        'urls': {'1': '$base/1'},
+      })!;
+      expect(unknown.aspectRatio, 1.0);
+      expect(unknown.relativeScale, 1.0);
+    });
+
     test('fetchChannel uses the FFZ owner display name when present', () async {
       const channelId = '71092938';
       const url = 'https://api.frankerfacez.com/v1/room/id/$channelId';
@@ -337,6 +357,25 @@ void main() {
       );
       expect(scales[EmoteScale.large], 'https://cdn.betterttv.net/emote/b1/3x');
       expect(result.single.createdAtMs, isNull, reason: 'not an ObjectId');
+    });
+
+    test('keeps dimensions as aspect ratio and scale', () {
+      final result = BttvEmoteProvider.parseEmotes([
+        {
+          'id': 'b2',
+          'code': 'Wide',
+          'imageType': 'png',
+          'width': 42,
+          'height': 28,
+        },
+        {'id': 'b3', 'code': 'Square', 'imageType': 'png'},
+      ]);
+      final wide = result.firstWhere((e) => e.code == 'Wide');
+      expect(wide.aspectRatio, closeTo(1.5, 1e-9));
+      expect(wide.relativeScale, 1.0);
+      final square = result.firstWhere((e) => e.code == 'Square');
+      expect(square.aspectRatio, 1.0);
+      expect(square.relativeScale, 1.0);
     });
 
     test(

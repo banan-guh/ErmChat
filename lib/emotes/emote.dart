@@ -110,14 +110,19 @@ class Emote {
     _ => this,
   };
 
-  /// 7TV vertical scale, 1.0 for every other provider.
+  /// Provider-native height relative to its standard emote size, 1.0 when
+  /// unknown.
   double get relativeScale => switch (meta) {
+    BttvMeta m => m.relativeScale,
+    FfzMeta m => m.relativeScale,
     SevenTvMeta m => m.relativeScale,
     _ => 1.0,
   };
 
-  /// 7TV width/height ratio, 1.0 for every other provider.
+  /// Provider-native width/height ratio, 1.0 when unknown.
   double get aspectRatio => switch (meta) {
+    BttvMeta m => m.aspectRatio,
+    FfzMeta m => m.aspectRatio,
     SevenTvMeta m => m.aspectRatio,
     _ => 1.0,
   };
@@ -237,11 +242,8 @@ sealed class EmoteMeta {
         ownerId: json['ownerId'] as String?,
         hypeTrain: json['hypeTrain'] == true,
       ),
-      EmoteType.bttv => const BttvMeta(),
-      EmoteType.ffz => FfzMeta(
-        ownerChannel: json['ownerChannel'] as String?,
-        effects: (json['effects'] as num?)?.toInt(),
-      ),
+      EmoteType.bttv => BttvMeta.fromJson(json),
+      EmoteType.ffz => FfzMeta.fromJson(json),
       EmoteType.sevenTv => SevenTvMeta(
         creator: json['creator'] as String?,
         baseName: json['baseName'] as String?,
@@ -296,7 +298,27 @@ final class TwitchMeta extends EmoteMeta {
 }
 
 final class BttvMeta extends EmoteMeta {
-  const BttvMeta();
+  const BttvMeta({
+    this.relativeScale = 1.0,
+    this.aspectRatio = 1.0,
+    this.sizeKnown = true,
+  });
+
+  factory BttvMeta.fromJson(Map<String, dynamic> json) {
+    final relativeScale = (json['relativeScale'] as num?)?.toDouble();
+    final aspectRatio = (json['aspectRatio'] as num?)?.toDouble();
+    return BttvMeta(
+      relativeScale: relativeScale ?? 1.0,
+      aspectRatio: aspectRatio ?? 1.0,
+      sizeKnown: relativeScale != null && aspectRatio != null,
+    );
+  }
+
+  final double relativeScale;
+  final double aspectRatio;
+
+  /// Whether dimensions were stored. Older caches lack them and refetch once.
+  final bool sizeKnown;
 
   @override
   EmoteType get type => EmoteType.bttv;
@@ -305,11 +327,33 @@ final class BttvMeta extends EmoteMeta {
   String? get owner => null;
 
   @override
-  Map<String, dynamic> toJson() => {'type': type.name};
+  Map<String, dynamic> toJson() => {
+    'type': type.name,
+    if (sizeKnown) 'relativeScale': relativeScale,
+    if (sizeKnown) 'aspectRatio': aspectRatio,
+  };
 }
 
 final class FfzMeta extends EmoteMeta {
-  const FfzMeta({this.ownerChannel, this.effects});
+  const FfzMeta({
+    this.ownerChannel,
+    this.effects,
+    this.relativeScale = 1.0,
+    this.aspectRatio = 1.0,
+    this.sizeKnown = true,
+  });
+
+  factory FfzMeta.fromJson(Map<String, dynamic> json) {
+    final relativeScale = (json['relativeScale'] as num?)?.toDouble();
+    final aspectRatio = (json['aspectRatio'] as num?)?.toDouble();
+    return FfzMeta(
+      ownerChannel: json['ownerChannel'] as String?,
+      effects: (json['effects'] as num?)?.toInt(),
+      relativeScale: relativeScale ?? 1.0,
+      aspectRatio: aspectRatio ?? 1.0,
+      sizeKnown: relativeScale != null && aspectRatio != null,
+    );
+  }
 
   /// FFZ creator display name for channel emotes; null for globals.
   final String? ownerChannel;
@@ -318,6 +362,12 @@ final class FfzMeta extends EmoteMeta {
   /// before it. 0 is a plain overlay; null is a cache written before flags
   /// were stored.
   final int? effects;
+
+  final double relativeScale;
+  final double aspectRatio;
+
+  /// Whether dimensions were stored. Older caches lack them and refetch once.
+  final bool sizeKnown;
 
   @override
   EmoteType get type => EmoteType.ffz;
@@ -330,6 +380,8 @@ final class FfzMeta extends EmoteMeta {
     'type': type.name,
     'ownerChannel': ownerChannel,
     'effects': effects,
+    if (sizeKnown) 'relativeScale': relativeScale,
+    if (sizeKnown) 'aspectRatio': aspectRatio,
   };
 }
 

@@ -58,6 +58,10 @@ class BttvEmoteProvider {
       if (id == null || code == null) continue;
 
       final isAnimated = item['imageType'] == 'gif';
+      final width = (item['width'] as num?)?.toDouble();
+      final height = (item['height'] as num?)?.toDouble();
+      final hasSize =
+          width != null && height != null && width > 0 && height > 0;
 
       bool isZeroWidth = false;
       final zwField = item['zeroWidth'];
@@ -75,7 +79,10 @@ class BttvEmoteProvider {
         Emote(
           id: id,
           code: code,
-          meta: const BttvMeta(),
+          meta: BttvMeta(
+            relativeScale: hasSize ? height / 28 : 1.0,
+            aspectRatio: hasSize ? width / height : 1.0,
+          ),
           scales: {
             EmoteScale.small: 'https://cdn.betterttv.net/emote/$id/1x',
             EmoteScale.medium: 'https://cdn.betterttv.net/emote/$id/2x',

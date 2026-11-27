@@ -841,6 +841,24 @@ void main() {
       expect(restored.isAnimated, false);
       expect(restored.meta.owner, isNull);
       expect(restored.relativeScale, 1.0);
+      expect((restored.meta as BttvMeta).sizeKnown, isFalse);
+    });
+
+    test('third-party dimensions round-trip', () {
+      for (final meta in [
+        const BttvMeta(relativeScale: 1.25, aspectRatio: 1.5),
+        const FfzMeta(relativeScale: 0.875, aspectRatio: 0.75),
+      ]) {
+        final original = Emote(
+          id: 'sized',
+          code: 'Sized',
+          meta: meta,
+          scales: const {EmoteScale.small: 'https://example.com/sized.png'},
+        );
+        final restored = Emote.fromJson(original.toJson());
+        expect(restored.relativeScale, original.relativeScale);
+        expect(restored.aspectRatio, original.aspectRatio);
+      }
     });
 
     test('ignores the legacy urlLarge key', () {
@@ -4413,6 +4431,46 @@ void main() {
       isFalse,
       reason: 'cache from before FFZ supporter sets loaded for everyone',
     );
+  });
+
+  test('third-party caches without dimensions refetch once', () async {
+    SharedPreferences.setMockInitialValues({});
+    final dir = await Directory.systemTemp.createTemp('ermchat_emote_size');
+    EmoteMetaStore.I.overrideDirectory(dir);
+    addTearDown(() => EmoteMetaStore.I.reset());
+    addTearDown(() => dir.delete(recursive: true));
+
+    Future<bool> freshWith(BttvMeta meta) async {
+      final emote = Emote(
+        id: '1',
+        code: 'wide',
+        meta: meta,
+        scales: const {
+          EmoteScale.small: 'https://cdn.betterttv.net/emote/1/1x',
+        },
+        scope: EmoteScope.channel,
+      );
+      await EmoteMetaStore.I.write(
+        'emotes5_ch',
+        jsonEncode({
+          'ts': DateTime.now().toIso8601String(),
+          'tier': EmoteFetchTier.high.index,
+          'emotes': EmoteCatalog(bttvChannel: [emote]).toJsonMap(),
+        }),
+      );
+      final loaded = await EmotePersistence(
+        tier: () => EmoteFetchTier.high,
+        isAccountUnlock: (_) => false,
+      ).load('emotes5_ch', const Duration(hours: 12));
+      return loaded.fresh;
+    }
+
+    expect(
+      await freshWith(const BttvMeta(sizeKnown: false)),
+      isFalse,
+      reason: 'cache from before dimensions were stored',
+    );
+    expect(await freshWith(const BttvMeta()), isTrue);
   });
 
   group('persisted personal sets', () {

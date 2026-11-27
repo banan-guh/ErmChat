@@ -83,7 +83,10 @@ class EmotePersistence {
             (!versioned || data['v'] == _globalVersion);
         return (
           catalog: catalog,
-          tierMatches: tierMatches && !_hasFlaglessModifier(catalog),
+          tierMatches:
+              tierMatches &&
+              !_hasFlaglessModifier(catalog) &&
+              !_hasUnknownThirdPartySize(catalog),
           ts: data['ts'] as String,
         );
       });
@@ -113,6 +116,21 @@ class EmotePersistence {
               _ => false,
             },
       );
+
+  // BTTV and FFZ emotes cached before dimensions were stored render square, so
+  // such a cache refetches once.
+  static bool _hasUnknownThirdPartySize(EmoteCatalog catalog) {
+    for (final e in [
+      ...catalog.bttvGlobal,
+      ...catalog.bttvChannel,
+      ...catalog.ffzGlobal,
+      ...catalog.ffzChannel,
+    ]) {
+      if (e.meta case BttvMeta(sizeKnown: false)) return true;
+      if (e.meta case FfzMeta(sizeKnown: false)) return true;
+    }
+    return false;
+  }
 
   // Persisted Twitch lists must never rehydrate another account's grants.
   // Older builds wrote followers globally, where they leak into every channel.
