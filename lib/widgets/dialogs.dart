@@ -85,7 +85,7 @@ Future<String?> showTextDialog(
   bool allowEmpty = false,
   String? Function(String value)? validate,
 }) {
-  final ctrl = TextEditingController();
+  var text = '';
   final pending = showDialog<String>(
     context: context,
     builder: (ctx) {
@@ -93,7 +93,7 @@ Future<String?> showTextDialog(
       return StatefulBuilder(
         builder: (ctx, setLocal) {
           void submit() {
-            final value = ctrl.text.trim();
+            final value = text.trim();
             final problem = value.isEmpty && !allowEmpty
                 ? ctx.l10n.enterValue
                 : validate?.call(value);
@@ -110,8 +110,8 @@ Future<String?> showTextDialog(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
-                  controller: ctrl,
                   autofocus: true,
+                  onChanged: (value) => text = value,
                   decoration: InputDecoration(
                     labelText: label,
                     helperText: helper,
@@ -133,7 +133,6 @@ Future<String?> showTextDialog(
       );
     },
   );
-  pending.whenComplete(ctrl.dispose);
   return pending;
 }
 
@@ -145,7 +144,7 @@ Future<int?> showNumberDialog(
   required int min,
   required int max,
 }) {
-  final ctrl = TextEditingController();
+  var text = '';
   final pending = showDialog<int>(
     context: context,
     builder: (ctx) {
@@ -154,9 +153,9 @@ Future<int?> showNumberDialog(
         builder: (ctx, setLocal) => AlertDialog(
           title: Text(title),
           content: TextField(
-            controller: ctrl,
             keyboardType: TextInputType.number,
             autofocus: true,
+            onChanged: (value) => text = value,
             decoration: InputDecoration(
               labelText: label,
               errorText: error.isEmpty ? null : error,
@@ -169,7 +168,7 @@ Future<int?> showNumberDialog(
             ),
             FilledButton(
               onPressed: () {
-                final parsed = int.tryParse(ctrl.text.trim());
+                final parsed = int.tryParse(text.trim());
                 if (parsed == null || parsed < min || parsed > max) {
                   setLocal(() => error = ctx.l10n.enterRange(min, max));
                   return;
@@ -183,6 +182,5 @@ Future<int?> showNumberDialog(
       );
     },
   );
-  pending.whenComplete(ctrl.dispose);
   return pending;
 }
