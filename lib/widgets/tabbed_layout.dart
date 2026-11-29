@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../l10n/l10n.dart';
+import '../util/haptics.dart';
 import '../util/insets.dart';
 import 'chrome_menu_button.dart';
 import 'design_tokens.dart';
@@ -178,8 +179,17 @@ class TabbedLayout extends StatefulWidget {
   /// Split chat keeps both panes mounted and swaps channels through the tabs.
   final Widget? singlePage;
 
-  /// Holds a channel tab to open its actions.
-  final ValueChanged<int>? onTabLongPress;
+  /// Holds and drags a tab onto another to move it. A hold that never moves
+  /// does nothing.
+  final void Function(int oldIndex, int newIndex)? onReorderTabs;
+
+  /// Rows for a held tab's channel menu. [close] dismisses it.
+  final List<Widget> Function(
+    BuildContext context,
+    int index,
+    VoidCallback close,
+  )?
+  tabMenuBuilder;
 
   const TabbedLayout({
     super.key,
@@ -207,7 +217,8 @@ class TabbedLayout extends StatefulWidget {
     this.stripTopInset = 0,
     this.belowTabBar,
     this.singlePage,
-    this.onTabLongPress,
+    this.onReorderTabs,
+    this.tabMenuBuilder,
   });
 
   @override
@@ -230,6 +241,28 @@ class TabbedLayoutState extends State<TabbedLayout>
   bool _hasAddTab = false;
   // Last reported index. Dedups settle commits.
   int _lastReportedIndex = 0;
+  // Drag-reorder state. A hold picks the tab up and opens its menu; moving
+  // closes the menu and lets the tab follow the finger.
+  bool _tabDragMoved = false;
+  Offset? _tabDragStartGlobal;
+  int? _tabDragGap;
+  Offset? _tabDragGlobal;
+  bool _tabDragRtl = false;
+  List<Rect> _tabDragRects = const [];
+  double _tabDragStartPixels = 0;
+  ScrollPosition? _tabDragStrip;
+  double _tabDragSpeed = 0;
+  Duration _tabDragLastTick = Duration.zero;
+  late final Ticker _tabDragTick;
+  // Previous tab order, so a reorder can jump the pager instead of animating.
+  List<String> _tabOrder = const [];
+  // Anchors the strip scroll for edge auto-scroll during a tab drag.
+  final _tabBarKey = GlobalKey();
+  // One key per tab for measuring where a drag would land.
+  List<GlobalKey> _tabKeys = const [];
+  // One menu controller per tab; the held tab's controller opens its menu.
+  List<MenuController> _tabMenuControllers = const [];
+  int? _tabDragIndex;
   // Focused page index. Pages outside it get TickerMode disabled, so
   // background channels stop rebuilding and animating.
   int _activeIndex = 0;
@@ -253,6 +286,8 @@ class TabbedLayoutState extends State<TabbedLayout>
   static const double _bubbleShowThreshold = 36;
   // The newest row is live chat, where the bubbles always stay up.
   static const double _newestEps = 0.5;
+  // Fastest edge auto-scroll while dragging a tab.
+  static const double _maxTabScrollSpeed = 520;
   double _retractAccum = 0;
   final _stripRetracted = ValueNotifier<bool>(false);
   final _stripOverflow = ValueNotifier<bool>(false);
@@ -277,6 +312,12 @@ class TabbedLayoutState extends State<TabbedLayout>
     _stripOverflow.value = false;
     _tabLength = len;
     _hasAddTab = widget.addTab != null;
+    _tabOrder = List.of(widget.tabs);
+    _tabKeys = [
+      for (var i = 0; i < len; i++) GlobalKey(debugLabel: 'channel tab $i'),
+    ];
+    _tabMenuControllers = [for (var i = 0; i < len; i++) MenuController()];
+    _resetTabDrag();
     // Pages shift when channels change, so the old retracting list is gone.
     _retractContext = null;
     _tabController?.dispose();
@@ -597,7 +638,7 @@ class TabbedLayoutState extends State<TabbedLayout>
 
   // ---- Entry points that drive the pager -----------------------------------
 
-  void _goTo(int index) {
+  void _goTo(int index, {bool jump = false}) {
     if (index < 0 || index >= _tabLength) return;
     final pc = _pageController;
     if (widget.singlePage != null) {
@@ -610,6 +651,15 @@ class TabbedLayoutState extends State<TabbedLayout>
     }
     // A jump can arrive before the pager has a position to move.
     if (pc == null || !pc.hasClients) return;
+    if (jump) {
+      // A reorder moves the selected page without moving the user.
+      pc.jumpToPage(index);
+      _programmaticTarget = null;
+      _lastReportedIndex = index;
+      _setActiveIndex(index);
+      _tabController?.animateTo(index);
+      return;
+    }
     final page = pc.page;
     if (page != null && page.round() == index) {
       // Zero-distance jump: settle bookkeeping here.
@@ -665,6 +715,282 @@ class TabbedLayoutState extends State<TabbedLayout>
     _goTo(index);
   }
 
+  /// One channel tab. With [TabbedLayout.onReorderTabs], holding it picks it
+  /// up.
+  Widget _buildTabItem(BuildContext context, int i) {
+    final body = SizedBox(
+      height: double.infinity,
+      child: InkWell(
+        onTap: () => _onTabTap(i),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Center(
+            child: widget.tabBuilder?.call(context, i) ?? Text(widget.tabs[i]),
+          ),
+        ),
+      ),
+    );
+    final key = widget.onReorderTabs != null && i < _tabKeys.length
+        ? _tabKeys[i]
+        : null;
+    if (widget.onReorderTabs == null) return Tab(key: key, child: body);
+
+    final gap = _tabDragGap;
+    final markerTab = gap == null
+        ? null
+        : (gap == widget.tabs.length ? widget.tabs.length - 1 : gap);
+    final markerRight = gap == widget.tabs.length ? !_tabDragRtl : _tabDragRtl;
+    final marker = markerTab == i;
+    final scheme = Theme.of(context).colorScheme;
+    final line = BorderSide(color: scheme.primary, width: 3);
+    final draggable = LongPressDraggable<int>(
+      data: i,
+      feedback: _tabDragFeedback(context, i),
+      childWhenDragging: Opacity(opacity: 0.35, child: body),
+      onDragStarted: () => _startTabDrag(i),
+      onDragUpdate: _onTabDragUpdate,
+      onDragEnd: (_) => _endTabDrag(i),
+      child: AnimatedContainer(
+        duration: Motion.fast,
+        decoration: BoxDecoration(
+          color: marker
+              ? scheme.primary.withValues(alpha: 0.12)
+              : Colors.transparent,
+          border: marker
+              ? Border(
+                  left: markerRight ? BorderSide.none : line,
+                  right: markerRight ? line : BorderSide.none,
+                )
+              : null,
+        ),
+        child: body,
+      ),
+    );
+    final menuBuilder = widget.tabMenuBuilder;
+    final controller = i < _tabMenuControllers.length
+        ? _tabMenuControllers[i]
+        : null;
+    final child = menuBuilder != null && controller != null
+        ? MenuAnchor(
+            controller: controller,
+            menuChildren: menuBuilder(context, i, controller.close),
+            builder: (context, _, child) => child!,
+            child: draggable,
+          )
+        : draggable;
+    return Tab(key: key, child: child);
+  }
+
+  void _startTabDrag(int i) {
+    final strip = _tabBarScrollPosition();
+    final rects = <Rect>[];
+    for (final key in _tabKeys) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is RenderBox && box.hasSize) {
+        rects.add(box.localToGlobal(Offset.zero) & box.size);
+      }
+    }
+    _tabDragGap = null;
+    _tabDragMoved = false;
+    _tabDragStartGlobal = null;
+    _tabDragGlobal = null;
+    _tabDragRtl = Directionality.of(context) == TextDirection.rtl;
+    _tabDragRects = rects;
+    _tabDragStrip = strip;
+    _tabDragStartPixels = strip != null && strip.hasPixels ? strip.pixels : 0;
+    _tabDragSpeed = 0;
+    final box = i < _tabKeys.length
+        ? _tabKeys[i].currentContext?.findRenderObject()
+        : null;
+    final anchor = box is RenderBox && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    _tabDragStartGlobal = anchor?.center;
+    _tabDragIndex = i;
+    if (widget.tabMenuBuilder != null && i < _tabMenuControllers.length) {
+      _tabMenuControllers[i].open();
+    }
+    Haptics.press();
+  }
+
+  void _resetTabDrag() {
+    _stopTabAutoScroll();
+    _tabDragGap = null;
+    _tabDragGlobal = null;
+    _tabDragStartGlobal = null;
+    _tabDragRects = const [];
+    _tabDragStrip = null;
+    _tabDragMoved = false;
+    _tabDragIndex = null;
+  }
+
+  void _endTabDrag(int from) {
+    final gap = _tabDragGap;
+    final moved = _tabDragMoved;
+    _resetTabDrag();
+    setState(() {});
+    if (!moved) return;
+    if (gap == null) return;
+    // The gap is before-tab in the current order; the callback wants the
+    // index after the moved tab is removed.
+    final to = gap > from ? gap - 1 : gap;
+    if (to == from) return;
+    Haptics.press();
+    widget.onReorderTabs?.call(from, to);
+  }
+
+  Widget _tabDragFeedback(BuildContext context, int i) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: ShapeDecoration(
+          color: scheme.surfaceContainerHighest,
+          shape: const StadiumBorder(),
+          shadows: const [
+            BoxShadow(
+              color: Color(0x44000000),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Text(
+          widget.tabs[i],
+          maxLines: 1,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
+  void _onTabDragUpdate(DragUpdateDetails details) {
+    _tabDragGlobal = details.globalPosition;
+    final start = _tabDragStartGlobal;
+    if (start == null) {
+      _tabDragStartGlobal = details.globalPosition;
+    } else if (!_tabDragMoved &&
+        (details.globalPosition - start).distance > 24) {
+      _tabDragMoved = true;
+      final index = _tabDragIndex;
+      if (widget.tabMenuBuilder != null &&
+          index != null &&
+          index < _tabMenuControllers.length) {
+        _tabMenuControllers[index].close();
+      }
+    }
+    _updateTabDragGap();
+    _updateTabDragSpeed(details.globalPosition);
+  }
+
+  /// The gap under the pointer, recomputed as the strip scrolls under it.
+  void _updateTabDragGap() {
+    final pointer = _tabDragGlobal;
+    final rects = _tabDragRects;
+    if (pointer == null || rects.isEmpty) return;
+    if (_tabDragBelowStrip(pointer)) {
+      if (_tabDragGap != null) setState(() => _tabDragGap = null);
+      return;
+    }
+    final strip = _tabDragStrip;
+    final scrolled = strip != null && strip.hasPixels
+        ? strip.pixels - _tabDragStartPixels
+        : 0.0;
+    var gap = 0;
+    for (final rect in rects) {
+      final center = rect.center.dx - scrolled;
+      if (_tabDragRtl ? center > pointer.dx : center < pointer.dx) gap++;
+    }
+    if (gap != _tabDragGap) setState(() => _tabDragGap = gap);
+  }
+
+  void _updateTabDragSpeed(Offset global) {
+    if (_tabDragBelowStrip(global)) {
+      _stopTabAutoScroll();
+      return;
+    }
+    final box = _tabBarKey.currentContext?.findRenderObject();
+    final strip = _tabDragStrip;
+    if (box is! RenderBox ||
+        !box.hasSize ||
+        strip == null ||
+        !strip.hasPixels) {
+      _stopTabAutoScroll();
+      return;
+    }
+    final x = box.globalToLocal(global).dx;
+    final width = box.size.width;
+    final edge = (width * 0.22).clamp(56.0, 96.0).toDouble();
+    double speed = 0;
+    if (x < edge) {
+      final strength = ((edge - x) / edge).clamp(0.0, 1.0).toDouble();
+      speed = -_maxTabScrollSpeed * strength;
+    } else if (x > width - edge) {
+      final strength = ((x - (width - edge)) / edge).clamp(0.0, 1.0).toDouble();
+      speed = _maxTabScrollSpeed * strength;
+    }
+    _tabDragSpeed = speed;
+    if (speed == 0) {
+      _stopTabAutoScroll();
+    } else if (!_tabDragTick.isActive) {
+      _tabDragLastTick = Duration.zero;
+      _tabDragTick.start();
+    }
+  }
+
+  void _stopTabAutoScroll() {
+    if (_tabDragTick.isActive) _tabDragTick.stop();
+    _tabDragSpeed = 0;
+    _tabDragLastTick = Duration.zero;
+  }
+
+  /// True once the pointer leaves the strip for the split and action zones.
+  bool _tabDragBelowStrip(Offset global) {
+    final box = _tabBarKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    final bottom = box.localToGlobal(Offset.zero).dy + box.size.height;
+    return global.dy > bottom + 24;
+  }
+
+  void _onTabDragTick(Duration elapsed) {
+    final dt =
+        (elapsed - _tabDragLastTick).inMicroseconds /
+        Duration.microsecondsPerSecond;
+    _tabDragLastTick = elapsed;
+    final strip = _tabDragStrip;
+    if (dt <= 0 || _tabDragSpeed == 0 || strip == null || !strip.hasPixels) {
+      return;
+    }
+    final next = (strip.pixels + _tabDragSpeed * dt)
+        .clamp(strip.minScrollExtent, strip.maxScrollExtent)
+        .toDouble();
+    if (next == strip.pixels) {
+      _stopTabAutoScroll();
+      return;
+    }
+    strip.jumpTo(next);
+    _updateTabDragGap();
+  }
+
+  ScrollPosition? _tabBarScrollPosition() {
+    final context = _tabBarKey.currentContext;
+    if (context is! Element) return null;
+    ScrollPosition? found;
+    void visit(Element element) {
+      if (found != null) return;
+      final state = element is StatefulElement ? element.state : null;
+      if (state is ScrollableState) {
+        found = state.position;
+        return;
+      }
+      element.visitChildElements(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
+  }
+
   void _applyDeferredProgrammatic() {
     final pending = _deferredProgrammaticIndex;
     if (pending == null) return;
@@ -675,6 +1001,7 @@ class TabbedLayoutState extends State<TabbedLayout>
   @override
   void initState() {
     super.initState();
+    _tabDragTick = createTicker(_onTabDragTick);
     _initControllers();
   }
 
@@ -693,6 +1020,9 @@ class TabbedLayoutState extends State<TabbedLayout>
       _retractContext = null;
     }
     final len = widget.tabs.length;
+    final orderChanged =
+        len == _tabOrder.length && !listEquals(_tabOrder, widget.tabs);
+    _tabOrder = List.of(widget.tabs);
     if (len != _tabLength || (widget.addTab != null) != _hasAddTab) {
       _initControllers();
     } else if (len > 0) {
@@ -702,7 +1032,7 @@ class TabbedLayoutState extends State<TabbedLayout>
         if (_pointerDragging) {
           _deferredProgrammaticIndex = idx;
         } else if (!_isProgrammaticJump || _programmaticTarget != idx) {
-          _goTo(idx);
+          _goTo(idx, jump: orderChanged);
         }
       }
     }
@@ -716,6 +1046,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     _stripCatchUp.dispose();
     _pageController?.dispose();
     _tabController?.dispose();
+    _tabDragTick.dispose();
     super.dispose();
   }
 
@@ -879,6 +1210,7 @@ class TabbedLayoutState extends State<TabbedLayout>
                                               child: NotificationListener<ScrollMetricsNotification>(
                                                 onNotification: _onStripMetrics,
                                                 child: TabBar(
+                                                  key: _tabBarKey,
                                                   controller: _tabController,
                                                   onTap: _onTabTap,
                                                   isScrollable: true,
@@ -916,47 +1248,7 @@ class TabbedLayoutState extends State<TabbedLayout>
                                                       i < tabs.length;
                                                       i++
                                                     )
-                                                      Tab(
-                                                        // The TabBar's own InkWell sits
-                                                        // outside this one, so forwarding
-                                                        // the tap keeps selection native.
-                                                        // The padding lives inside so the
-                                                        // whole tab, not just the label,
-                                                        // takes the tap and hold.
-                                                        child: SizedBox(
-                                                          height:
-                                                              double.infinity,
-                                                          child: InkWell(
-                                                            onTap: () =>
-                                                                _onTabTap(i),
-                                                            onLongPress:
-                                                                widget.onTabLongPress ==
-                                                                    null
-                                                                ? null
-                                                                : () => widget
-                                                                      .onTabLongPress!(i),
-                                                            child: Padding(
-                                                              padding:
-                                                                  const EdgeInsets.symmetric(
-                                                                    horizontal:
-                                                                        12,
-                                                                  ),
-                                                              child: Center(
-                                                                child:
-                                                                    widget
-                                                                        .tabBuilder
-                                                                        ?.call(
-                                                                          context,
-                                                                          i,
-                                                                        ) ??
-                                                                    Text(
-                                                                      tabs[i],
-                                                                    ),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
+                                                      _buildTabItem(context, i),
                                                     if (_hasAddTab)
                                                       Tab(
                                                         child: Padding(

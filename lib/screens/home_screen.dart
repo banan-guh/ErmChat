@@ -648,6 +648,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     copyMessage: _copyMessageToClipboard,
     removeChannel: _removeChannel,
     renameChannel: _renameChannel,
+    reorderChannels: (next) => _channelManager.reorderChannels(next),
     splitPair: _splitPair,
     openSplit: _openSplit,
     closeSplit: _closeSplitKeepingOther,
@@ -785,13 +786,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return (first: first, second: second, active: active);
   }
 
-  void _openSplit(String channel) {
+  void _openSplit(String channel, {bool top = false}) {
     final selected = selectedChannel;
     if (selected == null || !_chat.contains(channel)) return;
     setState(() {
-      _splitFirst = selected;
-      _splitSecond = channel;
-      _splitActive = 0;
+      if (top) {
+        _splitFirst = channel;
+        _splitSecond = selected;
+        _splitActive = 1;
+      } else {
+        _splitFirst = selected;
+        _splitSecond = channel;
+        _splitActive = 0;
+      }
     });
     // The second pane shows without taking the selection, so it is the page
     // that starts the channel's history.

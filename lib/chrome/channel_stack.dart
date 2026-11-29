@@ -28,7 +28,6 @@ import '../widgets/broadcast_widgets.dart';
 import '../util/chat_search.dart';
 import '../util/chrome_theme.dart';
 import '../util/fake_history.dart';
-import '../util/haptics.dart';
 import '../util/history_timeline.dart';
 import '../util/settings.dart';
 import '../widgets/chat_rows.dart';
@@ -85,6 +84,7 @@ class ChannelPanels {
     required this.copyMessage,
     required this.removeChannel,
     required this.renameChannel,
+    required this.reorderChannels,
     required this.splitPair,
     required this.openSplit,
     required this.closeSplit,
@@ -152,11 +152,14 @@ class ChannelPanels {
   /// Swaps [from] for [to] at the same tab position.
   final void Function(String from, String to) renameChannel;
 
+  /// Applies a dragged tab order.
+  final ValueChanged<List<String>> reorderChannels;
+
   /// The two channels split chat shows, or null when it is off.
   final SplitPair? Function() splitPair;
 
-  /// Puts [channel] in the split below the current pane.
-  final void Function(String channel) openSplit;
+  /// Puts [channel] in the split, above the current pane when [top].
+  final void Function(String channel, {bool top}) openSplit;
 
   /// Leaves split chat.
   final VoidCallback closeSplit;
@@ -716,71 +719,56 @@ class ChannelPanels {
     );
   }
 
-  /// Edit, split and remove actions for [channel], held from its tab.
-  void _showChannelMenu(BuildContext context, String channel) {
-    Haptics.press();
-    final split = splitPair();
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (split == null)
-              ListTile(
-                leading: const Icon(Icons.splitscreen),
-                title: Text(ctx.l10n.splitChannel),
-                onTap: () => _afterPop(ctx, () => openSplit(channel)),
-              )
-            else
-              ListTile(
-                leading: const Icon(Icons.close),
-                title: Text(ctx.l10n.closeSplit),
-                onTap: () => _afterPop(ctx, closeSplit),
-              ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(ctx.l10n.editChannel),
-              onTap: () {
-                Navigator.pop(ctx);
-                showEditChannelDialog(
-                  context,
-                  channel: channel,
-                  onSave: (to) => renameChannel(channel, to),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.remove_circle_outline),
-              title: Text(ctx.l10n.removeChannel),
-              onTap: () {
-                Navigator.pop(ctx);
-                removeChannel(channel);
-              },
-            ),
-          ],
-        ),
+  /// Menu rows for the held tab. The tab's stock menu closes itself.
+  List<Widget> _tabMenuItems(
+    BuildContext context,
+    int index,
+    VoidCallback close,
+  ) {
+    final channels = chat.names;
+    if (index < 0 || index >= channels.length) return const [];
+    final channel = channels[index];
+    final l = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    return [
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.edit_outlined),
+        onPressed: () {
+          close();
+          showEditChannelDialog(
+            context,
+            channel: channel,
+            onSave: (to) => renameChannel(channel, to),
+          );
+        },
+        child: Text(l.rename),
       ),
-    );
-  }
-
-  /// Pops the sheet at [sheetContext], then runs [action] after its exit
-  /// animation. Rebuilding the split in the pop's own frame eats the slide on
-  /// a busy chat, so the sheet looks like it vanishes.
-  void _afterPop(BuildContext sheetContext, VoidCallback action) {
-    final animation = ModalRoute.of(sheetContext)?.animation;
-    Navigator.pop(sheetContext);
-    if (animation == null) {
-      action();
-      return;
-    }
-    void done(AnimationStatus status) {
-      if (status != AnimationStatus.dismissed) return;
-      animation.removeStatusListener(done);
-      action();
-    }
-
-    animation.addStatusListener(done);
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.vertical_align_top),
+        onPressed: () {
+          close();
+          openSplit(channel, top: true);
+        },
+        child: Text(l.splitTop),
+      ),
+      MenuItemButton(
+        leadingIcon: const Icon(Icons.vertical_align_bottom),
+        onPressed: () {
+          close();
+          openSplit(channel, top: false);
+        },
+        child: Text(l.splitBottom),
+      ),
+      const Divider(height: 1),
+      MenuItemButton(
+        leadingIcon: Icon(Icons.delete_outline, color: scheme.error),
+        onPressed: () {
+          close();
+          removeChannel(channel);
+        },
+        child: Text(l.delete, style: TextStyle(color: scheme.error)),
+      ),
+    ];
   }
 
   /// Two chat panes, top and bottom. The first slot carries the strip's
@@ -844,6 +832,20 @@ class ChannelPanels {
                   ),
                 ),
               ),
+              if (active)
+                Tooltip(
+                  message: context.l10n.closeSplit,
+                  child: SizedBox(
+                    width: 32,
+                    height: 28,
+                    child: InkResponse(
+                      onTap: closeSplit,
+                      radius: 14,
+                      child: const Icon(Icons.close, size: 16),
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 4),
             ],
           ),
         ),
@@ -1003,10 +1005,15 @@ class ChannelPanels {
                       if (ctrl.hasClients) ctrl.jumpTo(0);
                       atBottomNotifier(channel).value = true;
                     },
-                    onTabLongPress: (index) {
-                      if (index < 0 || index >= channels.length) return;
-                      _showChannelMenu(context, channels[index]);
+                    onReorderTabs: (from, to) {
+                      final next = List.of(channels);
+                      if (from < 0 || from >= next.length) return;
+                      final moved = next.removeAt(from);
+                      next.insert(to.clamp(0, next.length), moved);
+                      reorderChannels(next);
                     },
+                    tabMenuBuilder: (context, index, close) =>
+                        _tabMenuItems(context, index, close),
                     singlePage: split == null
                         ? null
                         : _splitBody(context, split),

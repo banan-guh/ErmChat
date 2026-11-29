@@ -19,6 +19,14 @@ void _allowChat(WidgetTester tester) {
   container.read(chatReadyProvider.notifier).set(true);
 }
 
+/// Holds [channel]'s tab, then picks the lower pane from the stock menu.
+Future<void> _splitByMenu(WidgetTester tester, String channel) async {
+  await tester.longPress(find.text(channel));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Split bottom'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -1503,10 +1511,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     // 'a' starts selected, so split with the other tab.
-    await tester.longPress(find.text('b'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Open in split'));
-    await tester.pumpAndSettle();
+    await _splitByMenu(tester, 'b');
 
     expect(find.text('#a'), findsOneWidget);
     expect(find.text('#b'), findsOneWidget);
@@ -1545,10 +1550,8 @@ void main() {
       isTrue,
     );
 
-    // The tab menu closes the split and returns to the pager.
-    await tester.longPress(find.text('c'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Close split'));
+    // The active pane's close button returns to the pager.
+    await tester.tap(find.byTooltip('Close split'));
     await tester.pumpAndSettle();
     expect(find.text('#c'), findsNothing);
     expect(find.byType(PageView), findsOneWidget);
@@ -1588,11 +1591,8 @@ void main() {
       read.triggerJoin('a');
       await tester.pump(const Duration(milliseconds: 600));
 
-      // Holding the active tab splits it against itself.
-      await tester.longPress(find.text('a'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open in split'));
-      await tester.pumpAndSettle();
+      // Dragging the active tab down splits it against itself.
+      await _splitByMenu(tester, 'a');
       expect(find.text('#a'), findsNWidgets(2));
 
       double opacityOf(Finder header) => tester
@@ -1679,10 +1679,7 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 600));
 
-    await tester.longPress(find.text('a'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Open in split'));
-    await tester.pumpAndSettle();
+    await _splitByMenu(tester, 'a');
     expect(tester.takeException(), isNull);
 
     final handle = find.byKey(const ValueKey('split_handle'));
@@ -1695,6 +1692,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('#a'), findsNWidgets(2));
+  });
+
+  testWidgets('holding a tab opens its menu and moving closes it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      'access_token': 'test_token',
+      'channels': ['a', 'b', 'c'],
+    });
+    FlutterSecureStorage.setMockInitialValues({
+      'accounts': '[{"login":"me","user_id":"42","access_token":"test_token"}]',
+      'active_login': 'me',
+    });
+    final irc = FakeIrcService();
+    final read = FakeIrcReadService();
+    await tester.pumpWidget(
+      TwitchChatApp(
+        key: UniqueKey(),
+        eventSubService: FakeEventSubService(),
+        ircService: irc,
+        ircReadService: read,
+        recentMessagesService: ScriptedRecentMessagesService([]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    irc.triggerConnect();
+    read.triggerConnect();
+    for (final channel in ['a', 'b', 'c']) {
+      irc.triggerJoin(channel);
+      read.triggerJoin(channel);
+    }
+    await tester.pump(const Duration(milliseconds: 600));
+
+    final gesture = await tester.startGesture(tester.getCenter(find.text('b')));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.text('Rename'), findsOneWidget);
+    expect(find.text('Split top'), findsOneWidget);
+
+    await gesture.moveBy(const Offset(80, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Rename'), findsNothing);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Reconnect refetch shows gaps and merges in order', (

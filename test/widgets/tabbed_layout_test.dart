@@ -1163,4 +1163,128 @@ void main() {
       expect(find.text('split'), findsOneWidget);
     });
   });
+
+  group('TabbedLayout tab drag', () {
+    Widget harness({void Function(int, int)? onReorder, bool menu = false}) =>
+        MaterialApp(
+          key: UniqueKey(),
+          home: Scaffold(
+            body: TabbedLayout(
+              tabs: const ['a', 'b', 'c'],
+              selectedIndex: 0,
+              onSelectedIndexChanged: (_) {},
+              onReorderTabs: onReorder ?? (_, _) {},
+              tabMenuBuilder: menu
+                  ? (context, index, close) => [
+                      MenuItemButton(
+                        onPressed: close,
+                        child: const Text('Menu'),
+                      ),
+                    ]
+                  : null,
+              pageBuilder: (_, i) => Center(child: Text('page $i')),
+            ),
+          ),
+        );
+
+    Finder tab(String label) =>
+        find.descendant(of: find.byType(TabBar), matching: find.text(label));
+
+    testWidgets('holding a tab opens its menu', (tester) async {
+      await tester.pumpWidget(harness(menu: true));
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(tester.getCenter(tab('b')));
+      await tester.pump(const Duration(milliseconds: 700));
+
+      expect(find.text('Menu'), findsOneWidget);
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('moving after the hold dismisses the menu', (tester) async {
+      await tester.pumpWidget(harness(menu: true));
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(tester.getCenter(tab('a')));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.text('Menu'), findsOneWidget);
+
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Menu'), findsNothing);
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('holding and dragging a tab moves it', (tester) async {
+      (int, int)? moved;
+      await tester.pumpWidget(
+        harness(onReorder: (from, to) => moved = (from, to)),
+      );
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(tester.getCenter(tab('a')));
+      await tester.pump(const Duration(milliseconds: 700));
+      // Past C's midpoint, so it lands after C.
+      await gesture.moveTo(tester.getCenter(tab('c')) + const Offset(24, 0));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(moved, (0, 2));
+    });
+
+    testWidgets('holding a tab at the edge keeps scrolling', (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      (int, int)? moved;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TabbedLayout(
+              tabs: [
+                for (var i = 0; i < 20; i++) 'channel $i with a long name',
+              ],
+              selectedIndex: 0,
+              onSelectedIndexChanged: (_) {},
+              onReorderTabs: (from, to) => moved = (from, to),
+              pageBuilder: (_, _) => const SizedBox.expand(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final strip = find.descendant(
+        of: find.byType(TabBar),
+        matching: find.byType(Scrollable),
+      );
+      final position = tester.state<ScrollableState>(strip).position;
+      final startPixels = position.pixels;
+      final tabBar = tester.getRect(find.byType(TabBar));
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(tab('channel 0 with a long name')),
+      );
+      await tester.pump(const Duration(milliseconds: 700));
+      await gesture.moveTo(Offset(tabBar.right - 2, tabBar.center.dy));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(position.pixels, greaterThan(startPixels));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(moved, isNotNull);
+      expect(moved!.$1, 0);
+      expect(
+        moved!.$2,
+        greaterThan(0),
+        reason: 'the drop lands at the scrolled gap, not the picked-up spot',
+      );
+    });
+  });
 }
