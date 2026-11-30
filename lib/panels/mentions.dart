@@ -284,6 +284,7 @@ class MentionsPanels {
       key: ValueKey(listId),
       storageId: 'history:$listId',
       channel: mentionsChannel,
+      keepAlive: true,
       source: ArchiveFindSource(
         reader,
         ArchiveTerms(

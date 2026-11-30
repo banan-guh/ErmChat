@@ -101,6 +101,7 @@ class HistoryView extends StatefulWidget {
     this.compact = false,
     this.ownLogin,
     this.active = true,
+    this.keepAlive = false,
     this.atBottomNotifier,
     this.onScrollActivity,
     this.onIdle,
@@ -178,6 +179,10 @@ class HistoryView extends StatefulWidget {
   /// Whether this page is the focused one. A jump waits until it is, since
   /// an offstage list has no layout to place the target in.
   final bool active;
+
+  /// Keep this list's state while its page is off screen. Panel lists set it
+  /// so a tab switch or a panel rebuild does not replay the archive query.
+  final bool keepAlive;
 
   /// True while the newest row is in view. Set true from outside (a tab tap)
   /// to jump to the newest row.
@@ -290,7 +295,8 @@ class _FittedPosition extends ScrollPositionWithSingleContext {
   }
 }
 
-class _HistoryViewState extends State<HistoryView> {
+class _HistoryViewState extends State<HistoryView>
+    with AutomaticKeepAliveClientMixin {
   static const int _cap = 1200;
 
   /// Rows trimmed at once from a far end.
@@ -2563,7 +2569,11 @@ class _HistoryViewState extends State<HistoryView> {
   );
 
   @override
+  bool get wantKeepAlive => widget.keepAlive;
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     final scope = IslandScope.maybeOf(context);
     _island = scope?.metrics;
     final page = widget.channelPage ? widget.channel : null;

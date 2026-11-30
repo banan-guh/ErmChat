@@ -1792,4 +1792,72 @@ void main() {
     expect(_tile('live-9'), findsOneWidget);
     expect(atBottom.value, isTrue);
   });
+
+  testWidgets('a kept list survives a tab switch without requerying', (
+    WidgetTester tester,
+  ) async {
+    FakeHistory.loadDelay = Duration.zero;
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final em = EmoteManager();
+    addTearDown(em.dispose);
+    final builder = MessageBuilder(
+      emoteSource: em,
+      badgeService: TwitchBadgeService(),
+      thirdPartyBadgeService: ThirdPartyBadgeService(),
+      onShowEmoteSheet: (_) {},
+    );
+    final source = _ListSource.small(4);
+    Widget page(bool keepAlive) => HistoryView(
+      channel: _ch,
+      source: source,
+      keepAlive: keepAlive,
+      rows: ChatRows(
+        channel: _ch,
+        messageBuilder: builder,
+        onShowUserProfile: (_, _, _, {displayName}) {},
+      ),
+      topPadding: 0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            appBar: TabBar(
+              tabs: const [
+                Tab(text: 'one'),
+                Tab(text: 'two'),
+              ],
+            ),
+            body: TabBarView(
+              children: [
+                page(true),
+                const Center(child: Text('other')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    await tester.pump();
+    expect(source.newestReads, 1);
+
+    await tester.tap(find.text('two'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('one'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      source.newestReads,
+      1,
+      reason: 'a kept list requeries the archive on return',
+    );
+  });
 }
