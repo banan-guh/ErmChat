@@ -819,6 +819,69 @@ void main() {
     expect(pages, isEmpty, reason: 'card pages moved the channel overlay');
   });
 
+  // The pages sit under ChatBody's LayoutBuilder and the composer listens to
+  // the pager from outside it. A selection synced while that LayoutBuilder
+  // lays out warps the pager, whose notification must not write mid-build.
+  testWidgets('a selection jump inside layout never marks listeners dirty', (
+    tester,
+  ) async {
+    final tabs = [for (var i = 0; i < 8; i++) 'channel $i'];
+    final page = ValueNotifier<double?>(null);
+    addTearDown(page.dispose);
+
+    Widget harness(int selectedIndex) => MaterialApp(
+      home: Scaffold(
+        body: LayoutBuilder(
+          builder: (context, _) => Column(
+            children: [
+              ListenableBuilder(
+                listenable: page,
+                builder: (_, _) => const SizedBox.shrink(),
+              ),
+              Expanded(
+                child: TabbedLayout(
+                  tabs: tabs,
+                  selectedIndex: selectedIndex,
+                  pageNotifier: page,
+                  onSelectedIndexChanged: (_) {},
+                  pageBuilder: (_, i) => Container(
+                    key: Key('page-$i'),
+                    child: Center(child: Text(tabs[i])),
+                  ),
+                  pagesOverlay: ListenableBuilder(
+                    listenable: page,
+                    builder: (_, _) => LayoutBuilder(
+                      builder: (_, _) => const SizedBox(height: 20),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(harness(0));
+    await tester.pumpAndSettle();
+
+    // Past the jump span, so the sync warps the pager before flying.
+    await tester.pumpWidget(harness(6));
+
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'the pager reported its page while the frame was building',
+    );
+    await tester.pumpAndSettle();
+    expect(page.value, 6, reason: 'the settle must publish the rested page');
+    expect(
+      tester.getTopLeft(find.byKey(const Key('page-6'))).dx,
+      0,
+      reason: 'the pager must land on the selected channel',
+    );
+  });
+
   group('TabbedLayout bubbles', () {
     Widget harness() => MaterialApp(
       home: Scaffold(

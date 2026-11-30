@@ -136,6 +136,11 @@ class TabbedLayout extends StatefulWidget {
   /// Fullscreen: the system bars are hidden, so the cards take the top edge.
   final bool fullscreen;
 
+  /// The pager's fractional page while it moves, so chrome outside the pages
+  /// slides with them. Never written during build or layout: a position
+  /// reported mid-frame lands right after it.
+  final ValueNotifier<double?>? pageNotifier;
+
   /// Cards over the top of the pages (pin, poll, prediction, hype train).
   /// Gets the height left below its top, for keyboard-aware sizing.
   final Widget? pagesOverlay;
@@ -207,6 +212,7 @@ class TabbedLayout extends StatefulWidget {
     this.preloadAdjacentPages = false,
     this.showTabBar = true,
     this.fullscreen = false,
+    this.pageNotifier,
     this.pagesOverlay,
     this.pagesKey,
     this.addTab,
@@ -484,6 +490,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     // The pre-jump of a long _goTo is a transient warp, not the destination.
     if (_preJumping) return false;
 
+    _reportPage(page);
     _mirrorPageToStrip(page);
 
     // Half-drag focus: follow nearest page, skip flyover of targeted jumps.
@@ -617,6 +624,30 @@ class TabbedLayoutState extends State<TabbedLayout>
   }
 
   int? _pendingActiveIndex;
+  double? _pendingPage;
+  bool _pageFlushQueued = false;
+
+  /// Publishes the pager's page to [TabbedLayout.pageNotifier]. A notification
+  /// can arrive from build or layout, where a write would mark listeners dirty,
+  /// so that frame's last page lands right after it. Nothing is dropped.
+  void _reportPage(double page) {
+    if (widget.pageNotifier == null) return;
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      widget.pageNotifier!.value = page;
+      return;
+    }
+    _pendingPage = page;
+    if (_pageFlushQueued) return;
+    _pageFlushQueued = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _pageFlushQueued = false;
+      final pending = _pendingPage;
+      _pendingPage = null;
+      if (!mounted || pending == null) return;
+      widget.pageNotifier?.value = pending;
+    });
+  }
 
   /// Marks [index] as the visible page. Defers out of the layout phase so a
   /// scroll notification cannot setState mid-build.

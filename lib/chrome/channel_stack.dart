@@ -290,7 +290,8 @@ class ChannelPanels {
   final pagesKey = GlobalKey();
 
   /// The channel pager's fractional page while it moves, so broadcast cards
-  /// slide with their channel instead of staying over the next one.
+  /// slide with their channel instead of staying over the next one. The pager
+  /// reports it off the frame so no listener is marked dirty mid-build.
   final _swipePage = ValueNotifier<double?>(null);
   ValueListenable<double?> get swipePage => _swipePage;
   final _tabCache = <String, Widget>{};
@@ -973,115 +974,105 @@ class ChannelPanels {
             composer.clearSuggestions();
           },
           child: channels.isNotEmpty
-              ? NotificationListener<ScrollUpdateNotification>(
-                  onNotification: (n) {
-                    final metrics = n.metrics;
-                    if (n.depth == 0 && metrics is PageMetrics) {
-                      _swipePage.value = metrics.page;
+              ? TabbedLayout(
+                  pagesKey: pagesKey,
+                  tabs: channels,
+                  selectedIndex: channels.indexOf(selectedChannel() ?? ''),
+                  pageNotifier: _swipePage,
+                  onSelectedIndexChanged: onChannelChanged,
+                  onFocusChanged: onChannelFocusChanged,
+                  onTabTapped: (index) {
+                    if (index < 0 || index >= channels.length) return;
+                    final channel = channels[index];
+                    final current = selectedChannel();
+                    // A tap away retires the channel being left: it comes
+                    // back at the newest row, by tap or swipe. A swipe away
+                    // leaves it where it was.
+                    if (current != null && current != channel) {
+                      final left = scrollCtrl(current);
+                      if (left.hasClients) left.jumpTo(0);
+                      atBottomNotifier(current).value = true;
                     }
-                    return false;
+                    // ChatView rests on the newest row at 0; a history
+                    // page jumps itself when the notifier turns true.
+                    final ctrl = scrollCtrl(channel);
+                    if (ctrl.hasClients) ctrl.jumpTo(0);
+                    atBottomNotifier(channel).value = true;
                   },
-                  child: TabbedLayout(
-                    pagesKey: pagesKey,
-                    tabs: channels,
-                    selectedIndex: channels.indexOf(selectedChannel() ?? ''),
-                    onSelectedIndexChanged: onChannelChanged,
-                    onFocusChanged: onChannelFocusChanged,
-                    onTabTapped: (index) {
-                      if (index < 0 || index >= channels.length) return;
-                      final channel = channels[index];
-                      final current = selectedChannel();
-                      // A tap away retires the channel being left: it comes
-                      // back at the newest row, by tap or swipe. A swipe away
-                      // leaves it where it was.
-                      if (current != null && current != channel) {
-                        final left = scrollCtrl(current);
-                        if (left.hasClients) left.jumpTo(0);
-                        atBottomNotifier(current).value = true;
-                      }
-                      // ChatView rests on the newest row at 0; a history
-                      // page jumps itself when the notifier turns true.
-                      final ctrl = scrollCtrl(channel);
-                      if (ctrl.hasClients) ctrl.jumpTo(0);
-                      atBottomNotifier(channel).value = true;
-                    },
-                    onReorderTabs: (from, to) {
-                      final next = List.of(channels);
-                      if (from < 0 || from >= next.length) return;
-                      final moved = next.removeAt(from);
-                      next.insert(to.clamp(0, next.length), moved);
-                      reorderChannels(next);
-                    },
-                    tabMenuBuilder: (context, index, close) =>
-                        _tabMenuItems(context, index, close),
-                    singlePage: split == null
-                        ? null
-                        : _splitBody(context, split),
-                    showTabBar: showStrip,
-                    fullscreen: isFullscreen(),
-                    pagesOverlay: split != null || selectedChannel() == null
-                        ? null
-                        : ListenableBuilder(
-                            listenable: Listenable.merge([
-                              broadcastWidgets.notifier,
-                              selectedTabIndex,
-                              _swipePage,
-                            ]),
-                            builder: (_, _) => _broadcastOverlay(),
-                          ),
-                    // Join stays the last tab unless the theme places a join
-                    // button; the theme's strip actions pin to the strip's
-                    // end. Fullscreen hides the strip, so the view menu
-                    // floats in its place then.
-                    addTab: merged && homeAppBar.stripJoinTab
-                        ? homeAppBar.joinTab(context)
-                        : null,
-                    onAddTab: homeAppBar.onJoinTab,
-                    stripBubbles:
-                        homeAppBar.themeSpec().header == HeaderStyle.bubbles,
-                    stripTrailing: merged || appBarHeader
-                        ? homeAppBar.stripTrailing(
-                            onCalendar: Settings.archiveEnabled.value
-                                ? openCalendar
-                                : null,
-                          )
-                        : null,
-                    fullscreenMenu: _menuFloats()
-                        ? homeAppBar.action(
-                            context,
-                            ChromeAction.viewMenu,
-                            onCalendar: Settings.archiveEnabled.value
-                                ? openCalendar
-                                : null,
-                          )
-                        : null,
-                    // A stream above the strip already sits at the top.
-                    stripTopInset: merged && !underStream
-                        ? statusBarHeight(context)
-                        : 0,
-                    belowTabBar: belowTabBar,
-                    pageBuilder: (_, i) {
-                      if (i < 0 || i >= channels.length) {
-                        return const SizedBox.shrink();
-                      }
-                      final channel = channels[i];
-                      return _cachedPage(context, channel);
-                    },
-                    focusOnHalfDrag: true,
-                    fastSnap: fastSnap(),
-                    preloadAdjacentPages: true,
-                    tabBuilder: (_, i) {
-                      if (i < 0 || i >= channels.length) {
-                        return const SizedBox.shrink();
-                      }
-                      final channel = channels[i];
-                      final cached = _tabCache[channel];
-                      if (cached != null) return cached;
-                      final tab = _buildTab(context, channel);
-                      _tabCache[channel] = tab;
-                      return tab;
-                    },
-                  ),
+                  onReorderTabs: (from, to) {
+                    final next = List.of(channels);
+                    if (from < 0 || from >= next.length) return;
+                    final moved = next.removeAt(from);
+                    next.insert(to.clamp(0, next.length), moved);
+                    reorderChannels(next);
+                  },
+                  tabMenuBuilder: (context, index, close) =>
+                      _tabMenuItems(context, index, close),
+                  singlePage: split == null ? null : _splitBody(context, split),
+                  showTabBar: showStrip,
+                  fullscreen: isFullscreen(),
+                  pagesOverlay: split != null || selectedChannel() == null
+                      ? null
+                      : ListenableBuilder(
+                          listenable: Listenable.merge([
+                            broadcastWidgets.notifier,
+                            selectedTabIndex,
+                            _swipePage,
+                          ]),
+                          builder: (_, _) => _broadcastOverlay(),
+                        ),
+                  // Join stays the last tab unless the theme places a join
+                  // button; the theme's strip actions pin to the strip's
+                  // end. Fullscreen hides the strip, so the view menu
+                  // floats in its place then.
+                  addTab: merged && homeAppBar.stripJoinTab
+                      ? homeAppBar.joinTab(context)
+                      : null,
+                  onAddTab: homeAppBar.onJoinTab,
+                  stripBubbles:
+                      homeAppBar.themeSpec().header == HeaderStyle.bubbles,
+                  stripTrailing: merged || appBarHeader
+                      ? homeAppBar.stripTrailing(
+                          onCalendar: Settings.archiveEnabled.value
+                              ? openCalendar
+                              : null,
+                        )
+                      : null,
+                  fullscreenMenu: _menuFloats()
+                      ? homeAppBar.action(
+                          context,
+                          ChromeAction.viewMenu,
+                          onCalendar: Settings.archiveEnabled.value
+                              ? openCalendar
+                              : null,
+                        )
+                      : null,
+                  // A stream above the strip already sits at the top.
+                  stripTopInset: merged && !underStream
+                      ? statusBarHeight(context)
+                      : 0,
+                  belowTabBar: belowTabBar,
+                  pageBuilder: (_, i) {
+                    if (i < 0 || i >= channels.length) {
+                      return const SizedBox.shrink();
+                    }
+                    final channel = channels[i];
+                    return _cachedPage(context, channel);
+                  },
+                  focusOnHalfDrag: true,
+                  fastSnap: fastSnap(),
+                  preloadAdjacentPages: true,
+                  tabBuilder: (_, i) {
+                    if (i < 0 || i >= channels.length) {
+                      return const SizedBox.shrink();
+                    }
+                    final channel = channels[i];
+                    final cached = _tabCache[channel];
+                    if (cached != null) return cached;
+                    final tab = _buildTab(context, channel);
+                    _tabCache[channel] = tab;
+                    return tab;
+                  },
                 )
               : welcomeChatView(context),
         ),
