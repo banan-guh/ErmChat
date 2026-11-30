@@ -42,9 +42,9 @@ class SevenTvConsumer {
       ..add(
         client.onPersonalSet.listen((event) {
           if (_disposed) return;
+          // Sender scoped: the set's edits arrive on the channel feed, so the
+          // mapping and one content fill are all this path needs.
           emoteManager.trackForeignPersonalSet(event.setId);
-          // Tracked sets still need the subscription to hear their edits.
-          client.subscribeEmoteSet(event.setId);
         }),
       );
     return List.unmodifiable(_subscriptions);

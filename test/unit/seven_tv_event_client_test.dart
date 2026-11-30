@@ -52,19 +52,6 @@ int _subscriptionFrames(FakeWebSocketChannel channel) =>
       }
     }).length;
 
-bool _hasUnsubscribe(FakeWebSocketChannel channel, String objectId) =>
-    channel.sent.any((line) {
-      try {
-        final frame = jsonDecode(line) as Map<String, dynamic>;
-        if (frame['op'] != 36) return false;
-        final data = frame['d'] as Map<String, dynamic>?;
-        final condition = data?['condition'] as Map<String, dynamic>?;
-        return condition?['object_id'] == objectId;
-      } catch (_) {
-        return false;
-      }
-    });
-
 void main() {
   test('a raw socket is not connected until hello', () {
     fakeAsync((async) {
@@ -210,39 +197,6 @@ void main() {
     });
   });
 
-  test('a long session does not replay every historical emote set', () {
-    fakeAsync((async) {
-      final client = _RecordingSevenTv();
-      for (var i = 0; i < 200; i++) {
-        client.subscribeEmoteSet('set$i');
-      }
-      client.connect();
-      async.flushMicrotasks();
-      final first = client.channels.single;
-      first.push(_hello);
-      async.flushMicrotasks();
-      expect(
-        _subscriptionFrames(first),
-        lessThanOrEqualTo(100),
-        reason: 'a long session must cap what it subscribes to',
-      );
-
-      first.peerClose();
-      async.flushMicrotasks();
-      async.elapse(const Duration(seconds: 2));
-      final second = client.channels.last;
-      second.push(_hello);
-      async.flushMicrotasks();
-      expect(
-        _subscriptionFrames(second),
-        lessThanOrEqualTo(100),
-        reason: 'reconnect must not replay every personal set ever seen',
-      );
-      client.dispose();
-      async.flushTimers();
-    });
-  });
-
   test('a failed subscription write does not drop the rest of the batch', () {
     fakeAsync((async) {
       final client = _RecordingSevenTv();
@@ -310,58 +264,15 @@ void main() {
     });
   });
 
-  test('the foreign set cap reports the dropped set', () {
+  test('emote set subscriptions are not capped per connection', () {
     final client = SevenTvEventClient();
     for (var i = 0; i <= 50; i++) {
       client.subscribeEmoteSet('set$i');
     }
-    expect(
-      client.pendingSetsOverflowed,
-      isTrue,
-      reason: 'the foreign cap drops the oldest set',
-    );
-    expect(client.intendedSubscriptionCount, 50);
+    expect(client.intendedSubscriptionCount, 51);
+    expect(client.hasEmoteSetSubscription('set0'), isTrue);
     client.dispose();
   });
-
-  test(
-    'protected sets survive LRU eviction and eviction unsubscribes live',
-    () {
-      fakeAsync((async) {
-        final client = _RecordingSevenTv(now: clock.now);
-        client.subscribeEmoteSet(
-          'channel-set',
-          owner: SevenTvEmoteSetOwner.channel('ch'),
-        );
-        client.subscribeEmoteSet(
-          'viewer-set',
-          owner: SevenTvEmoteSetOwner.viewer('v1'),
-        );
-        for (var i = 0; i < 50; i++) {
-          client.subscribeEmoteSet('foreign-$i');
-        }
-        client.connect();
-        async.flushMicrotasks();
-        final first = client.channels.single;
-        first.push(_hello);
-        async.flushMicrotasks();
-        expect(client.intendedSubscriptionCount, 52);
-        expect(_subscriptionFrames(first), 52);
-
-        // A repeat refreshes age, so the next foreign set evicts foreign-1.
-        client.subscribeEmoteSet('foreign-0');
-        client.subscribeEmoteSet('foreign-50');
-        expect(client.intendedSubscriptionCount, 52);
-        expect(client.hasEmoteSetSubscription('foreign-0'), isTrue);
-        expect(client.hasEmoteSetSubscription('foreign-1'), isFalse);
-        expect(_hasUnsubscribe(first, 'foreign-1'), isTrue);
-        expect(client.hasEmoteSetSubscription('channel-set'), isTrue);
-        expect(client.hasEmoteSetSubscription('viewer-set'), isTrue);
-        client.dispose();
-        async.flushTimers();
-      });
-    },
-  );
 
   test('first connect and clean server reconnect carry no gap', () {
     fakeAsync((async) {

@@ -108,21 +108,18 @@ class EmoteController {
   void _onEntitlement(SevenTvEntitlementEvent event) {
     unawaited(emoteManager.applySevenTvEntitlement(event));
     if (event.cosmeticKind != 'EMOTE_SET') return;
+    // The channel feed's emote_set.* already carries every set's edits, so
+    // only the viewer's own set needs a per-set subscribe.
     final viewerId = emoteManager.personalSets.viewerTwitchId;
     final subscribe = event.kind != 'entitlement.delete';
     for (final userId in event.twitchUserIds) {
-      final owner = userId == viewerId
-          ? SevenTvEmoteSetOwner.viewer(userId)
-          : SevenTvEmoteSetOwner.foreign(userId);
+      if (userId != viewerId) continue;
+      final owner = SevenTvEmoteSetOwner.viewer(userId);
       if (subscribe) {
         sevenTvClient.subscribeEmoteSet(event.cosmeticId, owner: owner);
       } else {
         sevenTvClient.unsubscribeEmoteSet(event.cosmeticId, owner: owner);
       }
-    }
-    if (!subscribe) {
-      // A set announced with no grant still holds a placeholder subscription.
-      sevenTvClient.unsubscribeEmoteSet(event.cosmeticId);
     }
   }
 

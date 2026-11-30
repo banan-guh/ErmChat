@@ -101,14 +101,11 @@ class _ServiceStatusScreenState extends ConsumerState<ServiceStatusScreen> {
   }
 
   /// Acked/sent subscription counts plus how long ago the last event arrived.
-  /// A gap between intended and sent shows a cap or a dead write.
+  /// A gap between intended and sent shows a capped or dead write.
   String _sevenTvDetail(AppLocalizations l, SevenTvEventClient client) {
     final acked = client.subscriptionAckCount;
     final sent = client.subscriptionSentCount;
     if (client.isConnected) {
-      if (client.pendingSetsOverflowed) {
-        return l.serviceSubsCapped(acked, sent);
-      }
       final missing = client.missingSubscriptionCount;
       if (missing > 0) {
         return l.serviceSubsMissing(acked, sent, missing);

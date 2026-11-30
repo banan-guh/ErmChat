@@ -153,7 +153,6 @@ class SevenTvEventClient {
   static const _rateLimitCloseCode = 4005;
   static const _rateLimitMinSeconds = 30;
   static const _rateLimitMaxSeconds = 600;
-  static const _maxPendingEmoteSets = 50;
   static const _channelFeedTypes = [
     'cosmetic.create',
     'entitlement.create',
@@ -210,8 +209,6 @@ class SevenTvEventClient {
   final _emoteSetSubscriptionKeys = <String, String>{};
   final _skippedSubscriptionKeys = <String>{};
   final _interruptedEmoteSets = <String>{};
-  // True once a foreign set was dropped from the replay cap.
-  bool _pendingSetsOverflowed = false;
   int? _subscriptionLimit;
   DateTime? _lastDispatch;
   final DateTime Function() _now;
@@ -299,7 +296,7 @@ class SevenTvEventClient {
       _sentSubscriptions.difference(_ackedSubscriptions).length;
 
   /// Subscriptions the pending sets want on the current connection, including
-  /// ones the cap or a dead socket kept from being sent.
+  /// ones the server limit or a dead socket kept from being sent.
   int get intendedSubscriptionCount =>
       _pendingEmoteSets.length +
       _pendingUsers.length +
@@ -311,9 +308,6 @@ class SevenTvEventClient {
     final missing = intendedSubscriptionCount - _sentSubscriptions.length;
     return missing > 0 ? missing : 0;
   }
-
-  /// True once the foreign-set cap dropped a subscription.
-  bool get pendingSetsOverflowed => _pendingSetsOverflowed;
 
   /// Whether the pending subscription set already holds this emote set.
   bool hasEmoteSetSubscription(String emoteSetId) =>
@@ -558,7 +552,6 @@ class SevenTvEventClient {
     if (addedOwner && !wasPending && _handshakeComplete) {
       _sendSubscription('emote_set.update', emoteSetId, subscribe: true);
     }
-    _trimForeignEmoteSets();
   }
 
   /// Releases one owner. The socket frame goes out only when no other owner
@@ -604,25 +597,6 @@ class SevenTvEventClient {
       if (id != null) _interruptedEmoteSets.add(id);
     }
   }
-
-  bool _isProtectedEmoteSet(String emoteSetId) =>
-      _emoteSetOwners[emoteSetId]?.any(
-        (key) => key.kind != SevenTvEmoteSetOwnerKind.foreign,
-      ) ??
-      false;
-
-  void _trimForeignEmoteSets() {
-    while (_pendingEmoteSets.where(_isForeignEmoteSet).length >
-        _maxPendingEmoteSets) {
-      final dropped = _pendingEmoteSets.firstWhere(_isForeignEmoteSet);
-      _forgetEmoteSet(dropped, unsubscribe: true, interrupted: true);
-      _pendingSetsOverflowed = true;
-      logDebug('7TV: foreign set cap dropped $dropped');
-    }
-  }
-
-  bool _isForeignEmoteSet(String emoteSetId) =>
-      !_isProtectedEmoteSet(emoteSetId);
 
   void subscribeUser(String userId) =>
       _setSubscribed(_pendingUsers, 'user.update', userId, subscribe: true);
@@ -757,14 +731,8 @@ class SevenTvEventClient {
   }
 
   void _flushPendingSubscriptions() {
-    // Protected sets go first so a small server subscription limit cannot
-    // crowd out the channels and viewer that are still open.
-    final orderedSets = [
-      ..._pendingEmoteSets.where(_isProtectedEmoteSet),
-      ..._pendingEmoteSets.where(_isForeignEmoteSet),
-    ];
     final failedSets = <String>[];
-    for (final id in orderedSets) {
+    for (final id in _pendingEmoteSets) {
       final result = _sendSubscription('emote_set.update', id, subscribe: true);
       if (result == _SubscriptionSend.failed) failedSets.add(id);
     }
