@@ -420,6 +420,7 @@ class ArchiveReader {
     bool asHistory = false,
     ArchiveRowFilter? keep,
     Map<String, ArchiveEdit>? edits,
+    ChannelSets? loadedSets,
   }) async {
     if (blocks.isEmpty) {
       return const [];
@@ -466,7 +467,7 @@ class ArchiveReader {
     final all = cleared[null] ?? const [];
     final defs = await _defsFor(channel, decoded);
     t.mark('defs', 'keys=${defs.length}');
-    final drawn = await sets?.load(channel);
+    final drawn = loadedSets ?? await sets?.load(channel);
     t.mark('sets', drawn == null ? 'none' : 'loaded');
     final pending = edits ?? await store.edits(channel);
     t.mark('edits', 'n=${pending.length}');
@@ -675,6 +676,8 @@ class ArchiveReader {
     // Batches grow from one block, so a common word stops early and a rare
     // one soon reads eight at a time.
     final filters = <String, ArchiveRowFilter>{};
+    // One set read per channel per find: every batch decodes the same channel.
+    final setLoads = <String, ChannelSets?>{};
     for (var i = 0, n = 1; i < blocks.length; i += n, n = min(n * 2, 8)) {
       final e = edge();
       if (e != null && (forward ? blocks[i].start > e : blocks[i].end < e)) {
@@ -688,6 +691,7 @@ class ArchiveReader {
             if (b.channel == c) b.id,
         ]);
         final f = filters[c] ??= await _filter(store, c, terms);
+        if (!setLoads.containsKey(c)) setLoads[c] = await sets?.load(c);
         // Rows past the [limit]th match so far cannot make the page.
         final keep = (
           texts: f.texts,
@@ -698,7 +702,13 @@ class ArchiveReader {
           toMs: forward ? _bound(lastMs, e, min) : lastMs,
           threadRoot: null,
         );
-        for (final d in await _decodeAll(c, stored, keep: keep, edits: edits)) {
+        for (final d in await _decodeAll(
+          c,
+          stored,
+          keep: keep,
+          edits: edits,
+          loadedSets: setLoads[c],
+        )) {
           out.addAll(d.rows.where(hit));
         }
       }

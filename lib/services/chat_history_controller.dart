@@ -177,13 +177,7 @@ class ChatHistoryController {
         return newest;
       }
     }
-    DateTime? lastSeen;
-    for (final m in chat.channelFor(channel)?.messages.items ?? const []) {
-      if (!m.isSystem) {
-        lastSeen = m.timestamp;
-        break;
-      }
-    }
+    final lastSeen = _newestAt(channel);
     final chatRows = [
       for (final m in newest)
         if (!m.isSystem) m.timestamp,
@@ -194,7 +188,7 @@ class ChatHistoryController {
     if (lastSeen == null ||
         chatRows.length < 2 ||
         newest.length < recentMessagesLimit() ~/ 2 ||
-        chatRows.any((t) => !t.isAfter(lastSeen!))) {
+        chatRows.any((t) => !t.isAfter(lastSeen))) {
       return newest;
     }
     try {
@@ -220,7 +214,7 @@ class ChatHistoryController {
         after: lastSeen.subtract(_gapOverlap),
       );
       final filled = gap.any(
-        (m) => !m.isSystem && !m.timestamp.isAfter(lastSeen!),
+        (m) => !m.isSystem && !m.timestamp.isAfter(lastSeen),
       );
       if (sw.elapsedMilliseconds >= 1500) {
         logDebug(
@@ -491,12 +485,25 @@ class ChatHistoryController {
     }
   }
 
-  /// Refetches every joined channel's history after a reconnect. The kernel
-  /// version bumps drive the UI; there is no setState batch to run here.
-  void refetchAll() {
+  /// Refetches the joined channels whose newest row predates [at], the
+  /// reconnect: one already holding a row from after it lost nothing to fill.
+  /// The kernel version bumps drive the UI, so nothing batches here.
+  void refetchAll({DateTime? at}) {
+    final since = at ?? now();
     for (final channel in List.of(chat.names)) {
+      final newest = _newestAt(channel);
+      if (newest != null && !newest.isBefore(since)) continue;
       unawaited(refetchHistory(channel));
     }
+  }
+
+  /// [channel]'s newest row that is not a system line, null when it holds
+  /// none. Rows arrive newest first.
+  DateTime? _newestAt(String channel) {
+    for (final m in chat.channelFor(channel)?.messages.items ?? const []) {
+      if (!m.isSystem) return m.timestamp;
+    }
+    return null;
   }
 
   /// Runs a reconnect refetch that arrived while the first history load was

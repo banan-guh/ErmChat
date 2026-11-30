@@ -629,6 +629,37 @@ void main() {
     await Future<void>.delayed(Duration.zero);
   });
 
+  test('a reconnect refetch skips a channel already past it', () async {
+    final chat = Chat();
+    addTearDown(chat.dispose);
+    final at = DateTime.utc(2026, 10, 15, 12, 10);
+    chat.ensure('quiet').setHistoryLoaded(true);
+    chat.ensure('live').setHistoryLoaded(true);
+    final emotes = EmoteManager();
+    addTearDown(emotes.dispose);
+    final recent = _RecordingRecentMessages(<DateTime?>[], const []);
+    final controller = _controller(chat, emotes, recent: recent);
+    addTearDown(controller.dispose);
+    TwitchMessage row(String channel, DateTime timestamp) => TwitchMessage(
+      login: 'alice',
+      text: 'hi',
+      messageId: '$channel-${timestamp.millisecondsSinceEpoch}',
+      channel: channel,
+      timestamp: timestamp,
+    );
+    controller.mergeHistory('quiet', [
+      row('quiet', at.subtract(const Duration(minutes: 5))),
+    ]);
+    controller.mergeHistory('live', [row('live', at)]);
+
+    controller.refetchAll(at: at);
+    await pumpEventQueue();
+
+    expect(recent.channels, [
+      'quiet',
+    ], reason: 'the channel holding a row from the reconnect lost nothing');
+  });
+
   test('a cold start keeps the emotes rows were archived with', () async {
     sqfliteFfiInit();
     final dir = await Directory.systemTemp.createTemp('tokens');
@@ -747,6 +778,7 @@ class _RecordingRecentMessages extends RecentMessagesService {
   final List<DateTime?> afters;
   final List<TwitchMessage> rows;
   final List<TwitchMessage>? gapRows;
+  final channels = <String>[];
 
   @override
   Future<List<TwitchMessage>> fetchRecent(
@@ -755,6 +787,7 @@ class _RecordingRecentMessages extends RecentMessagesService {
     DateTime? after,
   }) async {
     afters.add(after);
+    channels.add(channel);
     if (after != null && gapRows != null) return gapRows!;
     final kept = [
       for (final m in rows)
