@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../chat/channel/moderation.dart';
 import '../l10n/l10n.dart';
 import '../models/twitch_badge.dart';
@@ -15,12 +16,12 @@ import '../services/twitch_auth.dart';
 import '../util/date_format.dart';
 import '../util/friendly_error.dart';
 import '../util/layout_density.dart';
-import '../util/log.dart';
 import '../util/mention.dart';
 import '../util/prefs.dart';
 import '../util/settings.dart';
 import 'app_snack.dart';
 import 'badge_chip.dart';
+import 'badge_image.dart';
 import 'mod_view.dart';
 import 'row_gate.dart';
 import 'sheet_action_row.dart';
@@ -813,22 +814,10 @@ class UserProfileSheetState extends State<UserProfileSheet> {
             placeholderBuilder: (_) =>
                 const SizedBox(width: _cardBadgeSize, height: _cardBadgeSize),
           )
-        : CachedNetworkImage(
-            imageUrl: badge.url,
-            width: _cardBadgeSize,
-            height: _cardBadgeSize,
-            fit: badge.circular ? BoxFit.cover : BoxFit.contain,
-            fadeInDuration: Duration.zero,
-            fadeOutDuration: Duration.zero,
-            placeholder: (_, _) =>
-                const SizedBox(width: _cardBadgeSize, height: _cardBadgeSize),
-            errorWidget: (_, url, error) {
-              logDebug('User card badge image failed: $url - $error');
-              return const SizedBox(
-                width: _cardBadgeSize,
-                height: _cardBadgeSize,
-              );
-            },
+        : BadgeImage(
+            url: badge.url,
+            size: _cardBadgeSize,
+            circular: badge.circular,
           );
     return badge.circular ? ClipOval(child: image) : image;
   }
