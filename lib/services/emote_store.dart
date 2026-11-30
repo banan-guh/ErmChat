@@ -109,7 +109,7 @@ class EmoteStore {
       addedCodes: addedCodes,
     );
     _lastChange = change;
-    _emoteIndexDirty = true;
+    _dropEmoteIndex();
     if (channel != null) {
       _dropMergedCaches(channel);
     } else {
@@ -332,12 +332,11 @@ class EmoteStore {
     suggestions: [for (final e in lookup.suggestions) intern(e)],
   );
 
-  /// Drops pooled ids no retained catalog references. Overlays re-intern on
-  /// the next build, so pruning is memory hygiene only, never correctness:
-  /// a pruned id re-enters the pool on next use. Served identical() across
-  /// an evict is best-effort, not a contract: baked tokens keep their own
-  /// reference by design.
+  /// Drops pooled ids no retained catalog references, and the id index that
+  /// mirrors them, so a closed channel frees here. Memory hygiene only: served
+  /// identical() across an evict is best-effort, baked tokens keep their ref.
   void _prunePool() {
+    _dropEmoteIndex();
     if (_pool.isEmpty) return;
     final live = <String>{};
     void addAll(Iterable<Emote> emotes) {
@@ -776,6 +775,18 @@ class EmoteStore {
   // Hot-path id index; rebuilt lazily after a catalog change.
   Map<String, Emote> _emoteIndex = {};
   bool _emoteIndexDirty = true;
+
+  /// Drops the index and marks it stale. A kept stale index holds every emote
+  /// of a closed channel or a replaced provider list alive until the next
+  /// [emoteById] rebuilds it.
+  void _dropEmoteIndex() {
+    _emoteIndex = <String, Emote>{};
+    _emoteIndexDirty = true;
+  }
+
+  /// Whether the id index holds [id], for the retention test.
+  @visibleForTesting
+  bool indexesEmote(String id) => _emoteIndex.containsKey(id);
 
   void _rebuildEmoteIndex() {
     final index = <String, Emote>{};

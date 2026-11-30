@@ -1674,6 +1674,66 @@ void main() {
     });
   });
 
+  group('channel close frees emote metadata', () {
+    Emote sevenTv(String id, String code) => Emote(
+      id: id,
+      code: code,
+      meta: const SevenTvMeta(),
+      scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+      scope: EmoteScope.channel,
+    );
+
+    EmoteManager managerOf() {
+      SharedPreferences.setMockInitialValues({});
+      return EmoteManager(
+        fetchStagger: Duration.zero,
+        tier: EmoteFetchTier.medium,
+        removeCachedFile: (url) async {},
+        sevenTvChannelFetcher: (id) async => SevenTvChannelResponse(
+          emotes: [
+            id == 'b1' ? sevenTv('e1', 'Alpha') : sevenTv('e2', 'Bravo'),
+          ],
+        ),
+      );
+    }
+
+    test('evicting a channel drops its index metadata', () async {
+      final manager = managerOf();
+      await manager.resolveEmotes('ch1', 'b1');
+      await manager.resolveEmotes('ch2', 'b2');
+      await pumpEventQueue();
+      // The index builds on the first by-id lookup and stays until a catalog
+      // change drops it.
+      expect(manager.emoteById('e1'), isNotNull);
+      expect(manager.emoteById('e2'), isNotNull);
+      expect(manager.store.indexesEmote('e1'), isTrue);
+
+      manager.evictChannel('ch1');
+
+      expect(
+        manager.store.indexesEmote('e1'),
+        isFalse,
+        reason: 'a closed channel must not stay alive through the id index',
+      );
+      expect(manager.byCode('ch2')!.suggestions.map((e) => e.code), ['Bravo']);
+      expect(manager.emoteById('e2'), isNotNull);
+      expect(manager.emoteById('e1'), isNull);
+    });
+
+    test('dropping a provider frees its index metadata', () async {
+      final manager = managerOf();
+      await manager.resolveEmotes('ch1', 'b1');
+      await pumpEventQueue();
+      expect(manager.emoteById('e1'), isNotNull);
+      expect(manager.store.indexesEmote('e1'), isTrue);
+
+      manager.store.dropProviders({EmoteType.sevenTv});
+
+      expect(manager.store.indexesEmote('e1'), isFalse);
+      expect(manager.emoteById('e1'), isNull);
+    });
+  });
+
   group('low tier registry freeze', () {
     Emote sevenTv(String id, String code) => Emote(
       id: id,
