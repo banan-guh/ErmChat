@@ -104,7 +104,7 @@ class PointRedemption {
       _ => (null, ''),
     };
     final title = reward?['title'] as String? ?? '';
-    int intOf(String key) => (reward?[key] as num?)?.toInt() ?? 0;
+    int intOf(String key) => _intOf(reward?[key]);
     final points = intOf('cost');
     final bits = intOf('bits_cost') > 0
         ? intOf('bits_cost')
@@ -125,6 +125,13 @@ class PointRedemption {
       imageUrl: _pubSubImage(reward),
     );
   }
+
+  /// Reward costs arrive as numbers, or as numeric strings in some payloads.
+  static int _intOf(Object? value) => switch (value) {
+    final num n => n.toInt(),
+    final String s => int.tryParse(s) ?? 0,
+    _ => 0,
+  };
 
   /// Large custom image, falling back to the default set (DankChat picks the
   /// 4x variant the same way).

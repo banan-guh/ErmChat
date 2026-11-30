@@ -322,7 +322,7 @@ class PubSubService {
       if (!_redemptionTypes.contains(type)) return;
       final payload = inner['data'] as Map<String, dynamic>?;
       final redemption = payload?['redemption'] as Map<String, dynamic>?;
-      final timestamp = payload?['timestamp'] as String?;
+      final timestamp = _timestampOf(payload?['timestamp']);
       if (redemption == null || timestamp == null) return;
       _redemptionController.add(
         PubSubPointRedemption(
@@ -360,7 +360,7 @@ class PubSubService {
     };
     final progress = data['progress'];
     if (kind == null || progress is! Map<String, dynamic>) return;
-    final expires = DateTime.tryParse(data['expires_at'] as String? ?? '');
+    final expires = _dateOf(data['expires_at']);
     if (expires != null) _hypeExpiry[channel] = expires;
     int intOf(Object? v) => v is num ? v.toInt() : 0;
     final level = progress['level'];
@@ -463,7 +463,7 @@ class PubSubService {
     final content = message['content'];
     final text = content is Map ? content['text'] as String? ?? '' : '';
     final sender = message['sender'];
-    final endsAt = (message['ends_at'] as num?)?.toInt() ?? 0;
+    final endsAt = _dateOf(message['ends_at']);
     _pinnedController.add(
       PinnedMessageEvent(
         channel: channel,
@@ -477,9 +477,7 @@ class PubSubService {
             ? _fragmentEmotes(text, content['fragments'])
             : const [],
         pinnedBy: nameOf(data['pinned_by']),
-        endsAt: endsAt > 0
-            ? DateTime.fromMillisecondsSinceEpoch(endsAt * 1000)
-            : null,
+        endsAt: endsAt,
       ),
     );
   }
@@ -509,6 +507,30 @@ class PubSubService {
     }
     return at == text.length ? out : const [];
   }
+
+  /// Epoch numbers arrive in seconds or milliseconds.
+  static DateTime _epochDate(num value) => DateTime.fromMillisecondsSinceEpoch(
+    value > 1e11 ? value.toInt() : value.toInt() * 1000,
+    isUtc: true,
+  );
+
+  /// Timestamps arrive as ISO strings or epoch numbers, sometimes as
+  /// numeric strings.
+  static DateTime? _dateOf(Object? raw) {
+    if (raw is String) {
+      final iso = DateTime.tryParse(raw);
+      if (iso != null) return iso;
+      raw = num.tryParse(raw);
+    }
+    return raw is num && raw > 0 ? _epochDate(raw) : null;
+  }
+
+  /// The redemption envelope timestamp, kept as the model's string.
+  static String? _timestampOf(Object? raw) => switch (raw) {
+    final String s => s,
+    final num n => _epochDate(n).toIso8601String(),
+    _ => null,
+  };
 
   /// Test hook into the same router the socket uses.
   @visibleForTesting

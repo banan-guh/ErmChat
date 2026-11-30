@@ -163,6 +163,59 @@ void main() {
       expect(events.single.redemption.imageUrl, 'https://cdn/x/4.png');
     });
 
+    test('numeric timestamp does not drop the redemption', () async {
+      final service = PubSubService();
+      addTearDown(service.dispose);
+      service.seedTopic('shroud', '12345');
+      final events = <PubSubPointRedemption>[];
+      final sub = service.onRedemption.listen(events.add);
+      addTearDown(sub.cancel);
+
+      // 7 redemptions were dropped on `timestamp as String?`.
+      service.feedText(
+        messageFrame('community-points-channel-v1.12345', {
+          'type': 'reward-redeemed',
+          'data': {
+            'timestamp': 1791239991000,
+            'redemption': {
+              'id': 'r9',
+              'user': {'id': 'u1', 'login': 'fan', 'display_name': 'Fan'},
+              'channel_id': '12345',
+              'redeemed_at': '2026-10-05T22:39:51Z',
+              'reward': {
+                'id': 'rw1',
+                'channel_id': '12345',
+                'title': 'Hydrate',
+                'prompt': '',
+                'cost': '500',
+                'is_user_input_required': false,
+                'is_sub_only': false,
+                'default_image': {
+                  'url_1x': 'https://cdn/x/1.png',
+                  'url_2x': 'https://cdn/x/2.png',
+                  'url_4x': 'https://cdn/x/4.png',
+                },
+                'is_enabled': true,
+                'is_paused': false,
+                'is_in_stock': true,
+                'should_redemptions_skip_request_queue': true,
+              },
+              'user_input': '',
+              'status': 'UNFULFILLED',
+            },
+          },
+        }),
+      );
+
+      expect(events, hasLength(1), reason: 'the redemption was dropped');
+      expect(events.single.redemption.cost, 500, reason: 'string cost');
+      expect(events.single.redemption.imageUrl, 'https://cdn/x/4.png');
+      expect(
+        DateTime.parse(events.single.redemption.redeemedAt),
+        DateTime.fromMillisecondsSinceEpoch(1791239991000, isUtc: true),
+      );
+    });
+
     test('widget topics decode to banner events', () {
       final service = PubSubService();
       addTearDown(service.dispose);
