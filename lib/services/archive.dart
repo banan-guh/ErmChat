@@ -18,11 +18,15 @@ import 'fake_chat_feed.dart';
 /// store opens lazily on first use; if it cannot open (for example after a
 /// downgrade) the archive logs once and acts empty, and chat is unaffected.
 class Archive {
-  Archive(this.store)
+  Archive(this.store, {this.createTimer = Timer.new})
     : writer = ArchiveWriter(store),
       sets = SetHistory(store) {
     reader = ArchiveReader(store, unsealed: writer.unsealed, sets: sets);
   }
+
+  /// Waits between retries of a write that found the database locked. Tests
+  /// fire the retries by hand instead of waiting.
+  final Timer Function(Duration, void Function()) createTimer;
 
   /// The shared store; null once resolved when it could not open. Saved
   /// threads persist through it.
@@ -258,12 +262,34 @@ class Archive {
     }
   }
 
+  /// Runs one step of the archive's upkeep when the 24 h upkeep is due. The
+  /// caller waits for an idle moment: upkeep holds the write lock.
+  Future<void> maintainWhenIdle() => _quiet((s) => s.upkeepIfDue());
+
+  /// Attempts at a quiet write before it is dropped, and the pause before the
+  /// first retry, grown by that much each later one. The connection waits out
+  /// a short lock itself, and a retry covers a longer one.
+  static const int _lockAttempts = 3;
+  static const Duration _lockBackoff = Duration(milliseconds: 100);
+
+  /// Runs [write], retrying while SQLite reports the database locked. A quiet
+  /// write is the only record of its fact, so a short lock must not drop it.
   Future<void> _quiet(Future<void> Function(ArchiveStore s) write) async {
-    try {
-      final s = await store;
-      if (s != null) await write(s);
-    } catch (e) {
-      logDebug('[Archive] write failed: $e');
+    for (var attempt = 1; ; attempt++) {
+      try {
+        final s = await store;
+        if (s != null) await write(s);
+        return;
+      } catch (e) {
+        if (attempt >= _lockAttempts || !ArchiveStore.isLocked(e)) {
+          logDebug('[Archive] write failed: $e');
+          return;
+        }
+        logDebug('[Archive] locked, retry $attempt');
+        final done = Completer<void>();
+        createTimer(_lockBackoff * attempt, done.complete);
+        await done.future;
+      }
     }
   }
 

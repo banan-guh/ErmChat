@@ -95,6 +95,7 @@ class ChannelPanels {
     required this.scrollCtrl,
     this.archiveReader,
     this.archive,
+    this.historyIdle,
     this.emotesVersion,
     this.accountVersion,
   });
@@ -179,6 +180,10 @@ class ChannelPanels {
 
   /// Writes to the archive: kept days and remembered VODs.
   final Archive? archive;
+
+  /// Called when a channel page has sat loaded and still, for archive upkeep
+  /// that must not compete with a read.
+  final void Function()? historyIdle;
 
   /// Emote catalog version, for history rows read before a catalog landed.
   final Listenable? emotesVersion;
@@ -587,6 +592,7 @@ class ChannelPanels {
             ? null
             : 'scroll_down_${channel}_split$slot',
         onScrollActivity: chat.clearUnread,
+        onIdle: historyIdle,
         emptyText: fake ? null : ctx.l10n.noMessagesYet,
         keyboardDismissBehavior: (!kIsWeb && Platform.isIOS)
             ? ScrollViewKeyboardDismissBehavior.onDrag

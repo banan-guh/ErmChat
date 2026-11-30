@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math';
@@ -110,6 +109,9 @@ class ArchiveStore {
   static int? channelCapBytes;
   static const Duration pruneEvery = Duration(hours: 1);
 
+  /// How long a finished upkeep waits before the next one may start.
+  static const Duration upkeepEvery = Duration(hours: 24);
+
   final Database _db;
   final DateTime Function() _now;
   final Map<String, Future<_ChannelTables>> _tables = {};
@@ -133,6 +135,11 @@ class ArchiveStore {
   static const Duration keepTablesAfterRead = Duration(minutes: 10);
 
   DateTime? _lastPrune;
+  DateTime? _lastUpkeep;
+
+  /// The upkeep step the next idle pass runs.
+  int _upkeepStep = 0;
+  bool _upkeepRunning = false;
   int? _indexedVersion;
   bool _observationsPacked = false;
 
@@ -157,6 +164,9 @@ class ArchiveStore {
           await db.rawQuery('PRAGMA journal_mode=WAL');
           await db.execute('PRAGMA synchronous=NORMAL');
           await db.rawQuery('PRAGMA journal_size_limit=$_walLimit');
+          // A seal or a checkpoint holds the write lock for a moment; wait
+          // it out here instead of failing the statement as busy.
+          await db.rawQuery('PRAGMA busy_timeout=$_busyTimeout');
         },
         onCreate: (db, version) => _create(db),
         // Version 9 records when moderation happened, for VOD replay.
@@ -235,8 +245,8 @@ class ArchiveStore {
     );
     try {
       final r = await _db.rawQuery(
-        "SELECT key, value FROM meta "
-        "WHERE key IN ('last_prune', 'indexed_version', 'observations_packed')",
+        "SELECT key, value FROM meta WHERE key IN ('last_prune', 'last_upkeep', "
+        "'upkeep_step', 'indexed_version', 'observations_packed')",
       );
       for (final row in r) {
         final key = row['key'] as String;
@@ -246,6 +256,13 @@ class ArchiveStore {
           _lastPrune = ms == null
               ? null
               : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+        } else if (key == 'last_upkeep') {
+          final ms = int.tryParse(value);
+          _lastUpkeep = ms == null
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+        } else if (key == 'upkeep_step') {
+          _upkeepStep = int.tryParse(value) ?? 0;
         } else if (key == 'indexed_version') {
           _indexedVersion = int.tryParse(value);
         } else if (key == 'observations_packed') {
@@ -299,6 +316,9 @@ class ArchiveStore {
 
   Future<void> _savePruneClock(DateTime now) =>
       _saveMeta('last_prune', '${now.millisecondsSinceEpoch}');
+
+  Future<void> _saveUpkeepClock(DateTime now) =>
+      _saveMeta('last_upkeep', '${now.millisecondsSinceEpoch}');
 
   static Future<void> _create(Database db) async {
     const statements = [
@@ -674,6 +694,8 @@ class ArchiveStore {
       _searchIndex.clear();
       _reads.clear();
       _maxSpan.clear();
+      _lastUpkeep = null;
+      _upkeepStep = 0;
       await reclaimSpace(all: true);
       // reclaimSpace checkpoints, but a wipe must leave no WAL frame behind.
       await _db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
@@ -687,6 +709,10 @@ class ArchiveStore {
     final rows = await _db.rawQuery('PRAGMA journal_mode');
     return '${rows.first.values.first}'.toLowerCase();
   }
+
+  /// Lock wait in ms, exposed so tests can assert it is set.
+  Future<int> busyTimeout() async =>
+      (await _db.rawQuery('PRAGMA busy_timeout')).first.values.first as int;
 
   // ---- User tables ---------------------------------------------------------
 
@@ -1948,6 +1974,8 @@ class ArchiveStore {
   bool Function(String channel)? writing;
 
   /// Prunes when none ran in the last [pruneEvery]. Returns blocks deleted.
+  /// Upkeep waits for [upkeepIfDue], an idle call, so an open or a seal never
+  /// queues seconds of merging and table drops.
   Future<int> pruneIfDue() async {
     final now = _now();
     final last = _lastPrune;
@@ -1962,18 +1990,66 @@ class ArchiveStore {
       return count;
     });
     logDebug('[Archive] pruned $deleted blocks in ${sw.elapsedMilliseconds}ms');
-    // A long gap leaves seconds of merging; nothing waits on it.
-    if (_compacting == null) {
-      unawaited(
-        serializeMaintenance(() => _upkeep(now)).then<void>(
-          (_) {},
-          onError: (Object e) {
-            logDebug('[ArchiveStore] upkeep failed: $e');
-          },
-        ),
-      );
-    }
     return deleted;
+  }
+
+  /// Whether a full upkeep is due: none finished within [upkeepEvery], or the
+  /// last one broke off part way through its steps.
+  bool get upkeepDue {
+    final last = _lastUpkeep;
+    return last == null || _now().difference(last) >= upkeepEvery;
+  }
+
+  /// Runs one upkeep step when [upkeepDue], so no pass holds the write lock
+  /// for long. The steps are idempotent and their place is stored, so a
+  /// stopped pass resumes at the next launch until all of them finish.
+  Future<void> upkeepIfDue() async {
+    if (_upkeepRunning || !upkeepDue) return;
+    _upkeepRunning = true;
+    try {
+      await serializeMaintenance(_runUpkeepStep);
+    } finally {
+      _upkeepRunning = false;
+    }
+  }
+
+  /// Merge small blocks, bake pending edits, strip ids, index, drop unused
+  /// users, thread previews and words, then hand free pages back, in this
+  /// order, one step per call.
+  static const int upkeepSteps = 9;
+
+  Future<void> _runUpkeepStep() async {
+    final step = _upkeepStep;
+    final now = _now();
+    switch (step) {
+      case 0:
+        await compact(now);
+      case 1:
+        await bakeEdits();
+      case 2:
+        await strip(now);
+      case 3:
+        await backfillWords();
+      case 4:
+        await backfillThreads();
+      case 5:
+        await pruneThreadRoots();
+      case 6:
+        await pruneUsers();
+      case 7:
+        await pruneVocab();
+      case 8:
+        await reclaimSpace();
+    }
+    if (step + 1 < upkeepSteps) {
+      _upkeepStep = step + 1;
+      await _saveMeta('upkeep_step', '$_upkeepStep');
+      return;
+    }
+    _upkeepStep = 0;
+    _lastUpkeep = now;
+    await _saveMeta('upkeep_step', '0');
+    await _saveUpkeepClock(now);
   }
 
   Future<void>? _compacting;
@@ -1988,21 +2064,6 @@ class ArchiveStore {
     return result.whenComplete(() {
       if (identical(_compacting, tail)) _compacting = null;
     });
-  }
-
-  /// Background upkeep after a prune: merge small blocks, bake pending edits,
-  /// strip ids, index, drop unused users, thread previews and words, then
-  /// hand free pages back.
-  Future<void> _upkeep(DateTime now) async {
-    await compact(now);
-    await bakeEdits();
-    await strip(now);
-    await backfillWords();
-    await backfillThreads();
-    await pruneThreadRoots();
-    await pruneUsers();
-    await pruneVocab();
-    await reclaimSpace();
   }
 
   /// Drops user states no block names and no row in [held] (the writer's
@@ -2238,6 +2299,10 @@ class ArchiveStore {
 
   /// Write-ahead log bytes kept after a checkpoint.
   static const int _walLimit = 4 * 1024 * 1024;
+
+  /// How long a statement waits for another connection's lock before SQLite
+  /// reports the database busy.
+  static const int _busyTimeout = 5000;
 
   /// Hands free pages back to the file system once they pass a quarter of
   /// the file or 8 MB, or always with [all]. Returns bytes freed.
@@ -2581,6 +2646,11 @@ class ArchiveStore {
       'SELECT 1 FROM pins p WHERE p.channel = blocks.channel '
       'AND p.start_ts <= blocks.end_ts AND p.end_ts >= blocks.start_ts';
 
+  /// SQL true when a kept day overlaps the `streams` row.
+  static const _pinnedStream =
+      'SELECT 1 FROM pins p WHERE p.channel = streams.channel '
+      'AND p.start_ts <= streams.ended_at AND p.end_ts >= streams.started_at';
+
   /// Bytes of chat that kept days hold.
   Future<int> keptBytes() async {
     final rows = await _db.rawQuery(
@@ -2598,41 +2668,59 @@ class ArchiveStore {
   Future<int> prune(DateTime now) async {
     final cutoff = now.toUtc().subtract(retention).millisecondsSinceEpoch;
     final cap = channelCapBytes;
+    // With nothing past the cutoff the deletes only scan ref_ids and
+    // minute_counts, seconds on a large archive. One index seek answers.
+    final stale = await _db.rawQuery(
+      'SELECT 1 FROM blocks WHERE end_ts < ? LIMIT 1',
+      [cutoff],
+    );
+    if (stale.isEmpty && cap == null) {
+      // Only broadcasts outlive their chat, so those rows age out even when
+      // no block is old. The deletes below would scan seconds for nothing.
+      await _db.rawDelete(
+        'DELETE FROM streams WHERE ended_at < ? AND NOT EXISTS ($_pinnedStream)',
+        [cutoff],
+      );
+      return 0;
+    }
     return _db.transaction((txn) async {
-      var deleted = await txn.rawDelete(
-        'DELETE FROM blocks WHERE end_ts < ? AND NOT EXISTS ($_pinnedBlock)',
-        [cutoff],
-      );
-      // Kept days keep their threads too, as ref_ids and the rows below do.
+      var deleted = 0;
+      if (stale.isNotEmpty) {
+        deleted = await txn.rawDelete(
+          'DELETE FROM blocks WHERE end_ts < ? AND NOT EXISTS ($_pinnedBlock)',
+          [cutoff],
+        );
+        // Kept days keep their threads too, as ref_ids and the rows below do.
+        await txn.rawDelete(
+          'DELETE FROM thread_refs WHERE ts < ? AND NOT EXISTS ('
+          'SELECT 1 FROM pins p WHERE p.channel = thread_refs.channel '
+          'AND p.start_ts <= thread_refs.ts AND p.end_ts >= thread_refs.ts)',
+          [cutoff],
+        );
+        await txn.rawDelete(
+          'DELETE FROM minute_counts WHERE minute < ? AND NOT EXISTS ('
+          'SELECT 1 FROM pins p WHERE p.channel = minute_counts.channel '
+          'AND p.start_ts <= minute_counts.minute * 60000 + 59999 '
+          'AND p.end_ts >= minute_counts.minute * 60000)',
+          [cutoff ~/ 60000],
+        );
+        await txn.rawDelete(
+          'DELETE FROM moderation WHERE to_ts < ? AND NOT EXISTS ('
+          'SELECT 1 FROM pins p WHERE p.channel = moderation.channel '
+          'AND p.start_ts <= moderation.to_ts AND p.end_ts >= moderation.from_ts)',
+          [cutoff],
+        );
+        await txn.rawDelete(
+          'DELETE FROM ref_ids WHERE ts < ? AND NOT EXISTS ('
+          'SELECT 1 FROM pins p WHERE p.channel = ref_ids.channel '
+          'AND p.start_ts <= ref_ids.ts AND p.end_ts >= ref_ids.ts)',
+          [cutoff],
+        );
+      }
+      // Broadcasts outlive their chat in a quiet channel, so they prune even
+      // when no block is old.
       await txn.rawDelete(
-        'DELETE FROM thread_refs WHERE ts < ? AND NOT EXISTS ('
-        'SELECT 1 FROM pins p WHERE p.channel = thread_refs.channel '
-        'AND p.start_ts <= thread_refs.ts AND p.end_ts >= thread_refs.ts)',
-        [cutoff],
-      );
-      await txn.rawDelete(
-        'DELETE FROM minute_counts WHERE minute < ? AND NOT EXISTS ('
-        'SELECT 1 FROM pins p WHERE p.channel = minute_counts.channel '
-        'AND p.start_ts <= minute_counts.minute * 60000 + 59999 '
-        'AND p.end_ts >= minute_counts.minute * 60000)',
-        [cutoff ~/ 60000],
-      );
-      await txn.rawDelete(
-        'DELETE FROM streams WHERE ended_at < ? AND NOT EXISTS ('
-        'SELECT 1 FROM pins p WHERE p.channel = streams.channel '
-        'AND p.start_ts <= streams.ended_at AND p.end_ts >= streams.started_at)',
-        [cutoff],
-      );
-      await txn.rawDelete(
-        'DELETE FROM moderation WHERE to_ts < ? AND NOT EXISTS ('
-        'SELECT 1 FROM pins p WHERE p.channel = moderation.channel '
-        'AND p.start_ts <= moderation.to_ts AND p.end_ts >= moderation.from_ts)',
-        [cutoff],
-      );
-      await txn.rawDelete(
-        'DELETE FROM ref_ids WHERE ts < ? AND NOT EXISTS ('
-        'SELECT 1 FROM pins p WHERE p.channel = ref_ids.channel '
-        'AND p.start_ts <= ref_ids.ts AND p.end_ts >= ref_ids.ts)',
+        'DELETE FROM streams WHERE ended_at < ? AND NOT EXISTS ($_pinnedStream)',
         [cutoff],
       );
       if (cap == null) return deleted;

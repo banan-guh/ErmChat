@@ -199,6 +199,13 @@ ArchiveWriter _writer(
   encode: (rows) async => ArchiveBlock.encode(rows),
 );
 
+/// One idle upkeep for [store]: the passes an app runs while it sits still.
+Future<void> _upkeep(ArchiveStore store) async {
+  for (var i = 0; i < ArchiveStore.upkeepSteps && store.upkeepDue; i++) {
+    await store.upkeepIfDue();
+  }
+}
+
 ArchiveWriter _startupWriter(_StartupStore store) => ArchiveWriter(
   Future.value(store),
   createTimer: (d, cb) => _ManualTimer(cb),
@@ -1645,6 +1652,80 @@ void main() {
     await third.close();
   });
 
+  test(
+    'a write waits out a lock instead of reporting the database busy',
+    () async {
+      final store = await _open(_newPath());
+      expect(
+        await store.busyTimeout(),
+        5000,
+        reason: 'a seal-held lock failed the write at once without it',
+      );
+      await store.close();
+    },
+  );
+
+  test('upkeep waits for an idle pass and runs one step', () async {
+    final now = _t0.add(const Duration(days: 1));
+    final store = await _open(_newPath(), now: () => now);
+    final writer = _writer(store, sealCount: 1);
+    for (var i = 0; i < 3; i++) {
+      writer.add(_channel, _msg(i));
+      await writer.settled();
+    }
+    expect(await store.newestBlocks(_channel, 10), hasLength(3));
+    // The open and the hourly prune leave upkeep to an idle call.
+    expect(await store.pruneIfDue(), 0);
+    expect(
+      await store.newestBlocks(_channel, 10),
+      hasLength(3),
+      reason: 'opening the archive must not run upkeep',
+    );
+    await store.upkeepIfDue();
+    expect(
+      await store.newestBlocks(_channel, 10),
+      hasLength(1),
+      reason: 'one step per idle pass, not the whole queue',
+    );
+    await store.close();
+  });
+
+  test('upkeep repeats after a day and a stopped pass stays due', () async {
+    var now = _t0.add(const Duration(days: 30));
+    final path = _newPath();
+    var store = await _open(path, now: () => now);
+    expect(store.upkeepDue, isTrue, reason: 'no upkeep has finished yet');
+    await store.upkeepIfDue();
+    expect(
+      store.upkeepDue,
+      isTrue,
+      reason: 'one step of the queue does not finish it',
+    );
+    await store.close();
+
+    store = await _open(path, now: () => now);
+    expect(
+      store.upkeepDue,
+      isTrue,
+      reason: 'a pass stopped part way runs again at the next launch',
+    );
+    await _upkeep(store);
+    expect(store.upkeepDue, isFalse);
+    now = now.add(const Duration(hours: 23));
+    expect(store.upkeepDue, isFalse, reason: 'a day must pass');
+    await store.close();
+
+    store = await _open(path, now: () => now);
+    expect(
+      store.upkeepDue,
+      isFalse,
+      reason: 'the upkeep clock survives a reopen',
+    );
+    now = now.add(const Duration(hours: 2));
+    expect(store.upkeepDue, isTrue);
+    await store.close();
+  });
+
   test('restart pruning keeps a quiet live stream open', () async {
     final path = _newPath();
     var now = DateTime.utc(2026, 10, 1, 12);
@@ -1761,12 +1842,15 @@ void main() {
     writer.add(_channel, _msg(300, tsMs: recent)..text = 'freshword');
     await writer.dispose();
 
-    // The launch prunes and runs upkeep in the background while chat
-    // arrives: Carol's row is in the writer's tail as it runs.
+    // The launch prunes. Upkeep waits for idle passes, which stand in for
+    // the app sitting still while chat arrives. Carol's row is in the
+    // writer's tail as they run.
     now = _t0.add(const Duration(days: 40));
     store = await _open(path, now: () => now);
     writer = _writer(store);
     writer.add(_channel, _msg(301, login: 'carol', tsMs: recent + 1000));
+    await writer.settled();
+    await _upkeep(store);
     await writer.dispose();
 
     store = await _open(path, now: () => now);
@@ -1890,8 +1974,8 @@ void main() {
     writer.add(_channel, _msg(0, login: 'alice'));
     writer.add(_channel, _msg(1, login: 'bobby'));
     await writer.flush();
-    // Stamp the prune clock so the reopen skips upkeep, which would load the
-    // full user tables and leave no partial cache for the reads to build.
+    // Stamp the prune clock so the reopen has no maintenance to run before
+    // the reads build their partial cache.
     await store.pruneIfDue();
     now = now.add(const Duration(minutes: 10));
     await store.close();

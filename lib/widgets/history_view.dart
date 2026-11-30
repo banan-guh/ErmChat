@@ -103,6 +103,7 @@ class HistoryView extends StatefulWidget {
     this.active = true,
     this.atBottomNotifier,
     this.onScrollActivity,
+    this.onIdle,
     this.scrollFabHeroTag,
     this.keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual,
     this.emptyText,
@@ -184,6 +185,11 @@ class HistoryView extends StatefulWidget {
 
   /// Called with [channel] whenever [atBottomNotifier] flips.
   final void Function(String channel)? onScrollActivity;
+
+  /// Called every 40 s the page stays loaded, active and still, and again on
+  /// each scroll and arrival. The channel page hands it the archive's upkeep,
+  /// which must not compete with a read.
+  final void Function()? onIdle;
 
   /// Hero tag for the scroll-down FAB. Defaults to [channel]-keyed.
   final String? scrollFabHeroTag;
@@ -438,6 +444,14 @@ class _HistoryViewState extends State<HistoryView> {
   bool _firstPainted = false;
   bool _blankReported = false;
 
+  /// Ticks [HistoryView.onIdle] once the page rests, and stays null while it
+  /// does not.
+  Timer? _idleTimer;
+
+  /// Rest before an idle tick: long enough that a scroll or arriving chat is
+  /// never met by archive upkeep.
+  static const Duration idleDelay = Duration(seconds: 40);
+
   /// Cache extent while a jump to the oldest end lays out: the rows above
   /// the anchor all build, so the end lands exact instead of on an estimate
   /// it then corrects in view.
@@ -569,6 +583,9 @@ class _HistoryViewState extends State<HistoryView> {
       _onJumpRequest();
       _loadStreams();
       _scheduleMaintain();
+    } else if (old.active != widget.active) {
+      // Only the page on screen ticks the idle hook.
+      _armIdle();
     }
     if (old.compact != widget.compact) {
       if (old.compact) {
@@ -1151,6 +1168,7 @@ class _HistoryViewState extends State<HistoryView> {
       SchedulerBinding.instance.removeTimingsCallback(_onTimings);
     }
     _endOpenProbe();
+    _idleTimer?.cancel();
     _controller.dispose();
     _railReady.dispose();
     _panel.dispose();
@@ -1208,6 +1226,9 @@ class _HistoryViewState extends State<HistoryView> {
     final epoch = ++_epoch;
     _loadingOlder = false;
     _loadingNewer = false;
+    // A jump reads the source, so upkeep waits for it.
+    _idleTimer?.cancel();
+    _idleTimer = null;
     if (_replayAt != null && !replay && time != null) {
       // A jump elsewhere during a VOD (a picked day) holds the replay.
       _replayPause = _ReplayPause.held;
@@ -1879,6 +1900,23 @@ class _HistoryViewState extends State<HistoryView> {
 
   // ---- Maintenance ---------------------------------------------------------
 
+  /// Restarts the idle tick. Scrolling, arrivals and each layout reach it
+  /// through [_maintain], and a read in flight keeps it off.
+  void _armIdle() {
+    _idleTimer?.cancel();
+    _idleTimer = null;
+    final idle = widget.onIdle;
+    if (idle == null || !widget.active || !_loaded) return;
+    if (_loadingOlder || _loadingNewer || _readAhead == _ReadAhead.reading) {
+      return;
+    }
+    _idleTimer = Timer(idleDelay, () {
+      _idleTimer = null;
+      idle();
+      _armIdle();
+    });
+  }
+
   void _scheduleMaintain() {
     if (_maintainScheduled) return;
     _maintainScheduled = true;
@@ -1909,6 +1947,7 @@ class _HistoryViewState extends State<HistoryView> {
       _loadNewer();
     }
     _maybeReanchor(pos);
+    _armIdle();
   }
 
   Future<void> _loadOlder() async {

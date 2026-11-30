@@ -418,6 +418,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (mounted) setState(() {});
   }
 
+  /// Whether the app is on screen. Archive upkeep waits for this.
+  bool _foreground = true;
+
+  /// One idle pass of archive upkeep. It takes the write lock, so it runs
+  /// only with the app on screen and the visible history settled.
+  void _maintainArchiveWhenIdle() {
+    if (!_foreground) return;
+    final archive = ref.read(archiveProvider);
+    if (archive != null) unawaited(archive.maintainWhenIdle());
+  }
+
   late final MessageMenus _menus = MessageMenus(
     findThreadRoot: (msg) => _threads.findThreadRoot(msg),
     showThreadView: (root) =>
@@ -663,6 +674,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     scrollCtrl: _scrollCtrl,
     archiveReader: ref.read(archiveProvider)?.reader,
     archive: ref.read(archiveProvider),
+    historyIdle: _maintainArchiveWhenIdle,
     emotesVersion: _emotesVersion,
     accountVersion: Listenable.merge([_session.version, _twitchAuth]),
   );
@@ -1293,6 +1305,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // only a hidden app counts as backgrounded for notifications.
     final backgrounded =
         state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
+    _foreground = !backgrounded;
     ref.read(backgroundedProvider.notifier).set(backgrounded);
     if (Platform.isAndroid) {
       if (state == AppLifecycleState.paused) {
