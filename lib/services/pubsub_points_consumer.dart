@@ -134,7 +134,7 @@ class PubSubPointsConsumer {
   /// Called before the chat line itself is received, so display order reads
   /// header above message. Returns whether the header went in.
   bool insertCompanionHeader(String channel, PointRedemption redemption) {
-    final header = _headerMessage(channel, redemption, withUser: false);
+    final header = _headerMessage(channel, redemption);
     final target = chat.channelFor(channel);
     if (target == null) return false;
     final result = chat.receive(
@@ -149,7 +149,7 @@ class PubSubPointsConsumer {
   }
 
   void _postStandalone(String channel, PointRedemption redemption) {
-    final header = _headerMessage(channel, redemption, withUser: true);
+    final header = _headerMessage(channel, redemption);
     final target = chat.channelFor(channel);
     if (target == null) {
       logDebug('PubSub points: no channel $channel for standalone header');
@@ -170,7 +170,7 @@ class PubSubPointsConsumer {
     String targetMessageId,
     PointRedemption redemption,
   ) {
-    final header = _headerMessage(channel, redemption, withUser: false);
+    final header = _headerMessage(channel, redemption);
     final target = chat.channelFor(channel);
     if (target == null) return false;
     final inserted = target.insertHeaderAbove(
@@ -182,13 +182,10 @@ class PubSubPointsConsumer {
     return inserted;
   }
 
-  /// Builds the header row. Input-required headers omit the user because the
-  /// chat line right below already shows who said what (DankChat parity).
-  TwitchMessage _headerMessage(
-    String channel,
-    PointRedemption redemption, {
-    required bool withUser,
-  }) {
+  /// Builds the header row. It always names the redeemer, so it reads as a
+  /// sentence on its own and stays clear when the reward's chat line is just
+  /// an emote.
+  TwitchMessage _headerMessage(String channel, PointRedemption redemption) {
     final title = redemption.rewardTitle.isNotEmpty
         ? redemption.rewardTitle
         : strings().channelRewardFallback;
@@ -200,9 +197,10 @@ class PubSubPointsConsumer {
     final cost = bits
         ? ' ${strings().redemptionCostBits(redemption.cost)}'
         : '';
-    final text = withUser
-        ? strings().userRedeemed(_displayName(redemption), '$title$cost')
-        : strings().redeemedReward('$title$cost');
+    final text = strings().userRedeemed(
+      _displayName(redemption),
+      '$title$cost',
+    );
     final id = redemption.id.isNotEmpty
         ? 'redemp:${redemption.id}'
         : 'redemp:${redemption.rewardId}:${redemption.redeemedAt}';

@@ -2839,14 +2839,6 @@
       }
     }
   },
-  "redeemedReward": "Redeemed {reward}",
-  "@redeemedReward": {
-    "placeholders": {
-      "reward": {
-        "type": "String"
-      }
-    }
-  },
   "someone": "Someone",
   "historyLoadFailed": "Failed to load chat history",
   "historyInvalidChannel": "Invalid channel name",

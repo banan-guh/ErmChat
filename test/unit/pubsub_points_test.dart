@@ -525,7 +525,7 @@ void main() {
       // Newest-first: chat line first, header directly above it in display.
       final items = chat.channelFor('shroud')!.messages.items;
       expect(items.map((m) => m.messageId), ['m1', 'redemp:r1']);
-      expect(items[1].text, 'Redeemed Hydrate');
+      expect(items[1].text, 'Fan redeemed Hydrate');
     });
 
     test('expired partners fall back instead of pairing', () async {
