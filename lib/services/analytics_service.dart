@@ -11,10 +11,44 @@ import '../util/log.dart';
 import 'emote_manager.dart';
 
 class _EmoteCount {
-  Emote emote;
+  final String code;
   int count;
 
-  _EmoteCount(this.emote, this.count);
+  /// Emote for rendering. Rows restored from disk resolve from the catalog on
+  /// first read.
+  Emote? emote;
+
+  _EmoteCount(this.code, this.count, [this.emote]);
+}
+
+/// Per-channel top-K caps for the ranking maps. The screen reads top 10, 10
+/// and 15, so these stay invisible while keeping memory and saves small.
+const _maxEmotes = 200;
+const _maxWords = 500;
+const _maxChatters = 500;
+
+/// Keeps the [keep] highest counts. The hot path waits until a map crosses
+/// twice that, so the sort runs once per [keep] inserts. [exact] trims at once,
+/// for load and save, which bounds memory and the file at the cap.
+void _capCounts<K, V>(
+  Map<K, V> map,
+  int keep,
+  int Function(V) countOf, {
+  bool exact = false,
+}) {
+  if (map.length <= keep) return;
+  if (!exact && map.length <= keep * 2) return;
+  final ranked = map.entries.toList()
+    ..sort((a, b) => countOf(b.value).compareTo(countOf(a.value)));
+  for (final entry in ranked.skip(keep)) {
+    map.remove(entry.key);
+  }
+}
+
+void _trimToCaps(_ChannelStats stats) {
+  _capCounts(stats.chatterCounts, _maxChatters, (v) => v, exact: true);
+  _capCounts(stats.wordCounts, _maxWords, (v) => v, exact: true);
+  _capCounts(stats.emoteCounts, _maxEmotes, (e) => e.count, exact: true);
 }
 
 class _ChannelStats {
@@ -36,10 +70,8 @@ class _ChannelStats {
   Map<String, dynamic> toJson() => {
     'total': totalMessages,
     'chatters': chatterCounts,
-    'unique': chatterCounts.keys.toList(),
     'emotes': [
-      for (final e in emoteCounts.values)
-        {'emote': e.emote.toJson(), 'count': e.count},
+      for (final e in emoteCounts.entries) [e.key, e.value.code, e.value.count],
     ],
     'words': wordCounts,
     'minutes': {for (final b in minuteBuckets.entries) '${b.key}': b.value},
@@ -71,18 +103,33 @@ class _ChannelStats {
       if (minute != null) stats.minuteBuckets[minute] = e.value;
     }
     for (final raw in raw['emotes'] as List<dynamic>? ?? const []) {
-      if (raw is! Map<String, dynamic>) continue;
-      try {
-        final emote = Emote.fromJson(raw['emote'] as Map<String, dynamic>);
-        stats.emoteCounts[emote.id] = _EmoteCount(
-          emote,
-          raw['count'] as int? ?? 0,
-        );
-      } catch (_) {
-        // A malformed emote drops only itself.
-      }
+      final row = _emoteRow(raw);
+      if (row == null) continue;
+      stats.emoteCounts[row.$1] = _EmoteCount(row.$2, row.$3);
     }
+    _trimToCaps(stats);
     return stats;
+  }
+
+  /// A compact `[id, code, count]` row, or the full emote map older builds
+  /// saved, reduced to the same three fields.
+  static (String, String, int)? _emoteRow(Object? raw) {
+    if (raw is List && raw.length >= 3) {
+      final id = raw[0];
+      final code = raw[1];
+      final count = raw[2];
+      if (id is! String || code is! String || count is! int) return null;
+      return (id, code, count);
+    }
+    if (raw is Map<String, dynamic>) {
+      final emote = raw['emote'];
+      if (emote is! Map<String, dynamic>) return null;
+      final id = emote['id'];
+      final code = emote['code'];
+      if (id is! String || code is! String) return null;
+      return (id, code, raw['count'] as int? ?? 0);
+    }
+    return null;
   }
 }
 
@@ -95,42 +142,63 @@ abstract interface class AnalyticsStore {
 
 /// One JSON file in app support storage; never leaves the device.
 class FileAnalyticsStore implements AnalyticsStore {
+  FileAnalyticsStore({Future<Directory> Function()? directory})
+    : _directory = directory ?? getApplicationSupportDirectory;
+
+  final Future<Directory> Function() _directory;
+
+  /// Tail of the operation chain, so writes and deletes never overlap.
+  Future<void> _pending = Future.value();
+
   Future<File> _file() async {
-    final dir = await getApplicationSupportDirectory();
+    final dir = await _directory();
     return File('${dir.path}${Platform.pathSeparator}analytics.json');
   }
 
-  @override
-  Future<String?> read() async {
-    final file = await _file();
-    return await file.exists() ? file.readAsString() : null;
+  Future<T> _serial<T>(Future<T> Function() action) {
+    final result = _pending.then((_) => action());
+    _pending = result.then((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
   }
 
   @override
-  Future<void> write(String data) async {
+  Future<String?> read() => _serial(() async {
     final file = await _file();
-    // Write then rename, so a kill mid-write never leaves half a file.
+    return await file.exists() ? file.readAsString() : null;
+  });
+
+  @override
+  Future<void> write(String data) => _serial(() async {
+    final file = await _file();
+    try {
+      await _writeAtomic(file, data);
+    } on PathNotFoundException {
+      // The support directory can vanish under the rename. Recreate it and
+      // retry once, so a lost directory does not lose the stats.
+      await _writeAtomic(file, data);
+    }
+  });
+
+  /// Writes [data] to a temp file then renames it over [file], so a kill
+  /// mid-write never leaves half a file.
+  Future<void> _writeAtomic(File file, String data) async {
+    await file.parent.create(recursive: true);
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(data, flush: true);
     await tmp.rename(file.path);
   }
 
   @override
-  Future<void> delete() async {
+  Future<void> delete() => _serial(() async {
     final file = await _file();
     if (await file.exists()) await file.delete();
-  }
+  });
 }
 
 // TODO: remove analytics in v0.10.3, along with its screen, pref, the
 // ingestion and ModerationHub hooks, and the saved stats file.
 class AnalyticsService extends ChangeNotifier {
   static const _rateWindowMinutes = 60;
-
-  /// Per-channel cap on each tracking map/set. Analytics is only read for
-  /// top-N lists, so dropping the oldest keys past this keeps memory bounded
-  /// without changing the visible results for normal chat.
-  static const _maxTrackedPerChannel = 5000;
 
   /// Coalesces rapid notifyListeners() calls into a single microtask turn.
   bool _notifyPending = false;
@@ -268,6 +336,10 @@ class AnalyticsService extends ChangeNotifier {
     if (store == null || !_enabled || !_dirty) return;
     _dirty = false;
     _dropExpired();
+    // Trim before encoding, so the saved maps sit exactly at their caps.
+    for (final stats in _channels.values) {
+      _trimToCaps(stats);
+    }
     try {
       await store.write(
         jsonEncode({
@@ -318,7 +390,7 @@ class AnalyticsService extends ChangeNotifier {
     final login = msg.login.trim().toLowerCase();
     if (login.isNotEmpty) {
       stats.chatterCounts[login] = (stats.chatterCounts[login] ?? 0) + 1;
-      _capMap(stats.chatterCounts);
+      _capCounts(stats.chatterCounts, _maxChatters, (v) => v);
     }
     final minute = now.millisecondsSinceEpoch ~/ 60000;
     stats.minuteBuckets[minute] = (stats.minuteBuckets[minute] ?? 0) + 1;
@@ -394,12 +466,46 @@ class AnalyticsService extends ChangeNotifier {
     return sorted.take(n).map((e) => (name: e.key, count: e.value)).toList();
   }
 
+  /// Ranks emotes by count. A row restored from disk carries only id and code,
+  /// so its emote comes from the catalog and falls back to a bare row.
   List<({Emote emote, int count})> topEmotes(String channel, int n) {
     final stats = _stats(channel);
     if (stats == null) return const [];
-    final sorted = stats.emoteCounts.values.toList()
-      ..sort((a, b) => b.count.compareTo(a.count));
-    return sorted.take(n).map((e) => (emote: e.emote, count: e.count)).toList();
+    final ranked = stats.emoteCounts.entries.toList()
+      ..sort((a, b) => b.value.count.compareTo(a.value.count));
+    final top = ranked.take(n).toList();
+    Map<String, Emote>? byCode;
+    if (top.any((e) => e.value.emote == null)) {
+      byCode = _emoteLookup?.call(channel, null)?.byCode;
+    }
+    return [
+      for (final entry in top)
+        (
+          emote: _emoteFor(entry.key, entry.value, byCode),
+          count: entry.value.count,
+        ),
+    ];
+  }
+
+  /// The live emote, else the catalog's copy, else a code-only stand-in that
+  /// renders as text.
+  static Emote _emoteFor(
+    String id,
+    _EmoteCount row,
+    Map<String, Emote>? byCode,
+  ) {
+    final known = row.emote ?? byCode?[row.code];
+    if (known == null) {
+      return Emote(
+        id: id,
+        code: row.code,
+        meta: const BttvMeta(),
+        scales: const {},
+      );
+    }
+    // Keeps the widget identity stable across rebuilds.
+    row.emote = known;
+    return known;
   }
 
   List<({String word, int count})> topWords(
@@ -469,26 +575,21 @@ class AnalyticsService extends ChangeNotifier {
   static final _whitespace = RegExp(r'\s+');
 
   void _countEmote(_ChannelStats stats, Emote emote) {
-    final entry = stats.emoteCounts.putIfAbsent(
-      emote.id,
-      () => _EmoteCount(emote, 0),
-    );
-    entry.count++;
-    _capMap(stats.emoteCounts);
+    final entry = stats.emoteCounts[emote.id];
+    if (entry == null) {
+      stats.emoteCounts[emote.id] = _EmoteCount(emote.code, 1, emote);
+    } else {
+      entry.count++;
+      entry.emote ??= emote;
+    }
+    _capCounts(stats.emoteCounts, _maxEmotes, (e) => e.count);
   }
 
   void _countWord(_ChannelStats stats, String token) {
     final word = _normalizeWord(token);
     if (word.isEmpty) return;
     stats.wordCounts[word] = (stats.wordCounts[word] ?? 0) + 1;
-    _capMap(stats.wordCounts);
-  }
-
-  /// Drops oldest entries (insertion order) once a map exceeds the cap.
-  static void _capMap<K, V>(Map<K, V> map) {
-    while (map.length > _maxTrackedPerChannel) {
-      map.remove(map.keys.first);
-    }
+    _capCounts(stats.wordCounts, _maxWords, (v) => v);
   }
 
   static final _leadingNonAlnum = RegExp(r'^[^a-z0-9]+');

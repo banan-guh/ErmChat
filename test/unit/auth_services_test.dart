@@ -9,6 +9,7 @@ import 'package:ermchat/emotes/emote_catalog.dart';
 import 'package:ermchat/models/twitch_message.dart';
 import 'package:ermchat/services/analytics_service.dart';
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:ermchat/services/command_handler.dart';
@@ -497,6 +498,98 @@ void main() {
         expect(second.isTracking('live'), isFalse);
       });
     });
+
+    test('loads fat emote rows and saves compact ones', () {
+      fakeAsync((async) {
+        final now = DateTime(2026, 1, 1, 12);
+        final started = now.millisecondsSinceEpoch;
+        final store = _MemoryAnalyticsStore()
+          ..data = jsonEncode({
+            'chan': {
+              'total': 3,
+              'chatters': {'alice': 2, 'bob': 1},
+              'unique': ['alice', 'bob'],
+              'emotes': [
+                {
+                  'emote': {
+                    'id': '123',
+                    'code': 'PogChamp',
+                    'scope': 'global',
+                    'scales': {'medium': 'https://x'},
+                    'isAnimated': false,
+                    'isZeroWidth': false,
+                    'meta': {'type': 'twitch', 'kind': 'standard'},
+                  },
+                  'count': 7,
+                },
+              ],
+              'words': {'hello': 1},
+              'started': started,
+              'last': started,
+            },
+          });
+
+        final service = AnalyticsService(now: () => now, store: store);
+        service.load();
+        async.flushMicrotasks();
+        final loaded = service.topEmotes('chan', 5).single;
+        expect(loaded.emote.id, '123');
+        expect(loaded.emote.code, 'PogChamp');
+        expect(loaded.count, 7);
+        expect(service.uniqueChatters('chan'), 2);
+
+        service.recordMessage('chan', msg('carol', 'hi'));
+        async.elapse(AnalyticsService.saveDelay);
+
+        final chan =
+            (jsonDecode(store.data!) as Map<String, dynamic>)['chan']
+                as Map<String, dynamic>;
+        expect(chan['emotes'], [
+          ['123', 'PogChamp', 7],
+        ], reason: 'the full emote map is not written again');
+        expect(chan.containsKey('unique'), isFalse);
+        expect(chan['chatters'], {'alice': 2, 'bob': 1, 'carol': 1});
+        expect(service.uniqueChatters('chan'), 3);
+      });
+    });
+
+    test('caps rankings by count, not insertion order', () {
+      final service = AnalyticsService();
+      service.recordMessage('chan', msg('whale', 'hi'));
+      service.recordMessage('chan', msg('whale', 'again'));
+      for (var i = 0; i < 1200; i++) {
+        service.recordMessage('chan', msg('user$i', 'hi'));
+      }
+      final top = service.topChatters('chan', 2000);
+      expect(
+        top.first.name,
+        'whale',
+        reason: 'the highest count survives although it came first',
+      );
+      expect(top.first.count, 2);
+      expect(top, hasLength(lessThanOrEqualTo(1000)));
+      expect(service.totalMessages('chan'), 1202);
+    });
+  });
+
+  group('FileAnalyticsStore', () {
+    test(
+      'creates its directory and serializes a delete between writes',
+      () async {
+        final root = await Directory.systemTemp.createTemp('ermchat_analytics');
+        addTearDown(() => root.delete(recursive: true));
+        final dir = Directory('${root.path}/support');
+        final store = FileAnalyticsStore(directory: () async => dir);
+        final file = File('${dir.path}/analytics.json');
+
+        final first = store.write('{"a":1}');
+        final wipe = store.delete();
+        final second = store.write('{"b":2}');
+        await Future.wait([first, wipe, second]);
+
+        expect(await file.readAsString(), '{"b":2}');
+      },
+    );
   });
 
   late TwitchAuth auth;
