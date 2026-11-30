@@ -26,6 +26,7 @@ import 'chrome_menu_button.dart';
 import 'island_metrics.dart';
 import 'history_days.dart';
 import 'history_streams.dart';
+import 'row_gate.dart';
 
 /// What a history page can do with its days and streams beyond reading them.
 class HistoryActions {

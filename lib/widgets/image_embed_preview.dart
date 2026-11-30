@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 
 import '../util/log.dart';
@@ -12,9 +11,9 @@ import 'design_tokens.dart';
 
 /// Inline preview for an image link. Streams the bytes itself so it can
 /// count progress and drop anything that is not an image (a video, a web
-/// page) on the first response instead of downloading all of it. Finished
-/// bytes go into the shared image cache, so the full-screen viewer opens
-/// without a second fetch.
+/// page) on the first response instead of downloading all of it. Bytes stay
+/// in a small in-memory recent list: embeds never touch the disk, and the
+/// full-screen viewer reuses them instead of fetching again.
 class ImageEmbedPreview extends StatefulWidget {
   const ImageEmbedPreview({
     super.key,
@@ -22,20 +21,27 @@ class ImageEmbedPreview extends StatefulWidget {
     required this.maxWidth,
     required this.maxHeight,
     this.client,
-    this.cache,
   });
 
   final String url;
   final double maxWidth;
   final double maxHeight;
 
-  /// Test seams; default to a fresh client and the app-wide image cache.
+  /// Test seam; defaults to a fresh client.
   final http.Client? client;
-  final BaseCacheManager? cache;
+
+  /// Drops [url] from the in-memory recent embeds, so a row that scrolled
+  /// away leaves no bytes behind. Safe on an unknown URL.
+  static void forget(String url) => _ImageEmbedPreviewState._forget(url);
 
   /// Forgets the in-memory recent embeds. Exposed for tests.
   @visibleForTesting
   static void debugClearRecent() => _ImageEmbedPreviewState._clearRecent();
+
+  /// Whether [url] still has bytes in memory. Exposed for tests.
+  @visibleForTesting
+  static bool debugHasRecent(String url) =>
+      _ImageEmbedPreviewState._hasRecent(url);
 
   @override
   State<ImageEmbedPreview> createState() => _ImageEmbedPreviewState();
@@ -43,14 +49,19 @@ class ImageEmbedPreview extends StatefulWidget {
 
 class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
   /// Recently shown embeds, newest last, so reopening one paints on the
-  /// first frame instead of flashing the loading box over a disk read.
+  /// first frame instead of flashing the loading box over a network fetch.
   static final _recent = <String, Uint8List>{};
   static int _recentBytes = 0;
-  static const _maxRecentBytes = 24 << 20;
+
+  /// Small enough that embeds never pile up: rows drop their bytes when they
+  /// leave the viewport anyway.
+  static const _maxRecentBytes = 4 << 20;
 
   static void _remember(String url, Uint8List bytes) {
     final old = _recent.remove(url);
     if (old != null) _recentBytes -= old.length;
+    // One huge image stays shown but never pins the cache.
+    if (bytes.length > _maxRecentBytes) return;
     _recent[url] = bytes;
     _recentBytes += bytes.length;
     while (_recentBytes > _maxRecentBytes && _recent.length > 1) {
@@ -59,6 +70,13 @@ class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
     }
   }
 
+  static void _forget(String url) {
+    final old = _recent.remove(url);
+    if (old != null) _recentBytes -= old.length;
+  }
+
+  static bool _hasRecent(String url) => _recent.containsKey(url);
+
   static void _clearRecent() {
     _recent.clear();
     _recentBytes = 0;
@@ -66,9 +84,8 @@ class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
 
   Uint8List? _bytes;
 
-  /// A network fetch is running; until then the box stays blank, so a
-  /// disk cache hit never flashes the spinner.
-  bool _fetching = false;
+  /// The provider last resolved, so dispose evicts exactly that cache entry.
+  ImageProvider? _provider;
 
   /// Why the link cannot show, once known.
   String? _rejected;
@@ -78,8 +95,6 @@ class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
 
   http.Client? _ownClient;
   StreamSubscription<List<int>>? _sub;
-
-  BaseCacheManager get _cache => widget.cache ?? DefaultCacheManager();
 
   @override
   void initState() {
@@ -97,26 +112,19 @@ class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
   void dispose() {
     _sub?.cancel();
     _ownClient?.close();
+    // The widget is gone, so its decoded pixels have no reason to sit in the
+    // image cache. A viewer still showing them keeps its own stream alive.
+    final provider = _provider;
+    if (provider != null) unawaited(provider.evict());
     super.dispose();
   }
 
+  /// The provider [Image.memory] builds at the given decode size, so dispose
+  /// can evict exactly that entry.
+  ImageProvider _embedProvider(Uint8List bytes, int? width, int? height) =>
+      ResizeImage.resizeIfNeeded(width, height, MemoryImage(bytes));
+
   Future<void> _load() async {
-    try {
-      final cached = await _cache.getFileFromCache(widget.url);
-      if (cached != null) {
-        final bytes = await cached.file.readAsBytes();
-        if (!mounted) return;
-        if (sniffEmbedImage(bytes) == true) {
-          _remember(widget.url, bytes);
-          setState(() => _bytes = bytes);
-          return;
-        }
-      }
-    } on Object {
-      // No cache (tests, storage errors): fetch instead.
-    }
-    if (!mounted) return;
-    setState(() => _fetching = true);
     final client = widget.client ?? (_ownClient = http.Client());
     final http.StreamedResponse response;
     try {
@@ -163,7 +171,6 @@ class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
         _remember(widget.url, bytes);
         if (!mounted) return;
         setState(() => _bytes = bytes);
-        _cache.putFile(widget.url, bytes).ignore();
       },
       onError: _fail,
       cancelOnError: true,
@@ -202,9 +209,6 @@ class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
     if (_failed) return _Notice(l10n.imageFailedToLoad);
     final bytes = _bytes;
     if (bytes == null) {
-      if (!_fetching) {
-        return SizedBox.square(dimension: widget.maxHeight);
-      }
       return _EmbedProgress(
         size: widget.maxHeight,
         received: _received,
@@ -217,15 +221,28 @@ class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
         maxHeight: widget.maxHeight,
       ),
       child: GestureDetector(
-        onTap: () => showImageEmbedViewer(context, widget.url),
-        child: Image.memory(
-          bytes,
-          fit: BoxFit.contain,
-          alignment: Alignment.centerLeft,
-          gaplessPlayback: true,
-          errorBuilder: (_, error, _) {
-            logDebug('Image embed decode failed: ${widget.url} - $error');
-            return _Notice(context.l10n.imageFailedToLoad);
+        onTap: () => showImageEmbedViewer(context, widget.url, bytes: bytes),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Decode to the box the preview can fill, not the image's native
+            // size: a multi-MB photo otherwise lands in the cache at full
+            // resolution.
+            final provider = _embedProvider(
+              bytes,
+              embedDecodePixels(context, constraints.maxWidth),
+              embedDecodePixels(context, constraints.maxHeight),
+            );
+            _provider = provider;
+            return Image(
+              image: provider,
+              fit: BoxFit.contain,
+              alignment: Alignment.centerLeft,
+              gaplessPlayback: true,
+              errorBuilder: (_, error, _) {
+                logDebug('Image embed decode failed: ${widget.url} - $error');
+                return _Notice(context.l10n.imageFailedToLoad);
+              },
+            );
           },
         ),
       ),

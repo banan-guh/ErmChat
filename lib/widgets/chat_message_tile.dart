@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -14,6 +15,7 @@ import 'design_tokens.dart';
 import 'emote_text.dart';
 import 'image_embed_preview.dart';
 import 'painted_username_text.dart';
+import 'row_gate.dart';
 
 class ChatMessageTile extends StatefulWidget {
   final TwitchMessage message;
@@ -214,12 +216,20 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
 
   /// Expanded image previews by message and URL, newest last. Outside the
   /// tile, so a row rebuilt by new chat keeps its preview open. Capped,
-  /// never persisted.
+  /// never persisted. A row that leaves the viewport drops its own entries.
   static final _expandedEmbeds = <String>{};
   static const _maxExpandedEmbeds = 200;
 
   String _embedKey(String url) =>
       '${widget.message.messageId ?? identityHashCode(widget.message)}\n$url';
+
+  /// Image links this row offered on its last build, so a row parked outside
+  /// the viewport knows which embeds to drop.
+  List<String> _embedUrls = const [];
+
+  /// The gate's visibility signals, when the tile sits in a list.
+  ValueListenable<bool>? _rowVisible;
+  ValueListenable<bool>? _rowRetained;
 
   static const _doubleTapThreshold = Duration(milliseconds: 200);
 
@@ -301,6 +311,17 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final gate = RowVisibility.maybeOf(context);
+    final retained = gate?.retained;
+    if (identical(retained, _rowRetained)) return;
+    _rowRetained?.removeListener(_onRowRetention);
+    _rowRetained = retained?..addListener(_onRowRetention);
+    _rowVisible = gate?.visible;
+  }
+
+  @override
   void didUpdateWidget(ChatMessageTile oldWidget) {
     super.didUpdateWidget(oldWidget);
     _updatePaintNotifier();
@@ -345,6 +366,22 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     });
   }
 
+  /// Drops this row's open embeds once it is far enough outside the viewport,
+  /// so their bytes and decoded pixels do not stay alive behind the screen.
+  void _onRowRetention() {
+    if (_rowRetained?.value ?? true) return;
+    _dropEmbeds();
+  }
+
+  void _dropEmbeds() {
+    var dropped = false;
+    for (final url in _embedUrls) {
+      dropped = _expandedEmbeds.remove(_embedKey(url)) || dropped;
+      ImageEmbedPreview.forget(url);
+    }
+    if (dropped && mounted) setState(() {});
+  }
+
   /// One collapsed-by-default preview. Built only when expanded, so no
   /// bytes load until the user taps the icon next to the link. Direct load
   /// on purpose: arbitrary hosts cannot go through the emote disk cap, and
@@ -369,6 +406,12 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
   void dispose() {
     _paintNotifier?.removeListener(_onPaintChanged);
     _paintNotifier = null;
+    _rowRetained?.removeListener(_onRowRetention);
+    _rowRetained = null;
+    // Disposed while the gate still reported the row visible means a rebuild,
+    // which keeps its preview open. Offscreen, it drops its embeds.
+    if (!(_rowVisible?.value ?? true)) _dropEmbeds();
+    _rowVisible = null;
     _disposeSpans(_ownedBodySpans);
     _ownedBodySpans = null;
     if (_nameTapTile == this) {
@@ -403,6 +446,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
         ts,
       );
     }
+    _embedUrls = embedUrls;
 
     final tsStyle = TextStyle(
       fontSize: 14 * s,

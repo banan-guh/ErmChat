@@ -2,9 +2,9 @@ import 'package:ermchat/models/twitch_message.dart';
 import 'package:ermchat/services/emote_manager.dart';
 import 'package:ermchat/services/third_party_badge_service.dart';
 import 'package:ermchat/services/twitch_badge_service.dart';
-import 'package:ermchat/widgets/chat_rows.dart';
 import 'package:ermchat/widgets/chat_view.dart';
 import 'package:ermchat/widgets/message_builder.dart';
+import 'package:ermchat/widgets/row_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

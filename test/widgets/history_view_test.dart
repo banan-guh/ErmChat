@@ -12,6 +12,7 @@ import 'package:ermchat/widgets/island_metrics.dart';
 import 'package:ermchat/widgets/history_days.dart';
 import 'package:ermchat/widgets/history_view.dart';
 import 'package:ermchat/widgets/message_builder.dart';
+import 'package:ermchat/widgets/row_gate.dart';
 import 'package:ermchat/services/twitch_badge_service.dart';
 import 'package:ermchat/services/third_party_badge_service.dart';
 import 'package:ermchat/util/settings.dart';

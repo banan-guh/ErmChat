@@ -4,32 +4,11 @@ import 'dart:typed_data';
 import 'package:ermchat/models/twitch_message.dart';
 import 'package:ermchat/widgets/chat_message_tile.dart';
 import 'package:ermchat/widgets/image_embed_preview.dart';
+import 'package:ermchat/widgets/row_gate.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-
-/// Cache that never holds anything and records every write.
-class _NoCache implements BaseCacheManager {
-  final puts = <String>[];
-
-  @override
-  Future<FileInfo?> getFileFromCache(
-    String key, {
-    bool ignoreMemCache = false,
-  }) async => null;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    // putFile returns a package:file File; a failed write stands in for it.
-    if (invocation.memberName == #putFile) {
-      puts.add(invocation.positionalArguments.first as String);
-      return Future<Never>.error(UnimplementedError());
-    }
-    return super.noSuchMethod(invocation);
-  }
-}
 
 // 1x1 PNG.
 final _png = Uint8List.fromList([
@@ -47,8 +26,6 @@ final _mp4Head = Uint8List.fromList([
 ]);
 
 void main() {
-  late _NoCache cache;
-
   // Stream events land in microtasks; the second pump paints their setState.
   Future<void> settle(WidgetTester tester) async {
     await tester.pump();
@@ -56,7 +33,6 @@ void main() {
   }
 
   setUp(() {
-    cache = _NoCache();
     ImageEmbedPreview.debugClearRecent();
   });
 
@@ -84,7 +60,6 @@ void main() {
             maxWidth: 300,
             maxHeight: 120,
             client: client,
-            cache: cache,
           ),
         ),
       ),
@@ -122,32 +97,51 @@ void main() {
     expect(find.textContaining("Can't preview"), findsOneWidget);
   });
 
-  testWidgets('counts progress, shows the image, and reopens without loading', (
-    tester,
-  ) async {
-    final body = await pumpPreview(
-      tester,
-      contentType: 'image/png',
-      contentLength: _png.length * 2,
-    );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  testWidgets(
+    'counts progress, decodes at the box size, and reopens memory-only',
+    (tester) async {
+      final body = await pumpPreview(
+        tester,
+        contentType: 'image/png',
+        contentLength: _png.length * 2,
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
+      body.add(_png);
+      await settle(tester);
+      expect(find.text('50%'), findsOneWidget);
+
+      body.add(Uint8List(_png.length));
+      unawaited(body.close());
+      await settle(tester);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(ImageEmbedPreview.debugHasRecent('https://kappa.lol/abc'), isTrue);
+
+      // The decode is capped to the box the preview fills, not the native size.
+      final dpr = tester.view.devicePixelRatio;
+      final provider = tester.widget<Image>(find.byType(Image)).image;
+      expect(provider, isA<ResizeImage>());
+      expect((provider as ResizeImage).width, (300 * dpr).round());
+      expect(provider.height, (120 * dpr).round());
+
+      // Collapse and expand again: the bytes are still in memory, no fetch.
+      await tester.pumpWidget(const SizedBox());
+      await pumpPreview(tester, contentType: 'image/png');
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(Image), findsOneWidget);
+    },
+  );
+
+  testWidgets('forgetting a url drops its bytes', (tester) async {
+    const url = 'https://kappa.lol/abc';
+    final body = await pumpPreview(tester, contentType: 'image/png');
     body.add(_png);
-    await settle(tester);
-    expect(find.text('50%'), findsOneWidget);
-
-    body.add(Uint8List(_png.length));
     unawaited(body.close());
     await settle(tester);
-    expect(find.byType(Image), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(cache.puts, ['https://kappa.lol/abc']);
+    expect(ImageEmbedPreview.debugHasRecent(url), isTrue);
 
-    // Collapse and expand again: the first frame already shows the image.
-    await tester.pumpWidget(const SizedBox());
-    await pumpPreview(tester, contentType: 'image/png');
-    expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.byType(Image), findsOneWidget);
+    ImageEmbedPreview.forget(url);
+    expect(ImageEmbedPreview.debugHasRecent(url), isFalse);
   });
 
   testWidgets('an open preview stays open when new chat rebuilds its row', (
@@ -191,5 +185,116 @@ void main() {
       findsOneWidget,
       reason: 'a rebuilt row keeps its preview open',
     );
+  });
+
+  testWidgets('a row past the retain margin drops its open embed', (
+    tester,
+  ) async {
+    const url = 'https://kappa.lol/abc.png';
+
+    // Seed the in-memory bytes first, so the row's preview needs no network.
+    final body = StreamController<List<int>>();
+    addTearDown(() => unawaited(body.close()));
+    final client = MockClient.streaming(
+      (_, _) async => http.StreamedResponse(
+        body.stream,
+        200,
+        headers: {'content-type': 'image/png'},
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ImageEmbedPreview(
+            url: url,
+            maxWidth: 300,
+            maxHeight: 120,
+            client: client,
+          ),
+        ),
+      ),
+    );
+    body.add(_png);
+    unawaited(body.close());
+    await settle(tester);
+    expect(ImageEmbedPreview.debugHasRecent(url), isTrue);
+    await tester.pumpWidget(const SizedBox());
+
+    final gates = <RowGateState>{};
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    void Function(String)? toggle;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            controller: controller,
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 300,
+                  child: RowGate(
+                    gates: gates,
+                    child: ChatMessageTile(
+                      message: TwitchMessage(
+                        login: 'alice',
+                        text: url,
+                        channel: 'c',
+                        messageId: 'embed2',
+                      ),
+                      channel: 'c',
+                      surface: Colors.white,
+                      textScale: 1.0,
+                      showTimestamp: false,
+                      showImages: true,
+                      imageHeight: 120,
+                      buildBadgeSpans: (_, _, {double badgeScale = 1.0}) =>
+                          const [],
+                      buildMessageSpans:
+                          (
+                            _,
+                            _,
+                            _, {
+                            colored = false,
+                            textScale = 1.0,
+                            onImageTap,
+                          }) {
+                            toggle = onImageTap;
+                            return const [TextSpan(text: url)];
+                          },
+                      bodyIsCached: (_, _) => false,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 3000),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    toggle!(url);
+    await tester.pump();
+    expect(find.byType(ImageEmbedPreview), findsOneWidget);
+    final provider = tester.widget<Image>(find.byType(Image)).image;
+    final cacheKey = await provider.obtainKey(ImageConfiguration.empty);
+    final imageCache = PaintingBinding.instance.imageCache;
+    expect(imageCache.containsKey(cacheKey), isTrue);
+
+    // Offscreen but close: the embed stays, so a short scroll keeps it.
+    controller.jumpTo(500);
+    await tester.pump();
+    syncRowGates(gates, controller.position);
+    await tester.pump();
+    expect(find.byType(ImageEmbedPreview), findsOneWidget);
+
+    // Past the margin the row collapses and releases its bytes and pixels.
+    controller.jumpTo(2000);
+    await tester.pump();
+    syncRowGates(gates, controller.position);
+    await tester.pump();
+    expect(find.byType(ImageEmbedPreview), findsNothing);
+    expect(ImageEmbedPreview.debugHasRecent(url), isFalse);
+    expect(imageCache.containsKey(cacheKey), isFalse);
   });
 }

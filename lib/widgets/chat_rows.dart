@@ -294,65 +294,6 @@ class ChatRows {
   }
 }
 
-/// Chat row that pauses its emotes while it sits outside the viewport.
-/// Starts enabled so a row built offscreen still decodes its first frame.
-class RowGate extends StatefulWidget {
-  const RowGate({super.key, required this.gates, required this.child});
-
-  final Set<RowGateState> gates;
-  final Widget child;
-
-  @override
-  State<RowGate> createState() => RowGateState();
-}
-
-class RowGateState extends State<RowGate> {
-  final ValueNotifier<bool> visible = ValueNotifier(true);
-
-  @override
-  void initState() {
-    super.initState();
-    widget.gates.add(this);
-  }
-
-  @override
-  void didUpdateWidget(RowGate oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.gates, widget.gates)) {
-      oldWidget.gates.remove(this);
-      widget.gates.add(this);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.gates.remove(this);
-    visible.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-    valueListenable: visible,
-    builder: (_, on, child) => TickerMode(enabled: on, child: child!),
-    child: widget.child,
-  );
-}
-
-/// Freezes emotes in rows that sit in the cache extent: laid out beyond the
-/// viewport of [pos] but never painted, so their animation is pure waste.
-void syncRowGates(Set<RowGateState> gates, ScrollPosition pos) {
-  final viewport = pos.context.notificationContext?.findRenderObject();
-  if (viewport is! RenderBox || !viewport.hasSize) return;
-  final extent = viewport.size.height;
-  for (final gate in gates) {
-    final box = gate.context.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize) continue;
-    final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
-    gate.visible.value = top < extent && top + box.size.height > 0;
-  }
-}
-
 /// Switches a channel page between replaying chat with its playing VOD and
 /// live chat. [live] means the page shows live chat right now.
 class VodChatButton extends StatelessWidget {

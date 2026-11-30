@@ -1,26 +1,41 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import 'design_tokens.dart';
 
-/// Full-screen viewer for an expanded chat image embed.
-Future<void> showImageEmbedViewer(BuildContext context, String url) {
+/// The physical pixel size of [logical], or null when the box cannot decode
+/// to a size. Embeds pass this to `cacheWidth`/`cacheHeight` so a photo lands
+/// in the image cache at the size it is drawn, not its native resolution.
+int? embedDecodePixels(BuildContext context, double logical) {
+  final px = (logical * MediaQuery.devicePixelRatioOf(context)).round();
+  return px > 0 && px.isFinite ? px : null;
+}
+
+/// Full-screen viewer for an expanded chat image embed. Pass the preview's
+/// [bytes] to open without a second fetch.
+Future<void> showImageEmbedViewer(
+  BuildContext context,
+  String url, {
+  Uint8List? bytes,
+}) {
   return showGeneralDialog(
     context: context,
     barrierDismissible: true,
     barrierLabel: context.l10n.dismissImage,
     barrierColor: Colors.black.withValues(alpha: 0.8),
     transitionDuration: Motion.fast,
-    pageBuilder: (_, _, _) => _ImageEmbedViewer(url: url),
+    pageBuilder: (_, _, _) => _ImageEmbedViewer(url: url, bytes: bytes),
     transitionBuilder: (_, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
   );
 }
 
 class _ImageEmbedViewer extends StatefulWidget {
-  const _ImageEmbedViewer({required this.url});
+  const _ImageEmbedViewer({required this.url, this.bytes});
 
   final String url;
+  final Uint8List? bytes;
 
   @override
   State<_ImageEmbedViewer> createState() => _ImageEmbedViewerState();
@@ -95,22 +110,43 @@ class _ImageEmbedViewerState extends State<_ImageEmbedViewer>
               Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: CachedNetworkImage(
-                    imageUrl: widget.url,
-                    fit: BoxFit.contain,
-                    // The preview already cached the bytes and the route
-                    // fades in, so a second image fade only drags.
-                    fadeInDuration: Duration.zero,
-                    placeholder: (_, _) => const SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: CircularProgressIndicator(),
-                    ),
-                    errorWidget: (_, _, _) => const Icon(
-                      Icons.broken_image,
-                      size: 48,
-                      color: Colors.white70,
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Decode to the screen box: the full-size photo would
+                      // otherwise hold its native resolution in the cache.
+                      final bytes = widget.bytes;
+                      final width = embedDecodePixels(
+                        context,
+                        constraints.maxWidth,
+                      );
+                      final height = embedDecodePixels(
+                        context,
+                        constraints.maxHeight,
+                      );
+                      return bytes == null
+                          ? Image.network(
+                              widget.url,
+                              fit: BoxFit.contain,
+                              cacheWidth: width,
+                              cacheHeight: height,
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.broken_image,
+                                size: 48,
+                                color: Colors.white70,
+                              ),
+                            )
+                          : Image.memory(
+                              bytes,
+                              fit: BoxFit.contain,
+                              cacheWidth: width,
+                              cacheHeight: height,
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.broken_image,
+                                size: 48,
+                                color: Colors.white70,
+                              ),
+                            );
+                    },
                   ),
                 ),
               ),
