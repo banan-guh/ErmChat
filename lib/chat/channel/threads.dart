@@ -260,7 +260,7 @@ class Threads {
     if (_threads.isEmpty) return const [];
     final out = <ThreadSummary>[];
     for (final e in _threads.entries) {
-      if (e.value.replies.length <= 1) continue;
+      if (e.value.replies.length <= 2) continue;
       out.add(
         ThreadSummary(
           rootId: e.key,

@@ -1207,11 +1207,12 @@ void main() {
       timestamp: now.subtract(Duration(minutes: minutes)),
       channel: 'a',
     );
-    // Replies first so the entry exists when the root arrives; all three stay
-    // out of the live buffer.
+    // Replies first so the entry exists when the root arrives; none of them
+    // enters the live buffer.
     chat.channelFor('a')!.threads.index([
       reply('c1', 2),
       reply('c2', 1),
+      reply('c3', 1),
       root,
     ], lookupRoot: (_) => null);
     await tester.pump();

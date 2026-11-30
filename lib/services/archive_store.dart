@@ -1652,7 +1652,7 @@ class ArchiveStore {
       'LEFT JOIN thread_roots r ON r.channel = t.channel '
       'AND r.root_id = t.root_id '
       'WHERE t.channel = ? AND t.ts >= ? GROUP BY t.root_id '
-      'HAVING SUM(t.count) > 1 '
+      'HAVING SUM(t.count) > 2 '
       'ORDER BY replies DESC, last DESC LIMIT ?',
       [channel, since.millisecondsSinceEpoch, limit],
     ))

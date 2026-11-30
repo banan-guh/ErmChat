@@ -2673,6 +2673,40 @@ void main() {
       await store.close();
     });
 
+    test('a single reply thread still opens from the archive', () async {
+      var now = _t0.add(const Duration(minutes: 1));
+      final store = await _open(_newPath(), now: () => now);
+      final writer = _writer(store, sealCount: 4);
+      writer.add(
+        _channel,
+        _msg(1, replyToUser: 'rootuser', replyToText: 'root text')
+          ..replyToParentId = _id(0)
+          ..replyThreadRootId = _id(0),
+      );
+      await writer.flush();
+      expect(
+        await store.recentThreads(
+          _channel,
+          _t0.subtract(const Duration(seconds: 1)),
+        ),
+        isEmpty,
+        reason: 'the Active list hides one-reply roots',
+      );
+
+      // The Active list never read that preview, so pruning it is safe.
+      now = now.add(threadReplyWindow * 2);
+      await store.pruneThreadRoots();
+      expect(
+        [
+          for (final m in await _reader(store).threadRows(_channel, _id(0)))
+            m.text,
+        ],
+        ['message number 1'],
+        reason: 'the reply left the openable thread',
+      );
+      await store.close();
+    });
+
     test('a thread preview comes from its first direct reply', () async {
       final store = await _open(_newPath());
       final writer = _writer(store, sealCount: 4);
@@ -2687,6 +2721,12 @@ void main() {
         _channel,
         _msg(2, replyToUser: 'someone', replyToText: 'not the root')
           ..replyToParentId = _id(1)
+          ..replyThreadRootId = _id(0),
+      );
+      writer.add(
+        _channel,
+        _msg(3, replyToUser: 'someone', replyToText: 'not the root')
+          ..replyToParentId = _id(2)
           ..replyThreadRootId = _id(0),
       );
       await writer.flush();

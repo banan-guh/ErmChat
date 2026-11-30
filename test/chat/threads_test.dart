@@ -66,19 +66,21 @@ void main() {
       );
       expect(ingest('r1').inserted, isTrue);
       expect(ingest('c1', root: 'r1').inserted, isTrue);
+      expect(ingest('c1b', root: 'r1').inserted, isTrue);
       expect(ingest('r2').inserted, isTrue);
       expect(ingest('c2', root: 'r2').inserted, isTrue);
       expect(ingest('c2b', root: 'r2').inserted, isTrue);
+      expect(ingest('c2c', root: 'r2').inserted, isTrue);
       expect(ingest('c3', root: 'r1').inserted, isTrue);
 
       final threads = channel.threads.activeThreads();
       expect(threads.map((t) => t.rootId), ['r1', 'r2']);
-      expect(threads.first.replyCount, 2);
-      expect(threads.last.replyCount, 2);
+      expect(threads.first.replyCount, 3);
+      expect(threads.last.replyCount, 3);
       expect(threads.first.root?.messageId, 'r1');
     });
 
-    test('hides standalone messages and single-reply threads', () {
+    test('hides standalone messages and threads under three replies', () {
       final chat = _tickingChat(DateTime(2026, 1, 1));
       addTearDown(chat.dispose);
       final channel = chat.channelFor('test')!;
@@ -93,8 +95,16 @@ void main() {
       expect(channel.threads.activeThreads(), isEmpty);
       ingest(_reply('c1', 'r1'));
       expect(channel.threads.activeThreads(), isEmpty);
+      ingest(_reply('c2', 'r1'));
+      expect(
+        channel.threads.activeThreads(),
+        isEmpty,
+        reason: 'two replies are not an active thread',
+      );
+      ingest(_reply('c3', 'r1'));
+      expect(channel.threads.activeThreads(), hasLength(1));
       // The thread still resolves for the message-menu View thread.
-      expect(channel.threads.threadFor('r1'), hasLength(2));
+      expect(channel.threads.threadFor('r1'), hasLength(4));
     });
 
     test('includes orphan threads whose root never arrived', () {
@@ -104,13 +114,14 @@ void main() {
       channel.threads.index([
         _reply('c1', 'ghost'),
         _reply('c2', 'ghost'),
+        _reply('c3', 'ghost'),
       ], lookupRoot: channel.messages.byId);
 
       final threads = channel.threads.activeThreads();
       expect(threads, hasLength(1));
       expect(threads.single.rootId, 'ghost');
       expect(threads.single.root, isNull);
-      expect(threads.single.replyCount, 2);
+      expect(threads.single.replyCount, 3);
     });
 
     test('parent-id replies join the walked root', () {
@@ -248,6 +259,7 @@ void main() {
       );
       final replyA = _reply('c1', 'r1');
       final replyB = _reply('c2', 'r1');
+      final replyC = _reply('c3', 'r1');
       expect(
         channel
             .receive(replyA, maxMessages: 100, isSelected: true, ownLogin: null)
@@ -260,19 +272,28 @@ void main() {
             .inserted,
         isTrue,
       );
+      expect(
+        channel
+            .receive(replyC, maxMessages: 100, isSelected: true, ownLogin: null)
+            .inserted,
+        isTrue,
+      );
       expect(channel.threads.activeThreads(), hasLength(1));
-      channel.threads.decay([replyA, replyB]);
+      channel.threads.decay([replyA, replyB, replyC]);
       expect(channel.threads.activeThreads(), isEmpty);
     });
 
-    test('a nested reply with a parent root tag decays from its walked thread',
+    test(
+      'a nested reply with a parent root tag decays from its walked thread',
       () {
         final chat = _tickingChat(DateTime(2026, 1, 1));
         addTearDown(chat.dispose);
         final channel = chat.channelFor('test')!;
         final root = _root('r1');
         final parent = _reply('c1', 'r1');
-        final byId = {for (final m in [root, parent]) m.messageId!: m};
+        final byId = {
+          for (final m in [root, parent]) m.messageId!: m,
+        };
         channel.threads.index([root, parent], lookupRoot: (id) => byId[id]);
 
         // The codec stores the parent in replyThreadRootId when Twitch omits
@@ -291,7 +312,8 @@ void main() {
           isNot(contains('c2')),
           reason: 'an evicted nested reply must be released',
         );
-      });
+      },
+    );
 
     test('a thread stays until pushed past the limit', () {
       final chat = Chat();
@@ -383,9 +405,13 @@ void main() {
       final chat = Chat();
       addTearDown(chat.dispose);
       final channel = chat.ensure('test');
-      final r = _root('r1'), a = _reply('c1', 'r1'), b = _reply('c2', 'r1');
+      final r = _root('r1'),
+          a = _reply('c1', 'r1'),
+          b = _reply('c2', 'r1'),
+          c = _reply('c3', 'r1');
       final newestFirst = [
         for (var i = 0; i < 10; i++) _filler('n$i'),
+        c,
         b,
         a,
         r,
@@ -394,20 +420,20 @@ void main() {
       for (final m in newestFirst.reversed) {
         channel.messages.add(m, maxMessages: 1000);
       }
-      channel.threads.index([r, a, b], lookupRoot: channel.messages.byId);
+      channel.threads.index([r, a, b, c], lookupRoot: channel.messages.byId);
       channel.threads.pin('c1');
       channel.truncate(5);
 
       final ids = channel.messages.items.map((m) => m.messageId).toSet();
-      expect(ids, containsAll(['r1', 'c1', 'c2']));
+      expect(ids, containsAll(['r1', 'c1', 'c2', 'c3']));
       // Decay holds while pinned, releases on unpin.
-      channel.threads.decay([a, b]);
+      channel.threads.decay([a, b, c]);
       expect(
         channel.threads.activeThreads().map((t) => t.rootId),
         contains('r1'),
       );
       channel.threads.clearPinned();
-      channel.threads.decay([a, b]);
+      channel.threads.decay([a, b, c]);
       expect(channel.threads.activeThreads(), isEmpty);
     });
 
@@ -447,6 +473,7 @@ void main() {
           _root('r$n'),
           _reply('c$n', 'r$n'),
           _reply('d$n', 'r$n'),
+          _reply('e$n', 'r$n'),
         ]) {
           channel.receive(
             m,
