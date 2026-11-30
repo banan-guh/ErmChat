@@ -43,6 +43,12 @@ class _FakeConn with _Unimplemented implements ChatConnectionManager {
 
   @override
   void maybeAddConnected(String channel) {}
+
+  @override
+  void stopChatStatusTimer(String channel) {}
+
+  @override
+  void forgetChannel(String channel) {}
 }
 
 class _FakeEmotes with _Unimplemented implements EmoteManager {
@@ -54,6 +60,9 @@ class _FakeEmotes with _Unimplemented implements EmoteManager {
 
   @override
   void removePersonalSendersListener(void Function(Set<String>) listener) {}
+
+  @override
+  void evictChannel(String channel) {}
 
   @override
   List<EmoteToken>? parseMessageEmotes(
@@ -149,9 +158,15 @@ class _GatedHistory extends ChatHistoryController {
   }
 }
 
-class _FakeAnalytics with _Unimplemented implements AnalyticsService {}
+class _FakeAnalytics with _Unimplemented implements AnalyticsService {
+  @override
+  void resetChannel(String channel) {}
+}
 
-class _FakePlayer with _Unimplemented implements StreamPlayerController {}
+class _FakePlayer with _Unimplemented implements StreamPlayerController {
+  @override
+  String? get currentChannel => null;
+}
 
 ChannelSession _channelSession(
   Chat chat, {
@@ -273,6 +288,51 @@ void main() {
         'three',
       ], reason: 'a skipped gap fill leaves a hole in the archive');
 
+      drain(booted.history);
+      await pumpEventQueue();
+    });
+
+    test('removing the selected channel keeps its tab position', () async {
+      final booted = boot({
+        'channels': ['one', 'two', 'three', 'four'],
+        'archive_enabled': false,
+      });
+      await booted.session.loadRecentMessagesConfig();
+      await booted.session.loadChannels();
+      drain(booted.history);
+      await pumpEventQueue();
+
+      booted.session.selectChannel('two');
+      final two = booted.session.beginRemove('two');
+      expect(
+        booted.session.selectedChannel(),
+        'two',
+        reason: 'selection waits for the tab to actually leave',
+      );
+      booted.session.finalizeRemove('two', two);
+      expect(
+        booted.session.selectedChannel(),
+        'three',
+        reason: 'the next tab slides into the deleted slot',
+      );
+
+      booted.session.selectChannel('four');
+      final four = booted.session.beginRemove('four');
+      booted.session.finalizeRemove('four', four);
+      expect(
+        booted.session.selectedChannel(),
+        'three',
+        reason: 'the last tab falls back to the previous one',
+      );
+
+      booted.session.selectChannel('one');
+      final one = booted.session.beginRemove('one');
+      booted.session.finalizeRemove('one', one);
+      expect(
+        booted.session.selectedChannel(),
+        'three',
+        reason: 'deleting the first tab keeps the same content',
+      );
       drain(booted.history);
       await pumpEventQueue();
     });

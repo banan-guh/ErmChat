@@ -443,14 +443,6 @@ class ChannelSession extends ChangeNotifier {
       _startupBackfillTimer?.cancel();
       _startupBackfillTimer = null;
     }
-    if (selectedChannel() == channel) {
-      final remaining = chat.names.where((c) => c != channel).toList();
-      final next = remaining.isNotEmpty ? remaining.last : null;
-      setSelectedChannel(next);
-      // The pager's commit for the new index sees the same selection and
-      // returns, so start its history here.
-      if (next != null) unawaited(_startBackfillOnce(next));
-    }
     notifyListeners();
     saveChannels();
     return generation;
@@ -462,7 +454,23 @@ class ChannelSession extends ChangeNotifier {
     if (_generations[channel] != generation) return false;
     _leaving.remove(channel);
     if (!chat.contains(channel)) return false;
+    final wasSelected = selectedChannel() == channel;
+    final names = chat.names;
+    final index = names.indexOf(channel);
+    final remaining = names.where((c) => c != channel).toList();
     chat.remove(channel);
+    if (wasSelected) {
+      // Selecting here, not in beginRemove, keeps the pager from animating
+      // toward the leaving tab's old index. Keep the tab position: the next
+      // channel slides into the deleted slot, or the previous one when the
+      // last tab went.
+      final next = remaining.isEmpty
+          ? null
+          : remaining[index.clamp(0, remaining.length - 1)];
+      setSelectedChannel(next);
+      if (next != null) unawaited(_startBackfillOnce(next));
+      notifyListeners();
+    }
     return true;
   }
 

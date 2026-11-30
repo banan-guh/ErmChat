@@ -139,8 +139,6 @@ class ChannelManager {
     tileCache.remove(channel);
     invalidateCaches();
     threads.forgetChannel(channel);
-    // After reselect so the search field syncs to the new channel.
-    forgetSearch(channel);
 
     // Channel disposal lands after the widgets listening to its notifiers
     // have unmounted. The generation guard skips disposal when a rejoin
@@ -148,6 +146,8 @@ class ChannelManager {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!isMounted()) return;
       if (!session.finalizeRemove(channel, generation)) return;
+      // After the next channel is selected, so the search field syncs to it.
+      forgetSearch(channel);
       disposeChannelNotifiers(channel);
       forgetAtBottomNotifier(channel);
       // The kernel drops the channel a frame after the strip last rebuilt;

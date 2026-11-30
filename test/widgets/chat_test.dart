@@ -1741,6 +1741,56 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('deleting the selected channel keeps the next tab', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      'access_token': 'test_token',
+      'channels': ['a', 'b', 'c', 'd'],
+    });
+    FlutterSecureStorage.setMockInitialValues({
+      'accounts': '[{"login":"me","user_id":"42","access_token":"test_token"}]',
+      'active_login': 'me',
+    });
+    final irc = FakeIrcService();
+    final read = FakeIrcReadService();
+    await tester.pumpWidget(
+      TwitchChatApp(
+        key: UniqueKey(),
+        eventSubService: FakeEventSubService(),
+        ircService: irc,
+        ircReadService: read,
+        recentMessagesService: ScriptedRecentMessagesService([]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    irc.triggerConnect();
+    read.triggerConnect();
+    for (final channel in ['a', 'b', 'c', 'd']) {
+      irc.triggerJoin(channel);
+      read.triggerJoin(channel);
+    }
+    await tester.pump(const Duration(milliseconds: 600));
+
+    await tester.tap(find.text('b'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('b'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    final layout = tester.widget<TabbedLayout>(find.byType(TabbedLayout));
+    expect(layout.tabs, ['a', 'c', 'd']);
+    expect(
+      layout.selectedIndex,
+      1,
+      reason: 'the next channel takes the deleted slot, not the last tab',
+    );
+  });
+
   testWidgets('Reconnect refetch shows gaps and merges in order', (
     WidgetTester tester,
   ) async {

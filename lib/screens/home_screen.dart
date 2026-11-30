@@ -341,6 +341,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   final _selectedTabIndex = ValueNotifier<int>(0);
 
+  /// Mirrors the selected channel for chat listeners, which may run after the
+  /// shell element is deactivated and cannot look up providers.
+  String? _selectedChannelCache;
+
   /// Split chat's two fixed pane slots, by channel; null when it is off. The
   /// slots may hold the same channel so each can keep its own scroll.
   String? _splitFirst;
@@ -769,6 +773,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       }
     }
     _channelManager.commitChannelSelection(index, rebuild: rebuild);
+    _selectedChannelCache = selectedChannel;
     _search.syncFieldTo(selectedChannel);
     _mod.syncTermsToSelected();
   }
@@ -931,6 +936,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   void initState() {
     super.initState();
+    _selectedChannelCache = ref.read(selectedChannelProvider);
     _pasteHost = _chatNotice..paste = _pasteFromClipboard;
     unawaited(_ttsController.init());
     unawaited(AppLog.I.init());
@@ -1489,7 +1495,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void _onFocusComposerSignal() => _composer.focus();
 
   void _onChannelContent(String channel) {
-    if (channel == selectedChannel) _composer.refreshCooldown();
+    if (channel == _selectedChannelCache) _composer.refreshCooldown();
     _threads.syncSavedWithChannel(channel, newOnly: true);
   }
 
@@ -2262,6 +2268,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    _selectedChannelCache = selectedChannel;
     // Provider-owned shared objects observed as Riverpod state. These replace
     // the manual addListener/removeListener pairs; ref.listen auto-cancels.
     // Rendered rows ignore emote changes (tokens bake at ingest); typing,
