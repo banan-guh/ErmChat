@@ -2737,39 +2737,59 @@ class ArchiveStore {
       );
       return 0;
     }
+    final minuteCutoff = cutoff ~/ 60000;
     return _db.transaction((txn) async {
       var deleted = 0;
       if (stale.isNotEmpty) {
-        deleted = await txn.rawDelete(
-          'DELETE FROM blocks WHERE end_ts < ? AND NOT EXISTS ($_pinnedBlock)',
-          [cutoff],
-        );
-        // Kept days keep their threads too, as ref_ids and the rows below do.
-        await txn.rawDelete(
-          'DELETE FROM thread_refs WHERE ts < ? AND NOT EXISTS ('
-          'SELECT 1 FROM pins p WHERE p.channel = thread_refs.channel '
-          'AND p.start_ts <= thread_refs.ts AND p.end_ts >= thread_refs.ts)',
-          [cutoff],
-        );
-        await txn.rawDelete(
-          'DELETE FROM minute_counts WHERE minute < ? AND NOT EXISTS ('
-          'SELECT 1 FROM pins p WHERE p.channel = minute_counts.channel '
-          'AND p.start_ts <= minute_counts.minute * 60000 + 59999 '
-          'AND p.end_ts >= minute_counts.minute * 60000)',
-          [cutoff ~/ 60000],
-        );
-        await txn.rawDelete(
-          'DELETE FROM moderation WHERE to_ts < ? AND NOT EXISTS ('
-          'SELECT 1 FROM pins p WHERE p.channel = moderation.channel '
-          'AND p.start_ts <= moderation.to_ts AND p.end_ts >= moderation.from_ts)',
-          [cutoff],
-        );
-        await txn.rawDelete(
-          'DELETE FROM ref_ids WHERE ts < ? AND NOT EXISTS ('
-          'SELECT 1 FROM pins p WHERE p.channel = ref_ids.channel '
-          'AND p.start_ts <= ref_ids.ts AND p.end_ts >= ref_ids.ts)',
-          [cutoff],
-        );
+        // Only these channels can hold rows past the cutoff, and leading
+        // with the channel lets each index seek instead of scanning. A block
+        // starting before the cutoff can hold older refs and minutes.
+        final channels = [
+          for (final r in await txn.rawQuery(
+            'SELECT DISTINCT channel FROM blocks WHERE start_ts < ?',
+            [cutoff],
+          ))
+            r['channel']! as String,
+        ];
+        // SQLite caps bound parameters; stay well under it.
+        for (var i = 0; i < channels.length; i += 500) {
+          final part = channels.sublist(i, min(i + 500, channels.length));
+          final marks =
+              'channel IN (${List.filled(part.length, '?').join(', ')})';
+          deleted += await txn.rawDelete(
+            'DELETE FROM blocks WHERE $marks AND end_ts < ? '
+            'AND NOT EXISTS ($_pinnedBlock)',
+            [...part, cutoff],
+          );
+          // Kept days keep their threads too, as ref_ids and the rows below do.
+          await txn.rawDelete(
+            'DELETE FROM thread_refs WHERE $marks AND ts < ? AND NOT EXISTS ('
+            'SELECT 1 FROM pins p WHERE p.channel = thread_refs.channel '
+            'AND p.start_ts <= thread_refs.ts AND p.end_ts >= thread_refs.ts)',
+            [...part, cutoff],
+          );
+          await txn.rawDelete(
+            'DELETE FROM minute_counts WHERE $marks AND minute < ? '
+            'AND NOT EXISTS ('
+            'SELECT 1 FROM pins p WHERE p.channel = minute_counts.channel '
+            'AND p.start_ts <= minute_counts.minute * 60000 + 59999 '
+            'AND p.end_ts >= minute_counts.minute * 60000)',
+            [...part, minuteCutoff],
+          );
+          await txn.rawDelete(
+            'DELETE FROM moderation WHERE $marks AND to_ts < ? '
+            'AND NOT EXISTS ('
+            'SELECT 1 FROM pins p WHERE p.channel = moderation.channel '
+            'AND p.start_ts <= moderation.to_ts AND p.end_ts >= moderation.from_ts)',
+            [...part, cutoff],
+          );
+          await txn.rawDelete(
+            'DELETE FROM ref_ids WHERE $marks AND ts < ? AND NOT EXISTS ('
+            'SELECT 1 FROM pins p WHERE p.channel = ref_ids.channel '
+            'AND p.start_ts <= ref_ids.ts AND p.end_ts >= ref_ids.ts)',
+            [...part, cutoff],
+          );
+        }
       }
       // Broadcasts outlive their chat in a quiet channel, so they prune even
       // when no block is old.

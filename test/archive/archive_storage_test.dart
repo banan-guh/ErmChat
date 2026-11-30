@@ -1518,8 +1518,46 @@ void main() {
       'day',
     );
 
+    // A channel whose only block is over the cutoff still loses the refs,
+    // minutes and moderation that fall before it.
+    const straddle = 'straddle';
+    final edge = DateTime.utc(2026, 9, 1).millisecondsSinceEpoch;
+    await store.appendBlock(
+      channel: straddle,
+      startTs: DateTime.utc(2026, 8, 31, 23).millisecondsSinceEpoch,
+      endTs: DateTime.utc(2026, 9, 1, 3).millisecondsSinceEpoch,
+      count: 0,
+      data: data,
+      minutes: {edge ~/ 60000 - 1: 1, edge ~/ 60000: 1},
+      refs: {'root': (ts: edge - 60000, count: 1, author: '', preview: '')},
+    );
+    await store.addModeration(straddle, 'troll', edge - 60000, edge - 60000);
+
     now = DateTime.utc(2026, 10, 1);
     expect(await store.prune(now), 2);
+    expect(
+      await store.threadBlocks(straddle, 'root'),
+      isEmpty,
+      reason: 'a block over the cutoff kept a ref older than it',
+    );
+    expect(
+      await store.minuteCounts(straddle, edge ~/ 60000 - 1, edge ~/ 60000),
+      [(minute: edge ~/ 60000, count: 1)],
+      reason: 'a block over the cutoff kept a minute older than it',
+    );
+    expect(
+      await store.moderation(straddle, edge - 60000, edge - 60000),
+      isEmpty,
+      reason: 'a block over the cutoff kept moderation older than it',
+    );
+    expect(
+      [
+        for (final b in await store.blocksAround(straddle, edge, 10, 10))
+          b.startTs,
+      ],
+      [DateTime.utc(2026, 8, 31, 23).millisecondsSinceEpoch],
+      reason: 'the block over the cutoff itself stays',
+    );
     final left = await store.blocksAround(
       _channel,
       DateTime.utc(2026, 9, 25).millisecondsSinceEpoch,
