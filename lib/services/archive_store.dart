@@ -2301,7 +2301,7 @@ class ArchiveStore {
   static const int _busyTimeout = 5000;
 
   /// Hands free pages back to the file system once they pass a quarter of
-  /// the file or 8 MB, or always with [all]. Returns bytes freed.
+  /// the file or 4 MB, or always with [all]. Returns bytes freed.
   Future<int> reclaimSpace({bool all = false}) async {
     Future<int> pragma(String name) async =>
         (await _db.rawQuery('PRAGMA $name')).first.values.first as int? ?? 0;
@@ -2309,7 +2309,7 @@ class ArchiveStore {
     final free = await pragma('freelist_count');
     final pages = await pragma('page_count');
     if (free == 0) return 0;
-    if (!all && free * 4 < pages && free * pageSize < 8 * 1024 * 1024) {
+    if (!all && free * 4 < pages && free * pageSize < 4 * 1024 * 1024) {
       return 0;
     }
     await _db.rawQuery('PRAGMA incremental_vacuum');
