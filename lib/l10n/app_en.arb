@@ -721,17 +721,6 @@
       }
     }
   },
-  "serviceSubsCapped": "subs {acked}/{sent}, set cap hit",
-  "@serviceSubsCapped": {
-    "placeholders": {
-      "acked": {
-        "type": "int"
-      },
-      "sent": {
-        "type": "int"
-      }
-    }
-  },
   "serviceLastEvent": "last event {age}",
   "@serviceLastEvent": {
     "placeholders": {
