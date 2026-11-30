@@ -257,6 +257,22 @@ class Prefs {
   Future<void> setKeyboardSettledHeight(double value) =>
       _p.setDouble(_kKeyboardSettledHeight, value);
 
+  // ── Cache housekeeping ──────────────────────────────────────────────
+  static const _kEmoteCacheSweptAt = 'emote_cache_swept_at';
+  static const _kWebViewCacheClearedAt = 'webview_cache_cleared_at';
+
+  /// Epoch ms of the last orphan sweep of the emote disk cache.
+  int? get emoteCacheSweptAt => _p.getInt(_kEmoteCacheSweptAt);
+
+  Future<void> setEmoteCacheSweptAt(int value) =>
+      _p.setInt(_kEmoteCacheSweptAt, value);
+
+  /// Epoch ms of the last WebView HTTP cache clear.
+  int? get webViewCacheClearedAt => _p.getInt(_kWebViewCacheClearedAt);
+
+  Future<void> setWebViewCacheClearedAt(int value) =>
+      _p.setInt(_kWebViewCacheClearedAt, value);
+
   // ── Per-account macros ──────────────────────────────────────────────
   List<String> macroEntries(String login) =>
       _p.getStringList('macros_${login.toLowerCase()}') ?? const [];

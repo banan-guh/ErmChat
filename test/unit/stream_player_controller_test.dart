@@ -14,6 +14,43 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
 
+  group('WebView cache clear', () {
+    test('a long session clears, a short one waits for the interval', () {
+      const minSession = Duration(minutes: 3);
+      const clearInterval = Duration(hours: 1);
+
+      expect(
+        shouldClearWebViewCache(
+          openedFor: minSession,
+          sinceLastClear: Duration.zero,
+        ),
+        isTrue,
+        reason: 'a long session clears even soon after an earlier clear',
+      );
+      expect(
+        shouldClearWebViewCache(
+          openedFor: const Duration(minutes: 1),
+          sinceLastClear: clearInterval,
+        ),
+        isTrue,
+        reason: 'a short session clears once the interval has passed',
+      );
+      expect(
+        shouldClearWebViewCache(
+          openedFor: const Duration(minutes: 1),
+          sinceLastClear: const Duration(minutes: 59),
+        ),
+        isFalse,
+        reason: 'a short session inside the interval does no work',
+      );
+      expect(
+        shouldClearWebViewCache(openedFor: Duration.zero, sinceLastClear: null),
+        isTrue,
+        reason: 'no prior clear counts as due',
+      );
+    });
+  });
+
   group('StreamPlayerController PiP', () {
     test('enterPip is a no-op unless eligible', () async {
       final setups = <String, void Function(StreamPlayerController)>{

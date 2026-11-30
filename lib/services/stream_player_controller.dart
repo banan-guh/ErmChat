@@ -246,3 +246,17 @@ class StreamPlayerController extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+/// Whether closing the player should clear the WebView HTTP cache. A session
+/// at least [minSession] long always clears. A shorter one clears only after
+/// [clearInterval] without a clear, so flipping through streams is cheap.
+/// A null [sinceLastClear] counts as due.
+bool shouldClearWebViewCache({
+  required Duration openedFor,
+  required Duration? sinceLastClear,
+  Duration minSession = const Duration(minutes: 3),
+  Duration clearInterval = const Duration(hours: 1),
+}) {
+  if (openedFor >= minSession) return true;
+  return sinceLastClear == null || sinceLastClear >= clearInterval;
+}

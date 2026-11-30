@@ -1051,6 +1051,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybeShowIntro();
       unawaited(_runAppUpdates());
+      unawaited(_emotes.sweepEmoteCache());
     });
   }
 

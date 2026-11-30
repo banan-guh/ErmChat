@@ -213,6 +213,9 @@ class EmoteImages {
   /// Counts cached emote files on disk and their total size.
   Future<EmoteCacheStats> stats() => _cache.stats();
 
+  /// Deletes cached files whose index row is gone.
+  Future<int?> sweepOrphans() => _cache.sweepOrphans();
+
   /// Empties the entire emote image disk cache (nuke).
   Future<void> clear() async {
     await _cache.emptyCache();

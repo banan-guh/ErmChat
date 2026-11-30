@@ -83,6 +83,28 @@ class EmoteController {
     _entitlementSub ??= sevenTvClient.onEntitlement.listen(_onEntitlement);
   }
 
+  static const _orphanSweepInterval = Duration(hours: 24);
+
+  /// Deletes emote cache files whose index row is gone, at most once a day.
+  Future<void> sweepEmoteCache() async {
+    try {
+      final prefs = Prefs.loaded ?? await Prefs.load();
+      final last = prefs.emoteCacheSweptAt;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (last != null && now - last < _orphanSweepInterval.inMilliseconds) {
+        return;
+      }
+      final deleted = await emoteManager.sweepOrphans();
+      if (deleted == null) return;
+      await prefs.setEmoteCacheSweptAt(now);
+      if (deleted > 0) {
+        logDebug('[EmoteCacheManager] swept $deleted orphan files');
+      }
+    } catch (e) {
+      logDebug('sweepEmoteCache failed: $e');
+    }
+  }
+
   void _onEntitlement(SevenTvEntitlementEvent event) {
     unawaited(emoteManager.applySevenTvEntitlement(event));
     if (event.cosmeticKind != 'EMOTE_SET') return;

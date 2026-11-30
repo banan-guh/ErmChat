@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -356,6 +358,33 @@ class EmoteCacheManager extends CacheManager {
     }
   }
 
+  /// Deletes cache files that no index row references and returns the count,
+  /// or null when the sweep could not run.
+  ///
+  /// A killed download can leave a file before its row exists, which [stats]
+  /// cannot see. Files touched within [minAge] stay for that window.
+  Future<int?> sweepOrphans({
+    Duration minAge = const Duration(hours: 1),
+  }) async {
+    try {
+      await _repo.open();
+      final tracked = {
+        for (final object in await _repo.getAllObjects()) object.relativePath,
+      };
+      final directory = (await config.fileSystem.createFile(
+        'sweep',
+      )).parent.path;
+      final cutoff = _repo.now().subtract(minAge).millisecondsSinceEpoch;
+      final dbName = '${config.cacheKey}.db';
+      return await Isolate.run(
+        () => _deleteOrphanFiles(directory, tracked, cutoff, dbName),
+      );
+    } catch (e) {
+      logDebug('[EmoteCacheManager] orphan sweep failed: $e');
+      return null;
+    }
+  }
+
   /// Counts the cached emote files still present on disk and their total size.
   /// Returns an empty snapshot if the cache can't be inspected.
   Future<EmoteCacheStats> stats() async {
@@ -390,4 +419,35 @@ class EmoteCacheManager extends CacheManager {
       return const EmoteCacheStats(fileCount: 0, totalBytes: 0);
     }
   }
+}
+
+/// Deletes files under [directory] that are neither tracked nor a cache
+/// database file, last modified before [cutoffMs]. Runs on its own isolate so
+/// the scan does not block the UI.
+int _deleteOrphanFiles(
+  String directory,
+  Set<String> tracked,
+  int cutoffMs,
+  String dbName,
+) {
+  var deleted = 0;
+  for (final entity in Directory(directory).listSync(followLinks: false)) {
+    if (entity is! File) continue;
+    final name = entity.uri.pathSegments.last;
+    if (tracked.contains(name) ||
+        name == dbName ||
+        name.startsWith('$dbName-')) {
+      continue;
+    }
+    try {
+      if (entity.statSync().modified.millisecondsSinceEpoch >= cutoffMs) {
+        continue;
+      }
+      entity.deleteSync();
+      deleted++;
+    } on FileSystemException {
+      // A racing removal or an unreadable file; the next sweep retries.
+    }
+  }
+  return deleted;
 }

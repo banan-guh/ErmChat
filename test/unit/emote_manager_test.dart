@@ -226,6 +226,67 @@ void main() {
     });
   });
 
+  group('emote cache orphan sweep', () {
+    late Directory temp;
+    late Directory cacheDir;
+    late FakeCacheRepo sweepRepo;
+    late EmoteCacheManager sweepManager;
+    late DateTime now;
+    late PathProviderPlatform previousPathProvider;
+
+    setUp(() async {
+      temp = await Directory.systemTemp.createTemp('ermchat_emote_sweep');
+      cacheDir = Directory('${temp.path}/test');
+      await cacheDir.create(recursive: true);
+      previousPathProvider = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _FakePathProvider(temp.path);
+      sweepRepo = FakeCacheRepo();
+      now = DateTime(2026, 1, 1, 12);
+      sweepManager = EmoteCacheManager.forTesting(
+        Config('test', repo: sweepRepo),
+        now: () => now,
+      );
+    });
+
+    tearDown(() async {
+      PathProviderPlatform.instance = previousPathProvider;
+      await temp.delete(recursive: true);
+    });
+
+    File file(String name, Duration age) => File('${cacheDir.path}/$name')
+      ..writeAsBytesSync([1])
+      ..setLastModifiedSync(now.subtract(age));
+
+    test('deletes old orphans but never tracked, fresh or db files', () async {
+      const old = Duration(hours: 2);
+      final tracked = file('tracked.png', old);
+      final orphan = file('orphan.png', old);
+      final fresh = file('fresh.png', const Duration(minutes: 10));
+      final db = file('test.db', old);
+      final wal = file('test.db-wal', old);
+      final shm = file('test.db-shm', old);
+      sweepRepo.seed([
+        CacheObject(
+          'https://example.com/tracked.png',
+          relativePath: 'tracked.png',
+          validTill: DateTime(2030),
+        ),
+      ]);
+
+      expect(await sweepManager.sweepOrphans(), 1);
+      expect(tracked.existsSync(), isTrue, reason: 'indexed files stay');
+      expect(orphan.existsSync(), isFalse);
+      expect(
+        fresh.existsSync(),
+        isTrue,
+        reason: 'a download may not have its row yet',
+      );
+      expect(db.existsSync(), isTrue, reason: 'never touch the database');
+      expect(wal.existsSync(), isTrue, reason: 'never touch the WAL');
+      expect(shm.existsSync(), isTrue, reason: 'never touch the WAL index');
+    });
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {

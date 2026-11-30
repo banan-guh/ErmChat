@@ -9,6 +9,7 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import '../services/stream_player_controller.dart';
 import '../util/log.dart';
+import '../util/prefs.dart';
 import '../l10n/l10n.dart';
 
 const _blankUrl = 'about:blank';
@@ -51,6 +52,7 @@ class StreamPlayerView extends StatefulWidget {
 
 class _StreamPlayerViewState extends State<StreamPlayerView> {
   late final WebViewController _webController;
+  late final DateTime _openedAt;
   bool _pageLoaded = false;
   String? _error;
   String? _lastUrl;
@@ -62,6 +64,7 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
   @override
   void initState() {
     super.initState();
+    _openedAt = DateTime.now();
     widget.controller.addListener(_consumePipAction);
     _webController =
         WebViewController.fromPlatformCreationParams(_creationParams())
@@ -121,7 +124,32 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
           .loadRequest(Uri.parse(_blankUrl))
           .catchError((Object _) {}),
     );
+    // HLS segments have unique URLs that playback never reads back, so the
+    // HTTP cache only grows. A closed player is safe to clear; a live one is
+    // not, which a reparenting dispose can still be.
+    if (!widget.controller.isActive) unawaited(_clearHttpCacheIfDue());
     super.dispose();
+  }
+
+  Future<void> _clearHttpCacheIfDue() async {
+    try {
+      final prefs = Prefs.loaded ?? await Prefs.load();
+      final last = prefs.webViewCacheClearedAt;
+      final now = DateTime.now();
+      final sinceLast = last == null
+          ? null
+          : now.difference(DateTime.fromMillisecondsSinceEpoch(last));
+      if (!shouldClearWebViewCache(
+        openedFor: now.difference(_openedAt),
+        sinceLastClear: sinceLast,
+      )) {
+        return;
+      }
+      await _webController.clearCache();
+      await prefs.setWebViewCacheClearedAt(now.millisecondsSinceEpoch);
+    } catch (e) {
+      logDebug('[StreamPlayer] cache clear failed: $e');
+    }
   }
 
   // PiP window action taps arrive via the controller (the WebView lives
