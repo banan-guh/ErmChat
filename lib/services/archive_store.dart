@@ -14,6 +14,7 @@ import '../archive/intern_table.dart';
 import '../archive/set_log.dart';
 import '../util/log.dart';
 import '../util/slow_trace.dart';
+import '../util/thread_utils.dart';
 
 /// A reply root as the thread index keeps it: the time of the newest reply to
 /// it (`ts`), its reply count, and the root row's own author and preview,
@@ -1196,12 +1197,15 @@ class ArchiveStore {
   ) => Isolate.run(() => [for (final b in blocks) blockThreadRefs(b)]);
 
   /// Drops thread previews no index row names any more, left by retention or
-  /// a merge, so the table stays bounded like the rest.
+  /// a merge, and previews whose replies all left the window the Active list
+  /// reads. Opening an older thread reads its replies, so it needs no preview.
   Future<void> pruneThreadRoots() async {
+    final since = _now().subtract(threadReplyWindow).millisecondsSinceEpoch;
     await _db.rawDelete(
       'DELETE FROM thread_roots WHERE NOT EXISTS ('
       'SELECT 1 FROM thread_refs t WHERE t.channel = thread_roots.channel '
-      'AND t.root_id = thread_roots.root_id)',
+      'AND t.root_id = thread_roots.root_id AND t.ts >= ?)',
+      [since],
     );
   }
 

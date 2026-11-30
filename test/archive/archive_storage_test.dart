@@ -22,6 +22,7 @@ import 'package:ermchat/services/fake_chat_feed.dart';
 import 'package:ermchat/services/set_history.dart';
 import 'package:ermchat/util/chat_search.dart';
 import 'package:ermchat/util/history_window.dart';
+import 'package:ermchat/util/thread_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -2759,6 +2760,40 @@ void main() {
         _t0.subtract(const Duration(seconds: 1)),
       );
       expect(recent.single.replies, 8, reason: 'a merge doubled the count');
+      await store.close();
+    });
+
+    test('previews outside the reply window are dropped', () async {
+      var now = _t0.add(const Duration(minutes: 1));
+      final store = await _open(_newPath(), now: () => now);
+      final writer = _writer(store, sealCount: 4);
+      for (var i = 1; i <= 4; i++) {
+        writer.add(
+          _channel,
+          _msg(i, replyToUser: 'alice', replyToText: 'the root')
+            ..replyToParentId = _id(0)
+            ..replyThreadRootId = _id(0),
+        );
+      }
+      await writer.flush();
+      final since = _t0.subtract(const Duration(seconds: 1));
+      expect(
+        (await store.recentThreads(_channel, since)).single.author,
+        isNotEmpty,
+      );
+
+      now = now.add(threadReplyWindow * 2);
+      await store.pruneThreadRoots();
+      expect(
+        (await store.recentThreads(_channel, since)).single.author,
+        isEmpty,
+        reason: 'a preview outside the window stayed',
+      );
+      expect(
+        await store.threadBlocks(_channel, _id(0)),
+        hasLength(1),
+        reason: 'the thread left the reply index',
+      );
       await store.close();
     });
 
