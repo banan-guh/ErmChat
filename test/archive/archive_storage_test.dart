@@ -933,6 +933,40 @@ void main() {
     await store.close();
   });
 
+  test('a merge keeps its blocks indexed for search', () async {
+    final store = await _open(
+      _newPath(),
+      now: () => _t0.add(const Duration(hours: 2)),
+    );
+    final timers = <_ManualTimer>[];
+    final writer = _writer(store, timers: timers);
+    for (var i = 0; i < 12; i++) {
+      writer.add(_channel, _msg(i));
+      if ((i + 1) % 4 == 0) {
+        await writer.settled();
+        timers.last.fire();
+        await writer.settled();
+      }
+    }
+
+    expect(
+      await store.compact(_t0.add(const Duration(hours: 2))),
+      2,
+      reason: 'three small blocks merge into one',
+    );
+    expect(
+      await store.backfillWords(),
+      0,
+      reason: 'a merge left a block unindexed',
+    );
+    expect(
+      [for (final m in await _reader(store).search(_channel, 'number')) m.text]
+        ..sort(),
+      [for (var i = 0; i < 12; i++) 'message number $i']..sort(),
+    );
+    await store.close();
+  });
+
   group('id stripping', () {
     // 1500 rows in 256-row blocks; the newest reply points at row 10.
     Future<ArchiveStore> fill(String path) async {
@@ -1965,33 +1999,35 @@ void main() {
     await store.close();
   });
 
-  test('a repeat read adds only the states it needs to the partial cache',
-      () async {
-    final path = _newPath();
-    var now = _keptNow();
-    var store = await _open(path, now: () => now);
-    final writer = _writer(store, sealCount: 2);
-    writer.add(_channel, _msg(0, login: 'alice'));
-    writer.add(_channel, _msg(1, login: 'bobby'));
-    await writer.flush();
-    // Stamp the prune clock so the reopen has no maintenance to run before
-    // the reads build their partial cache.
-    await store.pruneIfDue();
-    now = now.add(const Duration(minutes: 10));
-    await store.close();
+  test(
+    'a repeat read adds only the states it needs to the partial cache',
+    () async {
+      final path = _newPath();
+      var now = _keptNow();
+      var store = await _open(path, now: () => now);
+      final writer = _writer(store, sealCount: 2);
+      writer.add(_channel, _msg(0, login: 'alice'));
+      writer.add(_channel, _msg(1, login: 'bobby'));
+      await writer.flush();
+      // Stamp the prune clock so the reopen has no maintenance to run before
+      // the reads build their partial cache.
+      await store.pruneIfDue();
+      now = now.add(const Duration(minutes: 10));
+      await store.close();
 
-    store = await _open(path, now: () => now);
-    final reader = _reader(store);
-    // The first read caches only the state it names (bobby).
-    expect((await reader.newestRows(_channel, 1)).single.login, 'bobby');
-    // The next names another state, which the cache must load and merge.
-    expect(
-      [for (final m in await reader.newestRows(_channel, 100)) m.login],
-      ['alice', 'bobby'],
-      reason: 'a cached partial table gains the states a later read needs',
-    );
-    await store.close();
-  });
+      store = await _open(path, now: () => now);
+      final reader = _reader(store);
+      // The first read caches only the state it names (bobby).
+      expect((await reader.newestRows(_channel, 1)).single.login, 'bobby');
+      // The next names another state, which the cache must load and merge.
+      expect(
+        [for (final m in await reader.newestRows(_channel, 100)) m.login],
+        ['alice', 'bobby'],
+        reason: 'a cached partial table gains the states a later read needs',
+      );
+      await store.close();
+    },
+  );
 
   test('reader returns rows in order across blocks and skips damage', () async {
     final store = await _open(_newPath());
@@ -2685,6 +2721,40 @@ void main() {
         _t0.subtract(const Duration(seconds: 1)),
       );
       expect(recent.single.replies, 8, reason: 'a merge doubled the count');
+      await store.close();
+    });
+
+    test('a bake keeps its block indexed and drops a removed reply', () async {
+      final store = await _open(_newPath());
+      final writer = _writer(store, sealCount: 4);
+      for (var i = 1; i <= 4; i++) {
+        writer.add(_channel, reply(i));
+      }
+      await writer.flush();
+      expect(await store.threadBlocks(_channel, _id(0)), hasLength(1));
+
+      await store.addEdits(_channel, [_id(3)], ArchiveEdit.remove);
+      expect(await store.bakeEdits(), 1);
+      expect(
+        (await store.recentThreads(
+          _channel,
+          _t0.subtract(const Duration(seconds: 1)),
+        )).single.replies,
+        3,
+        reason: 'a baked-away reply stayed counted',
+      );
+      expect(
+        await store.backfillWords(),
+        0,
+        reason: 'a bake left its block unindexed',
+      );
+      expect(
+        [
+          for (final m in await _reader(store).search(_channel, 'number'))
+            m.text,
+        ]..sort(),
+        ['message number 1', 'message number 2', 'message number 4'],
+      );
       await store.close();
     });
 

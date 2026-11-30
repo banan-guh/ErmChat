@@ -227,9 +227,9 @@ class ArchiveStore {
     }
   }
 
-  /// Indexes blocks sealed before their index existed. Cheap no-ops on a
-  /// healthy store, and kept off the hourly upkeep so an upgrade is indexed
-  /// on the next open rather than up to an hour later.
+  /// Indexes blocks sealed before their index existed. Runs only from
+  /// [open] when the schema moved, so an upgrade is indexed before the first
+  /// read rather than during upkeep.
   Future<void> _backfillIndexes() async {
     await backfillWords();
     await backfillThreads();
@@ -1098,8 +1098,8 @@ class ArchiveStore {
   static Future<_Vocab> _vocabOffIsolate(List<(int, Uint8List)> chunks) =>
       Isolate.run(() => _Vocab.fromChunks(chunks));
 
-  /// Indexes blocks sealed before the index existed, or merged since, and
-  /// lists their user states. Returns blocks indexed.
+  /// Indexes blocks sealed before the index existed, or whose lists are
+  /// missing, and lists their user states. Returns blocks indexed.
   Future<int> backfillWords() async {
     var done = 0;
     while (true) {
@@ -1150,7 +1150,7 @@ class ArchiveStore {
   }
 
   /// Indexes reply roots for blocks sealed before the thread index existed,
-  /// or merged before it, and marks them done. Returns blocks indexed.
+  /// and marks them done. Returns blocks indexed.
   Future<int> backfillThreads() async {
     var done = 0;
     while (true) {
@@ -2013,10 +2013,10 @@ class ArchiveStore {
     }
   }
 
-  /// Merge small blocks, bake pending edits, strip ids, index, drop unused
-  /// users, thread previews and words, then hand free pages back, in this
-  /// order, one step per call.
-  static const int upkeepSteps = 9;
+  /// Merge small blocks, bake pending edits, strip ids, drop unused users,
+  /// thread previews and words, then hand free pages back, in this order, one
+  /// step per call.
+  static const int upkeepSteps = 7;
 
   Future<void> _runUpkeepStep() async {
     final step = _upkeepStep;
@@ -2029,16 +2029,12 @@ class ArchiveStore {
       case 2:
         await strip(now);
       case 3:
-        await backfillWords();
-      case 4:
-        await backfillThreads();
-      case 5:
         await pruneThreadRoots();
-      case 6:
+      case 4:
         await pruneUsers();
-      case 7:
+      case 5:
         await pruneVocab();
-      case 8:
+      case 6:
         await reclaimSpace();
     }
     if (step + 1 < upkeepSteps) {
@@ -2452,13 +2448,30 @@ class ArchiveStore {
               b.rawDelete('DELETE FROM blocks WHERE id = ?', [blocks[i]['id']]);
               continue;
             }
-            // The removed rows' words, users and thread roots go with them on
-            // the next index pass.
+            // The words and users of a removed row stay in the block's search
+            // lists, so a stale list only makes search decode the block. Its
+            // reply roots are rebuilt, since a thread panel would list them.
             b.rawUpdate(
-              'UPDATE blocks SET data = ?, count = count - ?, words = NULL, '
-              'senders = NULL, states = NULL, threads = 0 WHERE id = ?',
+              'UPDATE blocks SET data = ?, count = count - ? WHERE id = ?',
               [r.data, removed, blocks[i]['id']],
             );
+            b.rawDelete('DELETE FROM thread_refs WHERE block_id = ?', [
+              blocks[i]['id'],
+            ]);
+            for (final MapEntry(key: root, value: ref) in r.refs.entries) {
+              b.rawInsert(
+                'INSERT OR IGNORE INTO thread_refs(channel, root_id, '
+                'block_id, ts, count) VALUES(?, ?, ?, ?, ?)',
+                [channel, root, blocks[i]['id'], ref.ts, ref.count],
+              );
+              if (ref.author.isNotEmpty || ref.preview.isNotEmpty) {
+                b.rawInsert(
+                  'INSERT OR IGNORE INTO thread_roots(channel, root_id, '
+                  'author, preview) VALUES(?, ?, ?, ?)',
+                  [channel, root, ref.author, ref.preview],
+                );
+              }
+            }
           }
           // A removed row leaves the block and its minute bucket, so the
           // activity rail stays exact.
@@ -2508,7 +2521,14 @@ class ArchiveStore {
   }
 
   static Future<
-    List<({Uint8List? data, Set<String> applied, Map<int, int> removedMinutes})>
+    List<
+      ({
+        Uint8List? data,
+        Set<String> applied,
+        Map<int, int> removedMinutes,
+        Map<String, ThreadRootRef> refs,
+      })
+    >
   >
   _bakeOffIsolate(List<Uint8List> blocks, Map<String, ArchiveEdit> edits) =>
       Isolate.run(() => bakeBlocks(blocks, edits));
@@ -2529,6 +2549,33 @@ class ArchiveStore {
   static Future<List<MergedBlock>> _mergeOffIsolate(
     List<List<Uint8List>> data,
   ) => Isolate.run(() => mergeBlocks(data));
+
+  /// The sources' search lists for a merged block. A column with a missing or
+  /// damaged source stays null, so the merged block is searched by decoding
+  /// instead of dropping rows from search.
+  static _MergedIndex _carryIndex(List<Map<String, Object?>> rows) {
+    Uint8List? join(String column) {
+      final ids = <int>{};
+      for (final row in rows) {
+        if (row[column] case final Uint8List stored) {
+          try {
+            ids.addAll(decodeWordList(stored));
+          } on ArchiveFormatException {
+            return null;
+          }
+        } else {
+          return null;
+        }
+      }
+      return encodeWordList(ids);
+    }
+
+    return (
+      words: join('words'),
+      senders: join('senders'),
+      states: join('states'),
+    );
+  }
 
   /// Merges runs of small blocks into blocks of up to [compactRows]. The 30 s
   /// seal leaves quiet channels with blocks of a handful of rows, which
@@ -2568,18 +2615,21 @@ class ArchiveStore {
     }
     if (groups.isEmpty) return 0;
     final data = <List<Uint8List>>[];
+    final indexes = <_MergedIndex>[];
     for (final g in groups) {
       final r = await _db.rawQuery(
-        'SELECT id, data FROM blocks WHERE id IN '
+        'SELECT id, data, words, senders, states FROM blocks WHERE id IN '
         '(${List.filled(g.length, '?').join(', ')})',
         g,
       );
-      final byId = {for (final row in r) row['id']! as int: row['data']!};
+      final byId = {for (final row in r) row['id']! as int: row};
       // A pruned block shortens the run; the transaction below rejects it.
-      data.add([
+      final rows = [
         for (final id in g)
-          if (byId[id] != null) byId[id]! as Uint8List,
-      ]);
+          if (byId[id] != null) byId[id]!,
+      ];
+      data.add([for (final row in rows) row['data']! as Uint8List]);
+      indexes.add(_carryIndex(rows));
     }
     final merged = await _mergeOffIsolate(data);
     var removed = 0;
@@ -2611,6 +2661,10 @@ class ArchiveStore {
           'refs': row['r'],
           'threads': 1,
           'stripped': row['x'],
+          // The sources' search lists, so a merge costs no reindex.
+          'words': indexes[i].words,
+          'senders': indexes[i].senders,
+          'states': indexes[i].states,
         });
         // The merged rows are the same replies, under a new block id.
         await txn.rawDelete(
@@ -2811,6 +2865,14 @@ UserTables parseJoinedTables(
 /// One compacted block: its bytes plus the reply roots its rows name.
 typedef MergedBlock = ({Uint8List? data, Map<String, ThreadRootRef> refs});
 
+/// The index lists one merged block inherits from its sources, null where a
+/// source has none.
+typedef _MergedIndex = ({
+  Uint8List? words,
+  Uint8List? senders,
+  Uint8List? states,
+});
+
 /// Each group of packed blocks merged into one block in the given order, or
 /// null for a group with a block that fails to decode.
 List<MergedBlock> mergeBlocks(List<List<Uint8List>> groups) => [
@@ -2880,8 +2942,16 @@ List<Uint8List?> stripBlocks(List<Uint8List> blocks, Set<String> keep) => [
 
 /// Each block re-packed with [edits] applied: rows to remove are dropped, rows
 /// to delete get the flag. Returns the new bytes (null when unchanged or
-/// damaged), the edit ids the block matched, and removed rows per epoch minute.
-List<({Uint8List? data, Set<String> applied, Map<int, int> removedMinutes})>
+/// damaged), the edit ids the block matched, removed rows per epoch minute,
+/// and the reply roots the remaining rows name.
+List<
+  ({
+    Uint8List? data,
+    Set<String> applied,
+    Map<int, int> removedMinutes,
+    Map<String, ThreadRootRef> refs,
+  })
+>
 bakeBlocks(List<Uint8List> blocks, Map<String, ArchiveEdit> edits) => [
   for (final b in blocks)
     () {
@@ -2908,18 +2978,21 @@ bakeBlocks(List<Uint8List> blocks, Map<String, ArchiveEdit> edits) => [
             data: null,
             applied: applied,
             removedMinutes: const <int, int>{},
+            refs: const <String, ThreadRootRef>{},
           );
         }
         return (
           data: ArchiveBlock.encode(rows),
           applied: applied,
           removedMinutes: removedMinutes,
+          refs: replyRoots(rows),
         );
       } on ArchiveFormatException {
         return (
           data: null,
           applied: <String>{},
           removedMinutes: const <int, int>{},
+          refs: const <String, ThreadRootRef>{},
         );
       }
     }(),
