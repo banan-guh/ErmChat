@@ -236,6 +236,9 @@ Clickable, colored system rows. No dividers, no buttons.
 - Remote sync: observations are timestamped facts, so merging two logs is their union
   by time; a client sends its newest hash per set and fetches what it lacks. A remote
   can reject a bad observation by hash.
+- Upkeep drops observations older than retention, except each set's newest full
+  snapshot and the rows after it that its diffs replay from. A read older than that
+  snapshot draws with it, like a row older than the first observation.
 - Emote keys are `provider:id:code`, so a rename is a new key. Badge keys are
   `set/version/image url`, so a redrawn badge is a new key.
 - Reads (`ChannelSets`): a row tokenizes against the global and channel sets in force

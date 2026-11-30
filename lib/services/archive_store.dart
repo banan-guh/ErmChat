@@ -2018,9 +2018,9 @@ class ArchiveStore {
   }
 
   /// Merge small blocks, bake pending edits, strip ids, drop unused users,
-  /// thread previews and words, then hand free pages back, in this order, one
-  /// step per call.
-  static const int upkeepSteps = 7;
+  /// thread previews and words, drop old set observations, then hand free
+  /// pages back, in this order, one step per call.
+  static const int upkeepSteps = 8;
 
   Future<void> _runUpkeepStep() async {
     final step = _upkeepStep;
@@ -2039,6 +2039,8 @@ class ArchiveStore {
       case 5:
         await pruneVocab();
       case 6:
+        await pruneObservations(now);
+      case 7:
         await reclaimSpace();
     }
     if (step + 1 < upkeepSteps) {
@@ -2842,6 +2844,20 @@ class ArchiveStore {
       }
       return deleted;
     });
+  }
+
+  /// Drops observations older than [retention], except each set's newest full
+  /// snapshot and the rows after it, which a delta replays from. Returns rows
+  /// deleted.
+  Future<int> pruneObservations(DateTime now) async {
+    final cutoff = now.toUtc().subtract(retention).millisecondsSinceEpoch;
+    return _db.rawDelete(
+      'DELETE FROM observations WHERE at_ms < ? AND at_ms < ('
+      'SELECT MAX(o.at_ms) FROM observations o '
+      'WHERE o.kind = observations.kind AND o.scope = observations.scope '
+      'AND o.source = observations.source AND o.full = 1)',
+      [cutoff],
+    );
   }
 }
 

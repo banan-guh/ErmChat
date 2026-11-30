@@ -4056,7 +4056,7 @@ void main() {
       expect(manager.byCode('ch')!.byCode.keys, contains('New'));
     });
 
-    test('a personal set announcement subscribes to its updates', () async {
+    test('a personal set announcement sends no subscription', () async {
       SharedPreferences.setMockInitialValues({});
       final manager = EmoteManager();
       addTearDown(manager.dispose);
@@ -4087,7 +4087,8 @@ void main() {
         },
       });
 
-      expect(client.subscriptionSends, 1);
+      // The channel feed's emote_set.* already carries its edits.
+      expect(client.subscriptionSends, 0);
     });
 
     test('viewer personal set applies removals and renames', () async {

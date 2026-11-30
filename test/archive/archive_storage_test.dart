@@ -2384,6 +2384,84 @@ void main() {
     await store.close();
   });
 
+  test('observation pruning keeps the newest full snapshot', () async {
+    final store = await _open(_newPath(), now: () => _t0);
+    Emote seven(String id, String code) =>
+        Emote(id: id, code: code, meta: const SevenTvMeta(), scales: const {});
+    final cat = seven('1', 'catJAM');
+    final pogs = seven('2', 'PogU');
+    final clap = seven('3', 'Clap');
+    final dino = seven('4', 'DinoDance');
+    int at(int daysAgo) =>
+        _t0.subtract(Duration(days: daysAgo)).millisecondsSinceEpoch;
+    Future<void> put(
+      int daysAgo, {
+      required bool full,
+      List<Emote> added = const [],
+      List<Emote> removed = const [],
+    }) => store.addObservation(
+      SetHistory.emoteKind,
+      'chan',
+      EmoteType.sevenTv.name,
+      SetObservation(
+        atMs: at(daysAgo),
+        seenMs: at(daysAgo),
+        full: full,
+        added: {
+          for (final e in added) SetHistory.emoteKey(e): jsonEncode(e.toJson()),
+        },
+        removed: [for (final e in removed) SetHistory.emoteKey(e)],
+        hash: 'h$daysAgo',
+      ),
+    );
+
+    await put(60, full: true, added: [cat]);
+    await put(50, full: false, added: [pogs]);
+    await put(40, full: true, added: [cat, clap]);
+    await put(35, full: false, added: [dino], removed: [clap]);
+
+    expect(
+      await store.observations(
+        SetHistory.emoteKind,
+        'chan',
+        EmoteType.sevenTv.name,
+      ),
+      hasLength(4),
+      reason: 'opening the archive must not prune observations',
+    );
+
+    // Retention runs in upkeep, not at open.
+    await _upkeep(store);
+    final kept = await store.observations(
+      SetHistory.emoteKind,
+      'chan',
+      EmoteType.sevenTv.name,
+    );
+    expect(
+      [for (final row in kept) (row.atMs, row.full)],
+      [(at(40), true), (at(35), false)],
+      reason: 'a base older than retention stays with the rows after it',
+    );
+    expect(
+      await store.pruneObservations(_t0),
+      0,
+      reason: 'a second pass finds nothing',
+    );
+
+    final sets = await SetHistory(Future.value(store)).load('chan');
+    expect(
+      sets!.emotesAt(at(45))!.keys,
+      containsAll(['catJAM', 'Clap']),
+      reason: 'a row older than the kept snapshot still renders',
+    );
+    expect(
+      sets.emotesAt(at(20))!.keys,
+      containsAll(['catJAM', 'DinoDance']),
+      reason: 'the kept delta still applies to its base',
+    );
+    await store.close();
+  });
+
   group('edits', () {
     test('a pending edit applies on read', () async {
       final store = await _open(_newPath());
