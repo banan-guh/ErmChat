@@ -863,32 +863,38 @@ class ArchiveStore {
   }
 
   /// [expr] for every row of a per-channel [table], fields split by char 31
-  /// and rows by char 30, one string per range of ids. Ranges keep each
-  /// string far below Android's 2 MB cursor window.
+  /// and rows by char 30, one string per [page] rows. Pages follow the rows
+  /// themselves, so the id gaps pruning leaves cost no empty query each.
+  /// Ranges keep each string far below Android's 2 MB cursor window.
   Future<List<String>> _joined(
     String channel,
     String table,
     String expr,
   ) async {
     const page = 5000;
-    final top = await _db.rawQuery(
-      'SELECT max(id) AS top FROM $table WHERE channel = ?',
-      [channel],
-    );
-    final max = top.first['top'] as int?;
     final out = <String>[];
-    for (var from = 0; max != null && from <= max; from += page) {
+    var after = -1;
+    while (true) {
       final r = await _db.rawQuery(
-        'SELECT group_concat($expr, char(30)) AS g FROM $table '
-        'WHERE channel = ? AND id >= ? AND id < ?',
-        [channel, from, from + page],
+        'SELECT group_concat(e, char(30)) AS g, count(*) AS n, '
+        'max(id) AS top FROM (SELECT $expr AS e, id FROM $table '
+        'WHERE channel = ? AND id > ? ORDER BY id LIMIT $page)',
+        [channel, after],
       );
+      final count = r.first['n'] as int? ?? 0;
+      if (count == 0) return out;
       if (r.first['g'] case final String g) out.add(g);
+      after = r.first['top']! as int;
+      if (count < page) return out;
     }
-    return out;
   }
 
   // ---- Writes --------------------------------------------------------------
+
+  /// Whether [e] is SQLite refusing a statement because another connection
+  /// holds the lock, which a short wait clears.
+  static bool isLocked(Object e) =>
+      e is DatabaseException && '$e'.contains('is locked');
 
   /// Stores one sealed block, any user rows not yet saved for [channel], and
   /// the per-minute counts, in one transaction. [minutes] maps epoch minute to
@@ -923,7 +929,7 @@ class ArchiveStore {
           b.insert('vocab', {
             'first': first,
             'words': encodeVocabChunk(v.from(first)),
-          });
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
         }
         for (var i = saved.whoSaved; i < whoTo; i++) {
           final w = t.whos[i];
@@ -934,12 +940,16 @@ class ArchiveStore {
             'user_id': w.userId,
             'login': w.login,
             'display_name': w.displayName,
-          });
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
         }
         for (var i = saved.lookSaved; i < lookTo; i++) {
           final l = t.looks[i];
           if (l == null) continue;
-          b.insert('looks', _lookRow(channel, i, l));
+          b.insert(
+            'looks',
+            _lookRow(channel, i, l),
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
         }
         for (var i = saved.stateSaved; i < stateTo; i++) {
           final s = t.states[i];
@@ -949,7 +959,7 @@ class ArchiveStore {
             'id': i,
             'who': s.who,
             'look': s.look,
-          });
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
         }
         final blockId = await txn.insert('blocks', {
           'channel': channel,

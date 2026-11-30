@@ -41,8 +41,11 @@ class _Chan {
   int dropped = 0;
   final tail = <ArchiveRow>[];
 
-  /// Rows of seals still writing.
-  final sealing = <List<ArchiveRow>>[];
+  /// Messages of [tail], kept in step with it.
+  final tailMsgs = <TwitchMessage>[];
+
+  /// Rows of seals still writing, with the messages they hold.
+  final sealing = <({List<ArchiveRow> rows, List<TwitchMessage> msgs})>[];
 
   /// The tail's messages plus those of seals still writing, oldest first.
   final unsealed = <TwitchMessage>[];
@@ -82,6 +85,12 @@ class ArchiveWriter {
 
   /// Message ids remembered per channel for dedup.
   static const int idWindow = 4096;
+
+  /// Tries per seal while the store reports its database locked, and the
+  /// pause before the first retry, grown by that much each later one. A
+  /// checkpoint or a reader's snapshot holds the write lock only briefly.
+  static const int sealAttempts = 4;
+  static const Duration sealBackoff = Duration(milliseconds: 100);
 
   /// Messages parked per channel while the user tables load. Past it new rows
   /// are dropped and logged, so a stalled open leaves a trace instead of
@@ -221,6 +230,7 @@ class ArchiveWriter {
       }
     }
     c.tail.add(ArchiveAdapter(c.tables!).toRow(msg));
+    c.tailMsgs.add(msg);
     for (final t in ArchiveAdapter.storedTokens(msg) ?? const []) {
       final key = SetHistory.emoteKey(t.emote!);
       if (c.sentDefs.contains(key) || c.defs.containsKey(key)) continue;
@@ -271,8 +281,8 @@ class ArchiveWriter {
     if (c == null) return const {};
     return {
       for (final r in c.tail) r.user,
-      for (final rows in c.sealing)
-        for (final r in rows) r.user,
+      for (final s in c.sealing)
+        for (final r in s.rows) r.user,
     };
   }
 
@@ -295,6 +305,7 @@ class ArchiveWriter {
       if (c.tail[i].messageId != messageId) continue;
       if (edit == ArchiveEdit.remove) {
         c.tail.removeAt(i);
+        c.tailMsgs.removeAt(i);
         c.unsealed.removeWhere((m) => m.messageId == messageId);
       } else {
         c.tail[i] = c.tail[i].asDeleted();
@@ -327,23 +338,26 @@ class ArchiveWriter {
       return Future.value();
     }
     final rows = List.of(c.tail);
+    final msgs = List.of(c.tailMsgs);
     c.tail.clear();
+    c.tailMsgs.clear();
     final defs = Map.of(c.defs);
     c.sentDefs.addAll(defs.keys);
     c.defs.clear();
-    c.sealing.add(rows);
+    final seal = (rows: rows, msgs: msgs);
+    c.sealing.add(seal);
     c.chain = c.chain.then((_) async {
       final ok = await _write(channel, rows, defs);
-      c.sealing.remove(rows);
+      c.sealing.remove(seal);
       // Readable from the store now, or lost to a failed write. Lost rows
       // forget their ids and defs so a re-fetch stores them.
       if (!ok) {
-        for (final m in c.unsealed.take(rows.length)) {
+        for (final m in msgs) {
           c.ids.remove(m.messageId);
         }
         c.sentDefs.removeAll(defs.keys);
       }
-      c.unsealed.removeRange(0, rows.length);
+      c.unsealed.removeRange(0, msgs.length);
     });
     return c.chain;
   }
@@ -377,22 +391,25 @@ class ArchiveWriter {
         if (t > end) end = t;
         minutes.update(t ~/ 60000, (n) => n + 1, ifAbsent: () => 1);
       }
-      await store.appendBlock(
-        channel: channel,
-        startTs: start,
-        endTs: end,
-        count: rows.length,
-        data: data,
-        minutes: minutes,
-        emoteDefs: defs,
-        refs: replyRoots(rows),
-        words: {for (final r in rows) ...searchWords(r.text)},
-        senders: {
-          for (final r in rows)
-            if (!r.isSystem)
-              if (tables.states[r.user] case final s?) s.who,
-        },
-        states: {for (final r in rows) r.user},
+      await _retryLocked(
+        channel,
+        () => store.appendBlock(
+          channel: channel,
+          startTs: start,
+          endTs: end,
+          count: rows.length,
+          data: data,
+          minutes: minutes,
+          emoteDefs: defs,
+          refs: replyRoots(rows),
+          words: {for (final r in rows) ...searchWords(r.text)},
+          senders: {
+            for (final r in rows)
+              if (!r.isSystem)
+                if (tables.states[r.user] case final s?) s.who,
+          },
+          states: {for (final r in rows) r.user},
+        ),
       );
     } catch (e) {
       logDebug('[ArchiveWriter] seal failed for $channel: $e');
@@ -404,6 +421,27 @@ class ArchiveWriter {
       logDebug('[ArchiveWriter] prune failed for $channel: $e');
     }
     return true;
+  }
+
+  /// Runs [write] while the store reports its database locked, up to
+  /// [sealAttempts] times. A locked write stored nothing, so a retry cannot
+  /// duplicate the block. The pause goes through [createTimer], so a test
+  /// fires the retry by hand.
+  Future<void> _retryLocked(
+    String channel,
+    Future<void> Function() write,
+  ) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await write();
+      } catch (e) {
+        if (attempt >= sealAttempts || !ArchiveStore.isLocked(e)) rethrow;
+        logDebug('[ArchiveWriter] $channel locked, retry $attempt');
+        final done = Completer<void>();
+        createTimer(sealBackoff * attempt, done.complete);
+        await done.future;
+      }
+    }
   }
 
   /// Completes when every load and queued seal has finished.

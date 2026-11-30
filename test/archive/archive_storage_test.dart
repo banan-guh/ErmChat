@@ -415,6 +415,188 @@ void main() {
     await store.close();
   });
 
+  test('a seal retries while the database is locked', () async {
+    final path = _newPath();
+    final store = await _open(path);
+    final timers = <_ManualTimer>[];
+    final retry = Completer<void>();
+    final writer = ArchiveWriter(
+      Future.value(store),
+      sealCount: 2,
+      createTimer: (d, cb) {
+        final t = _ManualTimer(cb);
+        timers.add(t);
+        if (!retry.isCompleted) retry.complete();
+        return t;
+      },
+      encode: (rows) async => ArchiveBlock.encode(rows),
+    );
+    // Another connection holds the write lock, as a checkpoint or a reader
+    // can, so the seal's transaction fails with the database locked.
+    final blocker = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    final ready = Completer<void>();
+    final hold = Completer<void>();
+    final holding = blocker.transaction((txn) async {
+      await txn.execute('CREATE TABLE hold(x)');
+      ready.complete();
+      await hold.future;
+    });
+    await ready.future;
+
+    writer.add(_channel, _msg(0));
+    writer.add(_channel, _msg(1));
+    await retry.future;
+    expect(
+      await store.newestBlocks(_channel, 10),
+      isEmpty,
+      reason: 'the locked transaction stored nothing',
+    );
+
+    hold.complete();
+    await holding;
+    await blocker.execute('DROP TABLE hold');
+    await blocker.close();
+    timers.removeAt(0).fire();
+    await writer.settled();
+    final blocks = await store.newestBlocks(_channel, 10);
+    expect(blocks.single.count, 2, reason: 'the retry stores the tail');
+    expect(
+      [
+        for (final r in await _reader(store).newestRows(_channel, 10))
+          r.messageId,
+      ],
+      [_id(0), _id(1)],
+    );
+    await store.close();
+  });
+
+  test('a seal that gives up leaves the next one clean', () async {
+    final path = _newPath();
+    final store = await _open(path);
+    final writer = ArchiveWriter(
+      Future.value(store),
+      sealCount: 2,
+      // The pause passes at once, so the seal spends its retries and gives up
+      // instead of holding the write forever.
+      createTimer: (d, cb) => Timer(Duration.zero, cb),
+      encode: (rows) async => ArchiveBlock.encode(rows),
+    );
+    final blocker = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    final ready = Completer<void>();
+    final hold = Completer<void>();
+    final holding = blocker.transaction((txn) async {
+      await txn.execute('CREATE TABLE hold(x)');
+      ready.complete();
+      await hold.future;
+    });
+    await ready.future;
+    writer.add(_channel, _msg(0));
+    writer.add(_channel, _msg(1));
+    await writer.settled();
+    expect(
+      await store.newestBlocks(_channel, 10),
+      isEmpty,
+      reason: 'a locked seal gives up instead of retrying forever',
+    );
+    expect(writer.unsealed(_channel), isEmpty);
+
+    hold.complete();
+    await holding;
+    await blocker.execute('DROP TABLE hold');
+    await blocker.close();
+    writer.add(_channel, _msg(2));
+    writer.add(_channel, _msg(3));
+    // The lost rows forgot their ids, so a re-fetch stores them again.
+    writer.add(_channel, _msg(0));
+    await writer.flush();
+    expect(
+      [
+        for (final r in await _reader(store).newestRows(_channel, 10))
+          r.messageId,
+      ],
+      [_id(0), _id(2), _id(3)],
+    );
+    await store.close();
+  });
+
+  test('a seal whose rows are already stored writes once', () async {
+    final path = _newPath();
+    final store = await _open(path);
+    final writer = _writer(store, sealCount: 4);
+    // The tables load off the empty store, so the writer's save pointers sit
+    // behind the rows the next seal replays.
+    writer.add(_channel, _msg(0));
+    final raw = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    // A write that committed but was reported failed leaves its rows in the
+    // database while the pointers never advanced.
+    await raw.insert('users', {
+      'channel': _channel,
+      'id': 0,
+      'user_id': '1005',
+      'login': 'alice',
+      'display_name': null,
+    });
+    await raw.insert('looks', {
+      'channel': _channel,
+      'id': 0,
+      'color': '#FF4500',
+      'badges': '',
+      'extra': null,
+    });
+    await raw.insert('user_states', {
+      'channel': _channel,
+      'id': 0,
+      'who': 0,
+      'look': 0,
+    });
+
+    for (var i = 1; i < 4; i++) {
+      writer.add(_channel, _msg(i));
+    }
+    await writer.settled();
+    final blocks = await store.newestBlocks(_channel, 10);
+    expect(blocks.single.count, 4, reason: 'the replay stores its block');
+    final rows = await _reader(store).newestRows(_channel, 10);
+    expect(
+      [for (final r in rows) r.messageId],
+      [for (var i = 0; i < 4; i++) _id(i)],
+    );
+    expect(rows.every((r) => r.login == 'alice'), isTrue);
+
+    // The next seal replays a vocabulary chunk too: the store's copy stopped
+    // at the words before `4` while the database already holds it.
+    await raw.insert('vocab', {
+      'first': 6,
+      'words': encodeVocabChunk(['4']),
+    });
+    await raw.close();
+    writer.add(_channel, _msg(4, login: 'bobby'));
+    await writer.flush();
+    expect((await store.newestBlocks(_channel, 10)).length, 2);
+    expect(
+      [for (final r in await _reader(store).newestRows(_channel, 10)) r.login],
+      ['alice', 'alice', 'alice', 'alice', 'bobby'],
+    );
+    await store.close();
+
+    final reopened = await _open(path, now: _keptNow);
+    expect(
+      (await reopened.wordIds(['number'])).single,
+      isNotEmpty,
+      reason: 'the ignored vocabulary chunk kept its words',
+    );
+    await reopened.close();
+  });
+
   test(
     'writer seals on time and restarts the timer for the next tail',
     () async {
