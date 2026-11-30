@@ -143,6 +143,7 @@ class ArchiveStore {
   bool _upkeepRunning = false;
   int? _indexedVersion;
   bool _observationsPacked = false;
+  bool _threadRefsSwept = false;
 
   /// Opens (creating if needed) the archive at [path] and prunes once.
   static Future<ArchiveStore> open(
@@ -208,6 +209,11 @@ class ArchiveStore {
         // the open is lazy, so the cost is paid off the first frame.
         if (packed > 0) await store.reclaimSpace();
       }
+      if (!store._threadRefsSwept) {
+        await store._sweepThreadRefs();
+        await store._saveMeta('thread_refs_swept', '1');
+        store._threadRefsSwept = true;
+      }
       if (store._indexedVersion != schemaVersion) {
         await store._backfillIndexes();
         await store._saveIndexedVersion();
@@ -247,7 +253,8 @@ class ArchiveStore {
     try {
       final r = await _db.rawQuery(
         "SELECT key, value FROM meta WHERE key IN ('last_prune', 'last_upkeep', "
-        "'upkeep_step', 'indexed_version', 'observations_packed')",
+        "'upkeep_step', 'indexed_version', 'observations_packed', "
+        "'thread_refs_swept')",
       );
       for (final row in r) {
         final key = row['key'] as String;
@@ -268,6 +275,8 @@ class ArchiveStore {
           _indexedVersion = int.tryParse(value);
         } else if (key == 'observations_packed') {
           _observationsPacked = value == '1';
+        } else if (key == 'thread_refs_swept') {
+          _threadRefsSwept = value == '1';
         }
       }
     } catch (e) {
@@ -311,6 +320,15 @@ class ArchiveStore {
     });
     return rows.length;
   }
+
+  /// Drops index rows whose block no longer exists, left by builds that
+  /// deleted a merged or emptied block without its refs. Runs once, before
+  /// the first read, so no lookup meets a dead id again. A ref whose block
+  /// still exists, kept days included, stays.
+  Future<void> _sweepThreadRefs() => _db.rawDelete(
+    'DELETE FROM thread_refs WHERE NOT EXISTS ('
+    'SELECT 1 FROM blocks b WHERE b.id = thread_refs.block_id)',
+  );
 
   Future<void> _saveIndexedVersion() =>
       _saveMeta('indexed_version', '$schemaVersion');
@@ -2452,6 +2470,10 @@ class ArchiveStore {
             // A block left with no rows goes, so paging never lands on it.
             if (removed >= (blocks[i]['count']! as int)) {
               b.rawDelete('DELETE FROM blocks WHERE id = ?', [blocks[i]['id']]);
+              b.rawDelete(
+                'DELETE FROM thread_refs WHERE channel = ? AND block_id = ?',
+                [channel, blocks[i]['id']],
+              );
               continue;
             }
             // The words and users of a removed row stay in the block's search
@@ -2825,9 +2847,15 @@ class ArchiveStore {
           if (kept > cap) drop.add(b['id'] as int);
         }
         for (var i = 0; i < drop.length; i += 500) {
-          final ids = drop.skip(i).take(500);
+          final ids = drop.skip(i).take(500).toList();
           deleted += await txn.rawDelete(
             'DELETE FROM blocks WHERE id IN (${ids.join(',')})',
+          );
+          // A dropped block's refs go with it, so no lookup meets a dead id.
+          await txn.rawDelete(
+            'DELETE FROM thread_refs WHERE channel = ? AND block_id IN '
+            '(${ids.join(',')})',
+            [channel],
           );
         }
         // The rail shows no activity older than the rows that remain, kept

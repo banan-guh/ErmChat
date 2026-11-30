@@ -1681,6 +1681,43 @@ void main() {
     await store.close();
   });
 
+  test('a cap prune drops the thread refs of its blocks', () async {
+    final path = _newPath();
+    final now = DateTime.utc(2026, 10, 1);
+    final store = await _open(path, now: () => now);
+    final hour = [
+      for (final h in [1, 2, 3]) DateTime.utc(2026, 10, 1, h),
+    ];
+    for (var i = 0; i < hour.length; i++) {
+      final ts = hour[i].millisecondsSinceEpoch;
+      await store.appendBlock(
+        channel: _channel,
+        startTs: ts,
+        endTs: ts + 1000,
+        count: 0,
+        data: Uint8List(1000),
+        minutes: const {},
+        refs: {_id(i): (ts: ts + 1, count: 1, author: 'a', preview: 'p')},
+      );
+    }
+    ArchiveStore.channelCapBytes = 2000;
+    addTearDown(() => ArchiveStore.channelCapBytes = null);
+    expect(await store.prune(now), 1, reason: 'one block past the cap');
+    await store.close();
+
+    final db = await databaseFactoryFfi.openDatabase(path);
+    final orphans = await db.rawQuery(
+      'SELECT block_id FROM thread_refs t '
+      'WHERE NOT EXISTS (SELECT 1 FROM blocks b WHERE b.id = t.block_id)',
+    );
+    await db.close();
+    expect(
+      orphans,
+      isEmpty,
+      reason: 'a block dropped by the cap left its refs in the index',
+    );
+  });
+
   test('the prune clock survives a reopen', () async {
     final path = _newPath();
     var now = DateTime.utc(2026, 9, 1);
@@ -2949,6 +2986,40 @@ void main() {
       await store.close();
     });
 
+    test('a block emptied by edits drops its thread refs', () async {
+      final path = _newPath();
+      final store = await _open(path);
+      final writer = _writer(store, sealCount: 4);
+      for (var i = 1; i <= 4; i++) {
+        writer.add(_channel, reply(i));
+      }
+      await writer.flush();
+      expect(await store.threadBlocks(_channel, _id(0)), hasLength(1));
+
+      await store.addEdits(_channel, [
+        for (var i = 1; i <= 4; i++) _id(i),
+      ], ArchiveEdit.remove);
+      expect(await store.bakeEdits(), 4);
+      expect(
+        await store.newestBlocks(_channel, 100),
+        isEmpty,
+        reason: 'a block emptied by edits is deleted',
+      );
+      await store.close();
+
+      final db = await databaseFactoryFfi.openDatabase(path);
+      final orphans = await db.rawQuery(
+        'SELECT block_id FROM thread_refs t '
+        'WHERE NOT EXISTS (SELECT 1 FROM blocks b WHERE b.id = t.block_id)',
+      );
+      await db.close();
+      expect(
+        orphans,
+        isEmpty,
+        reason: 'an emptied block left its refs in the index',
+      );
+    });
+
     test('a pre-index database gains the thread tables on open', () async {
       final path = _newPath();
       final store = await _open(path);
@@ -3026,6 +3097,58 @@ void main() {
         expect(flags.every((f) => f['threads'] == 1), isTrue);
       },
     );
+
+    test('open sweeps thread refs whose block is gone', () async {
+      final path = _newPath();
+      final now = _keptNow();
+      final first = await _open(path, now: () => now);
+      final writer = _writer(first, sealCount: 4);
+      for (var i = 1; i <= 4; i++) {
+        writer.add(_channel, reply(i));
+      }
+      await writer.flush();
+      await first.close();
+
+      // An older build deleted a block and left its ref behind.
+      Future<void> seedOrphan(int blockId) async {
+        final db = await databaseFactoryFfi.openDatabase(path);
+        await db.rawInsert(
+          'INSERT INTO thread_refs(channel, root_id, block_id, ts, count) '
+          'VALUES(?, ?, ?, ?, ?)',
+          [_channel, _id(9), blockId, _t0.millisecondsSinceEpoch, 1],
+        );
+        await db.close();
+      }
+
+      await seedOrphan(999999);
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.rawDelete("DELETE FROM meta WHERE key = 'thread_refs_swept'");
+      await db.close();
+
+      final second = await _open(path, now: () => now);
+      await second.close();
+      final check = await databaseFactoryFfi.openDatabase(path);
+      expect(
+        [
+          for (final r in await check.rawQuery(
+            'SELECT root_id FROM thread_refs',
+          ))
+            r['root_id'],
+        ],
+        [_id(0)],
+        reason: 'the orphan went and the live ref stayed',
+      );
+      await check.close();
+
+      // The flag records the sweep, so a later open leaves a new orphan be.
+      await seedOrphan(999998);
+      final third = await _open(path, now: () => now);
+      await third.close();
+      final after = await databaseFactoryFfi.openDatabase(path);
+      final roots = await after.rawQuery('SELECT root_id FROM thread_refs');
+      await after.close();
+      expect(roots, hasLength(2), reason: 'a swept database scanned again');
+    });
 
     test('a thread reads back its replies, oldest first', () async {
       final store = await _open(_newPath());
