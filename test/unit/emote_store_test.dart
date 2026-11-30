@@ -306,6 +306,37 @@ void main() {
     expect(store.version, 1);
   });
 
+  test('foreign overlay cache stays bounded and still merges', () {
+    final store = EmoteStore();
+    store.commitGlobal(
+      store.globalEpoch,
+      GlobalEmoteFetch(
+        byProvider: {
+          EmoteType.bttv: [_emote('g1', 'Global')],
+        },
+      ),
+    );
+
+    for (var i = 0; i <= EmoteStore.maxForeignOverlays; i++) {
+      final foreign = EmoteLookup(
+        byCode: {'Foreign$i': _emote('f$i', 'Foreign$i')},
+        suggestions: [_emote('f$i', 'Foreign$i')],
+      );
+      final lookup = store.byCodeForSender('ch', foreign: foreign);
+      expect(
+        lookup?.byCode['Foreign$i']?.id,
+        'f$i',
+        reason: 'overlay $i must survive eviction of older senders',
+      );
+      expect(lookup?.byCode['Global']?.id, 'g1');
+    }
+
+    expect(
+      store.foreignOverlayCount,
+      lessThanOrEqualTo(EmoteStore.maxForeignOverlays),
+    );
+  });
+
   test('config refresh leaves the version, visibility bumps it', () {
     final store = EmoteStore();
     final first = store.byCode('ch', personal: [_emote('p1', 'OldPersonal')]);

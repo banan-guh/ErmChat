@@ -69,7 +69,7 @@ Future<void> _boot() async {
   final imageCache = PaintingBinding.instance.imageCache;
   imageCache.maximumSize = 500;
   imageCache.maximumSizeBytes = 100 << 20;
-  if (Platform.isAndroid) unawaited(_shrinkForLowRam(imageCache));
+  if (Platform.isAndroid) unawaited(_applyMemoryBudget(imageCache));
   // Edge-to-edge: draw behind the system bars and take manual ownership
   // of insets (bars via viewPadding, keyboard via viewInsets). The engine
   // flips the window flags; themes declare transparent bars + icon style.
@@ -113,20 +113,28 @@ Future<void> _logAppVersion() async {
   }
 }
 
-/// Halves the decoded-image budgets on phones under 4GB of RAM, where 100MB
-/// of frames invites GC stalls and background kills. A 4GB phone reports
-/// about 3.7GiB total, hence the 3.5GiB cut. Runs off the boot path; the
-/// defaults hold until the answer lands.
-Future<void> _shrinkForLowRam(ImageCache imageCache) async {
+/// Decoded-image budgets by installed RAM. Android reports less than the
+/// marketed size (a 4GB phone reads about 3.7GiB), so the cuts sit at 3.5GiB
+/// and 7GiB. Runs off the boot path; the defaults hold until it lands.
+Future<void> _applyMemoryBudget(ImageCache imageCache) async {
   try {
     final total = await const MethodChannel(
       'ermchat/device',
     ).invokeMethod<int>('totalMemBytes');
-    if (total == null || total >= 7 << 29) return;
-    imageCache.maximumSize = 250;
-    imageCache.maximumSizeBytes = 48 << 20;
-    EmoteUrlProvider.maxCapturedEmotes = 10;
-    EmoteUrlProvider.maxCapturedFrames = 240;
+    if (total == null || total >= 7 << 30) return;
+    // The 4-6GB class, where a full 100MB cache of frames sits for hours:
+    // memory pressure callbacks do not fire while the app is in front.
+    if (total >= 7 << 29) {
+      imageCache.maximumSize = 250;
+      imageCache.maximumSizeBytes = 48 << 20;
+      EmoteUrlProvider.maxCapturedEmotes = 10;
+      EmoteUrlProvider.maxCapturedFrames = 240;
+      return;
+    }
+    imageCache.maximumSize = 160;
+    imageCache.maximumSizeBytes = 32 << 20;
+    EmoteUrlProvider.maxCapturedEmotes = 8;
+    EmoteUrlProvider.maxCapturedFrames = 160;
   } catch (_) {
     // Unknown device: keep the defaults.
   }

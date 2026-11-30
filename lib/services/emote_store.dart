@@ -1,5 +1,7 @@
 import 'dart:collection';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../emotes/emote.dart';
 import '../emotes/emote_catalog.dart';
 import '../models/twitch_message.dart';
@@ -227,7 +229,15 @@ class EmoteStore {
   // one global cache serves every channel. The merged view wraps the current
   // channel's base at read time.
   final _foreignOverlayCache = <EmoteLookup, Map<String, Emote>>{};
-  static const _maxForeignOverlays = 256;
+
+  /// Cache bound. An entry is one sender's own set, not the channel map, so a
+  /// few dozen ride out a busy chat while the bound stays small.
+  static const maxForeignOverlays = 32;
+
+  /// Cached foreign overlays, for the bound test.
+  @visibleForTesting
+  int get foreignOverlayCount => _foreignOverlayCache.length;
+
   // Locked Twitch emotes (subs/bits) the account actually unlocked, from the
   // entitlement fetch. The channel list also contains bits the viewer never
   // cheered; those stay for rendering the sender but are never shared into
@@ -555,7 +565,7 @@ class EmoteStore {
   Map<String, Emote> _buildForeignOverlay(EmoteLookup foreign) {
     final visible = _filterVisible(foreign);
     if (visible == null || visible.byCode.isEmpty) return const {};
-    if (_foreignOverlayCache.length >= _maxForeignOverlays) {
+    if (_foreignOverlayCache.length >= maxForeignOverlays) {
       _foreignOverlayCache.remove(_foreignOverlayCache.keys.first);
     }
     return {
