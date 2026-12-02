@@ -85,10 +85,15 @@ class SevenTvEmoteProvider {
 
   /// Personal set ids for a Twitch user id (`user.emote_sets`). Channel and
   /// seasonal sets are excluded; contents need a per-set [fetchEmoteSet].
+  /// The endpoint hides sets the account may no longer use, so it reports a
+  /// lapsed subscription. Non-200 responses throw so callers drop sets only
+  /// on a real answer.
   static Future<List<String>> fetchOwnedSetIds(String twitchId) async {
     final uri = Uri.parse('https://7tv.io/v3/users/twitch/$twitchId');
     final res = await getEmoteList(uri);
-    if (res.statusCode != 200) return [];
+    if (res.statusCode != 200) {
+      throw StateError('7TV user $twitchId: HTTP ${res.statusCode}');
+    }
     return Isolate.run(() {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       return parseOwnedSetIds(data);

@@ -241,9 +241,10 @@ class SevenTvPersonalSets {
       }
       if (viewerTwitchId != viewerId || generation != _generation) return;
 
+      // The listing is permission-gated, so it decides which sets the account
+      // may still use: a lapsed subscription drops its set here. Socket
+      // grants and revokes that landed mid-load override the listing.
       final nextIds = <String>{
-        for (final id in _personalSevenTvSetIds)
-          if (!_viewerReconcileRevoked.contains(id)) id,
         for (final id in setIds)
           if (!_viewerReconcileRevoked.contains(id)) id,
       }..addAll(_viewerReconcileGranted);

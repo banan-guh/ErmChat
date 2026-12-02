@@ -4647,6 +4647,33 @@ void main() {
       );
     });
 
+    test('a lapsed subscription drops the seeded personal set', () async {
+      await seed();
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        sevenTvOwnedSetIdsFetcher: (_) async => const [],
+        sevenTvEmoteSetFetcher: (_) async => const [],
+      );
+      manager.viewerTwitchId = 'viewer-1';
+      await manager.loadViewerPersonalSevenTvSets();
+
+      expect(manager.byCode('ch')?.byCode.keys ?? [], isNot(contains('Mine')));
+      expect(manager.viewerPersonalSetIds, isEmpty);
+    });
+
+    test('a failed listing keeps the seeded personal set', () async {
+      await seed();
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        sevenTvOwnedSetIdsFetcher: (_) async => throw StateError('offline'),
+        sevenTvEmoteSetFetcher: (_) async => const [],
+      );
+      manager.viewerTwitchId = 'viewer-1';
+      await manager.loadViewerPersonalSevenTvSets();
+
+      expect(manager.byCode('ch')!.byCode.keys, contains('Mine'));
+    });
+
     test('viewer sets restore only for the matching account', () async {
       await seed();
       final manager = EmoteManager(fetchStagger: Duration.zero);
