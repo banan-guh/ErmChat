@@ -49,6 +49,8 @@ class IrcChatDecoder {
   final _selfModController = StreamController<(String, bool)>.broadcast(
     sync: true,
   );
+  final _userStateController =
+      StreamController<(String, String?, String?)>.broadcast(sync: true);
 
   // Own badge set-ids per channel. Feeds slow-mode bypass checks.
   final selfBadges = <String?, Set<String>>{};
@@ -67,6 +69,11 @@ class IrcChatDecoder {
   /// Channel USERSTATE role: whether the user moderates (or owns) it. Sent
   /// on JOIN and after each own message.
   Stream<(String, bool)> get onSelfModerator => _selfModController.stream;
+
+  /// Channel USERSTATE with the sent message's id and client nonce, when
+  /// present. The write socket gets one after each accepted PRIVMSG.
+  Stream<(String, String?, String?)> get onUserState =>
+      _userStateController.stream;
 
   void clearSelfBadges() => selfBadges.clear();
 
@@ -197,6 +204,13 @@ class IrcChatDecoder {
 
   void _handleUserState(IrcMessage msg) {
     final channel = msg.command == 'USERSTATE' ? _channelNameOf(msg) : null;
+    if (channel != null) {
+      _userStateController.add((
+        channel,
+        msg.tags['id'],
+        msg.tags['client-nonce'],
+      ));
+    }
     final badges = parseIrcBadges(msg.tags['badges']);
     final mod = msg.tags['mod'];
     if (channel != null && mod != null) {
@@ -307,5 +321,6 @@ class IrcChatDecoder {
     _clearController.close();
     _roomStateController.close();
     _selfModController.close();
+    _userStateController.close();
   }
 }

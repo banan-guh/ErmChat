@@ -229,6 +229,7 @@ class _RecordingIrc extends _TestIrc {
     String channelName,
     String text, {
     String? replyParentMessageId,
+    String? clientNonce,
   }) {
     sent.add((username, text));
   }
@@ -1707,6 +1708,22 @@ void main() {
 
       expect(roles, [('xqc', true), ('xqc', false), ('me', true)]);
       expect(messageCount, 0);
+    });
+
+    test('report the sent message id and client nonce', () async {
+      final states = <(String, String?, String?)>[];
+      decoder.onUserState.listen(states.add);
+
+      service.handleLine(
+        '@badges=;client-nonce=abc123;id=def-456;mod=0 '
+        ':tmi.twitch.tv USERSTATE #xqc',
+      );
+      service.handleLine(
+        '@badges=;client-nonce=zzz :tmi.twitch.tv GLOBALUSERSTATE',
+      );
+      await flush();
+
+      expect(states, [('xqc', 'def-456', 'abc123')]);
     });
   });
 

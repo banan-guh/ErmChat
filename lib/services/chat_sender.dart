@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../client/session.dart';
@@ -8,6 +10,7 @@ import 'command_macros.dart';
 import 'twitch_auth.dart';
 import '../util/chat_text.dart';
 import '../util/fake_history.dart';
+import '../util/log.dart' show logDebug;
 
 /// Owns the outbound send path and its send gates: macro expansion, slash
 /// dispatch, the duplicate-message bypass, and the self-timeout / slow-mode
@@ -26,6 +29,7 @@ class ChatSender {
     required this.selfBadges,
     this.getMacros,
     this.onBanner,
+    this.checkAlive,
     this.onFocusComposer,
     this.onSendStateChanged,
     this.onMessageSent,
@@ -51,6 +55,10 @@ class ChatSender {
 
   final Map<String, String> Function()? getMacros;
   final void Function(String message)? onBanner;
+
+  /// Proves both IRC sockets still answer before a send warning is shown.
+  /// Null skips the probe.
+  final Future<bool> Function()? checkAlive;
   final void Function()? onFocusComposer;
 
   /// Bumped when a send changes composer state (reply cleared) so the input
@@ -73,7 +81,18 @@ class ChatSender {
   // Last wire text actually sent per channel, for the duplicate bypass.
   final _lastSentWireText = <String, String>{};
 
+  // Unconfirmed sends by client nonce. The read socket echoes the nonce and
+  // the write socket returns it in USERSTATE; either confirms the send.
+  final _pending = <String, _PendingSend>{};
+  int _nonceSeq = 0;
+
   bool _disposed = false;
+
+  /// How long a send may wait for that confirmation before the notice.
+  static const sendAckDeadline = Duration(seconds: 5);
+
+  // Probe before the deadline so a dead socket voids the notice.
+  static const _sendProbeLead = Duration(seconds: 2);
 
   // Extra window padded onto both send-gates so a send never slips out while
   // Twitch still considers you blocked: second-granularity countdowns plus
@@ -105,7 +124,10 @@ class ChatSender {
   final _recentSends = <DateTime>[];
   static const _rateWindow = Duration(seconds: 30);
 
-  void dispose() => _disposed = true;
+  void dispose() {
+    _disposed = true;
+    voidPendingSends();
+  }
 
   // ---- Send gates ----------------------------------------------------------
 
@@ -152,6 +174,78 @@ class ChatSender {
   /// echo is the only signal a send went through, so rejected attempts never
   /// reset the countdown. Called from the ingestion own-echo path.
   void noteOwnMessageSent(String channel) => _lastOwnMessageAt[channel] = now();
+
+  /// Confirms the send carrying [nonce] (own echo or USERSTATE).
+  void confirmSend(String? nonce) {
+    if (nonce == null) return;
+    final pending = _pending.remove(nonce);
+    if (pending == null) return;
+    pending.cancel();
+    logDebug(
+      '[send] #${pending.channel} ack '
+      '${now().difference(pending.sentAt).inMilliseconds}ms',
+    );
+  }
+
+  /// Drops the oldest send still waiting in [channel] after a Twitch NOTICE,
+  /// returning its wait. A rejection must not also raise the notice.
+  Duration? rejectSend(String channel) {
+    String? oldest;
+    DateTime? at;
+    for (final entry in _pending.entries) {
+      if (entry.value.channel != channel) continue;
+      if (at == null || entry.value.sentAt.isBefore(at)) {
+        oldest = entry.key;
+        at = entry.value.sentAt;
+      }
+    }
+    if (oldest == null) return null;
+    final pending = _pending.remove(oldest)!;
+    pending.cancel();
+    return now().difference(pending.sentAt);
+  }
+
+  /// Drops every send still waiting for an ack. A socket change or a
+  /// backgrounded app makes the missing echo meaningless.
+  void voidPendingSends() {
+    if (_pending.isEmpty) return;
+    for (final pending in _pending.values) {
+      pending.cancel();
+    }
+    _pending.clear();
+  }
+
+  Future<void> _probeSend(String nonce) async {
+    final pending = _pending[nonce];
+    final probe = checkAlive;
+    if (pending == null || probe == null) return;
+    pending.probing = true;
+    var alive = false;
+    try {
+      alive = await probe();
+    } catch (e) {
+      logDebug('[send] probe failed: $e');
+    }
+    // A confirmation or void may have landed while the probe ran.
+    if (!identical(_pending[nonce], pending)) return;
+    pending.probing = false;
+    if (!alive) _dropPending(nonce);
+  }
+
+  void _checkSendDeadline(String nonce) {
+    final pending = _pending[nonce];
+    if (pending == null) return;
+    final probing = pending.probing;
+    _dropPending(nonce);
+    // A probe that is still out has not proven the sockets alive, so this is
+    // a connection question rather than a message one.
+    if (probing) return;
+    onBanner?.call(strings().sendMaybeDropped);
+  }
+
+  void _dropPending(String nonce) {
+    _pending.remove(nonce)?.cancel();
+  }
 
   /// Wait before the next repeated send to [channel] stays under Twitch's
   /// limits: 20 messages per 30 seconds and one per second per channel, or
@@ -256,13 +350,23 @@ class ChatSender {
     // socket is down the message cannot be sent, so we surface a notice
     // instead of silently dropping it.
     if (irc.isConnected) {
+      final nonce = '${_nonceSeq++}';
+      final pending = _PendingSend(channel, now());
+      _pending[nonce] = pending;
+      pending.probeTimer = Timer(_sendProbeLead, () => _probeSend(nonce));
+      pending.deadlineTimer = Timer(
+        sendAckDeadline,
+        () => _checkSendDeadline(nonce),
+      );
       _lastSentWireText[channel] = wireText;
       _recentSends.add(now());
       irc.sendMessage(
         channel,
         wireText,
         replyParentMessageId: reply?.messageId,
+        clientNonce: nonce,
       );
+      logDebug('[send] #$channel attempt nonce=$nonce');
       onMessageSent?.call(channel);
     } else {
       onSystemMessage(channel, strings().notConnectedNotSent);
@@ -286,6 +390,11 @@ class ChatSender {
   /// Drops per-channel send state (channel left).
   void forgetChannel(String channel) {
     _lastSentWireText.remove(channel);
+    _pending.removeWhere((_, pending) {
+      if (pending.channel != channel) return false;
+      pending.cancel();
+      return true;
+    });
     _selfTimeoutUntil.remove(channel);
     _lastOwnMessageAt.remove(channel);
   }
@@ -293,6 +402,7 @@ class ChatSender {
   /// Drops all send state on an account switch: the gates and the bypass
   /// memory belong to the previous account.
   void clearAccountScope() {
+    voidPendingSends();
     _lastSentWireText.clear();
     _selfTimeoutUntil.clear();
     _lastOwnMessageAt.clear();
@@ -306,4 +416,22 @@ class ChatSender {
 
   @visibleForTesting
   bool get hasWireText => _lastSentWireText.isNotEmpty;
+}
+
+/// One PRIVMSG waiting for Twitch to echo it or return its USERSTATE.
+class _PendingSend {
+  _PendingSend(this.channel, this.sentAt);
+
+  final String channel;
+  final DateTime sentAt;
+  Timer? probeTimer;
+  Timer? deadlineTimer;
+  bool probing = false;
+
+  void cancel() {
+    probeTimer?.cancel();
+    deadlineTimer?.cancel();
+    probeTimer = null;
+    deadlineTimer = null;
+  }
 }

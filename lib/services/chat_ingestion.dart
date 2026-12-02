@@ -191,7 +191,18 @@ class ChatIngestion {
       // the write socket; surface them as system messages instead of dropping.
       writeDecoder.onNotice.listen((event) {
         if (_disposed) return;
+        final latency = sender.rejectSend(event.channel);
+        if (latency != null) {
+          logDebug(
+            '[send] #${event.channel} reject ${latency.inMilliseconds}ms '
+            'msg-id=${event.msgId ?? '-'}',
+          );
+        }
         onSystemMessage(event.channel, event.message);
+      }),
+      writeDecoder.onUserState.listen((event) {
+        if (_disposed) return;
+        sender.confirmSend(event.$3);
       }),
       readDecoder.onUserNotice.listen((event) {
         if (_disposed) return;
@@ -484,6 +495,8 @@ class ChatIngestion {
         ? ircMsg.params[0].substring(1)
         : null;
     if (channel == null || ircMsg.trailing == null) return;
+
+    sender.confirmSend(ircMsg.tags['client-nonce']);
 
     // Re-sync the bypass memory from the echo so it doesn't drift if the
     // server modified the message (truncation, etc.).

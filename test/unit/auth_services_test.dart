@@ -67,6 +67,7 @@ class _RecordingIrcService extends IrcService {
     String channelName,
     String text, {
     String? replyParentMessageId,
+    String? clientNonce,
   }) {
     sent.add(text);
   }

@@ -2552,6 +2552,7 @@
   },
   "connectAccountToChat":"Connect an account to chat",
   "notConnectedNotSent": "Not connected: message not sent",
+  "sendMaybeDropped": "Message may not have been delivered",
   "ircMessageDeleted": "A message from {user} was deleted saying: \"{text}\".",
   "@ircMessageDeleted": {
     "placeholders": {

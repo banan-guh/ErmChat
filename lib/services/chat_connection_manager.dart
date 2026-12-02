@@ -245,6 +245,16 @@ class ChatConnectionManager {
         const <String>{},
     getMacros: config.sinks.getMacros,
     onBanner: config.bridge.onBanner,
+    checkAlive: () async {
+      final write = config.services.irc;
+      final read = config.services.ircRead;
+      if (!write.isConnected || !read.isConnected) return false;
+      final alive = await Future.wait([
+        write.checkAlive(timeout: const Duration(seconds: 2)),
+        read.checkAlive(timeout: const Duration(seconds: 2)),
+      ]);
+      return alive.every((ok) => ok);
+    },
     onFocusComposer: config.bridge.onFocusComposer,
     strings: config.bridge.strings,
     onSendStateChanged: () => connectionStateNotifier.value++,
@@ -736,6 +746,10 @@ class ChatConnectionManager {
   void forceReconnect() => _liveness.forceReconnect();
 
   void reconnectIfNecessary() => _liveness.reconnectIfNecessary();
+
+  /// Drops sends still waiting for an ack: a backgrounded app cannot see the
+  /// echo, so a missing one says nothing about the message.
+  void voidPendingSends() => _sender.voidPendingSends();
 
   /// Re-runs the per-channel data loads that failed earlier. Delegates to
   /// [ChatChannelSetup], which owns the badge and emote retry path.

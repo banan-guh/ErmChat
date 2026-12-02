@@ -1307,6 +1307,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
     _foreground = !backgrounded;
     ref.read(backgroundedProvider.notifier).set(backgrounded);
+    // A missing echo while backgrounded says nothing about the send.
+    if (backgrounded) _chatConn.voidPendingSends();
     if (Platform.isAndroid) {
       if (state == AppLifecycleState.paused) {
         if (_backgroundService) {

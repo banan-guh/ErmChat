@@ -14,12 +14,17 @@ class IrcService extends IrcConnection {
     String channelName,
     String text, {
     String? replyParentMessageId,
+    String? clientNonce,
   }) {
     if (channel == null || username == null) return;
 
-    final tag = replyParentMessageId != null
-        ? '@reply-parent-msg-id=$replyParentMessageId '
-        : '';
+    // IRCv3 tags share one prefix, semicolon-separated.
+    final tags = <String>[
+      if (replyParentMessageId != null)
+        'reply-parent-msg-id=$replyParentMessageId',
+      if (clientNonce != null) 'client-nonce=$clientNonce',
+    ];
+    final tag = tags.isEmpty ? '' : '@${tags.join(';')} ';
     // A line break would end the command and send the rest as raw IRC.
     final line = text.replaceAll(_lineBreakRe, ' ');
     final msg = '${tag}PRIVMSG #$channelName :$line';

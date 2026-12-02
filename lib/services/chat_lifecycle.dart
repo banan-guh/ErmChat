@@ -324,6 +324,9 @@ class ChatLifecycle {
     ircStatusSub = irc.onStatus.listen((status) {
       if (_disposed) return;
       connectionStateNotifier.value++;
+      if (status == IrcConnectionStatus.disconnected) {
+        sender.voidPendingSends();
+      }
       if (status == IrcConnectionStatus.connected && irc.isConnected) {
         readiness.noteWriteSocketConnected();
         // Edge-triggered: subscribeAll once per connect.
@@ -373,6 +376,9 @@ class ChatLifecycle {
     ircReadStatusSub?.cancel();
     ircReadStatusSub = ircRead.onStatus.listen((status) {
       if (_disposed) return;
+      if (status == IrcConnectionStatus.disconnected) {
+        sender.voidPendingSends();
+      }
       if (status == IrcConnectionStatus.connected &&
           readiness.noteReadSocketRecovered()) {
         // Chat arrives on this socket, so its outage is the gap to refill.

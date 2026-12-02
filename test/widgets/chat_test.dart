@@ -3040,6 +3040,7 @@ class _RecordingIrcService extends FakeIrcService {
     String channelName,
     String text, {
     String? replyParentMessageId,
+    String? clientNonce,
   }) {
     sent.add((
       channel: channelName,
