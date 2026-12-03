@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
@@ -84,7 +85,6 @@ class ChatSender {
   // Unconfirmed sends by client nonce. The read socket echoes the nonce and
   // the write socket returns it in USERSTATE; either confirms the send.
   final _pending = <String, _PendingSend>{};
-  int _nonceSeq = 0;
 
   bool _disposed = false;
 
@@ -350,7 +350,7 @@ class ChatSender {
     // socket is down the message cannot be sent, so we surface a notice
     // instead of silently dropping it.
     if (irc.isConnected) {
-      final nonce = '${_nonceSeq++}';
+      final nonce = _newNonce();
       final pending = _PendingSend(channel, now());
       _pending[nonce] = pending;
       pending.probeTimer = Timer(_sendProbeLead, () => _probeSend(nonce));
@@ -407,6 +407,16 @@ class ChatSender {
     _selfTimeoutUntil.clear();
     _lastOwnMessageAt.clear();
     _recentSends.clear();
+  }
+
+  /// Random 32-hex nonce, Twitch's own client shape. A counter would let
+  /// viewers of the echoed tag see how many messages this session has sent.
+  static String _newNonce() {
+    final rnd = Random.secure();
+    return List.generate(
+      16,
+      (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
   }
 
   @visibleForTesting

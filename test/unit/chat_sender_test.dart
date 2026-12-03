@@ -73,6 +73,19 @@ void main() {
     });
   });
 
+  test('client nonce reveals no send count', () {
+    fakeAsync((async) {
+      final irc = _FakeIrc();
+      final sender = _makeSender(irc, []);
+      sender.send('one', 'chan');
+      sender.send('two', 'chan');
+      async.flushMicrotasks();
+      final nonces = irc.sent.map((s) => s.$3).toList();
+      expect(nonces, everyElement(matches(RegExp(r'^[0-9a-f]{32}$'))));
+      expect(nonces.toSet(), hasLength(2));
+    });
+  });
+
   test('no ack on live sockets raises the notice once', () {
     fakeAsync((async) {
       final irc = _FakeIrc();
