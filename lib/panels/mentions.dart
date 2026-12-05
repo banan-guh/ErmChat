@@ -177,7 +177,11 @@ class MentionsPanels {
     if (whispers.length > maxMessages()) {
       whispers.removeRange(maxMessages(), whispers.length);
     }
-    whisperTarget = msg.login;
+    // A draft in progress keeps its target; the unread badge announces the
+    // newcomer instead of stealing the reply.
+    if (composer.messageController.text.trim().isEmpty || isWhispersTabActive) {
+      whisperTarget = msg.login;
+    }
     whispersMsgCount.value++;
     if (!isWhispersTabActive) {
       unreadWhispers++;

@@ -126,6 +126,7 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
             ),
         onBanner: signals.banner.emit,
         onLoginExpired: signals.loginExpired.emit,
+        onSendNotDelivered: signals.sendNotDelivered.emit,
         onFocusComposer: signals.focusComposer.emit,
         strings: ref.read(stringsProvider),
       ),

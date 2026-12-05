@@ -30,6 +30,7 @@ class ChatSender {
     required this.selfBadges,
     this.getMacros,
     this.onBanner,
+    this.onSendNotDelivered,
     this.checkAlive,
     this.onFocusComposer,
     this.onSendStateChanged,
@@ -56,6 +57,11 @@ class ChatSender {
 
   final Map<String, String> Function()? getMacros;
   final void Function(String message)? onBanner;
+
+  /// Fires with the attempted text when a send provably never reached the
+  /// wire (offline socket, missing identity, Twitch rejection), so the shell
+  /// can put the draft back instead of losing it.
+  final void Function(String text)? onSendNotDelivered;
 
   /// Proves both IRC sockets still answer before a send warning is shown.
   /// Null skips the probe.
@@ -188,7 +194,8 @@ class ChatSender {
   }
 
   /// Drops the oldest send still waiting in [channel] after a Twitch NOTICE,
-  /// returning its wait. A rejection must not also raise the notice.
+  /// handing its text back so the draft survives the rejection. A rejection
+  /// must not also raise the notice.
   Duration? rejectSend(String channel) {
     String? oldest;
     DateTime? at;
@@ -202,6 +209,7 @@ class ChatSender {
     if (oldest == null) return null;
     final pending = _pending.remove(oldest)!;
     pending.cancel();
+    onSendNotDelivered?.call(pending.text);
     return now().difference(pending.sentAt);
   }
 
@@ -334,6 +342,7 @@ class ChatSender {
     final userLogin = session.login;
     if (userLogin == null) {
       onBanner?.call(strings().connectAccountToChat);
+      onSendNotDelivered?.call(text);
       return;
     }
 
@@ -351,7 +360,7 @@ class ChatSender {
     // instead of silently dropping it.
     if (irc.isConnected) {
       final nonce = _newNonce();
-      final pending = _PendingSend(channel, now());
+      final pending = _PendingSend(channel, now(), text);
       _pending[nonce] = pending;
       pending.probeTimer = Timer(_sendProbeLead, () => _probeSend(nonce));
       pending.deadlineTimer = Timer(
@@ -370,6 +379,7 @@ class ChatSender {
       onMessageSent?.call(channel);
     } else {
       onSystemMessage(channel, strings().notConnectedNotSent);
+      onSendNotDelivered?.call(text);
     }
   }
 
@@ -430,10 +440,13 @@ class ChatSender {
 
 /// One PRIVMSG waiting for Twitch to echo it or return its USERSTATE.
 class _PendingSend {
-  _PendingSend(this.channel, this.sentAt);
+  _PendingSend(this.channel, this.sentAt, this.text);
 
   final String channel;
   final DateTime sentAt;
+
+  /// The text as attempted, handed back when the send provably fails.
+  final String text;
   Timer? probeTimer;
   Timer? deadlineTimer;
   bool probing = false;

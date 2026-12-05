@@ -294,6 +294,13 @@ class ComposerController {
     final channel = getSelectedChannel();
     if (text.isEmpty || channel == null) return;
 
+    // A VOD replay shows live chat the viewer is not reading; the button is
+    // already disabled, so a stray send keeps its text and says why.
+    if (_vodBlocks) {
+      showNotice(strings().vodReplayHint);
+      return;
+    }
+
     if (!twitchAuth.isConfigured) {
       showNotice(strings().connectToChat);
       return;

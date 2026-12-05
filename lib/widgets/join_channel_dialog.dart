@@ -54,6 +54,7 @@ class _EditChannelDialogState extends State<_EditChannelDialog> {
       baseOffset: 0,
       extentOffset: widget.channel.length,
     );
+  String? _error;
 
   @override
   void dispose() {
@@ -62,6 +63,10 @@ class _EditChannelDialogState extends State<_EditChannelDialog> {
   }
 
   void _submit(BuildContext context) {
+    if (_controller.text.trim().isEmpty) {
+      setState(() => _error = context.l10n.addChannelsEmpty);
+      return;
+    }
     final text = _controller.text;
     Navigator.pop(context);
     widget.onSave(text);
@@ -75,6 +80,7 @@ class _EditChannelDialogState extends State<_EditChannelDialog> {
         controller: _controller,
         decoration: InputDecoration(
           hintText: context.l10n.channelNameHint,
+          errorText: _error,
           border: OutlineInputBorder(),
         ),
         autofocus: true,

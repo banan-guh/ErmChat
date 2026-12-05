@@ -98,6 +98,7 @@ class ChatViewBridge {
     this.onBanner,
     this.onLoginExpired,
     this.onFocusComposer,
+    this.onSendNotDelivered,
     this.strings = englishStrings,
   });
 
@@ -121,6 +122,9 @@ class ChatViewBridge {
   final void Function(String message)? onBanner;
   final VoidCallback? onLoginExpired;
   final void Function()? onFocusComposer;
+
+  /// A send provably never reached the wire; the shell restores the draft.
+  final void Function(String text)? onSendNotDelivered;
 
   /// Current-language strings for system messages the pipeline composes.
   final AppLocalizations Function() strings;
@@ -245,6 +249,7 @@ class ChatConnectionManager {
         const <String>{},
     getMacros: config.sinks.getMacros,
     onBanner: config.bridge.onBanner,
+    onSendNotDelivered: config.bridge.onSendNotDelivered,
     checkAlive: () async {
       final write = config.services.irc;
       final read = config.services.ircRead;

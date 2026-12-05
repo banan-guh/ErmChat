@@ -809,6 +809,25 @@
   "editMacro": "Edit macro",
   "macroTrigger": "Trigger",
   "macroBody": "Body",
+  "macroTriggerNoSpaces": "Use one word, no spaces",
+  "removeMacroTitle": "Remove macro?",
+  "removeMacroMessage": "Remove \"{name}\"?",
+  "@removeMacroMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "replaceMacroTitle": "Replace macro?",
+  "replaceMacroMessage": "\"{name}\" already exists. Replace it?",
+  "@replaceMacroMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "macroArgsHelp": "{first}, {second} = args; {rest} = args 2 onward",
   "@macroArgsHelp": {
     "placeholders": {
@@ -937,6 +956,22 @@
   "addChannelsHint": "Channel names",
   "addChannelsEmpty": "Enter at least one channel name",
   "channelsAlreadyAdded": "Already added",
+  "addChannelFailed": "Couldn't add {channel}",
+  "@addChannelFailed": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "renameChannelFailed": "Couldn't rename {channel}",
+  "@renameChannelFailed": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
   "openChannel": "Open channel",
   "editChannel": "Edit channel",
   "rename": "Rename",
@@ -1548,6 +1583,14 @@
     }
   },
   "warn": "Warn",
+  "warnedUser": "Warned {login}.",
+  "@warnedUser": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
   "flagClearedFor": "Flag cleared for {name}",
   "@flagClearedFor": {
     "placeholders": {
@@ -2584,6 +2627,7 @@
       }
     }
   },
+  "joinFailedRetry": "Couldn't join. Tap to retry.",
   "connectAccountToChat":"Connect an account to chat",
   "notConnectedNotSent": "Not connected: message not sent",
   "sendMaybeDropped": "Message may not have been delivered",

@@ -89,6 +89,10 @@ class ModPanels {
   bool _termsRestoredInput = false;
   String? _termsChannel;
 
+  /// Unsent blocked-term text per channel, so switching channels or closing
+  /// the panel keeps every draft.
+  final _termsDrafts = <String, String>{};
+
   /// Whether the Terms tab has focus, following a drag live.
   bool _termsWasActive = false;
 
@@ -199,10 +203,7 @@ class ModPanels {
     _termsChromeActive = active;
     if (active) {
       final channel = selectedChannel();
-      if (_termsChannel != channel) {
-        _termsChannel = channel;
-        termsField.clear();
-      }
+      if (_termsChannel != channel) _swapTermsDraft(channel);
       if (!showInput()) {
         setShowInput(true);
         _termsRestoredInput = true;
@@ -220,12 +221,31 @@ class ModPanels {
     }
   }
 
-  /// Channel switch: drafts belong to one channel, so drop them.
+  /// Channel switch: the old channel keeps its draft, the new one gets
+  /// its own back.
   void syncTermsToSelected() {
     final channel = selectedChannel();
     if (_termsChannel == channel) return;
+    _swapTermsDraft(channel);
+  }
+
+  /// Stashes the field under its channel and restores [channel]'s draft.
+  void _swapTermsDraft(String? channel) {
+    final current = _termsChannel;
+    if (current != null) {
+      final text = termsField.text;
+      if (text.isEmpty) {
+        _termsDrafts.remove(current);
+      } else {
+        _termsDrafts[current] = text;
+      }
+    }
     _termsChannel = channel;
-    termsField.clear();
+    final draft = channel == null ? '' : (_termsDrafts[channel] ?? '');
+    termsField.value = TextEditingValue(
+      text: draft,
+      selection: TextSelection.collapsed(offset: draft.length),
+    );
   }
 
   /// Panel close hook: restore input visibility, drop the draft.
@@ -238,8 +258,8 @@ class ModPanels {
       _termsRestoredInput = false;
       setShowInput(false);
     }
-    if (termsField.text.isNotEmpty) termsField.clear();
-    _termsChannel = null;
+    // The draft stays stashed under its channel instead of dropping.
+    _swapTermsDraft(null);
     if (wasTerms) composerFocusNode.unfocus();
   }
 
@@ -258,6 +278,7 @@ class ModPanels {
       if (!isMounted()) return;
       if (result.ok) {
         termsField.clear();
+        _termsDrafts.remove(channel);
         showNotice(strings().blockedTermAdded);
         termsVersion.value++;
       } else {

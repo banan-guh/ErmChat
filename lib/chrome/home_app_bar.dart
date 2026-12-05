@@ -197,14 +197,14 @@ class HomeAppBar {
       listenable: joinBusyListenable,
       builder: (context, _) {
         final busy = joinBusy();
+        // Joining while still connecting is fine: the channel saves
+        // locally and the join runs through the usual retry path.
         return IconButton(
           icon: const Icon(Icons.add),
           tooltip: busy
               ? context.l10n.loadingEllipsis
               : context.l10n.addChannels,
-          onPressed: busy || chat.length >= kMaxChannels
-              ? null
-              : addChannelDialog,
+          onPressed: chat.length >= kMaxChannels ? null : addChannelDialog,
         );
       },
     );
@@ -225,7 +225,7 @@ class HomeAppBar {
 
   /// Join tab tap: same gating as the top bar button.
   void onJoinTab() {
-    if (joinBusy() || chat.length >= kMaxChannels) return;
+    if (chat.length >= kMaxChannels) return;
     addChannelDialog();
   }
 

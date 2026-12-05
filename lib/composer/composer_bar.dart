@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
 
 import '../panels/mod_panel.dart';
 import '../panels/search.dart';
+import '../services/chat_connection_manager.dart' show ChatPhase;
 import '../util/chrome_theme.dart';
 import '../widgets/media_upload_controller.dart';
 import '../widgets/message_input.dart';
@@ -623,9 +626,9 @@ double composerStatusHeight(
 }
 
 /// What the status row shows for [channel]: its status line (portrait only;
-/// landscape moves it into the field's hint) and whether the retry link for
-/// failed emotes shows.
-({String status, bool failed}) _statusLines(
+/// landscape moves it into the field's hint), whether the retry link for
+/// failed emotes shows, and whether the join-retry link shows.
+({String status, bool failed, bool joinFailed}) _statusLines(
   BuildContext context,
   ComposerController controller,
   String channel, {
@@ -641,6 +644,7 @@ double composerStatusHeight(
     failed:
         showFailed &&
         controller.chat.loadFailedChannels.value.contains(channel),
+    joinFailed: showFailed && controller.chatConn.isChannelJoinFailed(channel),
   );
 }
 
@@ -657,21 +661,34 @@ double _statusLineHeight(BuildContext context) {
   return h;
 }
 
-double _statusRowHeight(({String status, bool failed}) lines, double lineH) {
-  if (lines.status.isEmpty && !lines.failed) return 0;
+double _statusRowHeight(
+  ({String status, bool failed, bool joinFailed}) lines,
+  double lineH,
+) {
+  if (lines.status.isEmpty && !lines.failed && !lines.joinFailed) return 0;
   return (lines.status.isEmpty ? 0 : lineH) +
       (lines.failed ? lineH : 0) +
+      (lines.joinFailed ? lineH : 0) +
       _statusFoot;
 }
 
-/// The status line's text: the stream part alone when the room modes ride
-/// the button row, so a live channel in subs-only shows each on its own row.
+/// The status line's text: while the pipe is down it names the connection
+/// state (tappable to retry) instead of the stream, so a drop stays visible
+/// in portrait even once the user starts typing.
 String _footerStatus(
   BuildContext context,
   ComposerController controller,
   String channel, {
   required bool modeRow,
 }) {
+  switch (controller.chatConn.connectPhase) {
+    case ChatPhase.connecting:
+      return controller.strings().connectingHint;
+    case ChatPhase.reconnecting:
+      return controller.strings().reconnectingHint;
+    case ChatPhase.online:
+      break;
+  }
   final info = controller.chat.channelFor(channel)?.info;
   if (info == null) return '';
   return modeRow && modesFitRow(context, controller, channel)
@@ -729,6 +746,7 @@ class _StatusRow extends StatelessWidget {
       showFailed: showFailed,
     );
     final lineH = _statusLineHeight(context);
+    final offline = controller.chatConn.connectPhase != ChatPhase.online;
     // Sized by the same numbers [composerStatusHeight] predicts, so a page
     // placed for this island matches it exactly.
     return SizedBox(
@@ -748,13 +766,31 @@ class _StatusRow extends StatelessWidget {
                   right: 12,
                   bottom: 4,
                 ),
-                child: Text(
-                  lines.status,
-                  style: _statusStyle(context),
-                  textAlign: classic ? TextAlign.left : TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: offline
+                    // A dropped pipe keeps its state here, tappable to
+                    // retry, instead of going quiet once typing starts.
+                    ? InkWell(
+                        onTap: controller.chatConn.forceReconnect,
+                        child: Text(
+                          lines.status,
+                          style: _statusStyle(
+                            context,
+                            color: Theme.of(context).colorScheme.primary,
+                          ).copyWith(decoration: TextDecoration.underline),
+                          textAlign: classic
+                              ? TextAlign.left
+                              : TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )
+                    : Text(
+                        lines.status,
+                        style: _statusStyle(context),
+                        textAlign: classic ? TextAlign.left : TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
               ),
             ),
           if (lines.failed)
@@ -766,6 +802,27 @@ class _StatusRow extends StatelessWidget {
                   onTap: () => controller.chatConn.retryChannelData(channel),
                   child: Text(
                     context.l10n.retryFailedEmotes,
+                    style: _statusStyle(
+                      context,
+                      color: Theme.of(context).colorScheme.primary,
+                    ).copyWith(decoration: TextDecoration.underline),
+                    maxLines: 1,
+                  ),
+                ),
+              ),
+            ),
+          if (lines.joinFailed)
+            SizedBox(
+              height: lineH,
+              child: Padding(
+                padding: EdgeInsets.only(left: classic ? 20 : 0, bottom: 4),
+                child: InkWell(
+                  // The base connection keeps retrying on its own; this
+                  // re-runs the join now instead of waiting for its sweep.
+                  onTap: () =>
+                      unawaited(controller.chatConn.subscribeChannel(channel)),
+                  child: Text(
+                    context.l10n.joinFailedRetry,
                     style: _statusStyle(
                       context,
                       color: Theme.of(context).colorScheme.primary,

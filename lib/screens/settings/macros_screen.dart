@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../../services/command_macros.dart';
 import '../../services/twitch_auth.dart';
+import '../../widgets/dialogs.dart';
 import 'settings_page.dart';
 
 /// Per-account command macros: trigger word + body, expanded on send.
@@ -39,8 +40,7 @@ class _MacrosScreenState extends State<MacrosScreen> {
     await saveMacros(login, _macros);
   }
 
-  /// Add/edit dialog. Returns the edited macro list entry or null when
-  /// cancelled/invalid.
+  /// Add/edit dialog. The dialog only returns valid entries; null on cancel.
   Future<void> _editMacro([CommandMacro? existing]) async {
     final result = await showDialog<(String, String)>(
       context: context,
@@ -49,6 +49,19 @@ class _MacrosScreenState extends State<MacrosScreen> {
 
     if (result == null || !mounted) return;
     final (name, body) = result;
+    // Saving over another trigger replaces it, so confirm first.
+    final collides = _macros.any(
+      (m) => m != existing && m.name.toLowerCase() == name.toLowerCase(),
+    );
+    if (collides) {
+      final replace = await confirmDialog(
+        context,
+        title: context.l10n.replaceMacroTitle,
+        message: context.l10n.replaceMacroMessage(name),
+        confirmLabel: context.l10n.save,
+      );
+      if (!replace || !mounted) return;
+    }
     setState(() {
       // A rename drops the old trigger too.
       if (existing != null) _macros.remove(existing);
@@ -58,7 +71,15 @@ class _MacrosScreenState extends State<MacrosScreen> {
     await _persist();
   }
 
-  Future<void> _removeMacro(int index) async {
+  Future<void> _removeMacro(BuildContext context, int index) async {
+    final confirmed = await confirmDialog(
+      context,
+      title: context.l10n.removeMacroTitle,
+      message: context.l10n.removeMacroMessage(_macros[index].name),
+      confirmLabel: context.l10n.delete,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
     setState(() => _macros.removeAt(index));
     await _persist();
   }
@@ -91,7 +112,7 @@ class _MacrosScreenState extends State<MacrosScreen> {
                 onTap: () => _editMacro(_macros[i]),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: () => _removeMacro(i),
+                  onPressed: () => _removeMacro(context, i),
                 ),
               ),
             ),
@@ -126,6 +147,10 @@ class _MacroEditDialogState extends State<_MacroEditDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final name = _nameCtrl.text.trim();
+    final body = _bodyCtrl.text.trim();
+    final triggerBad = name.isEmpty || name.contains(_ws);
+    final valid = !triggerBad && body.isNotEmpty;
     return AlertDialog(
       title: Text(
         widget.existing == null
@@ -138,13 +163,18 @@ class _MacroEditDialogState extends State<_MacroEditDialog> {
           TextField(
             controller: _nameCtrl,
             autofocus: true,
+            onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: '!so',
               label: Text(context.l10n.macroTrigger),
+              errorText: name.contains(_ws)
+                  ? context.l10n.macroTriggerNoSpaces
+                  : null,
             ),
           ),
           TextField(
             controller: _bodyCtrl,
+            onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: '/shoutout {1}',
               helperText: context.l10n.macroArgsHelp('{1}', '{2}', '{2+}'),
@@ -159,12 +189,11 @@ class _MacroEditDialogState extends State<_MacroEditDialog> {
           child: Text(context.l10n.cancel),
         ),
         TextButton(
-          onPressed: () {
-            final name = _nameCtrl.text.trim();
-            final body = _bodyCtrl.text.trim();
-            if (name.isEmpty || body.isEmpty || name.contains(_ws)) return;
-            Navigator.pop(context, (name, body));
-          },
+          onPressed: valid
+              ? () {
+                  Navigator.pop(context, (name, body));
+                }
+              : null,
           child: Text(context.l10n.save),
         ),
       ],

@@ -105,10 +105,13 @@ class ChannelManager {
     session.reorderChannels(reordered);
   }
 
-  Future<void> addChannel(String channelName, {bool focus = true}) async {
+  /// Joins [channelName]. False when the name is empty, already joined,
+  /// mid-leave, or the channel cap is reached.
+  Future<bool> addChannel(String channelName, {bool focus = true}) async {
     _focusAfterAdd = focus;
     final added = await session.addChannel(channelName);
     if (!added) _focusAfterAdd = false;
+    return added;
   }
 
   /// Swaps [from] for [to] at the same tab position. False when [to] is

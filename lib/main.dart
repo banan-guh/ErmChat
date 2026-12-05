@@ -320,6 +320,12 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
   ]);
   final _twitchAuth = TwitchAuth();
   bool _loaded = false;
+
+  /// The shell needs a store, so the splash retries a failing bind; after
+  /// [maxPrefAttempts] it stops and says so instead of spinning forever.
+  static const maxPrefAttempts = 10;
+  int _prefAttempts = 0;
+  bool _prefsFailed = false;
   final _snackPopObserver = SnackPopObserver();
   final _routeObserver = RouteObserver<ModalRoute<Object?>>();
   final _emoteFrameRate = EmoteFrameRatePolicy();
@@ -369,6 +375,11 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
       // transient after a hot restart, so retry behind the splash.
       if (Prefs.loaded == null) {
         if (!mounted) return;
+        _prefAttempts++;
+        if (_prefAttempts >= maxPrefAttempts) {
+          setState(() => _prefsFailed = true);
+          return;
+        }
         await Future<void>.delayed(const Duration(seconds: 1));
         if (mounted) unawaited(_loadPreferences());
         return;
@@ -481,9 +492,34 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
           builder: _appRoot,
           scaffoldMessengerKey: rootScaffoldMessengerKey,
           navigatorObservers: [_snackPopObserver],
-          home: const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          ),
+          home: _prefsFailed
+              ? Scaffold(
+                  body: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Builder(
+                        builder: (context) => Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(context.l10n.errorGeneric),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              onPressed: () {
+                                _prefAttempts = 0;
+                                setState(() => _prefsFailed = false);
+                                unawaited(_loadPreferences());
+                              },
+                              child: Text(context.l10n.tryAgain),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                ),
         ),
       );
     }

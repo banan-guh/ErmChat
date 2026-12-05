@@ -46,6 +46,7 @@ import '../util/prefs.dart';
 import '../util/prefs_store.dart';
 import '../util/settings.dart';
 import '../screens/intro_screen.dart';
+import '../screens/settings/account_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../widgets/panel_manager.dart';
 import '../widgets/whats_new_sheet.dart';
@@ -446,7 +447,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         msg.channel!,
         msg.messageId!,
       );
-      if (context.mounted) showModError(context, result);
+      if (context.mounted) {
+        if (result.ok) {
+          AppSnack.show(context, context.l10n.pinned);
+        } else {
+          showModError(context, result);
+        }
+      }
     },
     deleteMessage: (context, msg) async {
       final result = await _modActions.deleteMessage(
@@ -454,7 +461,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         msg.channel!,
         msg.messageId!,
       );
-      if (context.mounted) showModError(context, result);
+      if (context.mounted) {
+        if (result.ok) {
+          AppSnack.show(context, context.l10n.messageDeleted);
+        } else {
+          showModError(context, result);
+        }
+      }
     },
   );
 
@@ -911,12 +924,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _chat.channelFor(channel)?.moderation.resolveHeld(id);
   }
 
-  Future<void> _addChannel(String channel, {bool focus = true}) {
+  Future<void> _addChannel(String channel, {bool focus = true}) async {
     _closeSplit();
-    return _channelManager.addChannel(channel, focus: focus);
+    final added = await _channelManager.addChannel(channel, focus: focus);
+    if (!added && mounted) {
+      showNotice(context.l10n.addChannelFailed(channel));
+    }
   }
 
-  void _removeChannel(String channel) {
+  Future<void> _removeChannel(String channel) async {
+    final confirmed = await confirmDialog(
+      context,
+      title: context.l10n.removeChannelTitle,
+      message: context.l10n.removeChannelMessage(channel),
+      confirmLabel: context.l10n.remove,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
     if (_splitFirst == channel || _splitSecond == channel) {
       _closeSplitKeepingOther();
     }
@@ -924,8 +948,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _renameChannel(String from, String to) {
+    // Saving without changing the name is a no-op, not a failure.
+    if (to.trim().toLowerCase() == from) return;
     if (_splitFirst == from || _splitSecond == from) _closeSplit();
-    unawaited(_channelManager.renameChannel(from, to));
+    unawaited(_renameChannelAsync(from, to));
+  }
+
+  Future<void> _renameChannelAsync(String from, String to) async {
+    final ok = await _channelManager.renameChannel(from, to);
+    if (!ok && mounted) {
+      showNotice(context.l10n.renameChannelFailed(from));
+    }
   }
 
   void _mutate(void Function() fn) => setState(fn);
@@ -1470,7 +1503,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _chatNotice.show(
       context.l10n.newPermissionsNotice,
       actionLabel: context.l10n.logInAgain,
-      onAction: () => unawaited(_openSettings()),
+      onAction: () => unawaited(_openSettings(account: true)),
       duration: const Duration(seconds: 8),
       queue: true,
     );
@@ -1480,7 +1513,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _chatNotice.show(
       context.l10n.loginExpiredReconnect,
       actionLabel: context.l10n.openAccount,
-      onAction: () => unawaited(_openSettings()),
+      onAction: () => unawaited(_openSettings(account: true)),
+      duration: const Duration(seconds: 8),
+      queue: true,
     );
   }
 
@@ -1500,6 +1535,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       signals.whisperSent.add(
         (s) => _mentions.onWhisperSent(s.target, s.message),
       ),
+      signals.sendNotDelivered.add(_restoreUnsent),
       emoteSignals.snack.add(_chatNotice.show),
       emoteSignals.busy.add((value) {
         _networkBusy.value = value;
@@ -1509,6 +1545,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _onFocusComposerSignal() => _composer.focus();
+
+  // A send provably never reached the wire; the draft comes back when the
+  // field is still empty, so newer typing is never clobbered.
+  void _restoreUnsent(String text) {
+    if (_composer.messageController.text.trim().isEmpty) {
+      _composer.loadFromHistory(text);
+    }
+  }
 
   void _onChannelContent(String channel) {
     if (channel == _selectedChannelCache) _composer.refreshCooldown();
@@ -2124,7 +2168,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _endLayoutEdit();
   }
 
-  Future<void> _openSettings() async {
+  /// Re-auth notices land straight on the Account page; everything else
+  /// opens the settings root.
+  Future<void> _openSettings({bool account = false}) async {
     _composer.unfocus();
     // The menu hands focus back to the search field on close, which
     // would raise the keyboard over the settings page.
@@ -2135,32 +2181,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => SettingsScreen(
-          twitchAuth: _twitchAuth,
-          onBackgroundServiceChanged: _setBackgroundService,
-          onMentionPushChanged: _setMentionPush,
-          onWhisperNotifyChanged: _setWhisperNotify,
-          onRecentMessagesModeChanged: _channelManager.setRecentMessagesMode,
-          onEmoteTierChanged: _emotes.setManualTier,
-          onEmoteCacheMaxChanged: _emotes.applyCacheCap,
-          onEmoteAutoModeChanged: _emotes.applyAutoMode,
-          onNukeEmotes: _nukeEmotes,
-          onEditLayout: () => _editLayoutPending = true,
-          mobileNotifier: _isMobile,
-          channelNotifier: _channelNotifier,
-          onLeaveChannel: _removeChannel,
-          onAddChannel: _addChannel,
-          onReorderChannels: _channelManager.reorderChannels,
-          onRenameChannel: _renameChannel,
-          analyticsService: _analytics,
-          channels: _chat.names,
-          ttsController: _ttsController,
-          emoteManager: _emoteManager,
-          onPipEnabledChanged: _streamPlayer.setPipEnabled,
-          onWebSessionChanged: _streamPlayer.reload,
-          onTestWidgetsChanged: _broadcastWidgets.setTestWidgets,
-          fakeChat: _fakeChat,
-        ),
+        builder: (_) => account
+            ? AccountScreen(
+                twitchAuth: _twitchAuth,
+                onWebSessionChanged: _streamPlayer.reload,
+              )
+            : SettingsScreen(
+                twitchAuth: _twitchAuth,
+                onBackgroundServiceChanged: _setBackgroundService,
+                onMentionPushChanged: _setMentionPush,
+                onWhisperNotifyChanged: _setWhisperNotify,
+                onRecentMessagesModeChanged:
+                    _channelManager.setRecentMessagesMode,
+                onEmoteTierChanged: _emotes.setManualTier,
+                onEmoteCacheMaxChanged: _emotes.applyCacheCap,
+                onEmoteAutoModeChanged: _emotes.applyAutoMode,
+                onNukeEmotes: _nukeEmotes,
+                onEditLayout: () => _editLayoutPending = true,
+                mobileNotifier: _isMobile,
+                channelNotifier: _channelNotifier,
+                onLeaveChannel: _removeChannel,
+                onAddChannel: _addChannel,
+                onReorderChannels: _channelManager.reorderChannels,
+                onRenameChannel: _renameChannel,
+                analyticsService: _analytics,
+                channels: _chat.names,
+                ttsController: _ttsController,
+                emoteManager: _emoteManager,
+                onPipEnabledChanged: _streamPlayer.setPipEnabled,
+                onWebSessionChanged: _streamPlayer.reload,
+                onTestWidgetsChanged: _broadcastWidgets.setTestWidgets,
+                fakeChat: _fakeChat,
+              ),
       ),
     );
     if (mounted) ref.invalidate(macrosProvider);
@@ -2249,6 +2301,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (index < 0) {
       if (!_channelManager.session.channelsPending) {
         _discardPendingNotificationTap();
+        // A mention push for a channel left since: join it like a mention
+        // tap does, or the add notice explains why not.
+        unawaited(_addChannel(channel));
       }
       return;
     }

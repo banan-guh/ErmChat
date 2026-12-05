@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -839,7 +840,16 @@ class UserProfileSheetState extends State<UserProfileSheet> {
       reason: picked.reason,
     );
     if (!mounted) return;
-    showModError(context, result);
+    if (result.ok) {
+      AppSnack.show(context, context.l10n.timedOutUser(widget.username));
+    } else {
+      AppSnack.show(
+        context,
+        modErrorText(result, context.l10n),
+        actionLabel: context.l10n.retry,
+        onAction: () => unawaited(_modTimeout()),
+      );
+    }
   }
 
   Future<void> _modBan({required bool ban}) async {
@@ -863,7 +873,16 @@ class UserProfileSheetState extends State<UserProfileSheet> {
         reason: reason.isEmpty ? null : reason,
       );
       if (!mounted) return;
-      showModError(context, result);
+      if (result.ok) {
+        AppSnack.show(context, context.l10n.bannedUser(widget.username));
+      } else {
+        AppSnack.show(
+          context,
+          modErrorText(result, context.l10n),
+          actionLabel: context.l10n.retry,
+          onAction: () => unawaited(_modBan(ban: true)),
+        );
+      }
     } else {
       final result = await modActions.unbanUser(
         widget.twitchAuth,
@@ -873,7 +892,16 @@ class UserProfileSheetState extends State<UserProfileSheet> {
       );
       if (result.ok) widget.moderation?.removeBan(widget.username);
       if (!mounted) return;
-      showModError(context, result);
+      if (result.ok) {
+        AppSnack.show(context, context.l10n.unbannedUser(widget.username));
+      } else {
+        AppSnack.show(
+          context,
+          modErrorText(result, context.l10n),
+          actionLabel: context.l10n.retry,
+          onAction: () => unawaited(_modBan(ban: false)),
+        );
+      }
     }
   }
 
@@ -897,7 +925,16 @@ class UserProfileSheetState extends State<UserProfileSheet> {
       reason: reason.isEmpty ? null : reason,
     );
     if (!mounted) return;
-    showModError(context, result);
+    if (result.ok) {
+      AppSnack.show(context, context.l10n.warnedUser(widget.username));
+    } else {
+      AppSnack.show(
+        context,
+        modErrorText(result, context.l10n),
+        actionLabel: context.l10n.retry,
+        onAction: () => unawaited(_modWarn()),
+      );
+    }
   }
 
   Future<void> _clearSuspicious() async {

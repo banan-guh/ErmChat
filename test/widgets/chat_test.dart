@@ -1782,6 +1782,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
+    expect(find.text('Remove channel?'), findsOneWidget);
+    // The remove confirm dialog: deleting still works, with one more tap.
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
 
     final layout = tester.widget<TabbedLayout>(find.byType(TabbedLayout));
     expect(layout.tabs, ['a', 'c', 'd']);

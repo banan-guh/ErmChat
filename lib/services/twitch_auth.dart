@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -105,6 +106,10 @@ class _IdentitySnapshot {
 
 class TwitchAuth extends ChangeNotifier {
   static const _kAccounts = 'accounts';
+
+  /// Backup for a registry that failed to parse: the next save would persist
+  /// [] over the damaged payload, so it is stashed first.
+  static const _kAccountsBackup = 'accounts_corrupt_backup';
   static const _kActiveLogin = 'active_login';
   // Stored as the active login when the user picks Anonymous. It must not
   // collide with a real Twitch login (alphanumerics/underscores only).
@@ -178,7 +183,11 @@ class TwitchAuth extends ChangeNotifier {
     if (raw == null || raw.isEmpty) return [];
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return [];
+      if (decoded is! List) {
+        // A non-list payload is as unusable as a corrupt one.
+        unawaited(_writeKey(_kAccountsBackup, raw));
+        return [];
+      }
       return [
         for (final entry in decoded)
           if (entry is Map<String, dynamic>) TwitchAccount.fromJson(entry),
@@ -187,6 +196,7 @@ class TwitchAuth extends ChangeNotifier {
       // A FormatException's text quotes its source, which is the registry.
       final reason = e is FormatException ? e.message : e.runtimeType;
       logDebug('[TwitchAuth] account registry unreadable: $reason');
+      unawaited(_writeKey(_kAccountsBackup, raw));
       return [];
     }
   }
@@ -250,10 +260,7 @@ class TwitchAuth extends ChangeNotifier {
   /// account.
   String? _pendingCookies;
 
-  void setCredentials({
-    required String accessToken,
-    String? webCookies,
-  }) {
+  void setCredentials({required String accessToken, String? webCookies}) {
     this.accessToken = accessToken;
     _pendingCookies = webCookies;
     // New credentials may belong to a different account; drop cached user.
