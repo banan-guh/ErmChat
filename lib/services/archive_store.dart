@@ -1768,18 +1768,29 @@ class ArchiveStore {
       int n,
     ) async {
       if (n <= 0) return (const <Map<String, Object?>>[], null);
-      final rows = await _db.rawQuery(
-        'SELECT $_cols FROM blocks WHERE channel = ? AND $where '
+      // Bounds first: the take usually drops most of the spare rows, whose
+      // block data would only be read and thrown away.
+      final bounds = await _db.rawQuery(
+        'SELECT id, start_ts, end_ts FROM blocks WHERE channel = ? AND $where '
         'ORDER BY $order LIMIT ?',
         [channel, timeMs, n + 8],
       );
-      var take = rows.length < n ? rows.length : n;
-      while (take < rows.length && rows[take][edge] == rows[take - 1][edge]) {
+      var take = bounds.length < n ? bounds.length : n;
+      while (take < bounds.length &&
+          bounds[take][edge] == bounds[take - 1][edge]) {
         take++;
       }
+      final bound = take < bounds.length ? bounds[take][edge] as int : null;
+      final ids = [for (var i = 0; i < take; i++) bounds[i]['id'] as int];
+      if (ids.isEmpty) return (const <Map<String, Object?>>[], bound);
+      final rows = await _db.rawQuery(
+        'SELECT $_cols FROM blocks WHERE id IN (${ids.join(', ')})',
+      );
+      // A prune between the two reads can drop a block; only taken ones join.
+      final byId = {for (final r in rows) r['id'] as int: r};
       return (
-        rows.sublist(0, take),
-        take < rows.length ? rows[take][edge] as int : null,
+        [for (final id in ids) ?byId[id]],
+        bound,
       );
     }
 
