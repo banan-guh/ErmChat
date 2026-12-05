@@ -154,14 +154,6 @@ class Channel {
     resolve,
   ) => messages.restampAllEmotes(resolve);
 
-  /// Heals rows that can gain a newly added 7TV emote. See
-  /// [Messages.restampAdded].
-  int restampAdded(
-    Set<String> codes,
-    ({List<EmoteToken>? tokens, bool complete}) Function(TwitchMessage msg)
-    resolve,
-  ) => messages.restampAdded(codes, resolve);
-
   /// Drops tokens for emotes 7TV confirmed gone. See [Messages.dropEmotes].
   int dropEmotes(Set<String> ids) => messages.dropEmotes(ids);
 

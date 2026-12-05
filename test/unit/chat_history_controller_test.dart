@@ -141,7 +141,7 @@ void main() {
     expect(controller.runs, 3, reason: 'the second call for a channel joins');
   });
 
-  test('a live 7TV add heals buffered rows but not archive rows', () {
+  test('a live 7TV add leaves baked rows frozen', () {
     final chat = Chat();
     addTearDown(chat.dispose);
     chat.ensure('ch');
@@ -150,18 +150,15 @@ void main() {
     final controller = _controller(chat, emotes);
     addTearDown(controller.dispose);
 
-    final live = historyRow('h1', 'Alpha');
-    final archived = historyRow('h2', 'Alpha')..emotesFromArchive = true;
-    controller.mergeHistory('ch', [live, archived]);
-    archived.emoteTokens = const [];
+    // Both came from history, so both baked their emotes before the add.
+    controller.mergeHistory('ch', [historyRow('h1', 'Alpha')]);
 
     emotes.updateSevenTvEmotes('ch', added: [sevenTv('a', 'Alpha')]);
 
-    expect(live.emoteTokens!.single.emote!.id, 'a');
     expect(
-      archived.emoteTokens,
+      chat.channelFor('ch')!.messages.byId('h1')!.emoteTokens,
       isEmpty,
-      reason: 'an archive row keeps the emotes of its time',
+      reason: 'an added emote applies to new messages, not earlier ones',
     );
   });
 

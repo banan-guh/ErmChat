@@ -797,39 +797,6 @@ void main() {
       expect(allCount, 1);
     });
 
-    test('restampAdded adds a new emote without changing existing ones', () {
-      final messages = Messages(channel: 'test');
-      addTearDown(messages.dispose);
-      final beta = token('b', 'Beta', 6);
-      final plain = row('m1', 'Alpha', tokens: const []);
-      final mixed = row('m2', 'Alpha Beta', tokens: [beta]);
-      final history = row('m3', 'Alpha', tokens: const [])
-        ..emotesFromArchive = true;
-      for (final m in [plain, mixed, history]) {
-        messages.add(m, maxMessages: 100);
-      }
-      final before = messages.version.value;
-
-      final count = messages.restampAdded(
-        {'Alpha'},
-        (msg) => parsed(
-          msg.text == 'Alpha'
-              ? [token('a', 'Alpha', 0)]
-              : [token('a', 'Alpha', 0), beta],
-        ),
-      );
-
-      expect(count, 2);
-      expect(plain.emoteTokens!.single.emote!.id, 'a');
-      expect(mixed.emoteTokens!.map((t) => t.emote!.id), ['a', 'b']);
-      expect(
-        history.emoteTokens,
-        isEmpty,
-        reason: 'an archive row keeps the emotes of its time',
-      );
-      expect(messages.version.value, before + 1);
-    });
-
     test('dropEmotes removes only the confirmed-dead emote', () {
       final messages = Messages(channel: 'test');
       addTearDown(messages.dispose);

@@ -13,14 +13,13 @@ import 'emote_fetcher.dart';
 /// [channel] null means a global change. A non-null [deltaCodes] marks a live
 /// 7TV delta (typing, picker, and menus read it live). A null [deltaCodes] on
 /// a channel change is a full refetch. [deadIds] are emotes a probe confirmed
-/// gone from 7TV, and [addedCodes] are codes a live delta introduced.
+/// gone from 7TV.
 class EmoteChange {
   const EmoteChange({
     required this.version,
     this.channel,
     this.deltaCodes,
     this.deadIds,
-    this.addedCodes,
   });
 
   final int version;
@@ -30,10 +29,6 @@ class EmoteChange {
   /// Emote ids 7TV reports as gone. Rows drop them and archive reads skip
   /// them, because their files no longer serve.
   final Set<String>? deadIds;
-
-  /// Codes a live 7TV delta added. Rows baked before the emote existed can
-  /// pick them up additively.
-  final Set<String>? addedCodes;
 
   bool get isGlobal => channel == null;
 }
@@ -96,7 +91,6 @@ class EmoteStore {
     String? channel,
     Set<String>? deltaCodes,
     Set<String>? deadIds,
-    Set<String>? addedCodes,
     bool bumpVersion = true,
   }) {
     if (_disposed) return;
@@ -106,7 +100,6 @@ class EmoteStore {
       channel: channel,
       deltaCodes: deltaCodes,
       deadIds: deadIds,
-      addedCodes: addedCodes,
     );
     _lastChange = change;
     _dropEmoteIndex();
@@ -888,16 +881,12 @@ class EmoteStore {
       // whether data is present so a no-op failure keeps the persisted cache.
       return _globalCatalog.isNotEmpty;
     }
-    final before = _globalCatalog.sevenTvGlobal;
     var catalog = _globalCatalog;
     for (final entry in fetch.byProvider.entries) {
       catalog = catalog.withList(EmoteScope.global, entry.key, entry.value);
     }
     _globalCatalog = _withoutDead(catalog);
-    emitChange(
-      channel: null,
-      addedCodes: _addedCodes(before, catalog.sevenTvGlobal),
-    );
+    emitChange(channel: null);
     _emitFetched(null, fetch.byProvider);
     return true;
   }
@@ -956,7 +945,6 @@ class EmoteStore {
     if (connectionIndex != null && connectionIndex >= 0) {
       _sevenTvConnectionIndexes[channel] = connectionIndex;
     }
-    final before = _channelCatalogs[channel]?.sevenTvChannel;
     var catalog = _channelCatalogs[channel] ?? EmoteCatalog();
     for (final entry in fetch.byProvider.entries) {
       catalog = catalog.withList(EmoteScope.channel, entry.key, entry.value);
@@ -986,25 +974,9 @@ class EmoteStore {
     }
     _reapplyLiveSevenTv(channel);
     if (stamp) _channelFetchTimes[channel] = DateTime.now();
-    emitChange(
-      channel: channel,
-      addedCodes: _addedCodes(
-        before,
-        _channelCatalogs[channel]?.sevenTvChannel,
-      ),
-    );
+    emitChange(channel: channel);
     _emitFetched(channel, fetch.byProvider);
     return true;
-  }
-
-  /// Codes present now that were not there before; null when none.
-  static Set<String>? _addedCodes(List<Emote>? before, List<Emote>? after) {
-    final old = {for (final e in before ?? const <Emote>[]) e.code};
-    final added = {
-      for (final e in after ?? const <Emote>[])
-        if (!old.contains(e.code)) e.code,
-    };
-    return added.isEmpty ? null : added;
   }
 
   void _emitFetched(String? channel, Map<EmoteType, List<Emote>> lists) {
@@ -1176,9 +1148,6 @@ class EmoteStore {
     ));
 
     final changedCodes = <String>{};
-    // Codes the delta introduced, so buffered rows can pick up an emote that
-    // did not exist when they were sent.
-    final addedCodes = <String>{};
     final removedIdsWithUrls = <(String, List<String>)>[];
 
     if (catalog == null) {
@@ -1190,11 +1159,9 @@ class EmoteStore {
       final sorted = _internAll(List.of(added))
         ..sort((a, b) => a.code.compareTo(b.code));
       _channelCatalogs[channel] = EmoteCatalog(sevenTvChannel: sorted);
-      final codes = {for (final e in added) e.code};
       emitChange(
         channel: channel,
-        deltaCodes: codes,
-        addedCodes: codes,
+        deltaCodes: {for (final e in added) e.code},
         bumpVersion: false,
       );
       return const [];
@@ -1249,7 +1216,6 @@ class EmoteStore {
       }
       byCode[emote.code] = intern(emote);
       changedCodes.add(emote.code);
-      addedCodes.add(emote.code);
     }
 
     // Unknown removals/renames and duplicate adds can arrive as deltas.
@@ -1266,14 +1232,8 @@ class EmoteStore {
       _sevenTvLive[channel] = live;
     }
 
-    // Live deltas don't bump the span version; rows stay as baked, while
-    // added codes let the buffer adopt an emote that just landed.
-    emitChange(
-      channel: channel,
-      deltaCodes: changedCodes,
-      addedCodes: addedCodes.isEmpty ? null : addedCodes,
-      bumpVersion: false,
-    );
+    // Live deltas don't bump the span version; rows stay as baked.
+    emitChange(channel: channel, deltaCodes: changedCodes, bumpVersion: false);
 
     // Shared 7TV emotes gone from all channels are evicted from disk. Rebuild
     // the id index once so the membership check is O(1) per removed id instead

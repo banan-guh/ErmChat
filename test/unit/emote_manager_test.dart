@@ -971,46 +971,62 @@ void main() {
       expect(manager.store.deadIds, contains('b'));
     });
 
-    test('parsed tokens freeze: delta and bump never change the baked row', () {
-      SharedPreferences.setMockInitialValues({});
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        removeCachedFile: (url) async {},
-      );
-      manager.updateSevenTvEmotes('ch', added: [sevenTv('a', 'Alpha')]);
+    test(
+      'parsed tokens freeze: delta and bump never change the baked row',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final manager = EmoteManager(
+          fetchStagger: Duration.zero,
+          removeCachedFile: (url) async {},
+          // The removal probe stays offline and keeps the file alive.
+          sevenTvEmoteExists: (id) async => true,
+        );
+        manager.updateSevenTvEmotes('ch', added: [sevenTv('a', 'Alpha')]);
 
-      final msg = TwitchMessage(login: 'x', text: 'Alpha', channel: 'ch');
-      msg.emoteTokens = manager.parseMessageEmotes(msg, lookupChannel: 'ch');
-      expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
-      // Baked tokens hold the pooled instance typing and picker share.
-      expect(
-        identical(
-          msg.emoteTokens!.single.emote,
-          manager.byCode('ch')!.byCode['Alpha'],
-        ),
-        isTrue,
-      );
+        final msg = TwitchMessage(login: 'x', text: 'Alpha', channel: 'ch');
+        msg.emoteTokens = manager.parseMessageEmotes(msg, lookupChannel: 'ch');
+        expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
+        // Baked tokens hold the pooled instance typing and picker share.
+        expect(
+          identical(
+            msg.emoteTokens!.single.emote,
+            manager.byCode('ch')!.byCode['Alpha'],
+          ),
+          isTrue,
+        );
 
-      // A live delta (rename) leaves the baked row untouched.
-      manager.updateSevenTvEmotes(
-        'ch',
-        renamed: {'a': (newName: 'Beta', oldName: 'Alpha')},
-      );
-      expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
+        // A live delta (rename) leaves the baked row untouched.
+        manager.updateSevenTvEmotes(
+          'ch',
+          renamed: {'a': (newName: 'Beta', oldName: 'Alpha')},
+        );
+        expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
 
-      // A version bump does not recompute either: frozen means frozen.
-      manager.store.notifyCatalogChanged();
-      expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
+        // A set removal does too, and rows sent after it parse plain text.
+        manager.updateSevenTvEmotes('ch', removedIds: ['a']);
+        await pumpEventQueue();
+        expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
+        final later = TwitchMessage(login: 'y', text: 'Beta', channel: 'ch');
+        expect(
+          manager.parseMessageEmotes(later, lookupChannel: 'ch'),
+          isEmpty,
+          reason: 'the removed code renders as text from here on',
+        );
 
-      // System rows never parse; the renderer falls back.
-      final system = TwitchMessage(
-        login: '',
-        text: 'Alpha',
-        isSystem: true,
-        channel: 'ch',
-      );
-      expect(manager.parseMessageEmotes(system, lookupChannel: 'ch'), isNull);
-    });
+        // A version bump does not recompute either: frozen means frozen.
+        manager.store.notifyCatalogChanged();
+        expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
+
+        // System rows never parse; the renderer falls back.
+        final system = TwitchMessage(
+          login: '',
+          text: 'Alpha',
+          isSystem: true,
+          channel: 'ch',
+        );
+        expect(manager.parseMessageEmotes(system, lookupChannel: 'ch'), isNull);
+      },
+    );
 
     test('removed emotes are evicted only when unused elsewhere', () async {
       SharedPreferences.setMockInitialValues({});

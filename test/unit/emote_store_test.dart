@@ -91,25 +91,6 @@ void main() {
     expect(changes.last.deltaCodes, isNull);
   });
 
-  test('a live 7TV add reports the code for additive healing', () {
-    final store = EmoteStore();
-    final changes = <EmoteChange>[];
-    store.addListener(changes.add);
-    store.updateSevenTvEmotes(
-      'ch',
-      added: [_emote('a', 'Alpha', type: EmoteType.sevenTv)],
-    );
-    changes.clear();
-
-    store.updateSevenTvEmotes(
-      'ch',
-      added: [_emote('b', 'Bravo', type: EmoteType.sevenTv)],
-    );
-
-    expect(changes.single.addedCodes, {'Bravo'});
-    expect(changes.single.deadIds, isNull);
-  });
-
   test('markDead strips the emote and reports it', () {
     final store = EmoteStore();
     final changes = <EmoteChange>[];

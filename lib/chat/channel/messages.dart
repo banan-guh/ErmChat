@@ -405,26 +405,6 @@ class Messages {
     return tokens;
   });
 
-  /// Re-resolves rows that would gain emotes from [codes], after a live 7TV
-  /// delta introduced them. Healing only adds: a row adopts the reparse when
-  /// it keeps every emote it already shows and finds more. Archive rows are
-  /// history and stay as baked.
-  int restampAdded(
-    Set<String> codes,
-    ({List<EmoteToken>? tokens, bool complete}) Function(TwitchMessage msg)
-    resolve,
-  ) {
-    if (codes.isEmpty) return 0;
-    return _restamp(
-      _items.where((m) => !m.emotesFromArchive && codes.any(m.text.contains)),
-      (msg) {
-        final (:tokens, :complete) = resolve(msg);
-        if (complete) msg.emotesPartial = false;
-        return tokens;
-      },
-    );
-  }
-
   /// Drops tokens whose emote is one of [ids], after 7TV confirmed it is gone.
   /// The surviving text renders as plain chat. Returns rows changed.
   int dropEmotes(Set<String> ids) {

@@ -394,9 +394,7 @@ class ChatHistoryController {
   /// restamps that channel, a full global commit restamps all. Version
   /// comparison skips live deltas and config-only updates, which never
   /// bump, so rendered rows keep their freeze outside real data changes.
-  ///
-  /// A live delta can also carry [EmoteChange.addedCodes], which rows adopt
-  /// additively, and [EmoteChange.deadIds], which rows drop.
+  /// A live delta can also carry [EmoteChange.deadIds], which rows drop.
   void _onCatalogChanged(EmoteChange change) {
     final dead = change.deadIds;
     if (dead != null && dead.isNotEmpty) {
@@ -404,21 +402,6 @@ class ChatHistoryController {
         chat.channelFor(name)?.dropEmotes(dead);
       }
       chat.mentions.dropEmotes(dead);
-    }
-    final added = change.addedCodes;
-    if (added != null && added.isNotEmpty) {
-      final channel = change.channel;
-      if (channel != null) {
-        chat
-            .channelFor(channel)
-            ?.restampAdded(added, (msg) => _parseForChannel(msg, channel));
-      } else {
-        for (final name in List.of(chat.names)) {
-          chat
-              .channelFor(name)
-              ?.restampAdded(added, (msg) => _parseForChannel(msg, name));
-        }
-      }
     }
     if (change.version == _restampedVersion) return;
     _restampedVersion = change.version;
