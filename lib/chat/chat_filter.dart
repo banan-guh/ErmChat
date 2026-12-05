@@ -10,8 +10,10 @@ class ChatFilter {
 
   static bool _none(TwitchMessage _) => false;
 
-  /// Each row's answer and the rule version it was taken under.
-  final _answers = Expando<(int, bool)>();
+  /// Each row's answer, the rule version, and the text it was taken under.
+  /// Text rides along because keyword rewrites and moderation edits mutate
+  /// rows in place without replacing the rule.
+  final _answers = Expando<(int, String, bool)>();
 
   /// Fires after the rule or what it reads changes.
   final changed = ChatVoidSignal();
@@ -24,9 +26,11 @@ class ChatFilter {
   bool hides(TwitchMessage msg) {
     if (msg.isSystem) return false;
     final answer = _answers[msg];
-    if (answer != null && answer.$1 == _version) return answer.$2;
+    if (answer != null && answer.$1 == _version && answer.$2 == msg.text) {
+      return answer.$3;
+    }
     final hidden = _rule(msg);
-    _answers[msg] = (_version, hidden);
+    _answers[msg] = (_version, msg.text, hidden);
     return hidden;
   }
 
