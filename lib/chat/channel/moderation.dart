@@ -133,7 +133,7 @@ class Moderation {
   }
 
   void putBan(BanEntry ban) {
-    // no prune, because permaban buildup is neglible in memory
+    // Prunes expired bans past the threshold; permaban buildup stays small.
     if (_bans.length >= banPruneThreshold) pruneExpiredBans();
     _bans[ban.login.toLowerCase()] = ban;
     modActivityVersion.value++;
