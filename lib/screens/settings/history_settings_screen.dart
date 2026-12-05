@@ -322,7 +322,7 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
       context,
       title: l.archiveAbandonTitle,
       message: l.archiveAbandonMessage,
-      confirmLabel: l.archiveShortenConfirm,
+      confirmLabel: l.archiveAbandonConfirm,
       destructive: true,
     );
     if (!ok) return;
@@ -364,7 +364,13 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
     await _readSizes();
   }
 
-  Widget _slider(Setting<Object?> setting, int slider, int choices) {
+  Widget _slider(
+    BuildContext context,
+    Setting<Object?> setting,
+    int slider,
+    int choices, {
+    required bool enabled,
+  }) {
     final l = context.l10n;
     final label = _label(l, slider, _index[slider]);
     return SettingAnchor(
@@ -377,6 +383,11 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
             child: TextWithTrailing(
               '${setting.titleOf(l)}: $label',
               trailing: SettingInfoButton(setting),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: enabled
+                    ? null
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           Slider(
@@ -384,7 +395,7 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
             max: (choices - 1).toDouble(),
             divisions: choices - 1,
             label: label,
-            onChanged: Settings.archiveEnabled.value
+            onChanged: enabled
                 ? (v) => setState(() => _index[slider] = v.round())
                 : null,
           ),
@@ -415,8 +426,20 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _slider(Settings.archiveRetentionDays, 0, _days.length),
-              _slider(Settings.archiveChannelCapMb, 1, _mb.length),
+              _slider(
+                context,
+                Settings.archiveRetentionDays,
+                0,
+                _days.length,
+                enabled: archive,
+              ),
+              _slider(
+                context,
+                Settings.archiveChannelCapMb,
+                1,
+                _mb.length,
+                enabled: archive,
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,

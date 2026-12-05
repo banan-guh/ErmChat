@@ -262,6 +262,9 @@ class ToolsSettingsScreen extends StatelessWidget {
     if (!ok) return;
     await prefs.applySettings(changes);
     PrefsStore.instance.notifyChanged();
+    if (context.mounted) {
+      AppSnack.show(context, context.l10n.importSettingsDone);
+    }
   }
 
   @override
@@ -300,24 +303,34 @@ class ToolsSettingsScreen extends StatelessWidget {
             ),
           ),
           SettingsSectionHeader(l.sectionApp),
-          if (analyticsService != null && channels != null && images != null)
-            SettingAnchor(
-              Settings.analyticsEnabled,
-              child: SettingsNavTile(
-                icon: Icons.insights,
-                title: Settings.analyticsEnabled.titleOf(l),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AnalyticsScreen(
-                      analyticsService: analyticsService!,
-                      channels: channels!,
-                      images: images!,
-                    ),
-                  ),
+          Builder(
+            builder: (context) {
+              final available =
+                  analyticsService != null &&
+                  channels != null &&
+                  images != null;
+              return SettingAnchor(
+                Settings.analyticsEnabled,
+                child: SettingsNavTile(
+                  icon: Icons.insights,
+                  title: Settings.analyticsEnabled.titleOf(l),
+                  enabled: available,
+                  onTap: available
+                      ? () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AnalyticsScreen(
+                              analyticsService: analyticsService!,
+                              channels: channels!,
+                              images: images!,
+                            ),
+                          ),
+                        )
+                      : () {},
                 ),
-              ),
-            ),
+              );
+            },
+          ),
           SettingAnchor(
             Settings.updateCheckEnabled,
             child: SettingsNavTile(

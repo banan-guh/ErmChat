@@ -155,7 +155,7 @@ class _EmotesSettingsScreenState extends State<EmotesSettingsScreen> {
             onNuke: widget.onNukeEmotes,
           ),
           const EmoteAnimationSection(),
-          if (widget.emoteManager != null) ...[
+          ...[
             SettingAnchor(
               Settings.emoteProvidersDisabled,
               child: SettingsNavTile(
@@ -163,6 +163,7 @@ class _EmotesSettingsScreenState extends State<EmotesSettingsScreen> {
                 icon: Icons.extension,
                 title: Settings.emoteProvidersDisabled.titleOf(context.l10n),
                 subtitle: _providersSummary(),
+                enabled: widget.emoteManager != null,
                 onTap: _showProviderSheet,
               ),
             ),
@@ -175,7 +176,9 @@ class _EmotesSettingsScreenState extends State<EmotesSettingsScreen> {
                   Settings.emoteAllowUnlisted7tv.titleOf(context.l10n),
                 ),
                 value: _allowUnlisted,
-                onChanged: _onAllowUnlistedChanged,
+                onChanged: widget.emoteManager == null
+                    ? null
+                    : _onAllowUnlistedChanged,
               ),
             ),
             SettingAnchor(
@@ -186,7 +189,9 @@ class _EmotesSettingsScreenState extends State<EmotesSettingsScreen> {
                   Settings.emoteAllowPersonal7tv.titleOf(context.l10n),
                 ),
                 value: _allowPersonal,
-                onChanged: _onAllowPersonalChanged,
+                onChanged: widget.emoteManager == null
+                    ? null
+                    : _onAllowPersonalChanged,
               ),
             ),
           ],
@@ -740,7 +745,14 @@ class _EmoteCacheSectionState extends State<EmoteCacheSection> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Text(
-                '$draft MB (~${estimatedEmoteCount(capBytes: draft * bytesPerMb, fileCount: _stats?.fileCount ?? 0, totalBytes: _stats?.totalBytes ?? 0)} emotes)',
+                context.l10n.emoteCacheEstimate(
+                  draft,
+                  estimatedEmoteCount(
+                    capBytes: draft * bytesPerMb,
+                    fileCount: _stats?.fileCount ?? 0,
+                    totalBytes: _stats?.totalBytes ?? 0,
+                  ),
+                ),
               ),
             ),
             Slider(
@@ -790,7 +802,7 @@ class _EmoteCacheSectionState extends State<EmoteCacheSection> {
                           title: context.l10n.clearEmoteCacheTitle,
                           message: context.l10n.clearEmoteCacheMessage,
                           confirmLabel: context.l10n.clearEmoteCacheConfirm,
-                          cancelLabel: context.l10n.no,
+                          destructive: true,
                         );
                         if (confirm) widget.onNuke?.call();
                       },

@@ -391,7 +391,16 @@ class _AccountScreenState extends State<AccountScreen> {
   /// Disconnect forgets the active account, so it confirms first.
   Future<void> _disconnect() async {
     final active = widget.twitchAuth.activeAccount;
-    if (active == null) return _clearCredentials();
+    if (active == null) {
+      final confirmed = await confirmDialog(
+        context,
+        title: context.l10n.disconnectTitle,
+        message: context.l10n.disconnectMessage,
+        confirmLabel: context.l10n.disconnect,
+      );
+      if (confirmed && mounted) await _clearCredentials();
+      return;
+    }
     return _confirmRemove(active);
   }
 
@@ -441,14 +450,10 @@ class _AccountScreenState extends State<AccountScreen> {
         children: [
           const Icon(Icons.info_outline, size: 48),
           const SizedBox(height: 16),
-          const Text(
-            'Open lib/twitch_config.dart and replace YOUR_CLIENT_ID_HERE '
-            'with your Twitch Client ID.',
-            textAlign: TextAlign.center,
-          ),
+          Text(context.l10n.setupClientIdMessage, textAlign: TextAlign.center),
           const SizedBox(height: 8),
           Text(
-            'Get one at dev.twitch.tv/console/apps',
+            context.l10n.setupConsoleHint,
             style: Theme.of(context).textTheme.bodySmall,
             textAlign: TextAlign.center,
           ),

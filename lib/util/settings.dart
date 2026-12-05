@@ -849,6 +849,7 @@ abstract final class Settings {
     id: 'show_images',
     page: 'inlineEmbeds',
     section: 'Images',
+    mirrors: {'data'},
   );
   static final imageEmbedHeight = DoubleSetting(
     kImageEmbedHeightPrefKey,
@@ -860,7 +861,9 @@ abstract final class Settings {
     section: 'Images',
   );
 
-  /// Null until first saved, so the built-in hosts seed once.
+  /// Null until first saved, so the built-in hosts seed once. Shares its id
+  /// and title with [SettingsRow.imageHosts], which is the searchable row;
+  /// this entry stays hidden so search finds the row, not a second tile.
   static final imageEmbedHosts = ListSetting<List<String>?>(
     kImageEmbedHostsPrefKey,
     null,
@@ -1036,7 +1039,6 @@ abstract final class Settings {
     id: 'join_any_domain',
     page: 'chat',
     anchored: false,
-    keywords: 'split links fractures domains any',
   );
 
   // ── Chat proxy (ermchat-server) ─────────────────────────────────────

@@ -211,6 +211,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               subtitle: _queueMode == TtsQueueMode.queue
                   ? context.l10n.ttsQueue
                   : context.l10n.ttsNewest,
+              enabled: _enabled,
               onTap: _pickQueueMode,
             ),
           ),
@@ -222,6 +223,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               subtitle: _formatMode == TtsFormatMode.messageOnly
                   ? context.l10n.ttsMessageOnly
                   : context.l10n.ttsUserAndMessage,
+              enabled: _enabled,
               onTap: _pickFormatMode,
             ),
           ),
@@ -231,7 +233,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               secondary: const Icon(Icons.language),
               title: Text(Settings.ttsForceEnglish.titleOf(context.l10n)),
               value: _forceEnglish,
-              onChanged: _setForceEnglish,
+              onChanged: _enabled ? _setForceEnglish : null,
             ),
           ),
           SettingAnchor(
@@ -240,7 +242,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               secondary: const Icon(Icons.link_off),
               title: Text(Settings.ttsIgnoreUrls.titleOf(context.l10n)),
               value: _ignoreUrls,
-              onChanged: _setIgnoreUrls,
+              onChanged: _enabled ? _setIgnoreUrls : null,
             ),
           ),
           SettingAnchor(
@@ -249,7 +251,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               secondary: const Icon(Icons.emoji_emotions),
               title: Text(Settings.ttsIgnoreEmotes.titleOf(context.l10n)),
               value: _ignoreEmotes,
-              onChanged: _setIgnoreEmotes,
+              onChanged: _enabled ? _setIgnoreEmotes : null,
             ),
           ),
           SettingAnchor(
@@ -260,6 +262,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               subtitle: context.l10n.userCount(
                 widget.ttsController?.userIgnoreList.length ?? 0,
               ),
+              enabled: _enabled,
               // The list screen edits the controller directly; recount on return.
               onTap: () => Navigator.push(
                 context,

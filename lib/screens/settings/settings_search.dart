@@ -153,8 +153,6 @@ final Map<String, _Title> _titles = {
     (l) => l.settingReplyThreadRoot,
   ),
   'send_swipe': ('Hold to spam', (l) => l.settingSendSwipe),
-  'spam_interval': ('Spam speed', (l) => l.spamSpeed),
-  'spam_interval_mod': ('Spam speed', (l) => l.spamSpeedMod),
   'macros': ('Command macros', (l) => l.settingMacros),
   'copy_username': ('Username tap behavior', (l) => l.settingCopyUsername),
   'username_insert': (
@@ -212,9 +210,6 @@ final Map<String, _Title> _titles = {
   'providers': ('Providers', (l) => l.settingProviders),
   'unlisted_emotes': ('Unlisted 7TV emotes', (l) => l.settingUnlistedEmotes),
   'personal_emotes': ('Personal 7TV emotes', (l) => l.settingPersonalEmotes),
-  'seven_tv_cosmetics': ('Paints and badges', (l) => l.sevenTvCosmetics),
-  'ffz_effects': ('Effects', (l) => l.ffzEffects),
-  'bttv_modifiers': ('Modifiers', (l) => l.bttvModifiers),
 
   // ── Tools ───────────────────────────────────────────────────────────
   'tts': ('Text-to-speech', (l) => l.settingTts),
@@ -225,7 +220,6 @@ final Map<String, _Title> _titles = {
   'settings_backup': ('Import/export settings', (l) => l.settingSettingsBackup),
   'service_status': ('Service status', (l) => l.serviceStatus),
   'pip': ('Picture-in-picture', (l) => l.settingPip),
-  'whats_new': ("Show what's new after updating", (l) => l.whatsNewToggle),
 
   // ── Tools › Text-to-speech ──────────────────────────────────────────
   'enable_tts': ('Enable TTS', (l) => l.settingEnableTts),
@@ -379,6 +373,9 @@ class SettingsRow {
     section: 'Messages',
     keywords: 'giphy images gif',
   );
+
+  /// Image hosts list. Shares its id and title with the hidden
+  /// [Settings.imageEmbedHosts] entry; search finds this row, not that tile.
   static const imageHosts = SettingsRow(
     'image_hosts',
     SettingsPageId.inlineEmbeds,

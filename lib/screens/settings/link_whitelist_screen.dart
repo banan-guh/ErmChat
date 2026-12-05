@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/link_whitelist.dart';
+import '../../util/settings.dart';
+import '../../widgets/app_snack.dart';
 import '../../widgets/dialogs.dart';
 import 'settings_page.dart';
+import 'settings_search.dart';
 import '../../widgets/design_tokens.dart';
 
 /// Lets the user manage the link-whitelist used to linkify bare/short domains
@@ -77,18 +80,24 @@ class _LinkWhitelistSettingsScreenState
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                 child: Text(context.l10n.splitLinksHint),
               ),
-              SwitchListTile(
-                title: Text(context.l10n.enableSplitLinks),
-                value: enabled,
-                onChanged: (v) => LinkWhitelist.instance.setEnabled(v),
+              SettingAnchor(
+                Settings.linkWhitelistEnabled,
+                child: SwitchListTile(
+                  title: Text(context.l10n.enableSplitLinks),
+                  value: enabled,
+                  onChanged: (v) => LinkWhitelist.instance.setEnabled(v),
+                ),
               ),
-              SwitchListTile(
-                title: Text(context.l10n.joinAnyDomain),
-                subtitle: Text(context.l10n.joinAnyDomainHint),
-                value: LinkWhitelist.instance.joinAll,
-                onChanged: enabled
-                    ? (v) => LinkWhitelist.instance.setJoinAll(v)
-                    : null,
+              SettingAnchor(
+                Settings.linkJoinAll,
+                child: SwitchListTile(
+                  title: Text(context.l10n.joinAnyDomain),
+                  subtitle: Text(context.l10n.joinAnyDomainHint),
+                  value: LinkWhitelist.instance.joinAll,
+                  onChanged: enabled
+                      ? (v) => LinkWhitelist.instance.setJoinAll(v)
+                      : null,
+                ),
               ),
               IgnorePointer(
                 ignoring: !enabled,
@@ -106,8 +115,16 @@ class _LinkWhitelistSettingsScreenState
                               IconButton(
                                 icon: const Icon(Icons.delete_outline),
                                 tooltip: context.l10n.remove,
-                                onPressed: () =>
-                                    LinkWhitelist.instance.remove(entry),
+                                onPressed: () {
+                                  LinkWhitelist.instance.remove(entry);
+                                  AppSnack.show(
+                                    context,
+                                    context.l10n.entryRemoved,
+                                    actionLabel: context.l10n.undo,
+                                    onAction: () =>
+                                        LinkWhitelist.instance.add(entry),
+                                  );
+                                },
                               ),
                             ],
                           ),
@@ -164,7 +181,12 @@ class _LinkWhitelistSettingsScreenState
       message: context.l10n.restoreDefaultsMessage,
       confirmLabel: context.l10n.restore,
     );
-    if (confirmed) LinkWhitelist.instance.restoreDefaults();
+    if (confirmed) {
+      LinkWhitelist.instance.restoreDefaults();
+      if (context.mounted) {
+        AppSnack.show(context, context.l10n.restoreDefaultsDone);
+      }
+    }
   }
 }
 

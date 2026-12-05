@@ -18,7 +18,8 @@ class AboutScreen extends StatefulWidget {
 }
 
 class _AboutScreenState extends State<AboutScreen> {
-  String _version = 'Loading...';
+  String? _version;
+  bool _failed = false;
   int _tapCount = 0;
 
   @override
@@ -35,7 +36,7 @@ class _AboutScreenState extends State<AboutScreen> {
       }
     } catch (_) {
       logDebug('[AboutScreen] failed to load package info');
-      if (mounted) setState(() => _version = 'unknown');
+      if (mounted) setState(() => _failed = true);
     }
   }
 
@@ -75,7 +76,11 @@ class _AboutScreenState extends State<AboutScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        context.l10n.versionValue(_version),
+                        context.l10n.versionValue(
+                          _failed
+                              ? context.l10n.versionUnknown
+                              : (_version ?? context.l10n.versionLoading),
+                        ),
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],
@@ -90,10 +95,7 @@ class _AboutScreenState extends State<AboutScreen> {
             onTap: () => showLicensePage(
               context: context,
               applicationName: 'ErmChat',
-              applicationVersion:
-                  _version == 'Loading...' || _version == 'unknown'
-                  ? null
-                  : _version,
+              applicationVersion: _failed ? null : _version,
             ),
           ),
         ],

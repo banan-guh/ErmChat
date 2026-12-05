@@ -7,7 +7,9 @@ import '../../widgets/tabbed_layout.dart';
 import '../../services/analytics_service.dart';
 import '../../services/emote_images.dart';
 import '../../util/settings.dart';
+import '../../widgets/dialogs.dart';
 import 'settings_page.dart';
+import 'settings_search.dart';
 
 /// Formats the elapsed tracking time (e.g. `1h 5m`, `3m 2s`, `12s`).
 String formatAnalyticsElapsed(DateTime start) {
@@ -126,12 +128,27 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.refresh),
             tooltip: context.l10n.resetStats,
-            onSelected: (value) {
+            onSelected: (value) async {
               final service = widget.analyticsService;
               if (value == 'channel') {
-                service.resetChannel(_channel!);
+                final channel = _channel!;
+                final confirmed = await confirmDialog(
+                  context,
+                  title: context.l10n.resetThisChannel,
+                  message: context.l10n.resetChannelMessage(channel),
+                  confirmLabel: context.l10n.reset,
+                  destructive: true,
+                );
+                if (confirmed) service.resetChannel(channel);
               } else if (value == 'all') {
-                service.resetAll();
+                final confirmed = await confirmDialog(
+                  context,
+                  title: context.l10n.resetAllChannels,
+                  message: context.l10n.resetAllMessage,
+                  confirmLabel: context.l10n.reset,
+                  destructive: true,
+                );
+                if (confirmed) service.resetAll();
               }
             },
             itemBuilder: (_) => [
@@ -148,11 +165,14 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ],
       body: Column(
         children: [
-          SwitchListTile(
-            title: Text(context.l10n.trackChatStats),
-            subtitle: Text(context.l10n.trackChatStatsHint),
-            value: widget.analyticsService.enabled,
-            onChanged: _setEnabled,
+          SettingAnchor(
+            Settings.analyticsEnabled,
+            child: SwitchListTile(
+              title: Text(context.l10n.trackChatStats),
+              subtitle: Text(context.l10n.trackChatStatsHint),
+              value: widget.analyticsService.enabled,
+              onChanged: _setEnabled,
+            ),
           ),
           const Divider(height: 1),
           Expanded(child: _body(context)),
@@ -229,11 +249,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           ),
           const SizedBox(height: 16),
           _sectionHeader(context, context.l10n.topWords),
-          SwitchListTile(
-            secondary: const Icon(Icons.filter_alt),
-            title: Text(context.l10n.filterCommonWords),
-            value: useStopwords,
-            onChanged: (value) => Settings.analyticsFilterStopwords.set(value),
+          SettingAnchor(
+            Settings.analyticsFilterStopwords,
+            child: SwitchListTile(
+              secondary: const Icon(Icons.filter_alt),
+              title: Text(context.l10n.filterCommonWords),
+              value: useStopwords,
+              onChanged: (value) =>
+                  Settings.analyticsFilterStopwords.set(value),
+            ),
           ),
           ..._rankedRows(
             service.topWords(channel, 15, useStopwords: useStopwords),

@@ -113,16 +113,19 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
 
   /// A row that opens [onTap], titled and anchored by [setting].
   Widget _navTile(
-    Setting<Object?> setting, {
+    Setting<Object?> setting,
+    IconData icon, {
     String? subtitle,
+    bool enabled = true,
     required VoidCallback onTap,
   }) {
     return SettingAnchor(
       setting,
-      child: ListTile(
-        title: Text(setting.titleOf(context.l10n)),
-        subtitle: subtitle == null ? null : Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
+      child: SettingsNavTile(
+        icon: icon,
+        title: setting.titleOf(context.l10n),
+        subtitle: subtitle,
+        enabled: enabled,
         onTap: onTap,
       ),
     );
@@ -136,10 +139,12 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
               Settings.accentColor.titleOf(context.l10n),
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
           Padding(
@@ -173,6 +178,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
           Settings.accentColor,
           Settings.customLayoutEnabled,
           Settings.layoutDensity,
+          Settings.showTimestamps,
           Settings.timestampFormat,
           Settings.chatFontWeight,
         ]),
@@ -181,6 +187,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
             SettingsSectionHeader(context.l10n.sectionTheme),
             _navTile(
               Settings.themeMode,
+              Icons.brightness_medium,
               subtitle: switch (_themeMode) {
                 ThemeMode.system => context.l10n.themeSystem,
                 ThemeMode.light => context.l10n.themeLight,
@@ -193,6 +200,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
             SettingsSectionHeader(context.l10n.sectionLayout),
             _navTile(
               Settings.layoutDensity,
+              Icons.view_compact,
               subtitle: _customLayoutEnabled
                   ? context.l10n.layoutCustom
                   : switch (_layoutDensity) {
@@ -252,12 +260,13 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
               Settings.showTimestamps,
               secondary: const Icon(Icons.schedule),
             ),
-            SettingAnchor(
-              Settings.timestampFormat,
-              child: SettingsNavTile(
-                icon: Icons.access_time,
-                title: Settings.timestampFormat.titleOf(context.l10n),
+            ValueListenableBuilder(
+              valueListenable: Settings.showTimestamps,
+              builder: (context, show, _) => _navTile(
+                Settings.timestampFormat,
+                Icons.access_time,
                 subtitle: _timestampFormat,
+                enabled: show,
                 onTap: _pickTimestampFormat,
               ),
             ),
@@ -448,6 +457,7 @@ class TrueDarkTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SettingSwitch(
     Settings.trueDark,
+    secondary: const Icon(Icons.contrast),
     info: SettingInfoButton(Settings.trueDark),
     enabled: Theme.of(context).brightness == Brightness.dark,
   );
@@ -460,6 +470,7 @@ class KeepScreenOnTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SettingSwitch(
     Settings.keepScreenOn,
+    secondary: const Icon(Icons.screen_lock_portrait),
     info: SettingInfoButton(Settings.keepScreenOn),
   );
 }

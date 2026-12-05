@@ -74,6 +74,7 @@ class DataSettingsScreen extends StatelessWidget {
             const HistoryFetchTiles(),
             SettingsSectionHeader(l.inlineEmbedsTitle),
             const ShowGiphyTile(),
+            const ShowImagesTile(),
             const SizedBox(height: 16),
           ],
         ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../irc/proxy_config.dart';
 import '../../l10n/l10n.dart';
 import '../../util/settings.dart';
+import 'prefs_tiles.dart';
 import 'settings_page.dart';
 
 /// Chat proxy (ermchat-server) opt-in. Persists on every change; the read
@@ -40,10 +41,6 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen> {
     await Settings.proxyUrl.set(_urlController.text.trim());
   }
 
-  void _onEnabledChanged(bool value) {
-    unawaited(Settings.proxyEnabled.set(value));
-  }
-
   @override
   Widget build(BuildContext context) {
     return SettingsPage(
@@ -52,34 +49,28 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen> {
         valueListenable: Settings.proxyEnabled,
         builder: (context, enabled, _) => ListView(
           children: [
-            SwitchListTile(
-              title: Text(context.l10n.useChatProxy),
-              value: enabled,
-              onChanged: _onEnabledChanged,
-            ),
-            if (enabled)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+            SettingSwitch(Settings.proxyEnabled),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: TextField(
+                controller: _urlController,
+                enabled: enabled,
+                decoration: InputDecoration(
+                  labelText: context.l10n.proxyUrl,
+                  hintText: 'ws://192.168.1.10:8080/ws',
+                  errorText:
+                      enabled &&
+                          ProxyConfig(url: _urlController.text.trim()).insecure
+                      ? context.l10n.proxyInsecure
+                      : null,
                 ),
-                child: TextField(
-                  controller: _urlController,
-                  decoration: InputDecoration(
-                    labelText: context.l10n.proxyUrl,
-                    hintText: 'ws://192.168.1.10:8080/ws',
-                    errorText:
-                        ProxyConfig(url: _urlController.text.trim()).insecure
-                        ? context.l10n.proxyInsecure
-                        : null,
-                  ),
-                  keyboardType: TextInputType.url,
-                  onChanged: (_) {
-                    setState(() {});
-                    unawaited(_commitUrl());
-                  },
-                ),
+                keyboardType: TextInputType.url,
+                onChanged: (_) {
+                  setState(() {});
+                  unawaited(_commitUrl());
+                },
               ),
+            ),
           ],
         ),
       ),

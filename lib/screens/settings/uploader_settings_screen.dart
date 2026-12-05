@@ -130,6 +130,7 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
       context,
       title: context.l10n.resetUploaderTitle,
       confirmLabel: context.l10n.reset,
+      destructive: true,
     );
     if (!confirmed) return;
     await _mediaUploader.resetConfig();
@@ -138,6 +139,7 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
       _presetId = UploaderConfig.defaultConfig.presetId;
       _applyConfig(UploaderConfig.defaultConfig);
     });
+    AppSnack.show(context, context.l10n.uploaderSaved);
   }
 
   @override

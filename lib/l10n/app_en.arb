@@ -44,7 +44,7 @@
   "settingMentionFormat": "Mention format",
   "settingReplyThreadRoot": "Reply to thread first message",
   "settingSendSwipe": "Hold to spam",
-  "sendSwipeHint": "Hold send, then hold the spam button in the top corner",
+  "sendSwipeHint": "Hold send, then hold the spam button",
   "spamSpeedAuto": "Auto",
   "spamSpeedMs": "{ms} ms",
   "@spamSpeedMs": {
@@ -172,6 +172,7 @@
     }
   },
   "importSettingsConfirm": "Import",
+  "importSettingsDone": "Settings imported",
   "settingPip": "Picture-in-picture",
   "settingEnableTts": "Enable TTS",
   "settingTtsEngine": "TTS engine",
@@ -266,6 +267,7 @@
   "archiveAbandon": "Abandon archive",
   "archiveAbandonTitle": "Abandon archive?",
   "archiveAbandonMessage": "Every archived message is deleted, kept days included.",
+  "archiveAbandonConfirm": "Abandon",
   "archiveCapMessage": "Each channel's oldest chat past {size} is deleted now. Days you keep from the calendar stay.",
   "@archiveCapMessage": {
     "placeholders": {
@@ -417,7 +419,7 @@
   "apply": "Apply",
   "clearEmoteCacheTitle": "Clear emote cache?",
   "clearEmoteCacheMessage": "This will wipe all cached emotes and refetch.",
-  "clearEmoteCacheConfirm": "Erm the nuke",
+  "clearEmoteCacheConfirm": "Clear cache",
   "no": "No",
   "nukeEmotes": "Nuke emotes",
   "adaptiveFpsHint": "Frame rate after 30s idle",
@@ -445,6 +447,17 @@
   "sevenTvCosmetics": "Paints and badges",
   "bttvModifiers": "Modifiers",
   "emoteCacheLoading": "Emote cache...",
+  "emoteCacheEstimate": "{cap} MB (~{count} emotes)",
+  "@emoteCacheEstimate": {
+    "placeholders": {
+      "cap": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "emoteCacheStats": "{count, plural, =1{1 emote stored} other{{count} emotes stored}} · {used} of {cap} MB",
   "@emoteCacheStats": {
     "placeholders": {
@@ -493,6 +506,7 @@
   "mentionFormatTitle": "Mention format",
   "keywordRemoved": "Keyword removed",
   "userRemoved": "User removed",
+  "entryRemoved": "Entry removed",
   "undo": "Undo",
   "durationMinutes": "{minutes} min",
   "@durationMinutes": {
@@ -563,6 +577,8 @@
   "levelNotifyOnly": "Notify only",
   "levelNotifyMuted": "Notify (muted)",
   "loginFailed": "Couldn't log in to Twitch. Try again.",
+  "setupClientIdMessage": "Open lib/twitch_config.dart and replace YOUR_CLIENT_ID_HERE with your Twitch Client ID.",
+  "setupConsoleHint": "Get one at dev.twitch.tv/console/apps",
   "loginLinkMissing": "That link has no login in it. Copy the whole address from the browser, including the part after #.",
   "accounts": "Accounts",
   "accountExpired": "Expired - log in again",
@@ -603,10 +619,21 @@
   "newPermissionsNotice": "Stale permissions, log in again",
   "addAccount": "Add account",
   "disconnect": "Disconnect",
+  "disconnectTitle": "Disconnect?",
+  "disconnectMessage": "Are you sure you want to disconnect?",
   "unknownError": "Unknown error",
   "resetStats": "Reset stats",
   "resetThisChannel": "Reset this channel",
+  "resetChannelMessage": "This clears stats for {channel}.",
+  "@resetChannelMessage": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
   "resetAllChannels": "Reset all channels",
+  "resetAllMessage": "This clears stats for all channels.",
   "trackChatStats": "Track chat stats (local)",
   "trackChatStatsHint": "Counts numbers, local feature",
   "joinChannelForStats": "Join a channel to start tracking stats",
@@ -659,13 +686,14 @@
   "imageUploaderTitle": "Image uploader",
   "splitLinkWhitelist": "Split link whitelist",
   "restoreDefaults": "Restore defaults",
+  "restoreDefaultsDone": "Defaults restored",
   "addLink": "Add link",
   "domainOrTld": "Domain or TLD",
   "domainOrTldHint": "e.g. \"lol\" (any *.lol) or \"kappa.lol\" (+subs)",
   "splitLinksHint": "Highlight links broken by a space, like kappa .lol/ABCDE.",
   "enableSplitLinks": "Enable split links",
   "joinAnyDomain": "Join any domain",
-  "joinAnyDomainHint": "Rejoin split links for any host, not just the list.",
+  "joinAnyDomainHint": "Rejoin split links on any host.",
   "imageHosts": "Image hosts",
   "imageHostHint": "Host name, like kappa.lol",
   "addImageHost": "Add host",
@@ -796,7 +824,7 @@
     }
   },
   "tighterComposerHint": "Shorter input field with full-size buttons",
-  "horizontalSheetActionsHint": "Icon-over-label rows in the emote and user sheets",
+  "horizontalSheetActionsHint": "Icon-over-label sheet rows",
   "compactDensityHint": "Smaller buttons, list tiles and menus",
   "newReport": "New report",
   "reportsEmpty": "Reports are public on the ermchat GitHub and Discord. Drafts stay on this device, and sent reports wait here until the app can reach the server.",
@@ -882,7 +910,7 @@
       }
     }
   },
-  "clearRecentUploadsTitle": "Clear recent uploads",
+  "clearRecentUploadsTitle": "Clear recent uploads?",
   "clearRecentUploadsMessage": "This clears the local list only. Uploaded files are not deleted.",
   "clearRecentUploadsDone": "Upload history cleared.",
   "recentUploadDeleteLink": "Delete link: {url}",
@@ -913,6 +941,15 @@
   "editChannel": "Edit channel",
   "rename": "Rename",
   "removeChannel": "Remove channel",
+  "removeChannelTitle": "Remove channel?",
+  "removeChannelMessage": "Are you sure you want to remove {channel}?",
+  "@removeChannelMessage": {
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
   "splitChannel": "Open in split",
   "split": "Split",
   "splitTop": "Split top",
@@ -930,6 +967,8 @@
     }
   },
   "openSourceLicenses": "Open source licenses",
+  "versionLoading": "Loading...",
+  "versionUnknown": "unknown",
   "modErrorUnknownUser": "No user matching that username.",
   "modErrorSelfTarget": "You cannot target yourself.",
   "modErrorBroadcasterTarget": "You cannot target the broadcaster.",

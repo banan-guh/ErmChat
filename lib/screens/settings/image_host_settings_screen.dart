@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/image_embed_hosts.dart';
+import '../../widgets/app_snack.dart';
 import '../../widgets/dialogs.dart';
 import 'settings_page.dart';
 
@@ -62,7 +63,15 @@ class _ImageHostSettingsScreenState extends State<ImageHostSettingsScreen> {
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline),
                     tooltip: context.l10n.remove,
-                    onPressed: () => ImageEmbedHosts.instance.remove(entry),
+                    onPressed: () {
+                      ImageEmbedHosts.instance.remove(entry);
+                      AppSnack.show(
+                        context,
+                        context.l10n.entryRemoved,
+                        actionLabel: context.l10n.undo,
+                        onAction: () => ImageEmbedHosts.instance.add(entry),
+                      );
+                    },
                   ),
                 ),
               if (entries.isEmpty)
@@ -84,6 +93,11 @@ class _ImageHostSettingsScreenState extends State<ImageHostSettingsScreen> {
       message: context.l10n.restoreImageHostsMessage,
       confirmLabel: context.l10n.restore,
     );
-    if (confirmed) ImageEmbedHosts.instance.restoreDefaults();
+    if (confirmed) {
+      ImageEmbedHosts.instance.restoreDefaults();
+      if (context.mounted) {
+        AppSnack.show(context, context.l10n.restoreDefaultsDone);
+      }
+    }
   }
 }

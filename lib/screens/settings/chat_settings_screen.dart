@@ -17,7 +17,7 @@ import 'settings_search.dart';
 import '../../widgets/dialogs.dart';
 
 class ChatSettingsScreen extends StatefulWidget {
-  final TwitchAuth? twitchAuth;
+  final TwitchAuth twitchAuth;
 
   /// Foreground-service side effect: starting/stopping the service cannot be
   /// re-applied from a prefs re-read, so it stays a callback.
@@ -25,7 +25,7 @@ class ChatSettingsScreen extends StatefulWidget {
 
   const ChatSettingsScreen({
     super.key,
-    this.twitchAuth,
+    required this.twitchAuth,
     this.onBackgroundServiceChanged,
   });
 
@@ -306,12 +306,11 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
               builder: (context, on, _) =>
                   on ? const _SpamSpeedTile() : const SizedBox.shrink(),
             ),
-            if (widget.twitchAuth != null)
-              _navRow(
-                SettingsRow.macros,
-                Icons.bolt,
-                () => MacrosScreen(twitchAuth: widget.twitchAuth!),
-              ),
+            _navRow(
+              SettingsRow.macros,
+              Icons.bolt,
+              () => MacrosScreen(twitchAuth: widget.twitchAuth),
+            ),
             SettingsSectionHeader(context.l10n.sectionUsers),
             const _MentionFormatTile(),
             SettingAnchor(
@@ -358,9 +357,9 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
 }
 
 /// Spam pace per role, plain and mod/VIP, shown only while the send menu is
-/// on: one row with both values, and a tap opens their sliders. Auto stays
-/// under Twitch's limits; a gap faster than the role's limit shows red with
-/// "!".
+/// on. The caption names both gaps, and a tap opens their sliders. Auto
+/// stays under Twitch's limits; a gap faster than the role's limit shows red
+/// with "!".
 class _SpamSpeedTile extends StatelessWidget {
   const _SpamSpeedTile();
 
@@ -381,11 +380,25 @@ class _SpamSpeedTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: const Icon(Icons.speed),
-      title: Text(context.l10n.spamSpeed),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => _open(context),
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        Settings.spamIntervalMs,
+        Settings.spamIntervalModMs,
+      ]),
+      builder: (context, _) {
+        final l = context.l10n;
+        final subtitle =
+            '${l.spamSpeedPlain}: '
+            '${_SpamSpeedSliders._value(l, Settings.spamIntervalMs.value, ChatSender.plainRepeatGap)} · '
+            '${l.spamSpeedMod}: '
+            '${_SpamSpeedSliders._value(l, Settings.spamIntervalModMs.value, ChatSender.privilegedRepeatGap)}';
+        return SettingsNavTile(
+          icon: Icons.speed,
+          title: l.spamSpeed,
+          subtitle: subtitle,
+          onTap: () => _open(context),
+        );
+      },
     );
   }
 }
