@@ -152,6 +152,11 @@ class _NamePainter extends CustomPainter {
   Shader? _staticShader;
   Size? _shaderSize;
 
+  // One painter per name. Paint runs per texture frame, and a fresh layout
+  // per frame is pure churn; the span only changes when the texture lands.
+  TextPainter? _painter;
+  InlineSpan? _laidOut;
+
   @override
   void paint(Canvas canvas, Size size) {
     final Shader? shader;
@@ -188,13 +193,16 @@ class _NamePainter extends CustomPainter {
         ),
       );
     }
-    final painter = TextPainter(
-      text: span,
+    final painter = _painter ??= TextPainter(
       textDirection: textDirection,
       textScaler: textScaler,
-    )..layout();
+    );
+    if (!identical(_laidOut, span)) {
+      painter.text = span;
+      painter.layout();
+      _laidOut = span;
+    }
     painter.paint(canvas, Offset.zero);
-    painter.dispose();
   }
 
   @override
