@@ -209,14 +209,19 @@ class ArchiveAdapter {
     ChannelSets? sets,
   ) {
     if (r.isSystem) return null;
-    final byCode = <String, Emote>{};
-    for (final t in r.tokens) {
-      final emote = defs[t.key];
-      if (emote == null) {
-        if (r.tokensStored) return null;
-        continue;
+    // Most rows store no emotes; those draw straight from the sets with no
+    // copy. Tokenize only reads the map, so sharing the cached one is safe.
+    Map<String, Emote>? byCode;
+    if (r.tokens.isNotEmpty) {
+      byCode = <String, Emote>{};
+      for (final t in r.tokens) {
+        final emote = defs[t.key];
+        if (emote == null) {
+          if (r.tokensStored) return null;
+          continue;
+        }
+        byCode[emote.code] = emote;
       }
-      byCode[emote.code] = emote;
     }
     var twitch = m.emotePositions;
     if (!r.tokensStored) {
@@ -224,14 +229,19 @@ class ArchiveAdapter {
       final at = sets?.emotesAt(r.timestampMs);
       if (at == null) return null;
       // Personal emotes sit under the channel's, as in the live lookup.
-      byCode.addAll(at);
+      if (byCode == null) {
+        byCode = at;
+      } else {
+        byCode.addAll(at);
+      }
       if (!sets!.twitchOn) twitch = null;
     }
     return [
       for (final token in EmoteStore.tokenize(
         text: m.text,
         positions: twitch,
-        byCode: byCode,
+        byCode: byCode ?? const <String, Emote>{},
+        emotesOnly: true,
       ))
         if (token.isEmote) token,
     ];
