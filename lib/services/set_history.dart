@@ -26,7 +26,9 @@ class SetHistory {
 
   /// Logs, emote definitions, lookups and badge tables kept for reuse; rows
   /// of one stretch of chat share them. The least recently used one drops.
-  static const _cacheSize = 8;
+  /// Sized past one channel's eight logs, so two channels' histories stay
+  /// cached instead of rebuilding on every flip.
+  static const _cacheSize = 32;
 
   /// The live provider toggles, which reads apply over the history.
   EmoteVisibilityRule Function() visibility = _showAll;
