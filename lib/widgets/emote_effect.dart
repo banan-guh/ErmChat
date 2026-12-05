@@ -373,20 +373,14 @@ class EmoteEffectPlan {
       return const [];
     }
     return [
-      if (effects & FfzEffect.hyperRed != 0) ...[
-        _mul(
-          _contrast(3),
-          _mul(_brightness(2.2), _mul(_sepia, _brightness(0.2))),
-        ),
-        _saturate(8),
-      ],
+      if (effects & FfzEffect.hyperRed != 0) ...[_hyperRedA, _hyperRedB],
       if (effects & FfzEffect.cursed != 0) _cursed,
       if (_rainbow && t != null) _hueRotate(360 * _phase(t, 2)),
       // BTTV's party animation overrides its cursed filter while it runs.
       if (effects & BttvEffect.party != 0 && t != null) ...[
-        _sepiaBy(0.5),
+        _partySepia,
         _hueRotate(360 * _phase(t, 1.5)),
-        _saturate(2.5),
+        _partySaturate,
       ] else if (effects & BttvEffect.cursed != 0)
         _cursed,
     ];
@@ -571,6 +565,18 @@ class EmoteEffectPlan {
     _contrast(2.5),
     _mul(_brightness(0.7), _grayscale),
   );
+
+  /// HyperRed as shared matrices: constant across frames, so every painted
+  /// frame reuses them instead of rebuilding six matrices.
+  static final _hyperRedA = _mul(
+    _contrast(3),
+    _mul(_brightness(2.2), _mul(_sepia, _brightness(0.2))),
+  );
+  static final _hyperRedB = _saturate(8);
+
+  /// Constant party steps (the hue rotation varies with time).
+  static final _partySepia = _sepiaBy(0.5);
+  static final _partySaturate = _saturate(2.5);
 
   /// sepia(amount): a blend of identity toward [_sepia].
   static List<double> _sepiaBy(double a) => [
