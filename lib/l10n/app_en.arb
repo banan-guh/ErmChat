@@ -556,15 +556,6 @@
   "color": "Color",
   "useDefault": "Use default",
   "delete": "Delete",
-  "noRecentMessages": "No recent messages",
-  "recentMatches": "{count, plural, =0{No recent matches} =1{1 recent match} other{{count} recent matches}}",
-  "@recentMatches": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "levelOff": "Off",
   "levelHighlight": "Highlight",
   "levelMention": "Mention",
@@ -739,9 +730,14 @@
   "linkTypeDomain": "DOMAIN",
   "ignoresTitle": "Ignores",
   "tabUsers": "Users",
-  "tabKeywords": "Keywords",
-  "ignoreKeywordsEmpty": "Keyword rules rewrite specific text. Tap + to add one.",
-  "ignoreUsersEmpty": "Ignored users' messages / whispers are not shown. Tap + to add one.",
+  "ignoresUsersSection": "Ignored users",
+  "ignoresKeywordsSection": "Keyword rules",
+  "ignoresUsersHint": "Their messages and whispers are hidden.",
+  "ignoresKeywordsHint": "Rewrite matches, or block the whole message.",
+  "ignoreModeReplace": "Replace",
+  "ignoreAlreadyExists": "Already in the list",
+  "ignoreInvalidRegex": "Not a valid regular expression",
+  "advanced": "Advanced",
   "noPattern": "(no pattern)",
   "ignoreRegex": "regex",
   "ignoreCaseSensitive": "case sensitive",
@@ -756,8 +752,6 @@
     }
   },
   "edit": "Edit",
-  "addIgnore": "Add ignore",
-  "editIgnore": "Edit ignore",
   "keywordOrRegex": "Keyword or regex",
   "usernameOrRegex": "Username or regex",
   "regularExpression": "Regular expression",

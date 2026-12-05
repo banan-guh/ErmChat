@@ -10,7 +10,6 @@ import '../../color_utils.dart' show highlightRowColor;
 import '../../l10n/l10n.dart';
 import '../../models/highlight_state.dart';
 import '../../models/ping_rule.dart';
-import '../../models/twitch_message.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/feature_providers.dart';
 import '../../providers/ui_state_providers.dart';
@@ -119,14 +118,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
   }
 
   Future<void> _edit(PingRule rule, {bool isNew = false}) async {
-    final saved = await _editRule(
-      context,
-      _manager,
-      rule,
-      isNew: isNew,
-      recent: _recentMessages(),
-      opacity: _opacity,
-    );
+    final saved = await _editRule(context, _manager, rule, isNew: isNew);
     if (!mounted || saved == null) return;
     if (saved.deleted) {
       final removed = rule.kind == PingRuleKind.message
@@ -144,17 +136,6 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     } else if (saved.rule.notify && saved.rule.mention) {
       _ensurePush();
     }
-  }
-
-  /// Snapshot of buffered chat, newest first, for the editor's live preview.
-  List<TwitchMessage> _recentMessages() {
-    final chat = ref.read(chatProvider);
-    final out = <TwitchMessage>[
-      for (final name in chat.names)
-        ...?chat.channelFor(name)?.messages.items.where((m) => !m.isSystem),
-    ];
-    out.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-    return out;
   }
 
   @override
@@ -547,10 +528,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  _BadgesPage(opacity: _opacity, recent: _recentMessages()),
-            ),
+            MaterialPageRoute(builder: (_) => const _BadgesPage()),
           ),
         ),
       ),
@@ -663,10 +641,7 @@ List<InlineSpan> _ermSpans(List<bool> words) => [
 
 /// Badge presets live on their own page: eight rows would bury the rest.
 class _BadgesPage extends ConsumerWidget {
-  const _BadgesPage({required this.opacity, required this.recent});
-
-  final double opacity;
-  final List<TwitchMessage> recent;
+  const _BadgesPage();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -686,13 +661,7 @@ class _BadgesPage extends ConsumerWidget {
                   .toList(),
               tileOf: (r) => _RuleTile(
                 rule: r,
-                onTap: () => _editRule(
-                  context,
-                  manager,
-                  r,
-                  recent: recent,
-                  opacity: opacity,
-                ),
+                onTap: () => _editRule(context, manager, r),
               ),
             ),
           ],
@@ -1073,8 +1042,6 @@ Future<_Saved?> _editRule(
   PingManager manager,
   PingRule rule, {
   bool isNew = false,
-  required List<TwitchMessage> recent,
-  required double opacity,
 }) async {
   // Existing rules save on every change; this is the last one written.
   PingRule? live;
@@ -1089,8 +1056,6 @@ Future<_Saved?> _editRule(
     context,
     rule,
     isNew: isNew,
-    recent: recent,
-    opacity: opacity,
     onLiveChange: isNew ? null : persist,
   );
   if (result != null && result.delete) {
@@ -1119,8 +1084,6 @@ Future<_EditResult?> _showEditor(
   BuildContext context,
   PingRule rule, {
   required bool isNew,
-  required List<TwitchMessage> recent,
-  required double opacity,
   required ValueChanged<_EditResult>? onLiveChange,
 }) {
   // Typing gets a full page so the keyboard never covers the form; the rest
@@ -1129,8 +1092,6 @@ Future<_EditResult?> _showEditor(
   Widget editor(_) => _RuleEditor(
     rule: rule,
     isNew: isNew,
-    recent: recent,
-    opacity: opacity,
     sheet: !typed,
     onLiveChange: onLiveChange,
   );
@@ -1179,16 +1140,12 @@ class _RuleEditor extends StatefulWidget {
   const _RuleEditor({
     required this.rule,
     required this.isNew,
-    required this.recent,
-    required this.opacity,
     required this.sheet,
     this.onLiveChange,
   });
 
   final PingRule rule;
   final bool isNew;
-  final List<TwitchMessage> recent;
-  final double opacity;
 
   /// Bottom-sheet chrome instead of a full page.
   final bool sheet;
@@ -1288,10 +1245,6 @@ class _RuleEditorState extends State<_RuleEditor> {
               _matchExample(theme),
             ],
             if (_hasColor) ..._colorSection(theme),
-            if (_hasPreview) ...[
-              const SizedBox(height: 32),
-              _preview(theme, muted),
-            ],
             if (_canDelete) ...[
               const SizedBox(height: 40),
               _deleteButton(theme),
@@ -1450,62 +1403,6 @@ class _RuleEditorState extends State<_RuleEditor> {
           ),
         ),
       ),
-    );
-  }
-
-  /// Builtins depend on who is signed in, so only list rules preview.
-  bool get _hasPreview => _hasPattern || _rule.kind == PingRuleKind.badge;
-
-  Widget _preview(ThemeData theme, TextStyle? muted) {
-    final recent = widget.recent;
-    final pattern = _rule.kind == PingRuleKind.badge ? _rule.pattern : _pattern;
-    if (pattern.isEmpty) return const SizedBox.shrink();
-    if (recent.isEmpty) {
-      return Text(context.l10n.noRecentMessages, style: muted);
-    }
-    final keyword = _isKeyword
-        ? PingManager.keywordRegExp(pattern, wholeWord: _wholeWord)
-        : null;
-    bool hits(TwitchMessage m) => switch (_rule.kind) {
-      PingRuleKind.badge =>
-        m.badges?.any((b) => b.setId.toLowerCase() == pattern) ?? false,
-      PingRuleKind.user ||
-      PingRuleKind.blacklist => m.login.toLowerCase() == pattern,
-      _ => keyword!.hasMatch(m.text),
-    };
-    // Capped so each keystroke scans a bounded slice of the buffer.
-    final matches = recent.take(2000).where(hits).toList();
-    // Notify only leaves chat untinted, so its matches preview plain.
-    final color = _hasColor && _level != 4
-        ? _ruleTint(context, _rule, _color, widget.opacity)
-        : theme.colorScheme.surfaceContainerHigh;
-    final n = matches.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          context.l10n.recentMatches(n),
-          style: n == 0 ? muted : theme.textTheme.titleSmall,
-        ),
-        if (n > 0) ...[
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(Radii.medium),
-            child: Column(
-              children: [
-                for (final m in matches.take(3))
-                  _ChatLine(
-                    m.displayName,
-                    keyword == null
-                        ? [TextSpan(text: m.text)]
-                        : _markedSpans(m.text, keyword.allMatches(m.text)),
-                    color: color,
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ],
     );
   }
 
