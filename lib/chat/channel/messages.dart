@@ -851,15 +851,12 @@ class Messages {
   /// Marks the non-system row with [messageId] deleted. Returns whether one
   /// changed.
   bool markDeleted(String messageId) {
-    for (final msg in _items) {
-      if (msg.messageId == messageId && !msg.isSystem && !msg.deleted) {
-        msg.deleted = true;
-        msg.deletedAt = now();
-        _noteMutation(messageId);
-        return true;
-      }
-    }
-    return false;
+    final msg = _byId[messageId];
+    if (msg == null || msg.isSystem || msg.deleted) return false;
+    msg.deleted = true;
+    msg.deletedAt = now();
+    _noteMutation(messageId);
+    return true;
   }
 
   /// Marks every non-system message deleted. Emits one whole-channel evict.
@@ -877,14 +874,11 @@ class Messages {
   /// Replaces the text of the row with [messageId]. Returns whether one
   /// changed.
   bool updateText(String messageId, String text) {
-    for (final m in _items) {
-      if (m.messageId == messageId) {
-        m.text = text;
-        _noteMutation(messageId);
-        return true;
-      }
-    }
-    return false;
+    final m = _byId[messageId];
+    if (m == null) return false;
+    m.text = text;
+    _noteMutation(messageId);
+    return true;
   }
 
   // ---- Truncation ----------------------------------------------------------
