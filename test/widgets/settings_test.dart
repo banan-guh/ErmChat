@@ -3,6 +3,48 @@ import 'package:http/http.dart' as http;
 
 import 'widget_test_harness.dart';
 
+/// Secure storage whose writes always fail, for the failed-switch test.
+/// Reads see nothing; deletes succeed.
+class _FailingWriteStorage extends FlutterSecureStorage {
+  const _FailingWriteStorage();
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) {
+    throw StateError('no storage');
+  }
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => null;
+
+  @override
+  Future<void> delete({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {}
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -331,6 +373,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(auth.login, 'alice');
     expect(auth.accessToken, 'token_a');
+  });
+
+  testWidgets('a failed switch save reverts and says so', (tester) async {
+    final auth = TwitchAuth(storage: const _FailingWriteStorage());
+    auth.accessToken = 'token_a';
+    auth.login = 'alice';
+    auth.userId = '111';
+    auth.accounts = [
+      TwitchAccount(login: 'alice', userId: '111', accessToken: 'token_a'),
+      TwitchAccount(login: 'bob', userId: '222', accessToken: 'token_b'),
+    ];
+    await tester.pumpWidget(wrapAccountScreen(auth));
+    await tester.pump();
+
+    await tester.tap(find.text('bob', skipOffstage: false));
+    await tester.pumpAndSettle();
+    expect(auth.login, 'alice', reason: 'failed save restores the account');
+    expect(auth.accessToken, 'token_a');
+    expect(find.text('Active', skipOffstage: false), findsOneWidget);
+    expect(
+      find.text("Couldn't switch accounts. Reverted.", skipOffstage: false),
+      findsOneWidget,
+    );
   });
 
   testWidgets('stale scopes and expired tokens offer a one-tap re-login', (

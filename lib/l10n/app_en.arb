@@ -597,6 +597,7 @@
     }
   },
   "connected": "Connected",
+  "accountSwitchFailed": "Couldn't switch accounts. Reverted.",
   "modScopesStale": "New mod features need extra permissions. Log in again to grant them.",
   "logInAgain": "Log in again",
   "newPermissionsNotice": "Stale permissions, log in again",

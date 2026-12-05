@@ -354,7 +354,24 @@ class _AccountScreenState extends State<AccountScreen> {
   // is in progress.
   Future<void> _switchAccount(Future<void> Function() switchOp) async {
     final left = widget.twitchAuth.activeAccount?.login;
-    await switchOp();
+    try {
+      await switchOp();
+    } catch (_) {
+      // The save failed after the optimistic apply; auth already reverted
+      // to the stored account, so re-sync the screen and say so.
+      if (!mounted) return;
+      if (_settled) {
+        _syncToAuth();
+      } else if (widget.twitchAuth.isConfigured) {
+        _loadConnectedLogin();
+      }
+      AppSnack.showError(context, context.l10n.accountSwitchFailed);
+      return;
+    }
+    if (!mounted) return;
+    // The tap changed nothing (already-active account): skip the session
+    // swap and the re-resolve below.
+    if (widget.twitchAuth.activeAccount?.login == left) return;
     await _followSession(left);
     if (!mounted) return;
     if (_settled) {

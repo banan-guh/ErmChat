@@ -62,6 +62,47 @@ class TwitchAccount {
   );
 }
 
+/// In-memory identity snapshot for reverting a failed optimistic switch.
+class _IdentitySnapshot {
+  _IdentitySnapshot({
+    required this.accessToken,
+    required this.login,
+    required this.userId,
+    required this.profileImageUrl,
+    required this.expired,
+    required this.scopeStale,
+    required this.pendingCookies,
+  });
+
+  factory _IdentitySnapshot.of(TwitchAuth auth) => _IdentitySnapshot(
+    accessToken: auth.accessToken,
+    login: auth.login,
+    userId: auth.userId,
+    profileImageUrl: auth.profileImageUrl,
+    expired: auth.isActiveExpired,
+    scopeStale: auth.scopeStale,
+    pendingCookies: auth._pendingCookies,
+  );
+
+  final String? accessToken;
+  final String? login;
+  final String? userId;
+  final String? profileImageUrl;
+  final bool expired;
+  final bool scopeStale;
+  final String? pendingCookies;
+
+  void applyTo(TwitchAuth auth) {
+    auth.accessToken = accessToken;
+    auth.login = login;
+    auth.userId = userId;
+    auth.profileImageUrl = profileImageUrl;
+    auth._activeExpired = expired;
+    auth._scopeStale = scopeStale;
+    auth._pendingCookies = pendingCookies;
+  }
+}
+
 class TwitchAuth extends ChangeNotifier {
   static const _kAccounts = 'accounts';
   static const _kActiveLogin = 'active_login';
@@ -304,21 +345,70 @@ class TwitchAuth extends ChangeNotifier {
   Future<void> switchTo(String login) async {
     final account = _byLogin(login);
     if (account == null) return;
+    if (account.login.toLowerCase() == this.login?.toLowerCase()) {
+      // Already active: no writes and no fanout. Still await the queue so
+      // earlier saves land before this returns, as before.
+      await _storageQueue;
+      return;
+    }
+    // The UI and pipeline move on the notify below; the save lands after.
+    // A failed save restores the snapshot instead of leaving the display
+    // ahead of the store.
+    final prev = _IdentitySnapshot.of(this);
+    final token = account.accessToken;
     _applyAccount(account);
     _scopeStale = false;
-    await Future.wait([
-      _writeKey(_kActiveLogin, login),
-      _deleteKey(_kPendingToken),
-    ]);
     notifyListeners();
+    try {
+      await Future.wait([
+        _writeKey(_kActiveLogin, login),
+        _deleteKey(_kPendingToken),
+      ]);
+    } catch (e) {
+      // A newer switch superseded this one; its own save covers the store.
+      if (accessToken != token) {
+        logDebug('[TwitchAuth] superseded switch save failed: $e');
+        return;
+      }
+      logDebug('[TwitchAuth] account switch save failed, reverting: $e');
+      await _revertSwitch(prev);
+      rethrow;
+    }
   }
 
   /// Deselects the active account without deleting saved credentials.
   Future<void> switchToAnonymous() async {
     if (accessToken == null) return;
+    final prev = _IdentitySnapshot.of(this);
     _clearActive();
-    await _deleteKey(_kPendingToken);
-    await _writeKey(_kActiveLogin, _kAnonymousLogin);
+    notifyListeners();
+    try {
+      await _deleteKey(_kPendingToken);
+      await _writeKey(_kActiveLogin, _kAnonymousLogin);
+    } catch (e) {
+      // A newer credential superseded this switch; its save covers the store.
+      if (accessToken != null) {
+        logDebug('[TwitchAuth] superseded anonymous switch save failed: $e');
+        return;
+      }
+      logDebug('[TwitchAuth] anonymous switch save failed, reverting: $e');
+      await _revertSwitch(prev);
+      rethrow;
+    }
+  }
+
+  /// Restores [prev] after its save failed: repairs the stored active
+  /// pointer best-effort, then re-applies in memory and notifies.
+  Future<void> _revertSwitch(_IdentitySnapshot prev) async {
+    try {
+      await _writeKey(_kActiveLogin, prev.login ?? _kAnonymousLogin);
+      if (prev.accessToken != null && prev.login == null) {
+        await _writeKey(_kPendingToken, prev.accessToken!);
+      }
+    } catch (e) {
+      logDebug('[TwitchAuth] switch revert save failed: $e');
+    }
+    prev.applyTo(this);
     notifyListeners();
   }
 

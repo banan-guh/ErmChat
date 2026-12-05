@@ -574,6 +574,10 @@ class ChatLifecycle {
         for (final name in chat.names) {
           chat.channelFor(name)?.clearHeldModeration();
         }
+        // The suppressed disconnect emits no status of its own, so bump
+        // explicitly: the composer reads this to disable input and show
+        // the connecting state at once.
+        connectionStateNotifier.value++;
         // Make the new socket take the full connect edge (history backfill,
         // Helix re-subscriptions, Connected lines) even though no user-facing
         // disconnected status was emitted for this deliberate swap. Only for

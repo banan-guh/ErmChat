@@ -85,6 +85,48 @@ class _RecordingClient extends http.BaseClient {
   void close() => closed = true;
 }
 
+/// Secure storage whose writes always fail, for the optimistic-switch
+/// revert tests. Reads see nothing; deletes succeed.
+class _FailingWriteStorage extends FlutterSecureStorage {
+  const _FailingWriteStorage();
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) {
+    throw StateError('no storage');
+  }
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => null;
+
+  @override
+  Future<void> delete({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {}
+}
+
 void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
@@ -139,6 +181,64 @@ void main() {
       expect(back.login, 'alice');
       expect(back.accessToken, 'token_a');
       expect(back.userId, '111');
+    });
+
+    test('switchTo applies and notifies before the save lands', () async {
+      final auth = twoAccounts();
+      var calls = 0;
+      auth.addListener(() => calls++);
+      final pending = auth.switchTo('alice');
+      expect(auth.login, 'alice', reason: 'identity applies synchronously');
+      expect(auth.accessToken, 'token_a');
+      expect(calls, 1, reason: 'listeners fire before persistence completes');
+      await pending;
+      expect((await reload()).login, 'alice');
+    });
+
+    test('switching to the active account notifies nothing', () async {
+      final auth = twoAccounts();
+      await auth.switchTo('alice');
+      var calls = 0;
+      auth.addListener(() => calls++);
+      await auth.switchTo('alice');
+      await auth.switchTo('ALICE');
+      expect(
+        calls,
+        0,
+        reason: 're-tapping the active account must not refire auth listeners',
+      );
+      expect(auth.login, 'alice');
+      expect(auth.accessToken, 'token_a');
+    });
+
+    test('a failed switch save reverts to the stored account', () async {
+      final auth = TwitchAuth(storage: const _FailingWriteStorage());
+      auth.accessToken = 'token_a';
+      auth.login = 'alice';
+      auth.userId = '111';
+      auth.accounts = [
+        TwitchAccount(login: 'alice', userId: '111', accessToken: 'token_a'),
+        TwitchAccount(login: 'bob', userId: '222', accessToken: 'token_b'),
+      ];
+      var calls = 0;
+      auth.addListener(() => calls++);
+      await expectLater(auth.switchTo('bob'), throwsStateError);
+      expect(auth.login, 'alice', reason: 'failed save restores the snapshot');
+      expect(auth.accessToken, 'token_a');
+      expect(calls, 2, reason: 'optimistic apply plus revert notify');
+    });
+
+    test('a failed anonymous switch save reverts to the stored account', () async {
+      final auth = TwitchAuth(storage: const _FailingWriteStorage());
+      auth.accessToken = 'token_a';
+      auth.login = 'alice';
+      auth.userId = '111';
+      auth.accounts = [
+        TwitchAccount(login: 'alice', userId: '111', accessToken: 'token_a'),
+      ];
+      await expectLater(auth.switchToAnonymous(), throwsStateError);
+      expect(auth.login, 'alice', reason: 'failed save restores the snapshot');
+      expect(auth.accessToken, 'token_a');
     });
 
     test('removing or clearing the active account falls back', () async {

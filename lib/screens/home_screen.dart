@@ -1692,7 +1692,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       _mentions.clearForAccountSwitch();
       unawaited(_notificationService.clearMentionNotifications());
       ref.read(replyToProvider.notifier).set(null);
-      _channelManager.scanHistoryForMentions();
+      // No scan here: the session holds no login until the reconnect below
+      // applies the new identity, and _onSessionApplied scans then.
       unawaited(_ensureBlockedUsersLoaded());
     }
     // Same pipe as cold start: connect now so the indicator flips at once.
