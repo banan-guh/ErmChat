@@ -84,14 +84,17 @@ class EmoteImages {
   }
 
   /// Resolves the URL to render for [surface], probing every known scale.
+  /// Scale probes are independent disk reads, so they run together: a cold
+  /// emote waits once for the slowest, not once per scale.
   Future<({String url, String? placeholder})?> resolve(
     Emote emote,
     EmoteSurface surface,
   ) async {
-    final available = <String, bool>{};
-    for (final url in emote.scales.values) {
-      available[url] = await isCached(url);
-    }
+    final scales = emote.scales.values.toList();
+    final hits = await Future.wait([for (final url in scales) isCached(url)]);
+    final available = <String, bool>{
+      for (var i = 0; i < scales.length; i++) scales[i]: hits[i],
+    };
     return EmotePicker.resolve(
       emote,
       surface,
