@@ -303,6 +303,9 @@ class ChatHistoryController {
         maxMessages: maxMessages(),
         ownLogin: session.login,
       );
+      if (debugLogEnabled) {
+        JankLog.note('restore $channel ${rows.length} rows');
+      }
       final total = sw.elapsedMilliseconds;
       if (total >= 500) {
         logDebug(

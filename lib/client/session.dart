@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../util/log.dart';
+
 /// The account the pipeline currently acts as. Identity only: chat state
 /// lives in lib/chat. [version] ticks when [apply] resolves an account so the
 /// app can refresh account-scoped data; [seed] and [clear] stay silent.
@@ -16,6 +18,7 @@ class Session {
   void apply(String? login, {String? userId, bool keepUserId = false}) {
     _login = login;
     if (!keepUserId) _userId = userId;
+    if (debugLogEnabled) JankLog.note('session ${login ?? 'anon'}');
     version.value++;
   }
 

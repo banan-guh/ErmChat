@@ -604,6 +604,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       }
       EmoteUrlProvider.loadBackoff.forget(url);
     } on Object catch (error, stack) {
+      if (error is! _BackedOff) JankLog.note('emote img fail');
       _reportQuietly(error, stack);
       if (error is! _BackedOff && (!_disposed || !fetched)) {
         // A gone URL or bytes that will not decode never recover; a stalled
@@ -656,6 +657,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     final image = frame.image.clone();
     frame.image.dispose();
     _frames = EmoteFrameData(frames: [image], durations: [frame.duration]);
+    JankLog.note('emote still');
     _emitFrame(0);
   }
 
@@ -865,6 +867,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     _shownTimestamp = null;
     _hasStreamFrame = true;
     _scheduleAppFrame();
+    JankLog.note('emote captured');
     return true;
   }
 
@@ -1111,6 +1114,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
         continue;
       }
       _frameIndex = index;
+      if (!_hasStreamFrame) JankLog.note('emote stream');
       _hasStreamFrame = true;
       _seekingSeed = false;
       if (_streamIsWebp) {
@@ -1409,6 +1413,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
         return;
       }
       _frameIndex = i;
+      if (!_hasStreamFrame) JankLog.note('emote stream');
       _hasStreamFrame = true;
       _captureFrame(i, out, Duration(milliseconds: frameMeta.durationMs));
       _emitDecoded(out.clone());

@@ -945,7 +945,15 @@ class EmoteManager implements EmoteLookupSource {
     // Apply the account catalogue unlock ids here, not in the fetcher, so the
     // fetch stays pure.
     _twitchSets.applyCatalogUnlockIds(fetch.twitchCatalogUnlockIds);
-    return _store.commitGlobal(epoch, fetch, partial: partial);
+    final ok = _store.commitGlobal(epoch, fetch, partial: partial);
+    if (ok && debugLogEnabled) {
+      var n = 0;
+      for (final list in fetch.byProvider.values) {
+        n += list.length;
+      }
+      JankLog.note('emotes global $n');
+    }
+    return ok;
   }
 
   /// Applies one channel fetch at [epoch]. A stale epoch is dropped so an
@@ -963,13 +971,21 @@ class EmoteManager implements EmoteLookupSource {
     for (final _ in fetch.failed) {
       _fetchFailures.add(channel);
     }
-    return _store.commitChannel(
+    final ok = _store.commitChannel(
       channel,
       epoch,
       fetch,
       partial: partial,
       stamp: stamp,
     );
+    if (ok && debugLogEnabled) {
+      var n = 0;
+      for (final list in fetch.byProvider.values) {
+        n += list.length;
+      }
+      JankLog.note('emotes $channel $n');
+    }
+    return ok;
   }
 
   /// Every loaded global, channel and sub emote, keyed by where it shows,

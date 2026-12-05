@@ -521,7 +521,15 @@ abstract class IrcConnection {
 
   void _handleLine(String raw) {
     DataUsageStats.I.recordIrcRead(DataUsageStats.utf8Length(raw));
-    for (final line in raw.split('\r\n')) {
+    final lines = raw.split('\r\n');
+    if (debugLogEnabled) {
+      var batch = 0;
+      for (final line in lines) {
+        if (line.isNotEmpty) batch++;
+      }
+      if (batch > 0) JankLog.note('irc batch $batch');
+    }
+    for (final line in lines) {
       if (line.isEmpty) continue;
 
       final msg = parseIrcMessage(line);

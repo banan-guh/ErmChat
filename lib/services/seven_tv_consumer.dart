@@ -75,6 +75,7 @@ class SevenTvConsumer {
         renamed: {for (final r in event.renamed) r.id: r.newName},
         renamedBaseNames: renamedBaseNames,
       );
+      JankLog.note('7tv personal');
       return;
     }
     final channel = emoteManager.getChannelForSevenTvEmoteSet(event.emoteSetId);
@@ -94,6 +95,7 @@ class SevenTvConsumer {
         renamed: {for (final r in event.renamed) r.id: r.newName},
         renamedBaseNames: renamedBaseNames,
       );
+      JankLog.note('7tv personal');
       return;
     }
 
@@ -114,6 +116,7 @@ class SevenTvConsumer {
       renamed: renamed,
       renamedBaseNames: renamedBaseNames,
     );
+    if (debugLogEnabled) JankLog.note('7tv emotes $channel');
 
     final l = strings();
     final actor = event.actor ?? l.sevenTvSomeUser;
@@ -159,6 +162,7 @@ class SevenTvConsumer {
     // Pull the new set's contents: subscribing alone leaves the old set
     // rendering until restart.
     unawaited(emoteManager.reconcileSevenTvChannel(channel));
+    if (debugLogEnabled) JankLog.note('7tv switch $channel');
 
     final l = strings();
     onSystemMessage(

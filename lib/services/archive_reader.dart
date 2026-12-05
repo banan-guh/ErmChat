@@ -524,6 +524,13 @@ class ArchiveReader {
         ),
       );
     }
+    var total = 0;
+    for (final b in out) {
+      total += b.rows.length;
+    }
+    if (debugLogEnabled) {
+      JankLog.note('archive decode $channel $total rows');
+    }
     t.end('blocks=${blocks.length} rows=${out.length}');
     return out;
   }

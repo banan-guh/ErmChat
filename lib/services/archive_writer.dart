@@ -411,6 +411,9 @@ class ArchiveWriter {
           states: {for (final r in rows) r.user},
         ),
       );
+      if (debugLogEnabled) {
+        JankLog.note('archive seal $channel ${rows.length} rows');
+      }
     } catch (e) {
       logDebug('[ArchiveWriter] seal failed for $channel: $e');
       return false;

@@ -3,6 +3,7 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
 import '../l10n/l10n.dart';
 import '../util/mod_activity_format.dart' show banNoticeText;
 import '../util/constants.dart';
@@ -212,7 +213,12 @@ class RecentMessagesService {
           strings(),
           ownLogin(),
         );
-        if (batch.joined) return batch.messages;
+        if (batch.joined) {
+          if (debugLogEnabled) {
+            JankLog.note('recent $channel ${batch.messages.length} rows');
+          }
+          return batch.messages;
+        }
       } catch (_) {
         // Refetched below.
       }
@@ -365,6 +371,9 @@ class RecentMessagesService {
     );
     final note = batch.note;
     if (note != null) logDebug('[RecentMessages] $channel: $note');
+    if (debugLogEnabled) {
+      JankLog.note('recent $channel ${batch.messages.length} rows');
+    }
     return (messages: batch.messages, joined: batch.joined);
   }
 
