@@ -200,6 +200,26 @@ void main() {
       expect(emitted, ['m2', 'm1']);
     });
 
+    test('user delete matches mixed-case login', () {
+      final messages = Messages(channel: 'test');
+      addTearDown(messages.dispose);
+      messages.add(
+        TwitchMessage(
+          login: 'Alice',
+          text: 'hello',
+          messageId: 'm1',
+          channel: 'test',
+        ),
+        maxMessages: 100,
+      );
+      expect(
+        messages.markUserDeleted('ALICE'),
+        isTrue,
+        reason: 'CLEARCHAT sweeps all rows from the user regardless of case',
+      );
+      expect(messages.byId('m1')!.deleted, isTrue);
+    });
+
     test('saved and pinned rows survive the cap through lazy exemptions', () {
       var t = DateTime(2026, 1, 1);
       final messages = Messages(channel: 'test', now: () => t);

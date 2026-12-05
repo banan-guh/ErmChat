@@ -832,7 +832,7 @@ class Messages {
     final touchedIds = <String>[];
     var touched = false;
     for (final msg in _items) {
-      if (msg.login == needle && !msg.isSystem && !msg.deleted) {
+      if (msg.login.toLowerCase() == needle && !msg.isSystem && !msg.deleted) {
         msg.deleted = true;
         msg.deletedAt = now();
         touched = true;
