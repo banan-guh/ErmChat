@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -24,11 +25,13 @@ class PerfProbe {
   static int _timerCreates = 0;
   static int _overBudget = 0;
   static int messages = 0;
+  static int _lastCpuMs = 0;
   static bool _started = false;
   static Timer? _periodic;
   static Timer? _stop;
   static final List<int> _buildSamples = [];
   static final List<int> _rasterSamples = [];
+  static final List<int> _spanSamples = [];
   static final Map<String, int> _sites = {};
   static final Map<String, int Function()> _gauges = {};
   static final List<Map<String, int>> _counters = [];
@@ -41,6 +44,7 @@ class PerfProbe {
     _reset();
     enabled = true;
     _budgetUs = _readBudgetUs();
+    _lastCpuMs = _readCpuMs() ?? 0;
     debugPrint('[perf] capture ${duration.inSeconds}s start budget=${_ms(_budgetUs)}ms');
     _periodic = Timer.periodic(window, (_) => _flush('tick'));
     _stop = Timer(duration, () => stopCapture());
@@ -134,6 +138,7 @@ class PerfProbe {
       if (t.totalSpan.inMicroseconds > _budgetUs) _overBudget++;
       _buildSamples.add(build);
       _rasterSamples.add(raster);
+      _spanSamples.add(t.totalSpan.inMicroseconds);
     }
   }
 
@@ -151,12 +156,21 @@ class PerfProbe {
     final sites = top.take(6).map((e) => '${e.key}x${e.value * _sampleEvery}').join(' ');
     final build = _stats(_buildSamples);
     final raster = _stats(_rasterSamples);
+    final span = _stats(_spanSamples);
     final fps = _frames / window.inSeconds;
+    final cpuNow = _readCpuMs();
+    final cpuMs = cpuNow == null ? 0 : (cpuNow - _lastCpuMs).clamp(0, 1 << 30);
+    if (cpuNow != null) _lastCpuMs = cpuNow;
+    final cpuPct = cpuMs * 100 / window.inMilliseconds;
+    final rssMb = ProcessInfo.currentRss ~/ (1024 * 1024);
     debugPrint(
       '[perf] $tag ${fps.toStringAsFixed(1)}fps f=$_frames '
       'build ${_ms(build.avgUs)}/${_ms(build.p95Us)}/${_ms(build.maxUs)}ms '
       'raster ${_ms(raster.avgUs)}/${_ms(raster.p95Us)}/${_ms(raster.maxUs)}ms '
-      'jank=$_overBudget budget=${_ms(_budgetUs)}ms timers=$_timerFires created=$_timerCreates msgs=$messages '
+      'span ${_ms(span.avgUs)}/${_ms(span.p95Us)}/${_ms(span.maxUs)}ms '
+      'jank=$_overBudget budget=${_ms(_budgetUs)}ms '
+      'cpu=${cpuMs}ms(${cpuPct.toStringAsFixed(0)}%) rss=${rssMb}MB '
+      'timers=$_timerFires created=$_timerCreates msgs=$messages '
       '${_gauges.entries.map((e) => '${e.key}=${e.value()}').join(' ')} '
       '${_counters.map((m) => m.toString()).join(' ')} '
       'sites: $sites',
@@ -172,7 +186,21 @@ class PerfProbe {
     _timerFires = _timerCreates = messages = _overBudget = 0;
     _buildSamples.clear();
     _rasterSamples.clear();
+    _spanSamples.clear();
     _sites.clear();
+  }
+
+  /// Process CPU time in ms from /proc/self/stat (CLK_TCK is 100 on Linux
+  /// and Android); null where the file is unavailable (iOS).
+  static int? _readCpuMs() {
+    try {
+      final raw = File('/proc/self/stat').readAsStringSync();
+      final fields = raw.substring(raw.lastIndexOf(')') + 2).split(' ');
+      final ticks = int.parse(fields[11]) + int.parse(fields[12]);
+      return ticks * 10;
+    } catch (_) {
+      return null;
+    }
   }
 
   static String _ms(int us) => (us / 1000).toStringAsFixed(1);
