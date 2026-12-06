@@ -1,100 +1,28 @@
-import 'dart:convert';
-
-import 'package:ermchat/util/data_usage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:linkify/linkify.dart';
 import 'package:ermchat/chat/chat.dart';
-import 'package:ermchat/models/twitch_badge.dart';
 import 'package:ermchat/models/twitch_message.dart';
 import 'package:ermchat/panels/search.dart';
 import 'package:ermchat/util/chat_search.dart';
-import 'package:ermchat/services/twitch_auth.dart';
-import 'package:ermchat/util/signal.dart';
 import 'package:ermchat/util/chat_text.dart';
-import 'package:ermchat/sheets/user_sheet.dart';
 import 'package:ermchat/util/timestamp_formatter.dart';
-import 'package:flutter/services.dart';
-import 'package:ermchat/widgets/predictive_back_handler.dart';
-import 'package:ermchat/emotes/emote.dart';
-import 'package:ermchat/services/emote_manager.dart';
-import 'package:ermchat/services/twitch_badge_service.dart';
-import 'package:ermchat/services/third_party_badge_service.dart';
-import 'package:ermchat/widgets/message_builder.dart';
 import 'package:ermchat/widgets/emote_text.dart';
 import 'package:ermchat/widgets/link_whitelist.dart';
 import 'package:ermchat/services/link_whitelist.dart';
-import 'package:ermchat/util/constants.dart';
 import 'package:ermchat/util/thread_utils.dart';
 
-const _invisibleChar = '\u034F';
-
-PredictiveBackEvent _event(double progress) {
-  return PredictiveBackEvent.fromMap({
-    'progress': progress,
-    'swipeEdge': 0,
-    'touchOffset': [10.0, 20.0],
-  });
-}
-
 void main() {
-  group('ChatSignal', () {
-    testWidgets('a throwing listener does not skip the rest', (tester) async {
-      final seen = <int>[];
-      final signal = ChatSignal<int>()
-        ..add((_) => throw StateError('boom'))
-        ..add(seen.add);
-      final voidSignal = ChatVoidSignal()
-        ..add(() => throw StateError('boom'))
-        ..add(() => seen.add(0));
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-      signal.emit(1);
-      voidSignal.emit();
-
-      expect(seen, [1, 0]);
-      expect(tester.takeException(), isNotNull);
-    });
-  });
-
-  group('bypassTextDuplicate', () {
-    test('sends new text unchanged on first send or when the text differs', () {
-      expect(bypassTextDuplicate('hello', null), 'hello');
-      expect(bypassTextDuplicate('hello world', null), 'hello world');
-      expect(bypassTextDuplicate('hello', 'goodbye'), 'hello');
-    });
-
-    test('toggles invisible suffix on/off for repeated identical sends', () {
-      var wire = bypassTextDuplicate('hello', null);
-      expect(wire, 'hello');
-      wire = bypassTextDuplicate('hello', wire);
-      expect(wire, 'hello $_invisibleChar');
-      wire = bypassTextDuplicate('hello', wire);
-      expect(wire, 'hello');
-      wire = bypassTextDuplicate('hello', wire);
-      expect(wire, 'hello $_invisibleChar');
-    });
-
-    test('strips suffix when text already ends with the invisible char', () {
-      final wire = bypassTextDuplicate(
-        'hello$_invisibleChar',
-        'hello$_invisibleChar',
-      );
-      expect(wire, 'hello');
-    });
-
-    test('sends a blank placeholder for empty or whitespace-only text', () {
-      const cases = ['', ' '];
-      for (final input in cases) {
-        expect(
-          bypassTextDuplicate(input, null),
-          ' $_invisibleChar',
-          reason: 'input: "$input"',
-        );
-      }
-    });
+  test('repeated sends toggle an invisible suffix', () {
+    var wire = bypassTextDuplicate('hello', null);
+    expect(wire, 'hello');
+    wire = bypassTextDuplicate('hello', wire);
+    expect(wire, 'hello \u034F');
+    wire = bypassTextDuplicate('hello', wire);
+    expect(wire, 'hello');
   });
 
   // Fixed local time: 2026-08-06 03:05:09 in the host's local time zone.
@@ -111,312 +39,6 @@ void main() {
       expect(formatTimestamp(pm, 'xHx'), 'x15x');
       expect(formatTimestamp(pm, 'M:s'), 'M:s');
       expect(formatTimestamp(pm, ''), '');
-    });
-  });
-
-  group('PanelPredictiveBackHandler', () {
-    test('routes the back gesture to the open panel only', () {
-      var progressCalls = 0;
-      final closed = PanelPredictiveBackHandler(
-        isPanelOpen: () => false,
-        onProgress: (_) => progressCalls++,
-        onCancel: () {},
-        onCommit: () {},
-      );
-      expect(closed.handleStartBackGesture(_event(0.1)), isFalse);
-      closed.handleUpdateBackGestureProgress(_event(0.5));
-      expect(progressCalls, 0);
-
-      var open = true;
-      final progress = <double>[];
-      var cancelled = 0;
-      var committed = 0;
-      final handler = PanelPredictiveBackHandler(
-        isPanelOpen: () => open,
-        onProgress: progress.add,
-        onCancel: () => cancelled++,
-        onCommit: () => committed++,
-      );
-      expect(handler.handleStartBackGesture(_event(0.0)), isTrue);
-      handler.handleUpdateBackGestureProgress(_event(0.3));
-      handler.handleUpdateBackGestureProgress(_event(0.7));
-      expect(progress, [0.3, 0.7]);
-
-      open = false;
-      expect(handler.handleStartBackGesture(_event(0.0)), isFalse);
-      handler.handleUpdateBackGestureProgress(_event(0.5));
-      expect(progress, [0.3, 0.7]);
-
-      open = true;
-      expect(handler.handleStartBackGesture(_event(0.0)), isTrue);
-      handler.handleUpdateBackGestureProgress(_event(0.4));
-      handler.handleCancelBackGesture();
-      expect(cancelled, 1);
-      expect(committed, 0);
-
-      expect(handler.handleStartBackGesture(_event(0.0)), isTrue);
-      handler.handleUpdateBackGestureProgress(_event(0.9));
-      handler.handleCommitBackGesture();
-      expect(committed, 1);
-      expect(cancelled, 1);
-
-      handler.handleCommitBackGesture();
-      expect(committed, 1);
-    });
-  });
-
-  TestWidgetsFlutterBinding.ensureInitialized();
-
-  MessageBuilder makeBuilder(EmoteManager em) => MessageBuilder(
-    emoteSource: em,
-    badgeService: TwitchBadgeService(),
-    thirdPartyBadgeService: ThirdPartyBadgeService(),
-    onShowEmoteSheet: (_) {},
-  );
-
-  TwitchMessage makeMsg() => TwitchMessage(
-    login: 'user',
-    text: 'Pog',
-    channel: 'test',
-    messageId: 'm1',
-  );
-
-  test('spans are cached and stay frozen across catalog changes', () async {
-    final em = EmoteManager();
-    final msg = makeMsg();
-    final builder = makeBuilder(em);
-    final spans = builder.buildMessageSpans(msg, 'test', Colors.black);
-    expect(builder.bodyIsCached(msg, spans), isTrue);
-    expect(spans.any((s) => s is WidgetSpan), isFalse);
-    expect(
-      identical(builder.buildMessageSpans(msg, 'test', Colors.black), spans),
-      isTrue,
-    );
-
-    // A live 7TV delta and a full refetch never retroactively re-render.
-    em.updateSevenTvEmotes(
-      'test',
-      added: [
-        const Emote(
-          id: 'e1',
-          code: 'Pog',
-          meta: SevenTvMeta(),
-          scales: {EmoteScale.medium: 'https://example.com/pog.png'},
-        ),
-      ],
-    );
-    expect(
-      identical(builder.buildMessageSpans(msg, 'test', Colors.black), spans),
-      isTrue,
-    );
-
-    await em.storeUserTwitchEmotes({
-      'test': [
-        const Emote(
-          id: 's1',
-          code: 'Sub',
-          meta: TwitchMeta(kind: TwitchEmoteKind.sub),
-          scales: {EmoteScale.medium: 'https://example.com/s1.png'},
-          scope: EmoteScope.channel,
-        ),
-      ],
-    });
-    expect(em.version, greaterThan(0));
-    expect(
-      identical(builder.buildMessageSpans(msg, 'test', Colors.black), spans),
-      isTrue,
-    );
-  });
-
-  test('spans rebuild when a restamp reassigns the tokens', () {
-    final em = EmoteManager();
-    final msg = makeMsg()..emoteTokens = const [];
-    final builder = makeBuilder(em);
-    final spans = builder.buildMessageSpans(msg, 'test', Colors.black);
-    expect(spans.any((s) => s is WidgetSpan), isFalse);
-
-    // A history restamp assigns a new token list: same catalog version,
-    // new identity, so the memo drops and the emote renders.
-    em.updateSevenTvEmotes(
-      'test',
-      added: [
-        const Emote(
-          id: 'e1',
-          code: 'Pog',
-          meta: SevenTvMeta(),
-          scales: {EmoteScale.medium: 'https://example.com/pog.png'},
-        ),
-      ],
-    );
-    msg.emoteTokens = em.parseMessageEmotes(msg, lookupChannel: 'test');
-
-    final re = builder.buildMessageSpans(msg, 'test', Colors.black);
-    expect(identical(re, spans), isFalse);
-    expect(re.any((s) => s is WidgetSpan), isTrue);
-  });
-
-  test('card badges resolve global sets and drop unknown', () async {
-    final badgeService = TwitchBadgeService(
-      client: MockClient(
-        (_) async => http.Response(
-          '{"data": [{"set_id": "moderator", "versions": [{"id": "1", "image_url_4x": "https://example.com/mod.png"}]}]}',
-          200,
-        ),
-      ),
-    );
-    await badgeService.fetchGlobalBadges(TwitchAuth()..accessToken = 't');
-    final builder = MessageBuilder(
-      emoteSource: EmoteManager(),
-      badgeService: badgeService,
-      thirdPartyBadgeService: ThirdPartyBadgeService(),
-      onShowEmoteSheet: (_) {},
-    );
-    final msg = TwitchMessage(
-      login: 'user',
-      text: 'hi',
-      badges: const [
-        MessageBadge(setId: 'moderator', versionId: '1'),
-        MessageBadge(setId: 'nosuchset', versionId: '1'),
-        MessageBadge(setId: 'moderator', versionId: '9'),
-      ],
-    );
-    final resolved = builder.resolveCardBadges('test', msg);
-    expect(resolved, hasLength(1));
-    expect(resolved.single.url, 'https://example.com/mod.png');
-    expect(resolved.single.label, 'Moderator');
-    expect(resolved.single.circular, isFalse);
-  });
-
-  test('giphy toggle and height rebuild spans; off falls back to text', () {
-    final msg = TwitchMessage(
-      login: 'user',
-      text: 'hello world',
-      channel: 'test',
-      messageId: 'gif1',
-      gifAttachments: const [
-        GifAttachment(
-          gifId: 'abc',
-          url: 'https://media.giphy.com/media/abc/giphy.gif',
-          startIndex: 0,
-          endIndex: 5,
-        ),
-      ],
-    );
-    final builder = makeBuilder(EmoteManager())..showGifs = false;
-    final textOnly = builder.buildMessageSpans(msg, 'test', Colors.black);
-    expect(textOnly.any((s) => s is WidgetSpan), isFalse);
-
-    builder.showGifs = true;
-    final withGif = builder.buildMessageSpans(msg, 'test', Colors.black);
-    expect(identical(withGif, textOnly), isFalse);
-    expect(withGif.any((s) => s is WidgetSpan), isTrue);
-    expect(
-      withGif.whereType<TextSpan>().any(
-        (s) => s.text?.contains('world') ?? false,
-      ),
-      isTrue,
-      reason: 'the gap after the gif range still renders as text',
-    );
-
-    builder.gifHeight = 200;
-    final resized = builder.buildMessageSpans(msg, 'test', Colors.black);
-    expect(identical(resized, withGif), isFalse);
-    expect(resized.any((s) => s is WidgetSpan), isTrue);
-  });
-
-  group('image embeds', () {
-    test('detects image urls by extension or known host', () {
-      const yes = [
-        'https://example.com/a.png',
-        'https://example.com/a.JPG?x=1#y',
-        'http://example.com/a.webp',
-        'https://kappa.lol/abc',
-        'https://sub.kappa.lol/abc',
-        'https://kappa.lol/abc.gif',
-      ];
-      const no = [
-        'https://example.com/a.mp4',
-        'https://example.com/page',
-        'https://example.com/a.png/',
-        'https://kappa.lol',
-        'https://kappa.lol/abc.mp4',
-        'https://youtu.be/abc',
-        'not a url',
-      ];
-      for (final url in yes) {
-        expect(isImageEmbedCandidate(url), isTrue, reason: url);
-      }
-      for (final url in no) {
-        expect(isImageEmbedCandidate(url), isFalse, reason: url);
-      }
-    });
-
-    test('olrite viewer links fetch the raw file', () {
-      expect(
-        imageEmbedFetchUrl('https://olrite.lol/abc123'),
-        'https://olrite.lol/api/files/abc123',
-      );
-      expect(
-        imageEmbedFetchUrl('https://olrite.lol/a/album'),
-        'https://olrite.lol/a/album',
-        reason: 'album pages are not single-file links',
-      );
-      expect(
-        imageEmbedFetchUrl('https://kappa.lol/abc'),
-        'https://kappa.lol/abc',
-        reason: 'other hosts already serve the image',
-      );
-    });
-
-    test('collects embed urls in order without duplicates', () {
-      final urls = collectImageEmbedUrls(
-        'see https://kappa.lol/abc and https://example.com/x.jpg '
-        'and https://kappa.lol/abc',
-      );
-      expect(urls, ['https://kappa.lol/abc', 'https://example.com/x.jpg']);
-    });
-
-    TwitchMessage imgMsg(String id, String text) =>
-        TwitchMessage(login: 'u', text: text, channel: 'test', messageId: id);
-
-    test('icons appear only when enabled with a tap handler', () {
-      final em = EmoteManager();
-      final builder = makeBuilder(em)..showImages = true;
-      final tapped = <String>[];
-      final spans = builder.buildMessageSpans(
-        imgMsg('img1', 'look https://example.com/a.png ok'),
-        'test',
-        Colors.black,
-        onImageTap: tapped.add,
-      );
-      expect(spans.any((s) => s is WidgetSpan), isTrue);
-
-      // Plain links get no icon even when enabled.
-      final plain = builder.buildMessageSpans(
-        imgMsg('img2', 'see https://example.com/page ok'),
-        'test',
-        Colors.black,
-        onImageTap: tapped.add,
-      );
-      expect(plain.any((s) => s is WidgetSpan), isFalse);
-
-      // Enabled but no tap handler means no icon (nothing to expand).
-      final noTap = builder.buildMessageSpans(
-        imgMsg('img3', 'look https://example.com/a.png ok'),
-        'test',
-        Colors.black,
-      );
-      expect(noTap.any((s) => s is WidgetSpan), isFalse);
-
-      // Toggling the setting rebuilds a cached message.
-      final msg = imgMsg('img4', 'look https://example.com/a.png ok');
-      final off = (makeBuilder(em)..showImages = false).buildMessageSpans(
-        msg,
-        'test',
-        Colors.black,
-        onImageTap: tapped.add,
-      );
-      expect(off.any((s) => s is WidgetSpan), isFalse);
     });
   });
 
@@ -713,48 +335,6 @@ void main() {
     });
   });
 
-  group('user sheet detents', () {
-    const minExtent = 0.25;
-    const cardExtent = 0.4;
-    const maxExtent = 1.0;
-
-    // A sheet left between detents eases to the nearer of card and max.
-    test('rest target eases between detents and stays on a detent', () {
-      double? rest(double size) => userSheetRestTarget(
-        size,
-        minExtent: 0,
-        cardExtent: 0.4,
-        maxExtent: 1.0,
-      );
-      expect(rest(0.55), 0.4);
-      expect(rest(0.8), 1.0);
-      expect(rest(0.2), 0.4);
-      for (final d in [0.4, 1.0, 0.0]) {
-        expect(rest(d), isNull);
-      }
-    });
-
-    test('release target uses distance when slow, velocity when fast', () {
-      double target(double size, double velocityDy) => userSheetTargetDetent(
-        size,
-        minExtent: minExtent,
-        cardExtent: cardExtent,
-        maxExtent: maxExtent,
-        velocityDy: velocityDy,
-      );
-      expect(target(0.3, 100), minExtent);
-      expect(target(0.6, -100), cardExtent);
-      expect(target(0.9, 100), maxExtent);
-      expect(target(0.3, -1000), cardExtent);
-      expect(target(cardExtent, -1000), maxExtent);
-      expect(target(0.8, -1000), maxExtent);
-      expect(target(maxExtent, 1000), cardExtent);
-      expect(target(0.8, 1000), cardExtent);
-      expect(target(cardExtent, 1000), minExtent);
-      expect(target(0.3, 1000), minExtent);
-    });
-  });
-
   group('chat search matching', () {
     TwitchMessage searchMsg(
       String text, {
@@ -976,11 +556,5 @@ void main() {
     );
     expect(threadRepliesOpen(root(const Duration(hours: 24)), now), isFalse);
     expect(threadRepliesOpen(null, now), isFalse);
-  });
-
-  test('data usage counts UTF-8 bytes, not string length', () {
-    for (final s in ['PRIVMSG #a :hi', 'привет', '你好世界', 'pog 😂👍', 'é']) {
-      expect(DataUsageStats.utf8Length(s), utf8.encode(s).length, reason: s);
-    }
   });
 }

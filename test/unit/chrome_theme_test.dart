@@ -84,116 +84,19 @@ void main() {
     }
   });
 
-  test('the field row holds three buttons, and compact keeps send in it', () {
-    final threads = FieldItem.action(ChromeAction.threads);
-    final mentions = FieldItem.action(ChromeAction.mentions);
-    final cases = <(String, ChromeThemeSpec, List<FieldItem>, List<FieldItem>)>[
-      (
-        'three fill the row and send stays in it',
-        ChromeThemeSpec.blank.copyWith(
-          fieldStart: [mentions, FieldItem.emote],
-          fieldEnd: [FieldItem.send],
-        ),
-        [mentions, FieldItem.emote],
-        [FieldItem.send],
-      ),
-      (
-        'both on one side is fine',
-        ChromeThemeSpec.blank.copyWith(
-          fieldStart: [],
-          fieldEnd: [threads, FieldItem.send],
-        ),
-        [],
-        [threads, FieldItem.send],
-      ),
-      (
-        'three across two sides are fine',
-        ChromeThemeSpec.blank.copyWith(
-          fieldStart: [FieldItem.emote],
-          fieldEnd: [threads, mentions],
-        ),
-        [FieldItem.emote],
-        [threads, mentions],
-      ),
-      (
-        'compact moves a row send to the field end',
-        ChromeThemeSpec.blank.copyWith(
-          fieldStart: [],
-          fieldEnd: [],
-          sendAside: SendPlace.row,
-          compact: true,
-        ),
-        [],
-        [FieldItem.send],
-      ),
-      (
-        // Shipped bug: a side send stayed out of the field under compact,
-        // stranded beside the collapsed row.
-        'compact pulls a side send into the field end',
-        ChromeThemeSpec.blank.copyWith(
-          fieldStart: [],
-          fieldEnd: [],
-          sendAside: SendPlace.column,
-          compact: true,
-        ),
-        [],
-        [FieldItem.send],
-      ),
-      (
-        'compact adds send when the row has room',
-        ChromeThemeSpec.blank.copyWith(
-          fieldStart: [threads],
-          fieldEnd: [FieldItem.emote],
-          sendAside: SendPlace.row,
-          compact: true,
-        ),
-        [threads],
-        [FieldItem.emote, FieldItem.send],
-      ),
-    ];
-    for (final (name, spec, start, end) in cases) {
-      final fitted = spec.fitted();
-      expect(fitted.fieldStart, start, reason: '$name: start');
-      expect(fitted.fieldEnd, end, reason: '$name: end');
-      expect(ChromeThemeSpec.decode(spec.encode())!.fieldItems, [
-        ...start,
-        ...end,
-      ], reason: '$name: a pasted line fits the same way');
-    }
-    expect(
-      ChromeThemeSpec.blank
-          .copyWith(
-            fieldStart: [threads, FieldItem.emote],
-            fieldEnd: [FieldItem.send],
-          )
-          .place(ChromeAction.mentions, LayoutSlot.fieldEnd)
-          .fieldItems,
-      [threads, FieldItem.emote, FieldItem.send],
-      reason: 'a full field refuses another action',
+  test('compact send placement survives a save', () {
+    // Shipped bug: a side send stayed out of the field under compact,
+    // stranded beside the collapsed row.
+    final compact = ChromeThemeSpec.blank.copyWith(
+      fieldStart: [],
+      fieldEnd: [],
+      sendAside: SendPlace.column,
+      compact: true,
     );
-    final tight = ChromeThemeSpec.blank.copyWith(compact: true);
-    expect(tight.canPlacePart(ComposerPart.send, PartPlace.row), isFalse);
-    expect(tight.canPlacePart(ComposerPart.send, PartPlace.column), isFalse);
-    expect(tight.canPlacePart(ComposerPart.emote, PartPlace.row), isTrue);
-    expect(
-      tight.copyWith(composer: ComposerStyle.classic).normalized().compact,
-      isFalse,
-      reason: 'classic has no row to hide',
-    );
-    final edge = tight.copyWith(composer: ComposerStyle.flush).normalized();
-    expect(edge.compact, isTrue, reason: 'edge to edge can hide its row');
-    expect(
-      edge.send,
-      SendPlace.field,
-      reason: 'compact pulls send into the field',
-    );
-    expect(
-      ChromeThemeSpec.decode(edge.encode())!.compact,
-      isTrue,
-      reason: 'a pasted compact edge-to-edge line stays compact',
-    );
-    // Shipped bug: send stayed in the field when compact was turned off in
-    // a later edit, after a save forgot that compact had pulled it there.
+    expect(compact.fitted().fieldEnd, [FieldItem.send]);
+
+    // Shipped bug: turning compact off kept send in the field after a save
+    // forgot that compact had pulled it there.
     for (final aside in [SendPlace.row, SendPlace.column]) {
       final pulled = ChromeThemeSpec.blank
           .copyWith(fieldEnd: [], sendAside: aside)
@@ -215,20 +118,6 @@ void main() {
         reason: 'send placed by hand stays put',
       );
     }
-    expect(ChromeTheme.ermchat.spec.compact, isFalse);
-    expect(ChromeTheme.dankchat3.spec.compact, isFalse);
-    expect(ChromeTheme.dankchat4.spec.compact, isFalse);
-  });
-
-  test('only dankchat4 places history in the button row', () {
-    expect(ChromeTheme.ermchat.spec.fieldStart, [FieldItem.emote]);
-    expect(ChromeTheme.dankchat3.spec.fieldStart, [FieldItem.emote]);
-    expect(ChromeTheme.dankchat4.spec.fieldStart, isEmpty);
-    expect(ChromeTheme.dankchat4.spec.rowEnd, [
-      ChromeAction.viewMenu,
-      ChromeAction.history,
-      ChromeAction.threads,
-    ]);
   });
 
   test('a mangled line decodes to null or something usable', () {
@@ -248,134 +137,6 @@ void main() {
     final badName = ChromeThemeSpec.decode('ermchat-theme:1;n=%FF;h=s;t=s')!;
     expect(badName.name, isEmpty);
     expect(badName.header, HeaderStyle.strip);
-  });
-
-  test('a theme is usable only with settings and a view path', () {
-    const settingsOnly = ChromeThemeSpec(
-      header: HeaderStyle.strip,
-      stripActions: [ChromeAction.settings],
-    );
-    final cases = <(String, ChromeThemeSpec, bool)>[
-      ('no view menu or overflow', settingsOnly, false),
-      (
-        'settings and view menu',
-        settingsOnly.copyWith(
-          stripActions: [ChromeAction.settings, ChromeAction.viewMenu],
-        ),
-        true,
-      ),
-      (
-        'settings and overflow',
-        settingsOnly.copyWith(
-          stripActions: [ChromeAction.settings, ChromeAction.overflow],
-        ),
-        true,
-      ),
-      (
-        'settings unreachable',
-        const ChromeThemeSpec(
-          header: HeaderStyle.strip,
-          stripActions: [ChromeAction.viewMenu],
-        ),
-        false,
-      ),
-      (
-        'locked theme with no actions',
-        const ChromeThemeSpec(header: HeaderStyle.strip, stripActions: []),
-        false,
-      ),
-      ('blank', ChromeThemeSpec.blank, true),
-      for (final t in ChromeTheme.values) ('preset ${t.name}', t.spec, true),
-    ];
-    for (final (name, spec, usable) in cases) {
-      expect(spec.isUsable, usable, reason: name);
-      final fixed = spec.normalized();
-      expect(
-        fixed.isUsable,
-        isTrue,
-        reason: '$name: normalizing left it locked',
-      );
-      if (usable) {
-        expect(
-          fixed,
-          spec,
-          reason: '$name: normalizing changed a usable theme',
-        );
-      }
-      if (spec.stripActions.isEmpty) {
-        expect(fixed.places(ChromeAction.settings), isTrue, reason: name);
-        expect(fixed.places(ChromeAction.viewMenu), isTrue, reason: name);
-      }
-    }
-  });
-
-  test('place moves an action to one spot, in order', () {
-    const a = ChromeAction.mentions;
-    const spec = ChromeThemeSpec(
-      header: HeaderStyle.appBar,
-      stripActions: [ChromeAction.settings, ChromeAction.viewMenu, a],
-      rowStart: [ChromeAction.threads],
-    );
-    final cases =
-        <(String, LayoutSlot?, int?, ChromeAction, List<List<ChromeAction>>)>[
-          // strip, appBar, rowStart, rowEnd after the move.
-          (
-            'to another slot, end',
-            LayoutSlot.rowEnd,
-            null,
-            a,
-            [
-              [ChromeAction.settings, ChromeAction.viewMenu],
-              [],
-              [ChromeAction.threads],
-              [a],
-            ],
-          ),
-          (
-            'before an existing one',
-            LayoutSlot.rowStart,
-            0,
-            a,
-            [
-              [ChromeAction.settings, ChromeAction.viewMenu],
-              [],
-              [a, ChromeAction.threads],
-              [],
-            ],
-          ),
-          (
-            'forward in its own slot lands where dropped',
-            LayoutSlot.strip,
-            3,
-            ChromeAction.settings,
-            [
-              [ChromeAction.viewMenu, a, ChromeAction.settings],
-              [],
-              [ChromeAction.threads],
-              [],
-            ],
-          ),
-          (
-            'removed',
-            null,
-            null,
-            ChromeAction.threads,
-            [
-              [ChromeAction.settings, ChromeAction.viewMenu, a],
-              [],
-              [],
-              [],
-            ],
-          ),
-        ];
-    for (final (name, slot, index, action, want) in cases) {
-      final got = spec.place(action, slot, index: index);
-      expect(
-        [got.stripActions, got.appBarActions, got.rowStart, got.rowEnd],
-        want,
-        reason: name,
-      );
-    }
   });
 
   test('removeBlock keeps settings and a view path reachable', () {

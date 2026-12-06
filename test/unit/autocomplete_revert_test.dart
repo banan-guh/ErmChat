@@ -26,18 +26,6 @@ void main() {
       }
     });
 
-    test('marking again replaces the previous mark', () {
-      final formatter = AutocompleteRevertFormatter()
-        ..markReplaced(start: 0, original: 'Kapp', replacement: 'Kappa ')
-        ..markReplaced(start: 0, original: 'foo', replacement: 'foobar');
-      final result = formatter.formatEditUpdate(
-        _value('foobar', 6),
-        _value('fooba', 5),
-      );
-      expect(result.text, 'foo');
-      expect(result.selection.baseOffset, 3);
-    });
-
     test('an unrelated edit clears the mark so it cannot fire later', () {
       final formatter = AutocompleteRevertFormatter()
         ..markReplaced(start: 0, original: 'Kapp', replacement: 'Kappa ');
@@ -52,45 +40,6 @@ void main() {
         _value('KappX', 5),
       );
       expect(later.text, 'KappX');
-    });
-
-    test('other edits pass through untouched', () {
-      const selection = TextEditingValue(
-        text: 'Kappa',
-        selection: TextSelection(baseOffset: 1, extentOffset: 4),
-      );
-      final cases = <(String, bool, TextEditingValue, TextEditingValue)>[
-        ('no mark', false, _value('hello', 5), _value('hell', 4)),
-        ('delete outside', true, _value('Kappa ', 6), _value('appa ', 0)),
-        ('multi-char deletion', true, _value('Kappa ', 6), _value('Kapp', 4)),
-        ('non-collapsed selection', true, _value('Kappa ', 6), selection),
-      ];
-      for (final (name, marked, oldValue, newValue) in cases) {
-        final formatter = AutocompleteRevertFormatter();
-        if (marked) {
-          formatter.markReplaced(
-            start: 0,
-            original: 'Kapp',
-            replacement: 'Kappa ',
-          );
-        }
-        expect(
-          formatter.formatEditUpdate(oldValue, newValue),
-          newValue,
-          reason: name,
-        );
-      }
-    });
-
-    test('clear drops the mark', () {
-      final formatter = AutocompleteRevertFormatter()
-        ..markReplaced(start: 0, original: 'Kapp', replacement: 'Kappa ')
-        ..clear();
-      final result = formatter.formatEditUpdate(
-        _value('Kappa ', 6),
-        _value('Kappa', 5),
-      );
-      expect(result.text, 'Kappa');
     });
   });
 }

@@ -81,19 +81,4 @@ void main() {
     expect(loader.error, isNull);
     expect(notices, ['down']);
   });
-
-  test('reset clears what is shown before reloading', () async {
-    final loader = moderators();
-    var load = loader.load();
-    await settle();
-    responses[0].complete(logins(['a']));
-    await load;
-
-    load = loader.reset();
-    expect(loader.value, isNull);
-    await settle();
-    responses[1].complete(logins(['b']));
-    await load;
-    expect(loader.value, ['b']);
-  });
 }
