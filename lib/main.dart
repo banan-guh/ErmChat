@@ -139,6 +139,7 @@ Future<void> _applyMemoryBudget(ImageCache imageCache) async {
 Future<void> _warmHistory() async {
   try {
     final prefs = await Prefs.load();
+    PerfProbe.setEnabled(Settings.perfOverlay.value);
     // The store open is the slow half of the first history paint. Start it
     // now so it overlaps the first frame and account load; the archive
     // provider adopts the open instead of opening again.

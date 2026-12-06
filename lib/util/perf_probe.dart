@@ -3,13 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
-/// Work counters for battery tuning, compiled in only with
-/// `--dart-define=ERMCHAT_PERF=true`. Logs one `[perf]` line per [window]:
-/// frames, build/raster time, timer fires by creation site, messages.
+/// Work counters for battery tuning. Toggle at runtime from Dev settings;
+/// logs one `[perf]` line per [window] and feeds the on-screen overlay.
 class PerfProbe {
   PerfProbe._();
 
-  static const bool enabled = bool.fromEnvironment('ERMCHAT_PERF');
+  static bool enabled = false;
   static const Duration window = Duration(seconds: 10);
 
   /// One timer creation in this many records its call site.
@@ -21,43 +20,46 @@ class PerfProbe {
   static int _timerFires = 0;
   static int _timerCreates = 0;
   static int messages = 0;
+  static bool _started = false;
   static final Map<String, int> _sites = {};
   static final Map<String, int Function()> _gauges = {};
   static final List<Map<String, int>> _counters = [];
 
+  static void setEnabled(bool value) {
+    enabled = value;
+    if (value) start();
+  }
+
   /// Adds a counter map logged and cleared every window.
   static void counters(Map<String, int> map) {
-    if (enabled && !_counters.contains(map)) _counters.add(map);
+    if (!_counters.contains(map)) _counters.add(map);
   }
 
   /// Adds a value sampled into every log line.
-  static void gauge(String name, int Function() read) {
-    if (enabled) _gauges[name] = read;
-  }
+  static void gauge(String name, int Function() read) => _gauges[name] = read;
 
-  /// Zone that counts timer creations and fires; null when disabled.
-  static ZoneSpecification? get zoneSpec {
-    if (!enabled) return null;
-    return ZoneSpecification(
-      createTimer: (self, parent, zone, duration, f) {
-        _noteCreate();
-        return parent.createTimer(zone, duration, () {
-          _timerFires++;
-          f();
-        });
-      },
-      createPeriodicTimer: (self, parent, zone, period, f) {
-        _noteCreate();
-        return parent.createPeriodicTimer(zone, period, (t) {
-          _timerFires++;
-          f(t);
-        });
-      },
-    );
-  }
+  /// Zone that counts timer creations and fires. Installed always so a
+  /// runtime toggle can start counting, gated by [enabled].
+  static ZoneSpecification get zoneSpec => ZoneSpecification(
+    createTimer: (self, parent, zone, duration, f) {
+      if (enabled) _noteCreate();
+      return parent.createTimer(zone, duration, () {
+        if (enabled) _timerFires++;
+        f();
+      });
+    },
+    createPeriodicTimer: (self, parent, zone, period, f) {
+      if (enabled) _noteCreate();
+      return parent.createPeriodicTimer(zone, period, (t) {
+        if (enabled) _timerFires++;
+        f(t);
+      });
+    },
+  );
 
   static void _noteCreate() {
-    if (_timerCreates++ % _sampleEvery != 0) return;
+    _timerCreates++;
+    if ((_timerCreates - 1) % _sampleEvery != 0) return;
     final site = _callSite(StackTrace.current);
     _sites[site] = (_sites[site] ?? 0) + 1;
   }
@@ -78,12 +80,14 @@ class PerfProbe {
   }
 
   static void start() {
-    if (!enabled) return;
+    if (_started) return;
+    _started = true;
     SchedulerBinding.instance.addTimingsCallback(_onTimings);
     Timer.periodic(window, (_) => _flush());
   }
 
   static void _onTimings(List<FrameTiming> timings) {
+    if (!enabled) return;
     for (final t in timings) {
       _frames++;
       _buildUs += t.buildDuration.inMicroseconds;
@@ -92,6 +96,7 @@ class PerfProbe {
   }
 
   static void _flush() {
+    if (!enabled) return;
     final top = _sites.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final sites = top.take(6).map((e) => '${e.key}x${e.value * _sampleEvery}').join(' ');
     debugPrint(
@@ -109,4 +114,41 @@ class PerfProbe {
     _timerFires = _timerCreates = messages = 0;
     _sites.clear();
   }
+
+  /// Cumulative totals since the last window flush, for the overlay.
+  static PerfSnapshot snapshot() => PerfSnapshot(
+    frames: _frames,
+    buildUs: _buildUs,
+    rasterUs: _rasterUs,
+    timerFires: _timerFires,
+    timerCreates: _timerCreates,
+    messages: messages,
+    gauges: {for (final e in _gauges.entries) e.key: e.value()},
+    sites: (_sites.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(4).toList(),
+    sampleEvery: _sampleEvery,
+  );
+}
+
+class PerfSnapshot {
+  const PerfSnapshot({
+    required this.frames,
+    required this.buildUs,
+    required this.rasterUs,
+    required this.timerFires,
+    required this.timerCreates,
+    required this.messages,
+    required this.gauges,
+    required this.sites,
+    required this.sampleEvery,
+  });
+
+  final int frames;
+  final int buildUs;
+  final int rasterUs;
+  final int timerFires;
+  final int timerCreates;
+  final int messages;
+  final Map<String, int> gauges;
+  final List<MapEntry<String, int>> sites;
+  final int sampleEvery;
 }
