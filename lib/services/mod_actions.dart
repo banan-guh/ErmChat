@@ -798,16 +798,16 @@ class ModActions {
     );
   }
 
-  /// Moderator logins; empty on failure (check `twitchApi.lastErrorStatus`).
-  Future<List<String>> getModerators(TwitchAuth auth, String channel) {
+  /// Moderator logins; null on failure (check `twitchApi.lastErrorStatus`).
+  Future<List<String>?> getModerators(TwitchAuth auth, String channel) {
     final broadcasterId = getChannelUserIds()[channel];
     if (broadcasterId == null) return Future.value(const []);
     return twitchApi.getModerators(auth, broadcasterId);
   }
 
-  /// Broadcaster-only banned/timeout list; empty on failure (check
+  /// Broadcaster-only banned/timeout list; null on failure (check
   /// `twitchApi.lastErrorStatus`).
-  Future<List<BannedUser>> getBannedUsers(TwitchAuth auth, String channel) {
+  Future<List<BannedUser>?> getBannedUsers(TwitchAuth auth, String channel) {
     final broadcasterId = getChannelUserIds()[channel];
     if (broadcasterId == null) return Future.value(const []);
     return twitchApi.getBannedUsers(auth, broadcasterId);
@@ -840,8 +840,8 @@ class ModActions {
     );
   }
 
-  /// VIP logins; empty on failure (check `twitchApi.lastErrorStatus`).
-  Future<List<String>> getVips(TwitchAuth auth, String channel) {
+  /// VIP logins; null on failure (check `twitchApi.lastErrorStatus`).
+  Future<List<String>?> getVips(TwitchAuth auth, String channel) {
     final broadcasterId = getChannelUserIds()[channel];
     if (broadcasterId == null) return Future.value(const []);
     return twitchApi.getVips(auth, broadcasterId);

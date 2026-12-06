@@ -426,6 +426,7 @@ final bugReportOutboxProvider = Provider<BugReportOutbox>((ref) {
   final auth = ref.read(twitchAuthProvider);
   final outbox = BugReportOutbox(
     endpoint: ReportConfig.endpoint,
+    fallbackEndpoint: ReportConfig.fallbackEndpoint,
     secret: ReportConfig.secret,
     accessToken: () => auth.accessToken,
     strings: ref.read(stringsProvider),

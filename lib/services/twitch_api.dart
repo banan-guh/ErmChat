@@ -415,8 +415,9 @@ class TwitchApi {
   /// page's `data` items with [fromJson] (a null result skips the item) and
   /// following `pagination.cursor` until it is missing or empty. [query] is
   /// sent with `first=100` on every page. A page or decode failure is recorded
-  /// under [label] and returns what has been collected so far.
-  Future<List<T>> _pagedGet<T>(
+  /// under [label] and returns null, so a failure never reads as an empty
+  /// list: callers handle null as the failure case.
+  Future<List<T>?> _pagedGet<T>(
     String label,
     TwitchAuth auth, {
     required String path,
@@ -433,7 +434,7 @@ class TwitchApi {
       final res = await _client.get(uri, headers: _headers(auth));
       if (res.statusCode != 200) {
         _setError(label, res);
-        return out;
+        return null;
       }
       try {
         final data = jsonDecode(res.body) as Map;
@@ -445,7 +446,7 @@ class TwitchApi {
       } catch (e) {
         logDebug('[TwitchApi] $label failed: $e');
         _setError('$label: bad response');
-        return out;
+        return null;
       }
       if (cursor == null || cursor.isEmpty) return out;
     }
@@ -499,8 +500,9 @@ class TwitchApi {
   }
 
   /// ID-to-login map via Helix GET /users (batched at 100). Unresolved IDs
-  /// are absent.
-  Future<Map<String, String>> getUserLoginsByIds(
+  /// are absent. Null when any chunk fails, so a partial map never reads as
+  /// complete.
+  Future<Map<String, String>?> getUserLoginsByIds(
     TwitchAuth auth,
     List<String> ids,
   ) async {
@@ -518,7 +520,7 @@ class TwitchApi {
       final res = await _client.get(uri, headers: _headers(auth));
       if (res.statusCode != 200) {
         _setError('getUserLoginsByIds', res);
-        continue;
+        return null;
       }
       try {
         final data = jsonDecode(res.body) as Map;
@@ -531,6 +533,7 @@ class TwitchApi {
       } catch (e) {
         logDebug('[TwitchApi] getUserLoginsByIds failed: $e');
         _setError('getUserLoginsByIds: bad response');
+        return null;
       }
     }
     return result;
@@ -755,8 +758,9 @@ class TwitchApi {
     return _putOk('blockUser', auth, uri, ok: const {204});
   }
 
-  /// Full paginated block list. Lowercased logins; empty on failure.
-  Future<Set<String>> getBlockedUsers(TwitchAuth auth) async {
+  /// Full paginated block list. Lowercased logins. Null on failure, so a
+  /// failed fetch never reads as an empty block list.
+  Future<Set<String>?> getBlockedUsers(TwitchAuth auth) async {
     final userId = auth.userId;
     if (userId == null) {
       _clearError();
@@ -769,6 +773,7 @@ class TwitchApi {
       query: {'broadcaster_id': userId},
       fromJson: (json) => json['user_login'] as String?,
     );
+    if (logins == null) return null;
     return {for (final login in logins) login.toLowerCase()};
   }
 
@@ -875,8 +880,8 @@ class TwitchApi {
   }
 
   /// Broadcaster-only banned/timeout list (broadcaster_id must match the
-  /// token). Paginated; empty on failure.
-  Future<List<BannedUser>> getBannedUsers(
+  /// token). Paginated; null on failure.
+  Future<List<BannedUser>?> getBannedUsers(
     TwitchAuth auth,
     String broadcasterId,
   ) => _pagedGet<BannedUser>(
@@ -1293,8 +1298,8 @@ class TwitchApi {
     return _deleteOk('unblockUser', auth, uri, ok: const {204});
   }
 
-  /// Paginated moderator logins; empty on failure.
-  Future<List<String>> getModerators(TwitchAuth auth, String broadcasterId) =>
+  /// Paginated moderator logins; null on failure.
+  Future<List<String>?> getModerators(TwitchAuth auth, String broadcasterId) =>
       _pagedGet<String>(
         'getModerators',
         auth,
@@ -1325,8 +1330,8 @@ class TwitchApi {
     return _deleteOk('removeModerator', auth, uri, ok: const {204});
   }
 
-  /// Paginated VIP logins; empty on failure.
-  Future<List<String>> getVips(TwitchAuth auth, String broadcasterId) =>
+  /// Paginated VIP logins; null on failure.
+  Future<List<String>?> getVips(TwitchAuth auth, String broadcasterId) =>
       _pagedGet<String>(
         'getVips',
         auth,
@@ -1564,23 +1569,29 @@ class TwitchApi {
     return _postOk('sendWhisper', auth, uri, body: body, ok: const {204});
   }
 
-  Map<String, String> _headers(TwitchAuth auth) => {
-    'Client-ID': TwitchConfig.clientId,
-    'Authorization': 'Bearer ${auth.accessToken ?? ''}',
-    'Content-Type': 'application/json',
-  };
+  Map<String, String> _headers(TwitchAuth auth) {
+    final token = auth.accessToken;
+    return {
+      'Client-ID': TwitchConfig.clientId,
+      if (token != null) 'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    };
+  }
 
   /// Validates the token. Returns login/userId/expiresIn/scopes on success.
   /// Null on failure; check [lastErrorStatus] -- only 401 is definitive.
+  /// Skips the Authorization header without a token instead of sending a
+  /// bare `Bearer `, which Twitch rejects as malformed.
   Future<({String login, String userId, int expiresIn, List<String> scopes})?>
   validateToken(TwitchAuth auth) async {
     _clearError();
+    final token = auth.accessToken;
     final uri = Uri.parse('https://id.twitch.tv/oauth2/validate');
     try {
       final res = await _client
           .get(
             uri,
-            headers: {'Authorization': 'Bearer ${auth.accessToken ?? ''}'},
+            headers: {if (token != null) 'Authorization': 'Bearer $token'},
           )
           .timeout(httpTimeout);
       if (res.statusCode != 200) {

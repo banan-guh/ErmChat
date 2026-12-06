@@ -228,18 +228,25 @@ void main() {
       expect(calls, 2, reason: 'optimistic apply plus revert notify');
     });
 
-    test('a failed anonymous switch save reverts to the stored account', () async {
-      final auth = TwitchAuth(storage: const _FailingWriteStorage());
-      auth.accessToken = 'token_a';
-      auth.login = 'alice';
-      auth.userId = '111';
-      auth.accounts = [
-        TwitchAccount(login: 'alice', userId: '111', accessToken: 'token_a'),
-      ];
-      await expectLater(auth.switchToAnonymous(), throwsStateError);
-      expect(auth.login, 'alice', reason: 'failed save restores the snapshot');
-      expect(auth.accessToken, 'token_a');
-    });
+    test(
+      'a failed anonymous switch save reverts to the stored account',
+      () async {
+        final auth = TwitchAuth(storage: const _FailingWriteStorage());
+        auth.accessToken = 'token_a';
+        auth.login = 'alice';
+        auth.userId = '111';
+        auth.accounts = [
+          TwitchAccount(login: 'alice', userId: '111', accessToken: 'token_a'),
+        ];
+        await expectLater(auth.switchToAnonymous(), throwsStateError);
+        expect(
+          auth.login,
+          'alice',
+          reason: 'failed save restores the snapshot',
+        );
+        expect(auth.accessToken, 'token_a');
+      },
+    );
 
     test('removing or clearing the active account falls back', () async {
       final auth = twoAccounts();
@@ -1628,12 +1635,13 @@ void main() {
       final list = await api.getBannedUsers(auth, 'broad1');
       expect(requests.single.url.queryParameters['broadcaster_id'], 'broad1');
       expect(list, hasLength(2));
-      expect(list[0].userLogin, 'permaban');
-      expect(list[0].expiresAt, isNull);
-      expect(list[0].reason, 'hate');
-      expect(list[1].userLogin, 'timeoutguy');
-      expect(list[1].expiresAt, '2026-02-01T00:10:00Z');
-      expect(list[1].reason, isNull);
+      final bans = list!;
+      expect(bans[0].userLogin, 'permaban');
+      expect(bans[0].expiresAt, isNull);
+      expect(bans[0].reason, 'hate');
+      expect(bans[1].userLogin, 'timeoutguy');
+      expect(bans[1].expiresAt, '2026-02-01T00:10:00Z');
+      expect(bans[1].reason, isNull);
 
       final actions = inboxActions(api);
       expect(await actions.getBannedUsers(auth, 'missing'), isEmpty);

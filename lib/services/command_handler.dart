@@ -607,7 +607,7 @@ class CommandHandler {
 
         case '/mods':
           final list = await modActions.getModerators(auth, channel);
-          if (twitchApi.lastErrorStatus != null) {
+          if (list == null || twitchApi.lastErrorStatus != null) {
             addSystemMessage(
               channel,
               _failed('list moderators', modActions.failureReason()),
@@ -650,7 +650,7 @@ class CommandHandler {
 
         case '/vips':
           final list = await modActions.getVips(auth, channel);
-          if (twitchApi.lastErrorStatus != null) {
+          if (list == null || twitchApi.lastErrorStatus != null) {
             addSystemMessage(
               channel,
               _failed('list VIPs', modActions.failureReason()),

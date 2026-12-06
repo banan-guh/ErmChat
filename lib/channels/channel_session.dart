@@ -115,7 +115,7 @@ class ChannelSession extends ChangeNotifier {
   }
 
   void truncateChannel(String channel) {
-    chat.channelFor(channel)?.truncate(maxMessages());
+    chat.truncateChannel(channel, maxMessages());
   }
 
   void touchMentions() => chat.touchMentions();

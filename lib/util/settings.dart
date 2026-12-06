@@ -900,6 +900,9 @@ abstract final class Settings {
     page: 'emotes',
     keywords: 'storage nuke clear',
     mirrors: {'data'},
+    // Single range boundary for the disk cap: the service setters assign raw.
+    min: minEmoteCacheMb,
+    max: maxEmoteCacheMb,
   );
 
   /// Null until the user first changes providers.

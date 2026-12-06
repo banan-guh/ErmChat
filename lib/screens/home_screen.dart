@@ -257,7 +257,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// Whether the chat input box + status row is shown.
   bool get _showInput => Settings.showInput.value;
 
-  /// Settings baked into cached message spans; a change rebuilds them.
+  /// Settings the span memo reads. Span-affecting prefs join the span key,
+  /// so a change heals cached spans lazily through the builder push below.
+  /// Tile-only prefs (timestamps, stripes, fades) apply on the next row
+  /// build instead of dropping every tile here.
   late final _spanSettings = Listenable.merge([
     Settings.showTimestamps,
     Settings.timestampFormat,
@@ -1418,13 +1421,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     setState(() {});
   }
 
-  /// Fetches the block list in its own error scope. Null means the call failed,
-  /// since an empty set is a valid result and failures come back empty too.
+  /// Fetches the block list in its own error scope. Null means the call
+  /// failed; an empty set is a valid result.
   Future<Set<String>?> _fetchBlockedUsers() =>
-      _twitchApi.isolateErrors(() async {
-        final blocked = await _twitchApi.getBlockedUsers(_twitchAuth);
-        return _twitchApi.lastError == null ? blocked : null;
-      });
+      _twitchApi.isolateErrors(() => _twitchApi.getBlockedUsers(_twitchAuth));
 
   void _scheduleBlocksRetry() {
     final index = _blocksRetryAttempt;
@@ -1609,12 +1609,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       // observe the index itself and never read it too early.
       void onThread() => _onPanelDataChanged(name);
       void onMutation(String? id) {
-        if (id != null) _tileCache[name]?.remove(id);
+        if (id != null) {
+          _tileCache[name]?.remove(id);
+          // Mention rows are shared instances cached under the inbox key.
+          _tileCache[_mentionsChannel]?.remove(id);
+        }
         _refreshRowPanels(name);
       }
 
       void onMutateAll() {
         _tileCache.remove(name);
+        _tileCache.remove(_mentionsChannel);
         _refreshRowPanels(name);
       }
 
@@ -1827,14 +1832,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void _applyAnimateGifs() =>
       EmoteUrlProvider.applyGifsEnabled(Settings.animateGifs.value);
 
-  /// Rebuilds frozen spans and tiles from the changed display settings.
+  /// Re-pushes display settings into the span memo. Span-affecting prefs
+  /// join the span key itself (gif/image prefs, animation, modifiers, badge
+  /// and link revisions, scale), so cached spans heal lazily on their next
+  /// build and the tile caches stay. No clear, touch, or rebuild here.
   void _onSpanSettings() {
     _syncMessageBuilder();
-    _tileCache.clear();
-    for (final channel in List.of(_chat.names)) {
-      _chat.channelFor(channel)?.info.touch();
-    }
-    setState(() {});
   }
 
   void _onShellSettings() {

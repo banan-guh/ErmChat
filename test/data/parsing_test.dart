@@ -711,12 +711,12 @@ void main() {
       expect(requests.length, 2);
       expect(requests[0], contains('id=0&id=1'));
       expect(requests[1], isNot(contains('id=0')));
-      expect(result.length, 150);
-      expect(result['149'], 'user_149');
+      expect(result, hasLength(150));
+      expect(result!['149'], 'user_149');
       expect(result['0'], 'user_0');
     });
 
-    test('skips failed chunks and returns whatever resolved', () async {
+    test('a failed chunk fails the whole lookup', () async {
       var call = 0;
       final api = TwitchApi(
         client: MockClient((request) async {
@@ -734,7 +734,7 @@ void main() {
 
       final result = await api.getUserLoginsByIds(auth, ids);
 
-      expect(result, {'target2': 'beta'});
+      expect(result, isNull, reason: 'a partial map never reads as complete');
       expect(api.lastError, contains('getUserLoginsByIds'));
     });
   });

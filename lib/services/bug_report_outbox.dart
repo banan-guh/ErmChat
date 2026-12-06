@@ -21,6 +21,7 @@ class BugReportOutbox extends ChangeNotifier {
   BugReportOutbox({
     required this.endpoint,
     required this.accessToken,
+    this.fallbackEndpoint = '',
     this.secret = '',
     http.Client? client,
     Directory? directory,
@@ -34,6 +35,10 @@ class BugReportOutbox extends ChangeNotifier {
 
   /// ermchatbot `POST /report` URL. Empty disables sending.
   final String endpoint;
+
+  /// Second host tried when the primary is unreachable or 5xx. Empty
+  /// disables the fallback.
+  final String fallbackEndpoint;
   final String secret;
 
   /// Current Twitch user token; null while signed out.
@@ -124,8 +129,12 @@ class BugReportOutbox extends ChangeNotifier {
     await flush();
   }
 
-  /// Sends every queued report. Safe to call often (app start, network
-  /// back, sign-in): overlapping calls collapse into the running pass.
+  /// Sends every queued report, up to [_flushParallelism] at a time. Safe
+  /// to call often (app start, network back, sign-in): overlapping calls
+  /// collapse into the running pass. A retryable failure stops new chunks:
+  /// the server or network is down, so later reports would fail too. Each
+  /// flush sends every queued report at most once; a report that stays
+  /// queued (an expired sign-in) waits for the next flush.
   Future<void> flush() async {
     if (_flushing || _disposed || endpoint.isEmpty) return;
     _flushing = true;
@@ -133,20 +142,32 @@ class BugReportOutbox extends ChangeNotifier {
     _retryTimer = null;
     Duration? retryIn;
     try {
-      for (final r in _reports.reversed.toList()) {
-        if (_disposed) return;
-        if (r.status != BugReportStatus.queued) continue;
+      final queued = [
+        for (final r in _reports.reversed)
+          if (r.status == BugReportStatus.queued) r,
+      ];
+      if (queued.isNotEmpty) {
         final token = accessToken();
         if (token == null) {
-          r.lastError = _strings().outboxSignInToSend;
-          break;
-        }
-        final wait = await _send(r, token);
-        await _persist();
-        if (wait != null) {
-          retryIn = wait;
-          // The server or network is down; later reports would fail too.
-          break;
+          for (final r in queued) {
+            r.lastError = _strings().outboxSignInToSend;
+          }
+        } else {
+          for (var i = 0; i < queued.length; i += _flushParallelism) {
+            if (_disposed) break;
+            final chunk = queued.skip(i).take(_flushParallelism).toList();
+            final waits = await Future.wait([
+              for (final r in chunk) _send(r, token),
+            ]);
+            await _persist();
+            for (final wait in waits) {
+              if (wait != null) {
+                retryIn = wait;
+                break;
+              }
+            }
+            if (retryIn != null) break;
+          }
         }
       }
     } finally {
@@ -157,6 +178,9 @@ class BugReportOutbox extends ChangeNotifier {
       _retryTimer = Timer(retryIn, () => unawaited(flush()));
     }
   }
+
+  /// How many reports one flush chunk sends at once.
+  static const _flushParallelism = 3;
 
   /// Updates sent reports with their issue's status and reply count, at
   /// most once per [statusInterval]. Reports whose issue was deleted leave
@@ -173,20 +197,14 @@ class BugReportOutbox extends ChangeNotifier {
     };
     if (token == null || sent.isEmpty) return;
     _statusCheckedAt = now;
+    final resp = await _postReport(
+      '/status',
+      token,
+      jsonEncode({'ids': sent.keys.toList()}),
+    );
+    if (resp == null || resp.statusCode != 200) return;
     final List<dynamic> states;
     try {
-      final resp = await _client
-          .post(
-            Uri.parse('$endpoint/status'),
-            headers: {
-              'Authorization': 'Bearer $token',
-              'Content-Type': 'application/json',
-              if (secret.isNotEmpty) 'X-Report-Secret': secret,
-            },
-            body: jsonEncode({'ids': sent.keys.toList()}),
-          )
-          .timeout(sendTimeout);
-      if (resp.statusCode != 200) return;
       states = _decode(resp.body)['reports'] as List<dynamic>? ?? const [];
     } catch (e) {
       logDebug('[BugReportOutbox] status check failed: $e');
@@ -221,26 +239,18 @@ class BugReportOutbox extends ChangeNotifier {
   /// wait before retrying, or null when the report reached a final state
   /// (or needs the user, like an expired sign-in).
   Future<Duration?> _send(BugReport r, String token) async {
-    final http.Response resp;
-    try {
-      resp = await _client
-          .post(
-            Uri.parse(endpoint),
-            headers: {
-              'Authorization': 'Bearer $token',
-              'Content-Type': 'application/json',
-              if (secret.isNotEmpty) 'X-Report-Secret': secret,
-            },
-            body: jsonEncode({
-              'id': r.id,
-              'title': r.title,
-              'kind': r.kind.name,
-              'body': r.buildBody(),
-            }),
-          )
-          .timeout(sendTimeout);
-    } catch (_) {
-      // Offline or timed out: the queue retries.
+    final resp = await _postReport(
+      '',
+      token,
+      jsonEncode({
+        'id': r.id,
+        'title': r.title,
+        'kind': r.kind.name,
+        'body': r.buildBody(),
+      }),
+    );
+    if (resp == null) {
+      // Both hosts unreachable or 5xx: the queue retries.
       return _retryable(r, _strings().outboxWaitingConnection);
     }
     final code = resp.statusCode;
@@ -273,6 +283,47 @@ class BugReportOutbox extends ChangeNotifier {
       return null;
     }
     return _retryable(r, _strings().outboxServerUnavailable);
+  }
+
+  /// Posts [body] to the primary report host, falling back to the second
+  /// host when the primary is unreachable or answers 5xx. [suffix] appends
+  /// to both URLs (e.g. `/status`). Null when neither host answered
+  /// usefully. Each attempt keeps the 90s send timeout.
+  Future<http.Response?> _postReport(
+    String suffix,
+    String token,
+    String body,
+  ) async {
+    var resp = await _postOnce('$endpoint$suffix', token, body);
+    if ((resp == null || resp.statusCode >= 500) &&
+        fallbackEndpoint.isNotEmpty) {
+      final second = await _postOnce('$fallbackEndpoint$suffix', token, body);
+      if (second != null) resp = second;
+    }
+    return resp;
+  }
+
+  /// One report POST; null on transport failure or timeout.
+  Future<http.Response?> _postOnce(
+    String url,
+    String token,
+    String body,
+  ) async {
+    try {
+      return await _client
+          .post(
+            Uri.parse(url),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+              if (secret.isNotEmpty) 'X-Report-Secret': secret,
+            },
+            body: body,
+          )
+          .timeout(sendTimeout);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Backoff for transient failures: 1, 2, 4 ... minutes, capped at an hour.

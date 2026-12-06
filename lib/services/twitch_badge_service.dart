@@ -165,10 +165,7 @@ class TwitchBadgeService {
       final uri = Uri.parse(
         'https://api.twitch.tv/helix/users?id=$broadcasterId',
       );
-      final headers = <String, String>{
-        'Client-ID': TwitchConfig.clientId,
-        'Authorization': 'Bearer ${auth.accessToken ?? ''}',
-      };
+      final headers = _headers(auth);
       final res = await _client.get(uri, headers: headers).timeout(httpTimeout);
       if (res.statusCode != 200) {
         _avatarRetryAt[broadcasterId] = _now().add(_avatarRetryBackoff);
@@ -212,15 +209,22 @@ class TwitchBadgeService {
     _globalFetched = false;
   }
 
+  /// Helix headers without a token: skips Authorization instead of sending
+  /// a bare `Bearer `, which Twitch rejects as malformed.
+  static Map<String, String> _headers(TwitchAuth auth) {
+    final token = auth.accessToken;
+    return {
+      'Client-ID': TwitchConfig.clientId,
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+  }
+
   Future<Map<String, BadgeSet>> _fetchBadgeSets(
     Uri uri,
     TwitchAuth auth,
   ) async {
     try {
-      final headers = <String, String>{
-        'Client-ID': TwitchConfig.clientId,
-        'Authorization': 'Bearer ${auth.accessToken ?? ''}',
-      };
+      final headers = _headers(auth);
       final res = await _client.get(uri, headers: headers).timeout(httpTimeout);
       if (res.statusCode != 200) {
         logDebug('Badge fetch failed (${res.statusCode}): ${res.body}');
