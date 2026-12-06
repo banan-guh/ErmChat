@@ -172,7 +172,7 @@ class SevenTvEventClient {
   StreamSubscription<dynamic>? _streamSub;
   Timer? _heartbeatTimer;
   int? _heartbeatInterval;
-  DateTime _lastHeartbeat = DateTime.now();
+  late DateTime _lastHeartbeat;
   bool _handshakeComplete = false;
   bool _disposed = false;
   int? _fatalCloseCode;
@@ -253,7 +253,8 @@ class SevenTvEventClient {
   SevenTvEventClient({
     ConnectivityService? connectivityService,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now {
+  }) : _now = now ?? DateTime.now,
+       _lastHeartbeat = now?.call() ?? DateTime.now() {
     _loop = SocketLoop(
       name: '7TV',
       attempt: _attempt,
@@ -333,8 +334,7 @@ class SevenTvEventClient {
     if (_channel == null || !_handshakeComplete) return false;
     final interval = _heartbeatInterval;
     if (interval == null) return true;
-    return DateTime.now().difference(_lastHeartbeat).inMilliseconds >
-        3 * interval;
+    return _now().difference(_lastHeartbeat).inMilliseconds > 3 * interval;
   }
 
   /// Tears down a (possibly zombie) socket and reconnects. Used on app resume
@@ -768,7 +768,7 @@ class SevenTvEventClient {
           _handleDispatch(d ?? {});
         case 2:
           _healthy();
-          _lastHeartbeat = DateTime.now();
+          _lastHeartbeat = _now();
         case 4:
           logDebug('7TV server requested reconnect');
           _cleanReconnect = true;
@@ -844,7 +844,7 @@ class SevenTvEventClient {
     _sessionEndedAt = null;
     _hadEstablishedSession = false;
     _gapEmitted = false;
-    _lastHeartbeat = DateTime.now();
+    _lastHeartbeat = _now();
     _statusCtrl.add(SevenTvEventStatus.connected);
     _startHeartbeat();
     _flushPendingSubscriptions();
@@ -1052,7 +1052,7 @@ class SevenTvEventClient {
       if (interval == null || !_handshakeComplete) return;
       final remaining =
           Duration(milliseconds: 3 * interval) -
-          DateTime.now().difference(_lastHeartbeat);
+          _now().difference(_lastHeartbeat);
       if (remaining <= Duration.zero) {
         logDebug('7TV heartbeat timeout - reconnecting');
         _endSocket(SocketEnd.dropped);

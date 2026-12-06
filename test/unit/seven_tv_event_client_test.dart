@@ -73,6 +73,26 @@ void main() {
     });
   });
 
+  test('isStale follows the injected clock', () {
+    fakeAsync((async) {
+      var now = DateTime(2026, 1, 1);
+      final client = _RecordingSevenTv(now: () => now);
+      client.connect();
+      async.flushMicrotasks();
+      client.channels.single.push(_hello);
+      async.flushMicrotasks();
+      expect(client.isStale, isFalse);
+      now = now.add(const Duration(minutes: 5));
+      expect(
+        client.isStale,
+        isTrue,
+        reason: 'no heartbeat for 3x the 30s interval',
+      );
+      client.dispose();
+      async.flushTimers();
+    });
+  });
+
   test('a rate limit keeps its subscriptions and backoff', () {
     fakeAsync((async) {
       final client = _RecordingSevenTv();

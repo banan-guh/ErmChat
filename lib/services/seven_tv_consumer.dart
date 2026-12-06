@@ -39,6 +39,7 @@ class SevenTvConsumer {
     _subscriptions
       ..add(client.onEmoteSetUpdate.listen(_onEmoteSetUpdate))
       ..add(client.onUserUpdate.listen(_onUserUpdate))
+      ..add(client.onGapEvidence.listen((_) => _onGapEvidence()))
       ..add(
         client.onPersonalSet.listen((event) {
           if (_disposed) return;
@@ -131,6 +132,23 @@ class SevenTvConsumer {
         channel,
         l.sevenTvEmoteRenamed(actor, e.oldName, e.newName),
       );
+    }
+  }
+
+  // A missed-event gap on the socket: interrupted sets may have skipped
+  // edits, so reconcile each affected channel against REST. Drains both
+  // verdicts; the reconcile is a no-op for unknown channels.
+  void _onGapEvidence() {
+    if (_disposed) return;
+    final client = sevenTvClient;
+    if (client == null) return;
+    final interrupted = client.takeInterruptedEmoteSetIds();
+    client.takeMissedEventGap();
+    for (final setId in interrupted) {
+      final channel = emoteManager.getChannelForSevenTvEmoteSet(setId);
+      if (channel != null) {
+        unawaited(emoteManager.reconcileSevenTvChannel(channel));
+      }
     }
   }
 
