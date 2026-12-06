@@ -299,4 +299,108 @@ void main() {
     expect(ImageEmbedPreview.debugHasRecent(url), isFalse);
     expect(imageCache.containsKey(cacheKey), isFalse);
   });
+
+  testWidgets('disposing an offscreen retained row drops its embed quietly', (
+    tester,
+  ) async {
+    const url = 'https://kappa.lol/dispose.png';
+
+    // Seed the bytes so the row needs no network.
+    final body = StreamController<List<int>>();
+    addTearDown(() => unawaited(body.close()));
+    final client = MockClient.streaming(
+      (_, _) async => http.StreamedResponse(
+        body.stream,
+        200,
+        headers: {'content-type': 'image/png'},
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ImageEmbedPreview(
+            url: url,
+            maxWidth: 300,
+            maxHeight: 120,
+            client: client,
+          ),
+        ),
+      ),
+    );
+    body.add(_png);
+    unawaited(body.close());
+    await settle(tester);
+    expect(ImageEmbedPreview.debugHasRecent(url), isTrue);
+    await tester.pumpWidget(const SizedBox());
+
+    final gates = <RowGateState>{};
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    void Function(String)? toggle;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            controller: controller,
+            child: Column(
+              children: [
+                const SizedBox(height: 400),
+                SizedBox(
+                  height: 300,
+                  child: RowGate(
+                    gates: gates,
+                    child: ChatMessageTile(
+                      message: TwitchMessage(
+                        login: 'alice',
+                        text: url,
+                        channel: 'c',
+                        messageId: 'embed-dispose',
+                      ),
+                      channel: 'c',
+                      surface: Colors.white,
+                      textScale: 1.0,
+                      showTimestamp: false,
+                      showImages: true,
+                      imageHeight: 120,
+                      buildBadgeSpans: (_, _, {double badgeScale = 1.0}) =>
+                          const [],
+                      buildMessageSpans:
+                          (
+                            _,
+                            _,
+                            _, {
+                            colored = false,
+                            textScale = 1.0,
+                            onImageTap,
+                          }) {
+                            toggle = onImageTap;
+                            return const [TextSpan(text: url)];
+                          },
+                      bodyIsCached: (_, _) => false,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 3000),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    toggle!(url);
+    await tester.pump();
+    expect(find.byType(ImageEmbedPreview), findsOneWidget);
+
+    // Offscreen but inside the retain margin, so the embed is still open.
+    controller.jumpTo(900);
+    await tester.pump();
+    syncRowGates(gates, controller.position);
+    await tester.pump();
+    expect(find.byType(ImageEmbedPreview), findsOneWidget);
+
+    // Disposing the row must drop the embed without setState on a defunct
+    // element.
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
 }

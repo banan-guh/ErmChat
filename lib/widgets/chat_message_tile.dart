@@ -373,13 +373,15 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     _dropEmbeds();
   }
 
-  void _dropEmbeds() {
+  /// Drops this row's open embeds. [notify] is false from dispose, where a
+  /// rebuild cannot run and `setState` would assert on a defunct element.
+  void _dropEmbeds({bool notify = true}) {
     var dropped = false;
     for (final url in _embedUrls) {
       dropped = _expandedEmbeds.remove(_embedKey(url)) || dropped;
       ImageEmbedPreview.forget(url);
     }
-    if (dropped && mounted) setState(() {});
+    if (dropped && notify && mounted) setState(() {});
   }
 
   /// One collapsed-by-default preview. Built only when expanded, so no
@@ -410,7 +412,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     _rowRetained = null;
     // Disposed while the gate still reported the row visible means a rebuild,
     // which keeps its preview open. Offscreen, it drops its embeds.
-    if (!(_rowVisible?.value ?? true)) _dropEmbeds();
+    if (!(_rowVisible?.value ?? true)) _dropEmbeds(notify: false);
     _rowVisible = null;
     _disposeSpans(_ownedBodySpans);
     _ownedBodySpans = null;
