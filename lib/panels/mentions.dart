@@ -128,12 +128,6 @@ class MentionsPanels {
     mentionsMsgCount.value++;
   }
 
-  // Bell tap: all unread counts go to zero with the chat clear above; the
-  // badge still refreshes.
-  void clearUnreadWhispers() {
-    chat.touchMentions();
-  }
-
   bool get isWhispersTabActive =>
       panelManager.activePanel == OverlayPanel.mentions &&
       tabDragFocus.effectiveIndex == 1;

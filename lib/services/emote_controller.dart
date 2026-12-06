@@ -100,7 +100,7 @@ class EmoteController {
       if (last != null && now - last < _orphanSweepInterval.inMilliseconds) {
         return;
       }
-      final deleted = await emoteManager.sweepOrphans();
+      final deleted = await emoteManager.images.sweepOrphans();
       if (deleted == null) return;
       await prefs.setEmoteCacheSweptAt(now);
       if (deleted > 0) {
@@ -375,7 +375,7 @@ class EmoteController {
     setProgress(channel == null ? 0 : null);
     try {
       if (nuke) {
-        await emoteManager.wipePersisted();
+        await emoteManager.persistence.wipePersisted();
         emoteManager.evictGlobal();
         for (final channel in chat.names) {
           emoteManager.evictChannel(channel);

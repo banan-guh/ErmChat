@@ -109,7 +109,7 @@ class HomeAppBar {
 
   void _onBellPressed() {
     chat.clearAllUnread();
-    mentions.clearUnreadWhispers();
+    chat.touchMentions();
     if (isMounted()) markDirty();
     if (activePanel() == OverlayPanel.mentions) {
       unawaited(closePanel());

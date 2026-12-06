@@ -730,7 +730,8 @@ class UserProfileSheetState extends State<UserProfileSheet> {
                       fadeInDuration: Duration.zero,
                       fadeOutDuration: Duration.zero,
                       placeholder: (_, _) => _avatarSlot(theme),
-                      errorWidget: (_, _, _) => _avatarFallback(theme),
+                      errorWidget: (_, _, _) =>
+                          _avatarSlot(theme, child: _personIcon(theme)),
                     ),
             ),
             const SizedBox(width: 12),
@@ -791,10 +792,6 @@ class UserProfileSheetState extends State<UserProfileSheet> {
     color: theme.colorScheme.surfaceContainerHighest,
     child: child,
   );
-
-  /// The grey box with the person glyph, for an avatar that cannot load.
-  Widget _avatarFallback(ThemeData theme) =>
-      _avatarSlot(theme, child: _personIcon(theme));
 
   Widget _personIcon(ThemeData theme) =>
       Icon(Icons.person, size: 32, color: theme.colorScheme.onSurfaceVariant);

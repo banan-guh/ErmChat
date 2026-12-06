@@ -1093,7 +1093,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       onCancel: () {
         _panelScaleCtrl.animateTo(1.0);
       },
-      onCommit: _handlePanelBack,
+      onCommit: _panelManager.handlePanelBack,
     );
     WidgetsBinding.instance.addObserver(_predictiveBackHandler);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1485,10 +1485,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   final _mutationListeners = <String, void Function(String?)?>{};
   final _mutationAllListeners = <String, VoidCallback>{};
 
-  void _showBanner(String message) {
-    _chatNotice.show(message);
-  }
-
   // The grant predates a scope added since: nudge a re-login once per stale
   // spell, or the account's own emotes silently stop loading.
   bool _scopeNoticeShown = false;
@@ -1526,7 +1522,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final emoteSignals = ref.read(emoteSignalsProvider);
     _signalUnsubs.addAll([
       signals.focusComposer.add(_onFocusComposerSignal),
-      signals.banner.add(_showBanner),
+      signals.banner.add(_chatNotice.show),
       signals.loginExpired.add(_showLoginExpired),
       signals.whisper.add(_mentions.onWhisper),
       signals.whisperSystem.add(
@@ -2250,8 +2246,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> _closeEmoteSheet() {
     return _panelManager.closeEmoteSheet();
   }
-
-  void _handlePanelBack() => _panelManager.handlePanelBack();
 
   void _onEmoteSelected(Emote emote) {
     _composer.insertEmoteAtCursor(emote);

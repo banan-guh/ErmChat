@@ -1245,18 +1245,12 @@ class EmoteManager implements EmoteLookupSource {
   Future<void> pruneStaleChannels(Set<String> activeChannels) =>
       _persistence.pruneStaleChannels(activeChannels);
 
-  /// Deletes all persisted emote metadata (global + per channel).
-  Future<void> wipePersisted() => _persistence.wipePersisted();
-
   /// Empties the emote image disk cache (nuke), then deletes files left
   /// without an index row.
   Future<void> clearImageCache() async {
     await _images.clear();
     await _images.sweepOrphans();
   }
-
-  /// Deletes emote cache files whose index row is gone.
-  Future<int?> sweepOrphans() => _images.sweepOrphans();
 
   void dispose() {
     for (final t in _sevenTvSaves.values) {

@@ -196,8 +196,6 @@ class _PrefsSliderTileState extends State<PrefsSliderTile> {
     setState(() => _value = widget.read());
   }
 
-  Future<void> _commit(double value) => widget.write(value);
-
   @override
   Widget build(BuildContext context) {
     final value = _value ?? widget.defaultValue;
@@ -233,7 +231,7 @@ class _PrefsSliderTileState extends State<PrefsSliderTile> {
                   widget.onChanged?.call(v);
                 }
               : null,
-          onChangeEnd: enabled ? _commit : null,
+          onChangeEnd: enabled ? widget.write : null,
         ),
       ],
     );
