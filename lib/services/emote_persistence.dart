@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
@@ -33,13 +34,16 @@ class EmotePersistence {
   final DateTime Function() _now;
 
   Prefs? _prefs;
-  // Serializes writes so concurrent saves land in call order, last one wins.
-  Future<void> _writes = Future.value();
+  // Serializes writes per key so concurrent saves land in call order, last
+  // one wins per key, while different keys proceed independently.
+  final Map<String, Future<void>> _writes = {};
   final _loadGate = Semaphore(2);
 
   /// Completes once the queued writes have landed; tests read the store back.
   @visibleForTesting
-  Future<void> get flushed => _writes;
+  Future<void> get flushed async {
+    await Future.wait(_writes.values.toList());
+  }
 
   /// Bumped when the fetch rules change what the global catalog holds (2: FFZ
   /// supporter sets load for everyone), so an older global cache refetches
@@ -182,17 +186,25 @@ class EmotePersistence {
     final tier = _tier().index;
     final versioned = key == _globalKey;
     // Encoding a multi-MB catalog would block the caller (launch commits
-    // included), so the isolate builds and encodes it. Writes chain so the
-    // last save wins even when calls overlap.
+    // included), so the isolate builds and encodes it. Writes chain per key
+    // so the last save wins even when calls overlap.
     final encoded = _encode(saved, ts: ts, tier: tier, versioned: versioned);
-    _writes = _writes.then((_) async {
+    final pending = (_writes[key] ?? Future.value()).then((_) async {
       try {
         await _metaStore.write(key, await encoded);
       } catch (_) {
         logDebug('[EmotePersistence] failed to save emotes to disk');
       }
     });
-    await _writes;
+    _writes[key] = pending;
+    unawaited(
+      pending.then((_) {
+        // Drop the finished chain so the map does not grow; a newer save
+        // chained above stays.
+        if (identical(_writes[key], pending)) _writes.remove(key);
+      }),
+    );
+    await pending;
   }
 
   // Static so the isolate closure captures only plain values: a closure over

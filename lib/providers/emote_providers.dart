@@ -112,14 +112,20 @@ final emoteFetcherProvider = Provider<EmoteFetcher>((ref) {
 });
 
 /// Usage history plus recents; also the image eviction policy.
-final emoteUsageRegistryProvider = Provider<EmoteUsageRegistry>((ref) {
-  final usage = EmoteUsageRegistry(
-    capacity: () =>
-        emoteEntriesForCap(ref.read(emoteCacheCapProvider) * bytesPerMb),
-  );
-  ref.onDispose(usage.dispose);
-  return usage;
-});
+final Provider<EmoteUsageRegistry> emoteUsageRegistryProvider =
+    Provider<EmoteUsageRegistry>((ref) {
+      final usage = EmoteUsageRegistry(
+        // Registry bound tracks the disk cap in entry units, extrapolated from
+        // live image stats instead of a static per-emote guess.
+        capacity: () => ref
+            .read(emoteImagesProvider)
+            .estimatedEntriesForCap(
+              ref.read(emoteCacheCapProvider) * bytesPerMb,
+            ),
+      );
+      ref.onDispose(usage.dispose);
+      return usage;
+    });
 
 /// Viewer and foreign 7TV personal sets.
 final Provider<SevenTvPersonalSets> sevenTvPersonalSetsProvider = Provider((
@@ -162,7 +168,7 @@ final emotePersistenceProvider = Provider<EmotePersistence>((ref) {
 
 /// App-scope image byte owner. Uses the usage registry as its eviction policy
 /// and follows the provider-owned cache cap.
-final emoteImagesProvider = Provider<EmoteImages>((ref) {
+final Provider<EmoteImages> emoteImagesProvider = Provider<EmoteImages>((ref) {
   final images = EmoteImages(policy: ref.watch(emoteUsageRegistryProvider));
   images.cacheCapMb = ref.read(emoteCacheCapProvider);
   images.setTier(ref.read(emoteFetchTierProvider));

@@ -30,6 +30,8 @@ class EmoteImages {
        _cache = cacheManager ?? EmoteCacheManager(),
        _probe = probeMemo ?? EmoteProbeMemo(now: now) {
     _cache.policy = policy;
+    // Trims delete files behind the memo's back; forget those answers.
+    _cache.onEvict ??= _probe.forget;
     _removeCachedFile =
         removeCachedFile ?? ((String url) => _cache.removeFile(url));
   }
@@ -83,17 +85,26 @@ class EmoteImages {
     }
   }
 
-  /// Resolves the URL to render for [surface], probing every known scale.
-  /// Scale probes are independent disk reads, so they run together: a cold
-  /// emote waits once for the slowest, not once per scale.
+  /// Resolves the URL to render for [surface], probing the most preferred
+  /// scale first. A hit there decides the render alone, so a warm emote costs
+  /// one disk probe instead of one per scale; only a miss probes the rest,
+  /// together.
   Future<({String url, String? placeholder})?> resolve(
     Emote emote,
     EmoteSurface surface,
   ) async {
-    final scales = emote.scales.values.toList();
-    final hits = await Future.wait([for (final url in scales) isCached(url)]);
+    final pref = EmotePicker.preferences[surface]!;
+    final firstUrl = _scaleUrl(emote, pref.first);
+    if (firstUrl != null && await isCached(firstUrl)) {
+      return (url: firstUrl, placeholder: null);
+    }
+    final rest = <String>[
+      for (final scale in pref.skip(1)) ?_scaleUrl(emote, scale),
+    ];
+    final hits = await Future.wait([for (final url in rest) isCached(url)]);
     final available = <String, bool>{
-      for (var i = 0; i < scales.length; i++) scales[i]: hits[i],
+      ?firstUrl: false,
+      for (var i = 0; i < rest.length; i++) rest[i]: hits[i],
     };
     return EmotePicker.resolve(
       emote,
@@ -102,6 +113,9 @@ class EmoteImages {
       (u) => available[u] ?? false,
     );
   }
+
+  static String? _scaleUrl(Emote emote, EmoteScale scale) =>
+      emote.urlFor(scale);
 
   /// Synchronous [resolve] when every scale's cache state is already memoized,
   /// so a warm emote paints on the first frame. Null defers to [resolve].
@@ -129,9 +143,25 @@ class EmoteImages {
   int get cacheCapMb => _cacheCapMb;
 
   set cacheCapMb(int value) {
-    final next = value.clamp(minEmoteCacheMb, maxEmoteCacheMb).toInt();
-    _cacheCapMb = next;
+    // The settings edge owns the range; assign raw here.
+    _cacheCapMb = value;
     _cache.maxBytes = _cacheCapMb * bytesPerMb;
+  }
+
+  /// Last observed disk stats, refreshed on GC runs. Feeds the registry's
+  /// entry bound so it tracks the real average emote size instead of a
+  /// static guess.
+  EmoteCacheStats? _lastStats;
+
+  /// Entry bound for [capBytes] from live stats, falling back to the static
+  /// average before the first sample lands.
+  int estimatedEntriesForCap(int capBytes) {
+    final stats = _lastStats;
+    return estimatedEmoteCount(
+      capBytes: capBytes,
+      fileCount: stats?.fileCount ?? 0,
+      totalBytes: stats?.totalBytes ?? 0,
+    );
   }
 
   /// Wires the cap and enforces it once. Usage loading happens in the
@@ -139,6 +169,7 @@ class EmoteImages {
   Future<void> startCacheGc() async {
     _started = true;
     _cache.maxBytes = _cacheCapMb * bytesPerMb;
+    _lastStats = await _cache.stats();
     await enforceCache();
   }
 
@@ -146,6 +177,7 @@ class EmoteImages {
   /// trim deletes files behind them.
   Future<void> enforceCache() async {
     await _cache.enforceNow();
+    _lastStats = await _cache.stats();
     _probe.reset();
   }
 

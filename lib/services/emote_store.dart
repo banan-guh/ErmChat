@@ -186,6 +186,12 @@ class EmoteStore {
   // lossy reconstruction.
   EmoteCatalog _globalCatalog = EmoteCatalog();
   bool _globalAttempted = false;
+  // Last full global fetch, mirroring the per-channel stamps. A disk seed
+  // reports its own time, so freshness reads the newer of the two.
+  DateTime? _globalFetchTime;
+
+  /// Last full global fetch, or null before the first one.
+  DateTime? get globalFetchTime => _globalFetchTime;
   // Epoch per scope: a forced refresh or evict bumps it, so a commit from an
   // older in-flight fetch is dropped instead of overwriting newer state.
   int _globalEpoch = 0;
@@ -781,6 +787,13 @@ class EmoteStore {
   @visibleForTesting
   bool indexesEmote(String id) => _emoteIndex.containsKey(id);
 
+  /// Whether any current global or channel list still serves [id], after a
+  /// lazy index rebuild when a catalog changed. Probes skip referenced ids.
+  bool isEmoteReferenced(String id) {
+    if (_emoteIndexDirty) _rebuildEmoteIndex();
+    return _emoteIndex.containsKey(id);
+  }
+
   void _rebuildEmoteIndex() {
     final index = <String, Emote>{};
     void addAll(Iterable<Emote> emotes) {
@@ -871,7 +884,12 @@ class EmoteStore {
   /// Applies one global fetch at [epoch]. A stale epoch is dropped so an
   /// in-flight fetch that lands after an evict or forced reload cannot
   /// overwrite newer state.
-  bool commitGlobal(int epoch, GlobalEmoteFetch fetch, {bool partial = false}) {
+  bool commitGlobal(
+    int epoch,
+    GlobalEmoteFetch fetch, {
+    bool partial = false,
+    bool stamp = true,
+  }) {
     if (epoch != _globalEpoch) return false;
     // One provider landing early shows its emotes without marking the
     // catalog complete, or rows baked meanwhile would never heal.
@@ -886,6 +904,7 @@ class EmoteStore {
       catalog = catalog.withList(EmoteScope.global, entry.key, entry.value);
     }
     _globalCatalog = _withoutDead(catalog);
+    if (stamp) _globalFetchTime = DateTime.now();
     emitChange(channel: null);
     _emitFetched(null, fetch.byProvider);
     return true;
@@ -1275,6 +1294,7 @@ class EmoteStore {
     _globalEpoch++;
     _globalCatalog = EmoteCatalog();
     _globalAttempted = false;
+    _globalFetchTime = null;
     _clearMergedCaches();
     _foreignOverlayCache.clear();
     _emoteIndexDirty = true;

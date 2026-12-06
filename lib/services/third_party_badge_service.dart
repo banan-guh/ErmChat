@@ -26,8 +26,16 @@ class ThirdPartyBadgeService {
   // 7TV: cosmeticId -> badge
   final _sevenTvBadges = <String, ThirdPartyBadge>{};
 
-  /// Whether 7TV badges resolve (the 7TV cosmetics setting).
-  bool showSevenTv = false;
+  /// Whether 7TV badges resolve (the 7TV cosmetics setting). Bumps the
+  /// badge version on change, so the cached badge spans keying on it heal.
+  bool get showSevenTv => _showSevenTv;
+  set showSevenTv(bool value) {
+    if (value == _showSevenTv) return;
+    _showSevenTv = value;
+    _version++;
+  }
+
+  bool _showSevenTv = false;
   // 7TV: twitchUserId -> cosmeticId
   final _sevenTvUsers = <String, String>{};
 

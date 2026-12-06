@@ -50,46 +50,72 @@ class EmoteCacheBudget {
   bool fits(int totalBytes) => maxBytes > 0 && totalBytes <= maxBytes;
 
   /// Rows to delete, lowest priority first, until [objects] fit the budget.
-  /// Rows inside [readGrace] are skipped, so the result can leave the cache
-  /// over budget until they age out.
+  /// A zero budget clears everything, grace or not. Rows inside [readGrace]
+  /// are skipped first, so a render mid-read cannot lose its file; when the
+  /// survivors still exceed the budget the grace rows follow, lowest score
+  /// first, instead of leaving the cache over budget until they age out.
   List<CacheObject> overBudget(List<CacheObject> objects, DateTime now) {
+    // Explicit clear: no budget fits anything, grace included.
+    if (maxBytes <= 0) return List.of(objects);
     var total = 0;
     for (final object in objects) {
       total += object.length ?? 0;
     }
     if (fits(total)) return const [];
-    // Score once per row; the sort compares the cached values.
-    final candidates = [
+    // Score once per row; the sorts compare the cached values.
+    final scored = [
       for (final object in objects)
-        if (!_withinGrace(object, now))
-          (object: object, score: score(object, now)),
+        (
+          object: object,
+          score: score(object, now),
+          grace: _withinGrace(object, now),
+        ),
     ]..sort((a, b) => a.score.compareTo(b.score));
     final victims = <CacheObject>[];
-    for (final candidate in candidates) {
+    for (final candidate in scored) {
+      if (candidate.grace) continue;
       if (fits(total)) break;
-      final object = candidate.object;
-      victims.add(object);
-      total -= object.length ?? 0;
+      victims.add(candidate.object);
+      total -= candidate.object.length ?? 0;
+    }
+    if (!fits(total)) {
+      // Still over: grace rows go too, lowest score first.
+      for (final candidate in scored) {
+        if (!candidate.grace) continue;
+        if (fits(total)) break;
+        victims.add(candidate.object);
+        total -= candidate.object.length ?? 0;
+      }
     }
     return victims;
   }
 
   /// Keep-priority: the registry score when it has usage data, else a recency
-  /// decay from the file's touched time.
+  /// decay from the file's touched time. A clock that moved backwards reads
+  /// as just-touched, never as ancient, so skewed rows decay instead of
+  /// pinning themselves forever.
   double score(CacheObject object, DateTime now) {
     final scored = policy?.score(object.url);
     if (scored != null) return scored;
     final stored =
         object.touched ?? DateTime.fromMillisecondsSinceEpoch(object.id ?? 0);
-    final hours = now.difference(stored).inHours;
+    final hours = math.max(0, now.difference(stored).inHours);
     return math.exp(-hours / _fallbackHalfLife.inHours.toDouble());
   }
 
   bool _withinGrace(CacheObject object, DateTime now) {
     final used = policy?.lastUsedAt(object.url);
-    if (used != null && now.difference(used) < readGrace) return true;
+    if (used != null) {
+      final age = now.difference(used);
+      // A future timestamp is clock skew, not a fresh read: never grace.
+      if (age.isNegative) return false;
+      if (age < readGrace) return true;
+    }
     final touched = object.touched;
-    return touched != null && now.difference(touched) < readGrace;
+    if (touched == null) return false;
+    final age = now.difference(touched);
+    if (age.isNegative) return false;
+    return age < readGrace;
   }
 }
 
@@ -105,6 +131,11 @@ class EmoteCacheRepository implements CacheInfoRepository {
   final CacheInfoRepository _inner;
   final DateTime Function() now;
   final EmoteCacheBudget budget;
+
+  /// Fired with each victim key [getObjectsOverCapacity] returns, so owners
+  /// holding memoized existence answers (which a trim invalidates behind
+  /// their back) can forget them. The package deletes the rows itself.
+  void Function(String key)? onEvict;
 
   /// Sum of cached file sizes: one SQL aggregate on the default sqflite
   /// repository, a full row read on any other.
@@ -165,8 +196,21 @@ class EmoteCacheRepository implements CacheInfoRepository {
 
   @override
   Future<List<CacheObject>> getObjectsOverCapacity(int capacity) async {
-    if (budget.fits(await totalBytes())) return const [];
-    final victims = budget.overBudget(await _inner.getAllObjects(), now());
+    // One scan: the row set both measures the total and picks the victims,
+    // instead of a cheap total query followed by a full row read.
+    final objects = await _inner.getAllObjects();
+    var total = 0;
+    for (final object in objects) {
+      total += object.length ?? 0;
+    }
+    if (budget.fits(total)) return const [];
+    final victims = budget.overBudget(objects, now());
+    final evict = onEvict;
+    if (evict != null) {
+      for (final victim in victims) {
+        evict(victim.key);
+      }
+    }
     return victims;
   }
 
@@ -321,8 +365,9 @@ class EmoteCacheManager extends CacheManager {
   /// Byte budget for cached emote files.
   int get maxBytes => _budget.maxBytes;
 
+  // The settings edge owns the range; assign raw here.
   set maxBytes(int value) {
-    _budget.maxBytes = value.clamp(0, maxEmoteCacheMb * bytesPerMb).toInt();
+    _budget.maxBytes = value;
   }
 
   /// Keep-priority policy for trimming. Set by the image owner from its usage
@@ -331,24 +376,34 @@ class EmoteCacheManager extends CacheManager {
 
   set policy(EmoteImagePolicy? value) => _budget.policy = value;
 
+  /// Forgets memoized existence answers for trimmed keys. Set by the image
+  /// owner; the trim paths call it for every victim they return or remove.
+  void Function(String key)? get onEvict => _repo.onEvict;
+
+  set onEvict(void Function(String key)? value) => _repo.onEvict = value;
+
   /// Trims to [maxBytes] now instead of on the next cleanup (settings Apply
   /// and startup, after the cap may have dropped).
   Future<void> enforceNow() async {
     try {
       // The repo opens lazily; enumerating before that throws.
       await _repo.open();
-      // Scoring every row is only worth it when the cheap total is over.
-      if (_budget.fits(await _repo.totalBytes())) return;
-      final victims = _budget.overBudget(
-        await _repo.getAllObjects(),
-        _repo.now(),
-      );
+      // One scan: the row set both measures the total and picks the victims.
+      final objects = await _repo.getAllObjects();
+      var total = 0;
+      for (final object in objects) {
+        total += object.length ?? 0;
+      }
+      if (_budget.fits(total)) return;
+      final victims = _budget.overBudget(objects, _repo.now());
+      final evict = _repo.onEvict;
       for (final object in victims) {
         try {
           await removeFile(object.key);
         } catch (_) {
           // A missing file or a racing removal is fine; it's already gone.
         }
+        evict?.call(object.key);
       }
       if (victims.isNotEmpty) {
         logDebug('[EmoteCacheManager] trimmed ${victims.length} files');

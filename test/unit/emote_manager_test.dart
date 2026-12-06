@@ -215,15 +215,53 @@ void main() {
       budgetRepo = EmoteCacheRepository(repo, budget);
     });
 
-    test('never trims rows used within the read grace', () async {
+    test('keeps grace rows when other rows cover the budget', () async {
       final now = DateTime.now();
       repo.seed([
-        _obj('https://example.com/a.png', now, id: 1, length: 2000),
-        _obj('https://example.com/b.png', now, id: 2, length: 2000),
+        _obj(
+          'https://example.com/old.png',
+          now.subtract(const Duration(hours: 2)),
+          id: 1,
+          length: 2000,
+        ),
+        _obj('https://example.com/a.png', now, id: 2, length: 2000),
+        _obj('https://example.com/b.png', now, id: 3, length: 2000),
       ]);
 
-      expect(await budgetRepo.getObjectsOverCapacity(20000), isEmpty);
+      // 6000 over a 4000 budget: the old row alone covers it, so the rows
+      // used within the read grace survive.
+      budget = EmoteCacheBudget(maxBytes: 4000);
+      budgetRepo = EmoteCacheRepository(repo, budget);
+      final victims = await budgetRepo.getObjectsOverCapacity(20000);
+      expect(victims.map((o) => o.key).toList(), [
+        'https://example.com/old.png',
+      ]);
     });
+
+    test(
+      'trims grace rows only when the rest cannot cover the budget',
+      () async {
+        final now = DateTime.now();
+        repo.seed([
+          _obj(
+            'https://example.com/old.png',
+            now.subtract(const Duration(hours: 2)),
+            id: 1,
+            length: 2000,
+          ),
+          _obj('https://example.com/a.png', now, id: 2, length: 2000),
+          _obj('https://example.com/b.png', now, id: 3, length: 2000),
+        ]);
+
+        // 6000 over a 3000 budget: the old row goes first, then the lowest
+        // grace row, instead of leaving the cache over budget until grace ages
+        // out.
+        final victims = await budgetRepo.getObjectsOverCapacity(20000);
+        final urls = victims.map((o) => o.key).toSet();
+        expect(urls, contains('https://example.com/old.png'));
+        expect(victims, hasLength(2));
+      },
+    );
   });
 
   group('emote cache orphan sweep', () {

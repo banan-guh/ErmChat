@@ -270,7 +270,7 @@ class TwitchEmoteSets {
     if (owners.isEmpty) return;
     try {
       final resolved = await _fetcher.resolveOwnerLogins(auth, owners);
-      _emoteOwnerLogins.addAll(resolved);
+      if (resolved != null) _emoteOwnerLogins.addAll(resolved);
     } catch (e) {
       logDebug('_resolveOwners failed: $e');
     }

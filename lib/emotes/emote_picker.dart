@@ -39,13 +39,9 @@ class EmotePicker {
     return null;
   }
 
-  /// The scale the chat surface would fetch when nothing is cached, or null
-  /// for nothing tier. Keys usage tracking.
-  static String? chatDownloadUrl(Emote emote, EmoteFetchTier tier) =>
-      downloadTarget(emote, EmoteSurface.chat, tier);
-
   /// Most preferred scale URL for chat ignoring the tier, or null. Used where
-  /// no tier is available (usage on send).
+  /// no tier is available (usage on send) and as the canonical usage key, so
+  /// views and sends score the same URL regardless of the fetch tier.
   static String? chatPreferredUrl(Emote emote) {
     for (final scale in preferences[EmoteSurface.chat]!) {
       final url = emote.urlFor(scale);

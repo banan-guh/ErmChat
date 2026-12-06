@@ -225,11 +225,12 @@ class EmoteUsageRegistry implements EmoteImagePolicy {
   double? score(String url) {
     final record = _emoteUsage[url];
     if (record == null) return null;
+    // Read-only: roll a copy for scoring instead of storing the rolled
+    // record back. Storing here would mutate registry state on every trim
+    // pass without marking it dirty, so the aging would never persist.
     final now = _now();
     final hour = now.millisecondsSinceEpoch ~/ _hourMs;
-    final rolled = EmoteUsageRecord.rolledForward(record, hour);
-    if (!identical(rolled, record)) _emoteUsage[url] = rolled;
-    return rolled.score(now);
+    return EmoteUsageRecord.rolledForward(record, hour).score(now);
   }
 
   @override
@@ -337,13 +338,18 @@ class EmoteUsageRegistry implements EmoteImagePolicy {
     if (!_usageLoaded) return;
     await _ensureUsageLoaded();
     if (_emoteUsage.length > _usageMaxEntries) {
-      // Drop lowest-scored entries.
+      // Drop lowest-scored entries. Roll each record for scoring so stale
+      // buckets age out of the decision; the trim only reads here.
       // Scored once each: score() runs exp and log over every bucket, too
       // costly to call twice per comparison.
       final now = _now();
+      final hour = now.millisecondsSinceEpoch ~/ _hourMs;
       final entries = [
         for (final e in _emoteUsage.entries)
-          (key: e.key, score: e.value.score(now)),
+          (
+            key: e.key,
+            score: EmoteUsageRecord.rolledForward(e.value, hour).score(now),
+          ),
       ]..sort((a, b) => a.score.compareTo(b.score));
       final overflow = entries.length - _usageMaxEntries;
       for (final entry in entries.take(overflow)) {

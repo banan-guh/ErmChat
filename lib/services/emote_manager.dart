@@ -148,7 +148,7 @@ class EmoteManager implements EmoteLookupSource {
     Future<bool?> Function(String emoteId)? sevenTvEmoteExists,
     EmoteCacheManager? cacheManager,
     EmoteMetaStore? metaStore,
-    Future<Map<String, String>> Function(TwitchAuth auth, List<String> ids)?
+    Future<Map<String, String>?> Function(TwitchAuth auth, List<String> ids)?
     resolveOwnerLogins,
     Future<Map<String, List<Emote>>> Function(
       String userId, {
@@ -174,8 +174,10 @@ class EmoteManager implements EmoteLookupSource {
     _usage =
         usage ??
         EmoteUsageRegistry(
-          // Registry bound tracks the disk cap in entry units.
-          capacity: () => emoteEntriesForCap(_images.cacheCapMb * bytesPerMb),
+          // Registry bound tracks the disk cap in entry units, extrapolated
+          // from live image stats instead of a static per-emote guess.
+          capacity: () =>
+              _images.estimatedEntriesForCap(_images.cacheCapMb * bytesPerMb),
           now: _now,
           flushDelay: usageFlushDelay,
         );
@@ -699,7 +701,7 @@ class EmoteManager implements EmoteLookupSource {
   /// Records emote display for cache eviction scoring.
   void markEmoteViewed(Emote emote) {
     if (tier == EmoteFetchTier.nothing) return;
-    final url = EmotePicker.chatDownloadUrl(emote, tier);
+    final url = EmotePicker.chatPreferredUrl(emote);
     if (url != null) _usage.touch(url);
   }
 
@@ -723,23 +725,16 @@ class EmoteManager implements EmoteLookupSource {
     final ttl = _fetcher.effectiveTtl();
     EmoteCatalog? cached;
     if (!force) {
-      final loaded = await _persistence.load('emotes5_global', ttl);
+      final loaded = await _persistence.load(
+        'emotes5_global',
+        ttl,
+        fetchTime: _store.globalFetchTime,
+      );
       cached = loaded.catalog;
       if (cached != null) {
         if (!_store.seedGlobalFromCache(epoch, cached)) return;
         if (loaded.fresh || _registryFrozen || tier == EmoteFetchTier.nothing) {
           DataUsageStats.I.recordEmoteList(fromDisk: true);
-          // Fresh cache: render, then background-refresh Twitch globals.
-          if (!_skipTwitchBackgroundRefresh) {
-            unawaited(
-              _fetcher
-                  .enqueueTwitch(_fetcher.refreshTwitchGlobal)
-                  .then((fetch) {
-                    if (fetch != null) _commitGlobal(epoch, fetch);
-                  })
-                  .catchError((Object _) {}),
-            );
-          }
           return;
         }
       }
@@ -759,7 +754,8 @@ class EmoteManager implements EmoteLookupSource {
     DataUsageStats.I.recordEmoteList(fromDisk: false);
     final fetch = await _fetcher.enqueue(
       () => _fetcher.fetchAllGlobal(
-        onProvider: (landed) => _commitGlobal(epoch, landed, partial: true),
+        onProvider: (landed) =>
+            _commitGlobal(epoch, landed, partial: true, stamp: false),
         onSettled: onFetchSettled,
       ),
     );
@@ -860,21 +856,6 @@ class EmoteManager implements EmoteLookupSource {
       if (savedAt != null) _savedAt[channel] = savedAt;
       if (loaded.fresh || _registryFrozen || tier == EmoteFetchTier.nothing) {
         DataUsageStats.I.recordEmoteList(fromDisk: true);
-        // Fresh: render, background-refresh Twitch channel emotes.
-        if (!_skipTwitchBackgroundRefresh) {
-          unawaited(
-            _fetcher
-                .enqueueTwitch(
-                  () => _fetcher.refreshTwitchChannel(channel, broadcasterId),
-                )
-                .then((fetch) {
-                  if (fetch != null) {
-                    _commitChannel(channel, epoch, fetch, stamp: false);
-                  }
-                })
-                .catchError((Object _) {}),
-          );
-        }
         return;
       }
       // Stale: keep stale data, revalidate below.
@@ -937,6 +918,7 @@ class EmoteManager implements EmoteLookupSource {
     int epoch,
     GlobalEmoteFetch fetch, {
     bool partial = false,
+    bool stamp = true,
   }) {
     if (epoch != _store.globalEpoch) return false;
     for (final _ in fetch.failed) {
@@ -945,7 +927,12 @@ class EmoteManager implements EmoteLookupSource {
     // Apply the account catalogue unlock ids here, not in the fetcher, so the
     // fetch stays pure.
     _twitchSets.applyCatalogUnlockIds(fetch.twitchCatalogUnlockIds);
-    final ok = _store.commitGlobal(epoch, fetch, partial: partial);
+    final ok = _store.commitGlobal(
+      epoch,
+      fetch,
+      partial: partial,
+      stamp: stamp,
+    );
     if (ok && debugLogEnabled) {
       var n = 0;
       for (final list in fetch.byProvider.values) {
@@ -1178,11 +1165,17 @@ class EmoteManager implements EmoteLookupSource {
   }
 
   /// A set removal does not mean the emote is gone: it may live in other sets
-  /// or the owner's collection, and its file keeps serving. Ask 7TV for each
-  /// removed emote and, only on a 404, drop it from every list and cache.
+  /// or the owner's collection, and its file keeps serving. Rebuilt catalogs
+  /// still serving an id skip the probe; only unreferenced ids ask 7TV, and
+  /// only a 404 drops them from every list and the cache.
   Future<void> _probeRemoved(Map<String, Emote> removed) async {
-    await Future.wait([
+    final unreferenced = {
       for (final entry in removed.entries)
+        if (!_store.isEmoteReferenced(entry.key)) entry.key: entry.value,
+    };
+    if (unreferenced.isEmpty) return;
+    await Future.wait([
+      for (final entry in unreferenced.entries)
         () async {
           final exists = await _fetcher.probeSevenTvEmote(entry.key);
           if (exists != false) return;
@@ -1215,15 +1208,8 @@ class EmoteManager implements EmoteLookupSource {
     }
   }
 
-  /// Low/nothing tiers: no Twitch background refresh (infinite TTL).
-  bool get _skipTwitchBackgroundRefresh =>
-      tier == EmoteFetchTier.low || tier == EmoteFetchTier.nothing;
-
   /// Low tier: frozen registries (seed fetch only, force bypasses).
   bool get _registryFrozen => tier == EmoteFetchTier.low;
-
-  @visibleForTesting
-  Duration effectiveTtlForTesting() => _fetcher.effectiveTtl();
 
   @visibleForTesting
   Future<void> enqueueFetchForTesting(Future<void> Function() action) =>
@@ -1304,9 +1290,7 @@ class EmoteManager implements EmoteLookupSource {
     // Nothing tier: skip usage tracking.
     if (tier == EmoteFetchTier.nothing) return;
     _usage.touchAll(
-      emotes
-          .map((e) => EmotePicker.chatDownloadUrl(e, tier))
-          .whereType<String>(),
+      emotes.map((e) => EmotePicker.chatPreferredUrl(e)).whereType<String>(),
     );
     _usage.scheduleFlush();
     final fresh = [

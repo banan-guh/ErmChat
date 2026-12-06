@@ -101,7 +101,7 @@ class EmoteFetcher {
   final Future<List<String>> Function(String twitchId) _sevenTvOwnedSetIds;
   final Future<List<Emote>> Function(String setId) _sevenTvEmoteSetFetcher;
   final Future<bool?> Function(String emoteId) _sevenTvEmoteExists;
-  final Future<Map<String, String>> Function(TwitchAuth auth, List<String> ids)
+  final Future<Map<String, String>?> Function(TwitchAuth auth, List<String> ids)
   _resolveOwnerLogins;
   final Future<Map<String, List<Emote>>> Function(
     String userId, {
@@ -121,7 +121,7 @@ class EmoteFetcher {
     Future<List<String>> Function(String twitchId)? sevenTvOwnedSetIds,
     Future<List<Emote>> Function(String setId)? sevenTvEmoteSetFetcher,
     Future<bool?> Function(String emoteId)? sevenTvEmoteExists,
-    Future<Map<String, String>> Function(TwitchAuth auth, List<String> ids)?
+    Future<Map<String, String>?> Function(TwitchAuth auth, List<String> ids)?
     resolveOwnerLogins,
     Future<Map<String, List<Emote>>> Function(
       String userId, {
@@ -492,8 +492,8 @@ class EmoteFetcher {
     String? accessToken,
   }) => _fetchUserEmotes(userId, accessToken: accessToken);
 
-  /// Resolves sub-emote owner ids to Twitch logins.
-  Future<Map<String, String>> resolveOwnerLogins(
+  /// Resolves sub-emote owner ids to Twitch logins. Null on failure.
+  Future<Map<String, String>?> resolveOwnerLogins(
     TwitchAuth auth,
     List<String> ids,
   ) => _resolveOwnerLogins(auth, ids);

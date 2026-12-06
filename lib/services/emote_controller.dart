@@ -75,11 +75,17 @@ class EmoteController {
   bool _disposed = false;
 
   /// Boot entry point: persisted prefs, cache GC, the 7TV entitlement stream,
-  /// and the first account prime. The shell calls this once.
+  /// and the first account prime. The shell calls this once. Tier and cap
+  /// prefs load first so the prime and GC run at the right values instead of
+  /// racing the defaults.
   void start() {
-    unawaited(loadPrefs());
-    primeForAccount();
-    unawaited(emoteManager.startCacheGc());
+    unawaited(
+      loadPrefs().then((_) {
+        if (_disposed) return;
+        primeForAccount();
+        unawaited(emoteManager.startCacheGc());
+      }),
+    );
     _entitlementSub ??= sevenTvClient.onEntitlement.listen(_onEntitlement);
   }
 
