@@ -14,8 +14,8 @@ class PerfProbe {
   /// One timer creation in this many records its call site.
   static const int _sampleEvery = 64;
 
-  /// 60 Hz frame budget, build plus raster.
-  static const int _budgetUs = 16667;
+  /// Frame budget, recomputed from the display refresh rate at capture start.
+  static int _budgetUs = 16667;
 
   static int _frames = 0;
   static int _buildUs = 0;
@@ -40,9 +40,16 @@ class PerfProbe {
     _stop?.cancel();
     _reset();
     enabled = true;
-    debugPrint('[perf] capture ${duration.inSeconds}s start');
+    _budgetUs = _readBudgetUs();
+    debugPrint('[perf] capture ${duration.inSeconds}s start budget=${_ms(_budgetUs)}ms');
     _periodic = Timer.periodic(window, (_) => _flush('tick'));
     _stop = Timer(duration, () => stopCapture());
+  }
+
+  static int _readBudgetUs() {
+    final views = SchedulerBinding.instance.platformDispatcher.views;
+    final hz = views.isEmpty ? 60.0 : views.first.display.refreshRate;
+    return (1000000 / (hz > 1 ? hz : 60)).round();
   }
 
   /// Ends the capture now, logging the final partial window.
@@ -148,7 +155,7 @@ class PerfProbe {
       '[perf] $tag ${fps.toStringAsFixed(1)}fps f=$_frames '
       'build ${_ms(build.avgUs)}/${_ms(build.p95Us)}/${_ms(build.maxUs)}ms '
       'raster ${_ms(raster.avgUs)}/${_ms(raster.p95Us)}/${_ms(raster.maxUs)}ms '
-      'jank=$_overBudget timers=$_timerFires created=$_timerCreates msgs=$messages '
+      'jank=$_overBudget budget=${_ms(_budgetUs)}ms timers=$_timerFires created=$_timerCreates msgs=$messages '
       '${_gauges.entries.map((e) => '${e.key}=${e.value()}').join(' ')} '
       '${_counters.map((m) => m.toString()).join(' ')} '
       'sites: $sites',
