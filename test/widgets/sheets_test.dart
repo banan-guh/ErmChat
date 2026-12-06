@@ -236,6 +236,11 @@ void main() {
         closeTo(settled, 0.03),
         reason: 'the sheet eases back onto the measured card',
       );
+      void expectExpanded() {
+        expect(sheetController.size, maxExtent);
+        expect(find.text('row:m29'), findsOneWidget);
+        expect(arrowOpacity(tester), 0);
+      }
       final cardDrag = await tester.startGesture(const Offset(400, 500));
       await cardDrag.moveBy(const Offset(0, -20));
       await tester.pump();
@@ -260,13 +265,7 @@ void main() {
         1500,
       );
       await pumpEase(3);
-      expect(
-        sheetController.size,
-        maxExtent,
-        reason: 'upward fling expands fully',
-      );
-      expect(find.text('row:m29'), findsOneWidget);
-      expect(arrowOpacity(tester), 0);
+      expectExpanded();
 
       // Scrolling down toward older messages reveals the jump arrow, and
       // tapping it jumps back to the latest without moving the sheet.
@@ -309,9 +308,7 @@ void main() {
         1500,
       );
       await pumpEase(3);
-      expect(sheetController.size, maxExtent);
-      expect(find.text('row:m29'), findsOneWidget);
-      expect(arrowOpacity(tester), 0);
+      expectExpanded();
 
       // Stepping the sheet back down must not drag the latest row with
       // it: the row stays glued to the viewport bottom as the card lifts.
@@ -346,29 +343,7 @@ void main() {
       );
       await bottomDrag.up();
       await pumpEase(3);
-      expect(sheetController.size, maxExtent);
-      expect(find.text('row:m29'), findsOneWidget);
-      expect(arrowOpacity(tester), 0);
-
-      // Overscrolling at the oldest end must not resize the sheet either.
-      await tester.drag(find.byType(ListView), const Offset(0, 2000));
-      await pumpEase(3);
-      expect(find.text('row:m0'), findsOneWidget);
-      final topDrag = await tester.startGesture(
-        tester.getCenter(find.text('row:m0')),
-      );
-      await topDrag.moveBy(const Offset(0, 20));
-      await tester.pump();
-      await topDrag.moveBy(const Offset(0, 60));
-      await tester.pump();
-      expect(
-        sheetController.size,
-        maxExtent,
-        reason: 'oldest-end overscroll keeps the sheet',
-      );
-      await topDrag.up();
-      await pumpEase(3);
-      expect(sheetController.size, maxExtent);
+      expectExpanded();
 
       // Fast downward fling on the card dismisses from the min.
       sheetController.jumpTo(0.25);

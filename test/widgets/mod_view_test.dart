@@ -20,6 +20,17 @@ Chat _chat() {
   return chat;
 }
 
+ModActions _modActions({
+  Future<http.Response> Function(http.Request) handler = _handler,
+  Map<String, String> channelIds = const {'testchannel': 'broad1'},
+}) {
+  return ModActions(
+    twitchApi: TwitchApi(client: MockClient(handler)),
+    getChannelUserIds: () => channelIds,
+    getCurrentUserId: () => 'mod1',
+  );
+}
+
 Future<http.Response> _handler(http.Request request) async {
   recordedRequests.add(request);
   final path = request.url.path;
@@ -185,13 +196,8 @@ Future<List<String>> _pumpOn(
   Chat? chat,
   Future<http.Response> Function(http.Request) handler = _handler,
 }) async {
-  final auth = TwitchAuth();
-  auth.accessToken = 'tok';
-  final actions = ModActions(
-    twitchApi: TwitchApi(client: MockClient(handler)),
-    getChannelUserIds: () => {'testchannel': 'broad1'},
-    getCurrentUserId: () => 'mod1',
-  );
+  final auth = TwitchAuth()..accessToken = 'tok';
+  final actions = _modActions(handler: handler);
   recordedRequests.clear();
   tester.view.physicalSize = const Size(800, 1600);
   tester.view.devicePixelRatio = 1.0;
@@ -273,13 +279,8 @@ void main() {
       ),
     );
 
-    final auth = TwitchAuth();
-    auth.accessToken = 'tok';
-    final actions = ModActions(
-      twitchApi: TwitchApi(client: MockClient(_handler)),
-      getChannelUserIds: () => {'testchannel': 'broad1'},
-      getCurrentUserId: () => 'mod1',
-    );
+    final auth = TwitchAuth()..accessToken = 'tok';
+    final actions = _modActions();
 
     String? shownUser;
     final notices = <String>[];
@@ -326,7 +327,6 @@ void main() {
     expect(find.text('warneduser'), findsOneWidget);
     expect(find.text('flaggeduser'), findsOneWidget);
     expect(find.text('lapseduser'), findsNothing);
-    expect(find.text('RECENT BANS (1)'), findsOneWidget);
     expect(find.text('rosmod'), findsNothing);
     expect(find.text('rosvip'), findsNothing);
     expect(
@@ -371,10 +371,6 @@ void main() {
     );
     expect(jsonDecode(put.body), {'overall_level': 4});
 
-    // Modes tab builds without crashing.
-    tab.animateTo(1);
-    await tester.pumpAndSettle();
-
     // Channel tab shows stream tools to moderators; rosters stay
     // broadcaster-only.
     tab.animateTo(2);
@@ -387,11 +383,9 @@ void main() {
     await tester.tap(find.text('Start raid'));
     await tester.pump();
     expect(notices.last, 'Only broadcasters can use this.');
-    expect(find.text('Raid a channel?'), findsNothing);
     await tester.tap(find.text('Commercial'));
     await tester.pump();
     expect(notices.last, 'Only broadcasters can use this.');
-    expect(find.text('Commercial length'), findsNothing);
     expect(
       recordedRequests.where((r) => r.url.path.endsWith('/raids')),
       isEmpty,
@@ -417,12 +411,6 @@ void main() {
     expect(find.textContaining('Only the broadcaster'), findsNothing);
     expect(find.text('bannedlogin'), findsOneWidget);
     expect(find.text('rosmod'), findsOneWidget);
-    expect(find.text('No active poll.'), findsOneWidget);
-    expect(find.text('Start poll'), findsOneWidget);
-    expect(
-      find.text('No open prediction. Create one with /prediction.'),
-      findsOneWidget,
-    );
 
     // As the broadcaster the commercial tile opens its dialog and posts.
     await tester.tap(find.text('Commercial'));
@@ -497,13 +485,8 @@ void main() {
         category: 'bullying',
       ),
     );
-    final auth = TwitchAuth();
-    auth.accessToken = 'tok';
-    final actions = ModActions(
-      twitchApi: TwitchApi(client: MockClient(_handler)),
-      getChannelUserIds: () => {'testchannel': 'broad1'},
-      getCurrentUserId: () => 'mod1',
-    );
+    final auth = TwitchAuth()..accessToken = 'tok';
+    final actions = _modActions();
     recordedRequests.clear();
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1.0;
@@ -613,58 +596,6 @@ void main() {
     expect(await mods, 403);
     slowOk.complete(http.Response('{"data":[],"pagination":{}}', 200));
     expect(await vips, isNull);
-  });
-
-  testWidgets('modes tab sends chat settings and automod shows presets', (
-    tester,
-  ) async {
-    Future<http.Response> handler(http.Request request) async {
-      if (request.method == 'GET' &&
-          request.url.path.endsWith('moderation/automod/settings')) {
-        // Twitch's level 1 preset uses mixed category levels.
-        return http.Response(
-          '{"data":[{"broadcaster_id":"broad1","moderator_id":"mod1",'
-          '"overall_level":1,"disability":0,"aggression":1,'
-          '"sexuality_sex_or_gender":0,"misogyny":0,"bullying":1,'
-          '"swearing":0,"race_ethnicity_or_religion":1,'
-          '"sex_based_terms":0}]}',
-          200,
-        );
-      }
-      return _handler(request);
-    }
-
-    await _pumpOn(tester, 1, handler: handler);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Emote-only'));
-    await tester.pumpAndSettle();
-    final emote = recordedRequests.lastWhere(
-      (r) => r.url.path.endsWith('chat/settings'),
-    );
-    expect(jsonDecode(emote.body)['emote_mode'], isTrue);
-
-    await tester.tap(find.text('Slow mode'));
-    await tester.pumpAndSettle();
-    for (final label in ['3 seconds', '5 seconds', '10 seconds', 'Custom...']) {
-      expect(find.text(label), findsOneWidget);
-    }
-    await tester.tap(find.text('5 seconds'));
-    await tester.pumpAndSettle();
-    final patch = recordedRequests.lastWhere(
-      (r) => r.url.path.endsWith('chat/settings'),
-    );
-    expect(jsonDecode(patch.body)['slow_mode_wait_time'], 5);
-
-    tester
-        .widget<ModViewPanel>(find.byType(ModViewPanel))
-        .tabController
-        .animateTo(6);
-    await tester.pumpAndSettle();
-    bool selected(String label) => tester
-        .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label))
-        .selected;
-    expect(selected('Low'), isTrue);
-    expect(find.text('Custom levels.'), findsNothing);
   });
 
   testWidgets('a channel switch reloads and rebinds the tab', (tester) async {

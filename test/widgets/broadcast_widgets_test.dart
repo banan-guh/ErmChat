@@ -126,23 +126,7 @@ void main() {
       cards.onPinned(PinnedMessageEvent(channel: 'c', id: 'a', text: 'hi'));
       final room = ValueNotifier(600.0);
       addTearDown(room.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Scaffold(
-            body: ListenableBuilder(
-              listenable: Listenable.merge([room, cards.notifier]),
-              builder: (_, _) =>
-                  cards.buildOverlay(
-                    'c',
-                    room: room.value,
-                    onMinimizeChanged: cards.setMinimized,
-                  ) ??
-                  const SizedBox(),
-            ),
-          ),
-        ),
-      );
+      await tester.pumpWidget(overlayApp(cards, room));
       await tester.pump();
       expect(find.byType(ChatWidgetCutout), findsOneWidget);
 
