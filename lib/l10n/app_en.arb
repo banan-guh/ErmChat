@@ -347,7 +347,6 @@
   "sectionHelp": "Help",
   "sectionImages": "Images",
   "sectionLayout": "Layout",
-  "sectionLivestreams": "Livestreams",
   "sectionMentions": "Mentions",
   "sectionMessages": "Messages",
   "sectionNavigation": "Navigation",
@@ -422,7 +421,6 @@
   "clearEmoteCacheTitle": "Clear emote cache?",
   "clearEmoteCacheMessage": "This will wipe all cached emotes and refetch.",
   "clearEmoteCacheConfirm": "Clear cache",
-  "no": "No",
   "nukeEmotes": "Nuke emotes",
   "adaptiveFpsHint": "Frame rate after 30s idle",
   "idleFpsFreeze": "Freeze",
@@ -783,12 +781,10 @@
       }
     }
   },
-  "edit": "Edit",
   "keywordOrRegex": "Keyword or regex",
   "usernameOrRegex": "Username or regex",
   "regularExpression": "Regular expression",
   "caseSensitive": "Case sensitive",
-  "blockMessage": "Block message",
   "blockMessageHint": "Hide the whole message, not just the match",
   "replaceWith": "Replace with",
   "replaceWithHint": "What matched text becomes (default ***)",
@@ -951,7 +947,6 @@
   "clearAll": "Clear all",
   "noUploadsYet": "No uploads yet",
   "chatProxy": "Chat proxy",
-  "useChatProxy": "Use chat proxy",
   "proxyUrl": "Proxy URL",
   "proxyInsecure": "Use wss:// outside your home network",
   "noChannelsJoined": "No channels joined",
@@ -988,7 +983,6 @@
       }
     }
   },
-  "splitChannel": "Open in split",
   "split": "Split",
   "splitTop": "Split top",
   "splitBottom": "Split bottom",

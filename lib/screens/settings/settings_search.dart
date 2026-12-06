@@ -254,7 +254,6 @@ final Map<String, String Function(AppLocalizations)> _sections = {
   'Help': (l) => l.sectionHelp,
   'Images': (l) => l.sectionImages,
   'Layout': (l) => l.sectionLayout,
-  'Livestreams': (l) => l.sectionLivestreams,
   'Mentions': (l) => l.sectionMentions,
   'Messages': (l) => l.sectionMessages,
   'Navigation': (l) => l.sectionNavigation,
