@@ -39,11 +39,11 @@ class MainActivity : FlutterActivity() {
     // take effect without a manual close and reopen.
     private val appChannelName = "ermchat/app"
 
-    // Dev-only remote control for on-device perf runs:
-    // `am start ... --ez perf true` toggles the perf overlay from adb.
+    // Dev-only remote control for on-demand perf captures:
+    // `am start ... --es perf start --ei perfSeconds 30` (or `--es perf stop`).
     private val devChannelName = "ermchat/dev"
     private var devMethodChannel: MethodChannel? = null
-    private var pendingPerf: Boolean? = null
+    private var pendingPerf: Map<String, Any?>? = null
 
     // System Picture-in-Picture for the stream player (DankChat pattern, no
     // plugin): Dart drives `setAutoEnter` from player state and calls
@@ -179,12 +179,22 @@ class MainActivity : FlutterActivity() {
         handleDevIntent(intent)
     }
 
-    // Dev-only: `--ez perf true|false` from adb flips the perf overlay.
+    // Dev-only: `--es perf start|stop` and `--ei perfSeconds N` from adb.
     private fun handleDevIntent(intent: Intent?) {
         if (intent?.hasExtra("perf") != true) return
-        val enabled = intent.getBooleanExtra("perf", false)
-        pendingPerf = enabled
-        devMethodChannel?.invokeMethod("perf", enabled)
+        val raw = intent.getStringExtra("perf")
+        val action = when {
+            raw == "start" -> "start"
+            raw == "stop" -> "stop"
+            intent.getBooleanExtra("perf", false) -> "start"
+            else -> "stop"
+        }
+        val args = mapOf(
+            "action" to action,
+            "seconds" to intent.getIntExtra("perfSeconds", 30),
+        )
+        pendingPerf = args
+        devMethodChannel?.invokeMethod("perf", args)
     }
 
     // Flutter can miss the end of an IME animation when the app is backgrounded

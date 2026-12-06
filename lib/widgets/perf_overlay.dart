@@ -16,10 +16,9 @@ class _PerfOverlayState extends State<PerfOverlay> {
   Timer? _timer;
   bool _visible = false;
   int _frames = 0;
-  int _buildUs = 0;
-  int _rasterUs = 0;
   int _fires = 0;
   int _creates = 0;
+  int _budget = 0;
   int _msgs = 0;
   String _line = '';
   String _extra = '';
@@ -38,6 +37,8 @@ class _PerfOverlayState extends State<PerfOverlay> {
 
   static int _delta(int now, int prev) => now >= prev ? now - prev : now;
 
+  static String _ms(int us) => (us / 1000).toStringAsFixed(1);
+
   void _tick() {
     if (!PerfProbe.enabled) {
       if (_visible && mounted) setState(() => _visible = false);
@@ -45,27 +46,25 @@ class _PerfOverlayState extends State<PerfOverlay> {
     }
     final s = PerfProbe.snapshot();
     final frames = _delta(s.frames, _frames);
-    final buildUs = _delta(s.buildUs, _buildUs);
-    final rasterUs = _delta(s.rasterUs, _rasterUs);
     final fires = _delta(s.timerFires, _fires);
     final creates = _delta(s.timerCreates, _creates);
+    final jank = _delta(s.overBudget, _budget);
     final msgs = _delta(s.messages, _msgs);
     _frames = s.frames;
-    _buildUs = s.buildUs;
-    _rasterUs = s.rasterUs;
     _fires = s.timerFires;
     _creates = s.timerCreates;
+    _budget = s.overBudget;
     _msgs = s.messages;
-    final build = frames == 0 ? 0.0 : buildUs / frames / 1000;
-    final raster = frames == 0 ? 0.0 : rasterUs / frames / 1000;
     final gauges = s.gauges.entries.map((e) => '${e.key}=${e.value}').join(' ');
     final sites = s.sites.map((e) => '${e.key}x${e.value * s.sampleEvery}').join(' ');
     if (!mounted) return;
     setState(() {
       _visible = true;
-      _line = '$frames fps  build ${build.toStringAsFixed(1)}ms  raster ${raster.toStringAsFixed(1)}ms';
+      _line =
+          '$frames fps  build ${_ms(s.build.avgUs)}/${_ms(s.build.p95Us)}ms  '
+          'raster ${_ms(s.raster.avgUs)}/${_ms(s.raster.p95Us)}ms';
       _extra = [
-        'msg $msgs/s  timers $fires/s  created $creates/s',
+        'jank $jank/s  msg $msgs/s  timers $fires/s  created $creates/s',
         if (gauges.isNotEmpty) gauges,
         if (sites.isNotEmpty) 'top $sites',
       ].join('\n');

@@ -42,8 +42,19 @@ import 'widgets/tabbed_layout.dart';
 // so zone-bound callbacks and error reporting agree on one zone.
 void main() => runZonedGuarded(_boot, reportError, zoneSpecification: PerfProbe.zoneSpec);
 
-/// Dev-only adb portal: `am start ... --ez perf true|false` flips the overlay.
+/// Dev-only adb portal: `--es perf start|stop` runs an on-demand capture.
 const _devChannel = MethodChannel('ermchat/dev');
+
+void _applyPerfArgs(Object? args) {
+  final map = args as Map?;
+  final action = map?['action'] as String?;
+  final seconds = map?['seconds'] as int? ?? 30;
+  if (action == 'stop') {
+    PerfProbe.stopCapture();
+  } else {
+    PerfProbe.startCapture(duration: Duration(seconds: seconds));
+  }
+}
 
 /// The projects ErmChat adapts code from (THIRD_PARTY_LICENSES), for the
 /// licenses page, each named by its repository.
@@ -60,9 +71,7 @@ Future<void> _boot() async {
   WidgetsFlutterBinding.ensureInitialized();
   _devChannel.setMethodCallHandler((call) async {
     if (call.method != 'perf') return;
-    final enabled = call.arguments as bool? ?? false;
-    PerfProbe.setEnabled(enabled);
-    await Settings.perfOverlay.set(enabled);
+    _applyPerfArgs(call.arguments);
   });
   unawaited(_logAppVersion());
   // Decoded-image memory budget. The image cache accounts every displayed
@@ -94,7 +103,7 @@ Future<void> _boot() async {
   LicenseRegistry.addLicense(_thirdPartyLicenses);
   unawaited(DataUsageStats.I.load());
   unawaited(_warmHistory());
-  PerfProbe.start();
+  PerfProbe.init();
   PerfProbe.gauge('live', () => EmoteUrlProvider.liveCount);
   PerfProbe.gauge('stream', () => EmoteUrlProvider.streamingCount);
   PerfProbe.gauge('array', () => EmoteUrlProvider.arrayCount);
@@ -148,14 +157,10 @@ Future<void> _applyMemoryBudget(ImageCache imageCache) async {
 Future<void> _warmHistory() async {
   try {
     final prefs = await Prefs.load();
-    PerfProbe.setEnabled(Settings.perfOverlay.value);
     if (Platform.isAndroid) {
       try {
-        final pendingPerf = await _devChannel.invokeMethod<bool>('takePendingPerf');
-        if (pendingPerf != null) {
-          PerfProbe.setEnabled(pendingPerf);
-          await Settings.perfOverlay.set(pendingPerf);
-        }
+        final pendingPerf = await _devChannel.invokeMethod<Map>('takePendingPerf');
+        if (pendingPerf != null) _applyPerfArgs(pendingPerf);
       } catch (_) {
         // Portal unavailable: tests, desktop, older installs.
       }

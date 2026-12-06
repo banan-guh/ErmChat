@@ -941,8 +941,6 @@ abstract final class Settings {
   /// Mod menu entries stay available on owned/moderated channels, sans EventSub.
   static final devForceModTools = _devFlag('dev_force_mod_tools', 'dev_force_mod_tools');
 
-  static final perfOverlay = _devFlag('dev_perf_overlay', 'dev_perf_overlay');
-
   static final List<Setting<Object?>> all = [
     themeMode,
     locale,
@@ -1031,6 +1029,5 @@ abstract final class Settings {
     forceModActions,
     devShowOfflineStream,
     devForceModTools,
-    perfOverlay,
   ];
 }

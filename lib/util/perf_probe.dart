@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
-/// Work counters for battery tuning. Toggle at runtime from Dev settings;
-/// logs one `[perf]` line per [window] and feeds the on-screen overlay.
+/// On-demand work counters. Start a timed capture from adb via the dev
+/// portal; it logs one `[perf]` line per [window] and a final summary.
 class PerfProbe {
   PerfProbe._();
 
@@ -14,20 +14,56 @@ class PerfProbe {
   /// One timer creation in this many records its call site.
   static const int _sampleEvery = 64;
 
+  /// 60 Hz frame budget, build plus raster.
+  static const int _budgetUs = 16667;
+
   static int _frames = 0;
   static int _buildUs = 0;
   static int _rasterUs = 0;
   static int _timerFires = 0;
   static int _timerCreates = 0;
+  static int _overBudget = 0;
   static int messages = 0;
   static bool _started = false;
+  static Timer? _periodic;
+  static Timer? _stop;
+  static final List<int> _buildSamples = [];
+  static final List<int> _rasterSamples = [];
   static final Map<String, int> _sites = {};
   static final Map<String, int Function()> _gauges = {};
   static final List<Map<String, int>> _counters = [];
 
-  static void setEnabled(bool value) {
-    enabled = value;
-    if (value) start();
+  /// Starts a bounded capture. Call again to restart the window.
+  static void startCapture({Duration duration = const Duration(seconds: 30)}) {
+    _startedOnce();
+    _periodic?.cancel();
+    _stop?.cancel();
+    _reset();
+    enabled = true;
+    debugPrint('[perf] capture ${duration.inSeconds}s start');
+    _periodic = Timer.periodic(window, (_) => _flush('tick'));
+    _stop = Timer(duration, () => stopCapture());
+  }
+
+  /// Ends the capture now, logging the final partial window.
+  static void stopCapture() {
+    if (!enabled) return;
+    _flush('end');
+    enabled = false;
+    _periodic?.cancel();
+    _stop?.cancel();
+    _periodic = null;
+    _stop = null;
+    debugPrint('[perf] capture end');
+  }
+
+  /// Installs the frame-timing callback without starting a capture.
+  static void init() => _startedOnce();
+
+  static void _startedOnce() {
+    if (_started) return;
+    _started = true;
+    SchedulerBinding.instance.addTimingsCallback(_onTimings);
   }
 
   /// Adds a counter map logged and cleared every window.
@@ -79,54 +115,83 @@ class PerfProbe {
     return '<external>';
   }
 
-  static void start() {
-    if (_started) return;
-    _started = true;
-    SchedulerBinding.instance.addTimingsCallback(_onTimings);
-    Timer.periodic(window, (_) => _flush());
-  }
-
   static void _onTimings(List<FrameTiming> timings) {
     if (!enabled) return;
     for (final t in timings) {
+      final build = t.buildDuration.inMicroseconds;
+      final raster = t.rasterDuration.inMicroseconds;
       _frames++;
-      _buildUs += t.buildDuration.inMicroseconds;
-      _rasterUs += t.rasterDuration.inMicroseconds;
+      _buildUs += build;
+      _rasterUs += raster;
+      if (build + raster > _budgetUs) _overBudget++;
+      _buildSamples.add(build);
+      _rasterSamples.add(raster);
     }
   }
 
-  static void _flush() {
+  static PerfStats _stats(List<int> samples) {
+    if (samples.isEmpty) return const PerfStats(avgUs: 0, p95Us: 0, maxUs: 0);
+    final sorted = [...samples]..sort();
+    final sum = sorted.fold<int>(0, (a, b) => a + b);
+    final p95 = sorted[((sorted.length - 1) * 0.95).round()];
+    return PerfStats(avgUs: sum ~/ sorted.length, p95Us: p95, maxUs: sorted.last);
+  }
+
+  static void _flush(String tag) {
     if (!enabled) return;
     final top = _sites.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final sites = top.take(6).map((e) => '${e.key}x${e.value * _sampleEvery}').join(' ');
+    final build = _stats(_buildSamples);
+    final raster = _stats(_rasterSamples);
+    final fps = _frames / window.inSeconds;
     debugPrint(
-      '[perf] frames=$_frames build=${_buildUs ~/ 1000}ms '
-      'raster=${_rasterUs ~/ 1000}ms timers=$_timerFires '
-      'created=$_timerCreates msgs=$messages '
+      '[perf] $tag ${fps.toStringAsFixed(1)}fps f=$_frames '
+      'build ${_ms(build.avgUs)}/${_ms(build.p95Us)}/${_ms(build.maxUs)}ms '
+      'raster ${_ms(raster.avgUs)}/${_ms(raster.p95Us)}/${_ms(raster.maxUs)}ms '
+      'jank=$_overBudget timers=$_timerFires created=$_timerCreates msgs=$messages '
       '${_gauges.entries.map((e) => '${e.key}=${e.value()}').join(' ')} '
       '${_counters.map((m) => m.toString()).join(' ')} '
       'sites: $sites',
     );
+    _reset();
+  }
+
+  static void _reset() {
     for (final m in _counters) {
       m.clear();
     }
     _frames = _buildUs = _rasterUs = 0;
-    _timerFires = _timerCreates = messages = 0;
+    _timerFires = _timerCreates = messages = _overBudget = 0;
+    _buildSamples.clear();
+    _rasterSamples.clear();
     _sites.clear();
   }
 
-  /// Cumulative totals since the last window flush, for the overlay.
+  static String _ms(int us) => (us / 1000).toStringAsFixed(1);
+
+  /// Totals since the last window flush, for the overlay.
   static PerfSnapshot snapshot() => PerfSnapshot(
     frames: _frames,
     buildUs: _buildUs,
     rasterUs: _rasterUs,
     timerFires: _timerFires,
     timerCreates: _timerCreates,
+    overBudget: _overBudget,
     messages: messages,
+    build: _stats(_buildSamples),
+    raster: _stats(_rasterSamples),
     gauges: {for (final e in _gauges.entries) e.key: e.value()},
     sites: (_sites.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(4).toList(),
     sampleEvery: _sampleEvery,
   );
+}
+
+class PerfStats {
+  const PerfStats({required this.avgUs, required this.p95Us, required this.maxUs});
+
+  final int avgUs;
+  final int p95Us;
+  final int maxUs;
 }
 
 class PerfSnapshot {
@@ -136,7 +201,10 @@ class PerfSnapshot {
     required this.rasterUs,
     required this.timerFires,
     required this.timerCreates,
+    required this.overBudget,
     required this.messages,
+    required this.build,
+    required this.raster,
     required this.gauges,
     required this.sites,
     required this.sampleEvery,
@@ -147,7 +215,10 @@ class PerfSnapshot {
   final int rasterUs;
   final int timerFires;
   final int timerCreates;
+  final int overBudget;
   final int messages;
+  final PerfStats build;
+  final PerfStats raster;
   final Map<String, int> gauges;
   final List<MapEntry<String, int>> sites;
   final int sampleEvery;

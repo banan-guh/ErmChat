@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../util/prefs.dart';
-import '../../util/perf_probe.dart';
 import '../../services/fake_chat_feed.dart';
 import '../../widgets/app_snack.dart';
 import 'app_log_screen.dart';
@@ -55,13 +54,6 @@ class _DevSettingsScreenState extends State<DevSettingsScreen> {
             onTap: () => _replayIntro(context),
           ),
           const Divider(),
-          PrefsSwitchTile(
-            secondary: const Icon(Icons.speed),
-            title: 'Perf overlay',
-            subtitle: 'Frames, build/raster time, timers and message rate on screen',
-            pref: Settings.perfOverlay,
-            onChanged: PerfProbe.setEnabled,
-          ),
           PrefsSwitchTile(
             secondary: const Icon(Icons.system_update),
             title: 'Arm update available',
