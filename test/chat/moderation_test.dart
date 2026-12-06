@@ -133,17 +133,9 @@ void main() {
           ),
         );
       }
-      expect(
-        mod.suspicious,
-        hasLength(Moderation.maxSuspiciousPerChannel),
-        reason: 'caps at the oldest',
-      );
-      expect(mod.suspiciousFor('u0'), isNull, reason: 'caps at the oldest');
-      expect(
-        mod.suspiciousFor('u204'),
-        isNotNull,
-        reason: 'caps at the oldest',
-      );
+      expect(mod.suspicious, hasLength(Moderation.maxSuspiciousPerChannel));
+      expect(mod.suspiciousFor('u0'), isNull, reason: 'oldest evicted');
+      expect(mod.suspiciousFor('u204'), isNotNull, reason: 'newest kept');
     });
   });
 
