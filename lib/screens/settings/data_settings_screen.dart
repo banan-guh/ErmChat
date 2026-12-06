@@ -8,6 +8,7 @@ import 'data_usage_screen.dart';
 import 'emotes_settings_screen.dart';
 import 'history_settings_screen.dart';
 import 'inline_embeds_screen.dart';
+import 'prefs_tiles.dart';
 import 'settings_page.dart';
 import 'settings_search.dart';
 
@@ -41,23 +42,18 @@ class DataSettingsScreen extends StatelessWidget {
         child: ListView(
           children: [
             SettingsPageIntro(l.dataPageIntro),
-            SettingAnchor.row(
+            SettingNavTile.row(
               SettingsRow.dataUsage,
-              child: SettingsNavTile(
-                icon: Icons.bar_chart,
-                title: SettingsRow.dataUsage.titleOf(l),
-                subtitle: l.dataUsageSummary(
-                  DataUsageScreen.format(
-                    usage.totalFor(period: UsagePeriod.all),
-                  ),
-                  DataUsageScreen.format(
-                    usage.totalFor(mobileOnly: true, period: UsagePeriod.all),
-                  ),
+              icon: Icons.bar_chart,
+              subtitle: l.dataUsageSummary(
+                DataUsageScreen.format(usage.totalFor(period: UsagePeriod.all)),
+                DataUsageScreen.format(
+                  usage.totalFor(mobileOnly: true, period: UsagePeriod.all),
                 ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const DataUsageScreen()),
-                ),
+              ),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const DataUsageScreen()),
               ),
             ),
             EmoteQualitySection(

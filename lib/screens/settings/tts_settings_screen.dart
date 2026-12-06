@@ -7,6 +7,7 @@ import '../../util/prefs.dart';
 import '../../util/settings.dart';
 import '../../widgets/app_snack.dart';
 import '../../widgets/dialogs.dart';
+import 'prefs_tiles.dart';
 import 'settings_page.dart';
 import 'settings_search.dart';
 import 'tts_user_ignore_list_screen.dart';
@@ -187,45 +188,36 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               onChanged: (value) => unawaited(_setEnabled(value)),
             ),
           ),
-          SettingAnchor.row(
+          SettingNavTile.row(
             SettingsRow.ttsEngine,
-            child: SettingsNavTile(
-              icon: Icons.audio_file,
-              title: SettingsRow.ttsEngine.titleOf(context.l10n),
-              subtitle:
-                  (_selectedOption?.label.isEmpty ?? true
-                      ? null
-                      : _selectedOption!.label) ??
-                  (widget.ttsController?.canOpenSystemSettings == true
-                      ? context.l10n.ttsChangeInSystem
-                      : context.l10n.ttsDeviceDefault),
-              enabled: _enabled,
-              onTap: _openEngineSettings,
-            ),
+            icon: Icons.audio_file,
+            subtitle:
+                (_selectedOption?.label.isEmpty ?? true
+                    ? null
+                    : _selectedOption!.label) ??
+                (widget.ttsController?.canOpenSystemSettings == true
+                    ? context.l10n.ttsChangeInSystem
+                    : context.l10n.ttsDeviceDefault),
+            enabled: _enabled,
+            onTap: _openEngineSettings,
           ),
-          SettingAnchor(
+          SettingNavTile(
             Settings.ttsQueueMode,
-            child: SettingsNavTile(
-              icon: Icons.queue,
-              title: Settings.ttsQueueMode.titleOf(context.l10n),
-              subtitle: _queueMode == TtsQueueMode.queue
-                  ? context.l10n.ttsQueue
-                  : context.l10n.ttsNewest,
-              enabled: _enabled,
-              onTap: _pickQueueMode,
-            ),
+            icon: Icons.queue,
+            subtitle: _queueMode == TtsQueueMode.queue
+                ? context.l10n.ttsQueue
+                : context.l10n.ttsNewest,
+            enabled: _enabled,
+            onTap: _pickQueueMode,
           ),
-          SettingAnchor(
+          SettingNavTile(
             Settings.ttsFormatMode,
-            child: SettingsNavTile(
-              icon: Icons.format_quote,
-              title: Settings.ttsFormatMode.titleOf(context.l10n),
-              subtitle: _formatMode == TtsFormatMode.messageOnly
-                  ? context.l10n.ttsMessageOnly
-                  : context.l10n.ttsUserAndMessage,
-              enabled: _enabled,
-              onTap: _pickFormatMode,
-            ),
+            icon: Icons.format_quote,
+            subtitle: _formatMode == TtsFormatMode.messageOnly
+                ? context.l10n.ttsMessageOnly
+                : context.l10n.ttsUserAndMessage,
+            enabled: _enabled,
+            onTap: _pickFormatMode,
           ),
           SettingAnchor(
             Settings.ttsForceEnglish,
@@ -254,25 +246,22 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
               onChanged: _enabled ? _setIgnoreEmotes : null,
             ),
           ),
-          SettingAnchor(
+          SettingNavTile(
             Settings.ttsUserIgnoreList,
-            child: SettingsNavTile(
-              icon: Icons.person_off,
-              title: Settings.ttsUserIgnoreList.titleOf(context.l10n),
-              subtitle: context.l10n.userCount(
-                widget.ttsController?.userIgnoreList.length ?? 0,
-              ),
-              enabled: _enabled,
-              // The list screen edits the controller directly; recount on return.
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => TtsUserIgnoreListScreen(
-                    ttsController: widget.ttsController,
-                  ),
-                ),
-              ).then((_) => mounted ? setState(() {}) : null),
+            icon: Icons.person_off,
+            subtitle: context.l10n.userCount(
+              widget.ttsController?.userIgnoreList.length ?? 0,
             ),
+            enabled: _enabled,
+            // The list screen edits the controller directly; recount on return.
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => TtsUserIgnoreListScreen(
+                  ttsController: widget.ttsController,
+                ),
+              ),
+            ).then((_) => mounted ? setState(() {}) : null),
           ),
         ],
       ),

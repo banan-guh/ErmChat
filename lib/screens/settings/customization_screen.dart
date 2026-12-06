@@ -30,15 +30,9 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
   bool get _customLayoutEnabled => Settings.customLayoutEnabled.value;
 
   Future<void> _pickTheme(BuildContext context) async {
-    final mode = await showModalBottomSheet<ThemeMode>(
-      context: context,
-      showDragHandle: false,
-      useSafeArea: true,
-      builder: (_) => SafeArea(
-        top: false,
-        bottom: true,
-        child: _ThemePickerSheet(current: _themeMode),
-      ),
+    final mode = await showSettingsSheet<ThemeMode>(
+      context,
+      (_) => _ThemePickerSheet(current: _themeMode),
     );
     if (mode == null || !mounted || mode == _themeMode) return;
     await Settings.themeMode.set(mode);
@@ -47,21 +41,15 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
   LayoutDensity get _layoutDensity => Settings.layoutDensity.value;
 
   Future<void> _pickLayoutDensity(BuildContext context) async {
-    final picked = await showModalBottomSheet<LayoutDensity>(
-      context: context,
-      showDragHandle: false,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => SafeArea(
-        top: false,
-        bottom: true,
-        child: _LayoutPickerSheet(
-          current: _layoutDensity,
-          customEnabled: _customLayoutEnabled,
-          onCustom: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const CustomLayoutScreen()),
-          ),
+    final picked = await showSettingsSheet<LayoutDensity>(
+      context,
+      scrollControlled: true,
+      (_) => _LayoutPickerSheet(
+        current: _layoutDensity,
+        customEnabled: _customLayoutEnabled,
+        onCustom: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const CustomLayoutScreen()),
         ),
       ),
     );
@@ -109,26 +97,6 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
     );
     if (selected == null || selected == _fontWeight) return;
     await Settings.chatFontWeight.set(selected);
-  }
-
-  /// A row that opens [onTap], titled and anchored by [setting].
-  Widget _navTile(
-    Setting<Object?> setting,
-    IconData icon, {
-    String? subtitle,
-    bool enabled = true,
-    required VoidCallback onTap,
-  }) {
-    return SettingAnchor(
-      setting,
-      child: SettingsNavTile(
-        icon: icon,
-        title: setting.titleOf(context.l10n),
-        subtitle: subtitle,
-        enabled: enabled,
-        onTap: onTap,
-      ),
-    );
   }
 
   /// The accent color presets under their own label.
@@ -185,9 +153,9 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
         builder: (context, _) => ListView(
           children: [
             SettingsSectionHeader(context.l10n.sectionTheme),
-            _navTile(
+            SettingNavTile(
               Settings.themeMode,
-              Icons.brightness_medium,
+              icon: Icons.brightness_medium,
               subtitle: switch (_themeMode) {
                 ThemeMode.system => context.l10n.themeSystem,
                 ThemeMode.light => context.l10n.themeLight,
@@ -198,9 +166,9 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
             _accentSection(),
             const TrueDarkTile(),
             SettingsSectionHeader(context.l10n.sectionLayout),
-            _navTile(
+            SettingNavTile(
               Settings.layoutDensity,
-              Icons.view_compact,
+              icon: Icons.view_compact,
               subtitle: _customLayoutEnabled
                   ? context.l10n.layoutCustom
                   : switch (_layoutDensity) {
@@ -242,19 +210,16 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
                 write: (v) => Settings.chatFontSize.set(v),
               ),
             ),
-            SettingAnchor(
+            SettingNavTile(
               Settings.chatFontWeight,
-              child: SettingsNavTile(
-                icon: Icons.format_bold,
-                title: Settings.chatFontWeight.titleOf(context.l10n),
-                subtitle: switch (_fontWeight) {
-                  500 => context.l10n.fontWeightMedium,
-                  600 => context.l10n.fontWeightSemibold,
-                  700 => context.l10n.fontWeightBold,
-                  _ => context.l10n.fontWeightNormal,
-                },
-                onTap: _pickFontWeight,
-              ),
+              icon: Icons.format_bold,
+              subtitle: switch (_fontWeight) {
+                500 => context.l10n.fontWeightMedium,
+                600 => context.l10n.fontWeightSemibold,
+                700 => context.l10n.fontWeightBold,
+                _ => context.l10n.fontWeightNormal,
+              },
+              onTap: _pickFontWeight,
             ),
             SettingSwitch(
               Settings.showTimestamps,
@@ -262,9 +227,9 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
             ),
             ValueListenableBuilder(
               valueListenable: Settings.showTimestamps,
-              builder: (context, show, _) => _navTile(
+              builder: (context, show, _) => SettingNavTile(
                 Settings.timestampFormat,
-                Icons.access_time,
+                icon: Icons.access_time,
                 subtitle: _timestampFormat,
                 enabled: show,
                 onTap: _pickTimestampFormat,

@@ -49,17 +49,14 @@ class InlineEmbedsScreen extends StatelessWidget {
             read: () => Settings.imageEmbedHeight.value,
             write: (v) => Settings.imageEmbedHeight.set(v),
           ),
-          SettingAnchor.row(
+          SettingNavTile.row(
             SettingsRow.imageHosts,
-            child: SettingsNavTile(
-              icon: Icons.dns_outlined,
-              title: SettingsRow.imageHosts.titleOf(context.l10n),
-              subtitle: context.l10n.imageHostHint,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const ImageHostSettingsScreen(),
-                ),
+            icon: Icons.dns_outlined,
+            subtitle: context.l10n.imageHostHint,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const ImageHostSettingsScreen(),
               ),
             ),
           ),

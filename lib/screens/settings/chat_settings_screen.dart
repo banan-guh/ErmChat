@@ -167,14 +167,12 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
     Widget Function() page, {
     String? subtitle,
   }) {
-    return SettingAnchor(
+    return SettingNavTile(
       setting,
-      child: _navTile(
-        setting.titleOf(context.l10n),
-        icon,
-        page,
-        subtitle: subtitle,
-      ),
+      icon: icon,
+      subtitle: subtitle,
+      onTap: () =>
+          Navigator.push(context, MaterialPageRoute(builder: (_) => page())),
     );
   }
 
@@ -185,27 +183,9 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
     Widget Function() page, {
     String? subtitle,
   }) {
-    return SettingAnchor.row(
+    return SettingNavTile.row(
       row,
-      child: _navTile(
-        row.titleOf(context.l10n),
-        icon,
-        page,
-        subtitle: subtitle,
-      ),
-    );
-  }
-
-  /// The tile both nav rows share: leading icon, title and the push.
-  SettingsNavTile _navTile(
-    String title,
-    IconData icon,
-    Widget Function() page, {
-    String? subtitle,
-  }) {
-    return SettingsNavTile(
       icon: icon,
-      title: title,
       subtitle: subtitle,
       onTap: () =>
           Navigator.push(context, MaterialPageRoute(builder: (_) => page())),
@@ -230,14 +210,11 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
         builder: (context, _) => ListView(
           children: [
             SettingsSectionHeader(context.l10n.sectionMessages),
-            SettingAnchor(
+            SettingNavTile(
               Settings.sharedChatMode,
-              child: SettingsNavTile(
-                icon: Icons.merge_type,
-                title: Settings.sharedChatMode.titleOf(context.l10n),
-                subtitle: _sharedChatModeLabel,
-                onTap: _pickSharedChatMode,
-              ),
+              icon: Icons.merge_type,
+              subtitle: _sharedChatModeLabel,
+              onTap: _pickSharedChatMode,
             ),
             SettingAnchor(
               Settings.compactRepeats,
@@ -256,14 +233,11 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
               Settings.automodInChat,
               secondary: const Icon(Icons.shield_outlined),
             ),
-            SettingAnchor(
+            SettingNavTile(
               Settings.messageTapBehavior,
-              child: SettingsNavTile(
-                icon: Icons.touch_app,
-                title: Settings.messageTapBehavior.titleOf(context.l10n),
-                subtitle: _messageTapLabel,
-                onTap: _pickMessageTapBehavior,
-              ),
+              icon: Icons.touch_app,
+              subtitle: _messageTapLabel,
+              onTap: _pickMessageTapBehavior,
             ),
             _navRow(
               SettingsRow.inlineEmbeds,
@@ -277,14 +251,11 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
               () => const LinkWhitelistSettingsScreen(),
             ),
             SettingsSectionHeader(context.l10n.sectionEmotes),
-            SettingAnchor(
+            SettingNavTile(
               Settings.emoteSortOrder,
-              child: SettingsNavTile(
-                icon: Icons.sort,
-                title: Settings.emoteSortOrder.titleOf(context.l10n),
-                subtitle: _emoteSortLabel,
-                onTap: _pickEmoteSort,
-              ),
+              icon: Icons.sort,
+              subtitle: _emoteSortLabel,
+              onTap: _pickEmoteSort,
             ),
             SettingsSectionHeader(context.l10n.sectionTyping),
             SettingSwitch(
@@ -312,14 +283,11 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
             ),
             SettingsSectionHeader(context.l10n.sectionUsers),
             const _MentionFormatTile(),
-            SettingAnchor(
+            SettingNavTile(
               Settings.copyUsernameGesture,
-              child: SettingsNavTile(
-                icon: Icons.content_copy,
-                title: Settings.copyUsernameGesture.titleOf(context.l10n),
-                subtitle: _copyGestureLabel,
-                onTap: _pickCopyGesture,
-              ),
+              icon: Icons.content_copy,
+              subtitle: _copyGestureLabel,
+              onTap: _pickCopyGesture,
             ),
             SettingSwitch(
               Settings.nameGestureInserts,
@@ -363,16 +331,12 @@ class _SpamSpeedTile extends StatelessWidget {
   const _SpamSpeedTile();
 
   Future<void> _open(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => const SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: _SpamSpeedSliders(),
-        ),
+    await showSettingsSheet<void>(
+      context,
+      dragHandle: true,
+      (_) => const Padding(
+        padding: EdgeInsets.only(bottom: 8),
+        child: _SpamSpeedSliders(),
       ),
     );
   }
@@ -518,14 +482,11 @@ class _MentionFormatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<String>(
       valueListenable: Settings.mentionFormat,
-      builder: (context, format, _) => SettingAnchor(
+      builder: (context, format, _) => SettingNavTile(
         Settings.mentionFormat,
-        child: SettingsNavTile(
-          icon: Icons.text_format,
-          title: Settings.mentionFormat.titleOf(context.l10n),
-          subtitle: formats[format],
-          onTap: () => _pick(context),
-        ),
+        icon: Icons.text_format,
+        subtitle: formats[format],
+        onTap: () => _pick(context),
       ),
     );
   }

@@ -253,18 +253,15 @@ class RecentMessagesSourceTile extends StatelessWidget {
   final ValueChanged<RecentMessagesConfig>? onChanged;
 
   @override
-  Widget build(BuildContext context) => SettingAnchor(
+  Widget build(BuildContext context) => SettingNavTile(
     Settings.recentMessagesMode,
-    child: SettingsNavTile(
-      icon: Icons.history,
-      title: Settings.recentMessagesMode.titleOf(context.l10n),
-      titleTrailing: SettingInfoButton(Settings.recentMessagesMode),
-      subtitle: context.l10n.chooseProvider,
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => RecentMessagesSettingsScreen(onChanged: onChanged),
-        ),
+    icon: Icons.history,
+    titleTrailing: SettingInfoButton(Settings.recentMessagesMode),
+    subtitle: context.l10n.chooseProvider,
+    onTap: () => Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecentMessagesSettingsScreen(onChanged: onChanged),
       ),
     ),
   );

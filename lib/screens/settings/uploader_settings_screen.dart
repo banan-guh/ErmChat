@@ -3,6 +3,7 @@ import '../../l10n/l10n.dart';
 import '../../services/media_uploader.dart';
 import '../../widgets/app_snack.dart';
 import '../../widgets/dialogs.dart';
+import 'prefs_tiles.dart';
 import 'recent_uploads_screen.dart';
 import 'settings_page.dart';
 import 'settings_search.dart';
@@ -255,15 +256,12 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
             label: Text(context.l10n.save),
           ),
           const SizedBox(height: 8),
-          SettingAnchor.row(
+          SettingNavTile.row(
             SettingsRow.recentUploads,
-            child: SettingsNavTile(
-              icon: Icons.image,
-              title: SettingsRow.recentUploads.titleOf(context.l10n),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const RecentUploadsScreen()),
-              ),
+            icon: Icons.image,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RecentUploadsScreen()),
             ),
           ),
         ],

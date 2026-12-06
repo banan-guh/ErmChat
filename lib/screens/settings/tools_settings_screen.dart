@@ -46,41 +46,37 @@ class ToolsSettingsScreen extends StatelessWidget {
     final info = await PackageInfo.fromPlatform();
     final source = updateSourceFor(info.installerStore, ios: Platform.isIOS);
     if (!context.mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ValueListenableBuilder<bool>(
-              valueListenable: Settings.whatsNewEnabled,
-              builder: (context, value, _) => CheckboxListTile(
-                title: Text(context.l10n.whatsNewToggle),
-                value: value,
-                onChanged: (v) => Settings.whatsNewEnabled.set(v ?? true),
-              ),
+    await showSettingsSheet<void>(
+      context,
+      (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ValueListenableBuilder<bool>(
+            valueListenable: Settings.whatsNewEnabled,
+            builder: (context, value, _) => CheckboxListTile(
+              title: Text(context.l10n.whatsNewToggle),
+              value: value,
+              onChanged: (v) => Settings.whatsNewEnabled.set(v ?? true),
             ),
-            ValueListenableBuilder<bool>(
-              valueListenable: Settings.updateCheckEnabled,
-              builder: (context, value, _) => CheckboxListTile(
-                title: Text(context.l10n.settingCheckForUpdates),
-                value: value,
-                onChanged: (v) => Settings.updateCheckEnabled.set(v ?? true),
-              ),
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: Settings.updateCheckEnabled,
+            builder: (context, value, _) => CheckboxListTile(
+              title: Text(context.l10n.settingCheckForUpdates),
+              value: value,
+              onChanged: (v) => Settings.updateCheckEnabled.set(v ?? true),
             ),
-            if (source != null)
-              ListTile(
-                leading: const Icon(Icons.refresh),
-                title: Text(sheetContext.l10n.checkUpdatesNow),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _checkNow(context, info.version, source);
-                },
-              ),
-          ],
-        ),
+          ),
+          if (source != null)
+            ListTile(
+              leading: const Icon(Icons.refresh),
+              title: Text(sheetContext.l10n.checkUpdatesNow),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _checkNow(context, info.version, source);
+              },
+            ),
+        ],
       ),
     );
   }
@@ -135,30 +131,26 @@ class ToolsSettingsScreen extends StatelessWidget {
         },
       ),
     );
-    await showModalBottomSheet<void>(
-      context: context,
-      useSafeArea: true,
-      builder: (_) => SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            option(
-              Icons.copy,
-              l.exportClipboard,
-              () => _exportClipboard(context),
-            ),
-            option(Icons.save_alt, l.exportFile, () => _exportFile(context)),
-            option(
-              Icons.content_paste,
-              l.importClipboard,
-              () => _importClipboard(context),
-              subtitle: l.importClipboardHint,
-            ),
-            option(Icons.file_open, l.importFile, () => _importFile(context)),
-            _PastebinHint(onOpen: () => _openPastebin(context)),
-          ],
-        ),
+    await showSettingsSheet<void>(
+      context,
+      (_) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          option(
+            Icons.copy,
+            l.exportClipboard,
+            () => _exportClipboard(context),
+          ),
+          option(Icons.save_alt, l.exportFile, () => _exportFile(context)),
+          option(
+            Icons.content_paste,
+            l.importClipboard,
+            () => _importClipboard(context),
+            subtitle: l.importClipboardHint,
+          ),
+          option(Icons.file_open, l.importFile, () => _importFile(context)),
+          _PastebinHint(onOpen: () => _openPastebin(context)),
+        ],
       ),
     );
   }
@@ -266,49 +258,34 @@ class ToolsSettingsScreen extends StatelessWidget {
       body: ListView(
         children: [
           SettingsSectionHeader(l.pageChat),
-          SettingAnchor.row(
+          SettingNavTile.row(
             SettingsRow.tts,
-            child: SettingsNavTile(
-              icon: Icons.record_voice_over,
-              title: SettingsRow.tts.titleOf(l),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      TtsSettingsScreen(ttsController: ttsController),
-                ),
+            icon: Icons.record_voice_over,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => TtsSettingsScreen(ttsController: ttsController),
               ),
             ),
           ),
-          SettingAnchor.row(
+          SettingNavTile.row(
             SettingsRow.uploader,
-            child: SettingsNavTile(
-              icon: Icons.upload,
-              title: SettingsRow.uploader.titleOf(l),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const UploaderSettingsScreen(),
-                ),
-              ),
+            icon: Icons.upload,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const UploaderSettingsScreen()),
             ),
           ),
           SettingsSectionHeader(l.sectionApp),
-          SettingAnchor(
+          SettingNavTile(
             Settings.updateCheckEnabled,
-            child: SettingsNavTile(
-              icon: Icons.system_update,
-              title: Settings.updateCheckEnabled.titleOf(l),
-              onTap: () => _showUpdateOptions(context),
-            ),
+            icon: Icons.system_update,
+            onTap: () => _showUpdateOptions(context),
           ),
-          SettingAnchor.row(
+          SettingNavTile.row(
             SettingsRow.settingsBackup,
-            child: SettingsNavTile(
-              icon: Icons.import_export,
-              title: SettingsRow.settingsBackup.titleOf(l),
-              onTap: () => _showBackupOptions(context),
-            ),
+            icon: Icons.import_export,
+            onTap: () => _showBackupOptions(context),
           ),
           if (Platform.isAndroid)
             SettingSwitch(
@@ -317,15 +294,12 @@ class ToolsSettingsScreen extends StatelessWidget {
               onChanged: onPipEnabledChanged,
             ),
           SettingsSectionHeader(l.sectionHelp),
-          SettingAnchor.row(
+          SettingNavTile.row(
             SettingsRow.serviceStatus,
-            child: SettingsNavTile(
-              icon: Icons.sensors,
-              title: SettingsRow.serviceStatus.titleOf(l),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ServiceStatusScreen()),
-              ),
+            icon: Icons.sensors,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ServiceStatusScreen()),
             ),
           ),
           // Reports carry the signed-in Twitch identity, so the entry only

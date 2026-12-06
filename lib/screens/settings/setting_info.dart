@@ -104,18 +104,6 @@ SettingHelp? settingHelp(Setting<Object?> setting, AppLocalizations l) =>
       _ => null,
     };
 
-/// [title] followed by the setting's info button, for a tile's title slot.
-class TitleWithInfo extends StatelessWidget {
-  const TitleWithInfo(this.title, this.setting, {super.key});
-
-  final String title;
-  final Setting<Object?> setting;
-
-  @override
-  Widget build(BuildContext context) =>
-      TextWithTrailing(title, trailing: SettingInfoButton(setting));
-}
-
 /// A small info button that explains [setting] in a panel. Renders nothing
 /// outside a [SettingInfoScope].
 class SettingInfoButton extends StatelessWidget {

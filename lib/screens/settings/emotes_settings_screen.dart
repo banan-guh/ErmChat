@@ -10,8 +10,9 @@ import '../../services/emote_manager.dart';
 import '../../util/settings.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/emote_frame_rate.dart';
-import 'settings_page.dart';
+import 'prefs_tiles.dart';
 import 'setting_info.dart';
+import 'settings_page.dart';
 import 'settings_search.dart';
 import '../../widgets/design_tokens.dart';
 
@@ -896,32 +897,17 @@ class _EmoteAnimationSectionState extends State<EmoteAnimationSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SettingsSectionHeader(context.l10n.sectionAnimation),
-            SettingAnchor(
+            SettingSwitch(
               Settings.animateGifs,
-              child: SwitchListTile(
-                secondary: const Icon(Icons.gif_box),
-                title: TitleWithInfo(
-                  Settings.animateGifs.titleOf(context.l10n),
-                  Settings.animateGifs,
-                ),
-                value: _animateGifs,
-                onChanged: (value) => Settings.animateGifs.set(value),
-              ),
+              secondary: const Icon(Icons.gif_box),
+              info: SettingInfoButton(Settings.animateGifs),
             ),
-            SettingAnchor(
+            SettingSwitch(
               Settings.adaptiveEmoteFps,
-              child: SwitchListTile(
-                secondary: const Icon(Icons.battery_saver_outlined),
-                title: TitleWithInfo(
-                  Settings.adaptiveEmoteFps.titleOf(context.l10n),
-                  Settings.adaptiveEmoteFps,
-                ),
-                subtitle: Text(context.l10n.adaptiveFpsHint),
-                value: _adaptiveFps,
-                onChanged: _animateGifs
-                    ? (value) => Settings.adaptiveEmoteFps.set(value)
-                    : null,
-              ),
+              secondary: const Icon(Icons.battery_saver_outlined),
+              subtitle: context.l10n.adaptiveFpsHint,
+              info: SettingInfoButton(Settings.adaptiveEmoteFps),
+              enabled: _animateGifs,
             ),
             SettingAnchor(
               Settings.idleEmoteFps,
@@ -965,16 +951,10 @@ class _EmoteAnimationSectionState extends State<EmoteAnimationSection> {
                 ],
               ),
             ),
-            SettingAnchor(
+            SettingSwitch(
               Settings.freezePaintsIdle,
-              child: SwitchListTile(
-                secondary: const Icon(Icons.motion_photos_pause_outlined),
-                title: Text(Settings.freezePaintsIdle.titleOf(context.l10n)),
-                value: Settings.freezePaintsIdle.value,
-                onChanged: _animateGifs
-                    ? (value) => Settings.freezePaintsIdle.set(value)
-                    : null,
-              ),
+              secondary: const Icon(Icons.motion_photos_pause_outlined),
+              enabled: _animateGifs,
             ),
           ],
         );

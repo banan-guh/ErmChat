@@ -538,15 +538,12 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
         isNew: true,
       ),
     ),
-    SettingAnchor(
+    SettingNavTile(
       Settings.localIgnores,
-      child: SettingsNavTile(
-        icon: Icons.visibility_off_outlined,
-        title: Settings.localIgnores.titleOf(context.l10n),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const IgnoresScreen()),
-        ),
+      icon: Icons.visibility_off_outlined,
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const IgnoresScreen()),
       ),
     ),
   ];

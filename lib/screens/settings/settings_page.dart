@@ -97,6 +97,20 @@ class SettingsNavTile extends StatelessWidget {
   }
 }
 
+/// Shows [builder] in a bottom sheet whose body clears the system bars.
+Future<T?> showSettingsSheet<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  bool scrollControlled = false,
+  bool dragHandle = false,
+}) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: scrollControlled,
+  showDragHandle: dragHandle,
+  useSafeArea: true,
+  builder: (context) => SafeArea(top: false, child: builder(context)),
+);
+
 /// A page's opening line: why the page exists and what is on it.
 class SettingsPageIntro extends StatelessWidget {
   const SettingsPageIntro(this.text, {super.key});

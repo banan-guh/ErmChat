@@ -131,6 +131,55 @@ class PrefsSwitchTile extends StatelessWidget {
   }
 }
 
+/// Nav row for one [Settings] entry: the anchor and title come from it, so the
+/// row only picks an icon and what the tap does.
+class SettingNavTile extends StatelessWidget {
+  SettingNavTile(
+    Setting<Object?> setting, {
+    super.key,
+    required this.icon,
+    this.subtitle,
+    this.enabled = true,
+    this.titleTrailing,
+    required this.onTap,
+  }) : _titleOf = setting.titleOf,
+       _anchor = ((child) => SettingAnchor(setting, child: child));
+
+  /// The same row for a [SettingsRow], which stores nothing.
+  SettingNavTile.row(
+    SettingsRow row, {
+    super.key,
+    required this.icon,
+    this.subtitle,
+    this.enabled = true,
+    this.titleTrailing,
+    required this.onTap,
+  }) : _titleOf = row.titleOf,
+       _anchor = ((child) => SettingAnchor.row(row, child: child));
+
+  final IconData icon;
+  final String? subtitle;
+  final bool enabled;
+
+  /// Sits at the end of the title row.
+  final Widget? titleTrailing;
+  final VoidCallback onTap;
+  final String Function(AppLocalizations) _titleOf;
+  final Widget Function(Widget) _anchor;
+
+  @override
+  Widget build(BuildContext context) => _anchor(
+    SettingsNavTile(
+      icon: icon,
+      title: _titleOf(context.l10n),
+      subtitle: subtitle,
+      enabled: enabled,
+      titleTrailing: titleTrailing,
+      onTap: onTap,
+    ),
+  );
+}
+
 /// Slider settings row. Keeps a local drag value and persists on release,
 /// matching the app's existing slider behavior.
 class PrefsSliderTile extends StatefulWidget {
