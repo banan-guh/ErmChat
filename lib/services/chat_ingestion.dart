@@ -5,6 +5,7 @@ import '../emotes/emote.dart';
 import '../models/emote_fetch_tier.dart';
 import '../models/twitch_message.dart';
 import '../util/constants.dart' show kWhispersChannel;
+import '../util/inflight.dart';
 import '../util/perf_probe.dart';
 import '../util/log.dart';
 import '../irc/decode/codec.dart' show parseIrcChatMessage;
@@ -136,7 +137,7 @@ class ChatIngestion {
     'slow_on',
     'slow_off',
   };
-  final _inflightSourceData = <String, Future<void>>{};
+  final _inflightSourceData = Inflight<void>();
 
   /// Subscribes to every content stream. Returns the subscriptions for the
   /// caller's dispose bookkeeping.
@@ -332,17 +333,11 @@ class ChatIngestion {
   /// in-flight deduplicated and cheap once cached. Concurrent mirrored
   /// messages for the same source coalesce onto one fetch via
   /// [_inflightSourceData] so the emote half is not duplicated.
-  Future<void> _ensureSourceChannelData(String broadcasterId) async {
-    final existing = _inflightSourceData[broadcasterId];
-    if (existing != null) return existing;
-    final future = _doEnsureSourceChannelData(broadcasterId);
-    _inflightSourceData[broadcasterId] = future;
-    try {
-      await future;
-    } finally {
-      _inflightSourceData.remove(broadcasterId);
-    }
-  }
+  Future<void> _ensureSourceChannelData(String broadcasterId) =>
+      _inflightSourceData.run(
+        broadcasterId,
+        () => _doEnsureSourceChannelData(broadcasterId),
+      );
 
   Future<void> _doEnsureSourceChannelData(String broadcasterId) async {
     await badgeService.fetchChannelAvatar(twitchAuth, broadcasterId);

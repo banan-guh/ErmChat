@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../twitch_config.dart';
 import '../models/twitch_badge.dart';
 import '../util/constants.dart';
+import '../util/inflight.dart';
 import '../util/log.dart';
 import '../util/signal.dart';
 import 'twitch_auth.dart';
@@ -48,13 +49,11 @@ class TwitchBadgeService {
 
   bool _globalFetched = false;
   // In-flight dedup: concurrent fetches for the same resource are coalesced.
-  Future<void>? _inflightGlobal;
-  final _inflightChannelBadges = <String, Future<void>>{};
-  final _inflightAvatars = <String, Future<void>>{};
+  final _inflight = Inflight<void>();
 
   Future<void> fetchGlobalBadges(TwitchAuth auth) async {
     if (_globalFetched) return;
-    _inflightGlobal ??= () async {
+    await _inflight.run('global', () async {
       final sets = await _fetchBadgeSets(
         Uri.parse('https://api.twitch.tv/helix/chat/badges/global'),
         auth,
@@ -68,29 +67,19 @@ class TwitchBadgeService {
       fetched.emit((channel: null, sets: sets));
       // Span caches keyed on the version drop their badge-less rows.
       _version++;
-    }();
-    try {
-      await _inflightGlobal!;
-    } finally {
-      _inflightGlobal = null;
-    }
+    });
   }
 
   Future<void> fetchChannelBadges(
     TwitchAuth auth,
     String broadcasterId,
     String channel,
-  ) async {
-    if (_channelBadgesFetched.contains(channel)) return;
-    final existing = _inflightChannelBadges[channel];
-    if (existing != null) return existing;
-    final future = _doFetchChannelBadges(auth, broadcasterId, channel);
-    _inflightChannelBadges[channel] = future;
-    try {
-      await future;
-    } finally {
-      _inflightChannelBadges.remove(channel);
-    }
+  ) {
+    if (_channelBadgesFetched.contains(channel)) return Future.value();
+    return _inflight.run(
+      'channel:$channel',
+      () => _doFetchChannelBadges(auth, broadcasterId, channel),
+    );
   }
 
   Future<void> _doFetchChannelBadges(
@@ -135,25 +124,20 @@ class TwitchBadgeService {
     return _channelDisplayNames[broadcasterId];
   }
 
-  Future<void> fetchChannelAvatar(TwitchAuth auth, String broadcasterId) async {
+  Future<void> fetchChannelAvatar(TwitchAuth auth, String broadcasterId) {
     if (_channelAvatars.containsKey(broadcasterId) ||
         _avatarSettled.contains(broadcasterId)) {
-      return;
+      return Future.value();
     }
     final retryAt = _avatarRetryAt[broadcasterId];
     if (retryAt != null) {
-      if (_now().isBefore(retryAt)) return;
+      if (_now().isBefore(retryAt)) return Future.value();
       _avatarRetryAt.remove(broadcasterId);
     }
-    final existing = _inflightAvatars[broadcasterId];
-    if (existing != null) return existing;
-    final future = _doFetchChannelAvatar(auth, broadcasterId);
-    _inflightAvatars[broadcasterId] = future;
-    try {
-      await future;
-    } finally {
-      _inflightAvatars.remove(broadcasterId);
-    }
+    return _inflight.run(
+      'avatar:$broadcasterId',
+      () => _doFetchChannelAvatar(auth, broadcasterId),
+    );
   }
 
   Future<void> _doFetchChannelAvatar(

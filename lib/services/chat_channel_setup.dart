@@ -12,6 +12,7 @@ import '../color_utils.dart' show Color;
 import '../l10n/l10n.dart';
 import '../util/constants.dart';
 import '../util/fake_history.dart';
+import '../util/inflight.dart';
 import '../util/log.dart';
 import '../irc/decode/decoder.dart' show IrcChatDecoder;
 import '../irc/decode/events.dart' show IrcRoomStateEvent;
@@ -124,13 +125,10 @@ class ChatChannelSetup {
 
   /// In-flight 7TV ID lookups by Twitch id; concurrent joins share one GET.
   final _sevenTvIdInflight =
-      <
-        String,
-        Future<({String userId, String emoteSetId, int connectionIndex})?>
-      >{};
+      Inflight<({String userId, String emoteSetId, int connectionIndex})?>();
 
   /// Whole resolve-plus-send by Twitch id; concurrent joins share it.
-  final _sevenTvSubInflight = <String, Future<void>>{};
+  final _sevenTvSubInflight = Inflight<void>();
 
   /// Bumped on forget; older joins and resolves stop before side effects.
   final _leaveEpochs = <String, int>{};
@@ -213,7 +211,7 @@ class ChatChannelSetup {
     final twitchId = chat.channelFor(channel)?.info.broadcasterId;
     if (twitchId != null) {
       sevenTv.unsubscribeTwitchChannel(twitchId);
-      _sevenTvSubInflight.remove(twitchId);
+      _sevenTvSubInflight.forget(twitchId);
     }
   }
 
@@ -401,20 +399,15 @@ class ChatChannelSetup {
     Future<void>? emoteResolve,
   ]) {
     if (sevenTvClient == null) return Future.value();
-    final inflight = _sevenTvSubInflight[twitchChannelId];
-    if (inflight != null) return inflight;
-    final future = _doResolveSevenTvAndSubscribe(
-      channelName,
+    return _sevenTvSubInflight.run(
       twitchChannelId,
-      epoch,
-      emoteResolve,
+      () => _doResolveSevenTvAndSubscribe(
+        channelName,
+        twitchChannelId,
+        epoch,
+        emoteResolve,
+      ),
     );
-    _sevenTvSubInflight[twitchChannelId] = future;
-    // Copy reports no unhandled errors.
-    future
-        .whenComplete(() => _sevenTvSubInflight.remove(twitchChannelId))
-        .ignore();
-    return future;
   }
 
   Future<void> _doResolveSevenTvAndSubscribe(
@@ -450,21 +443,10 @@ class ChatChannelSetup {
       finalUserId = cachedUserId;
     } else {
       // Coalesce concurrent lookups into a single GET.
-      final inflight = _sevenTvIdInflight[twitchChannelId];
-      final Future<({String userId, String emoteSetId, int connectionIndex})?>
-      lookup;
-      if (inflight != null) {
-        lookup = inflight;
-      } else {
-        final future = _fetchSevenTvIds(channelName, twitchChannelId);
-        _sevenTvIdInflight[twitchChannelId] = future;
-        // Copy reports no unhandled errors.
-        future
-            .whenComplete(() => _sevenTvIdInflight.remove(twitchChannelId))
-            .ignore();
-        lookup = future;
-      }
-      final ids = await lookup;
+      final ids = await _sevenTvIdInflight.run(
+        twitchChannelId,
+        () => _fetchSevenTvIds(channelName, twitchChannelId),
+      );
       if (ids == null || _isStale(channelName, epoch)) return;
       finalEmoteSetId = ids.emoteSetId;
       finalUserId = ids.userId;
