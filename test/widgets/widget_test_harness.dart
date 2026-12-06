@@ -74,13 +74,10 @@ import 'package:ermchat/irc/transport/read.dart';
 import 'package:ermchat/irc/transport/write.dart';
 import 'package:ermchat/services/recent_messages.dart';
 import 'package:ermchat/models/twitch_message.dart';
-import 'package:ermchat/widgets/app_snack.dart';
 import 'package:ermchat/widgets/chat_body.dart';
 import 'package:ermchat/widgets/chat_notice_bar.dart';
 import 'package:ermchat/chrome/stream_layout.dart';
 import 'package:ermchat/widgets/tabbed_layout.dart';
-import 'package:url_launcher_platform_interface/link.dart';
-import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 class FakeEventSubService extends EventSubService {
   final _statusCtrl = StreamController<EventSubStatus>.broadcast(sync: true);
@@ -166,37 +163,6 @@ class FakeRecentMessagesService extends RecentMessagesService {
         messageId: 'standalone-1',
         timestamp: now.subtract(const Duration(minutes: 3)),
       ),
-    ];
-  }
-}
-
-class GappedRecentMessagesService extends RecentMessagesService {
-  int calls = 0;
-
-  @override
-  Future<List<TwitchMessage>> fetchRecent(
-    String channel, {
-    int limit = 100,
-    DateTime? after,
-  }) async {
-    calls++;
-    final now = DateTime.now();
-    return [
-      TwitchMessage(
-        login: 'alice',
-        text: 'early message',
-        channel: channel,
-        messageId: 'early-1',
-        timestamp: now.subtract(const Duration(minutes: 5)),
-      ),
-      if (calls > 1)
-        TwitchMessage(
-          login: 'bob',
-          text: 'missed during gap',
-          channel: channel,
-          messageId: 'gap-1',
-          timestamp: now.subtract(const Duration(minutes: 1)),
-        ),
     ];
   }
 }
@@ -462,28 +428,6 @@ class GatedRecentMessagesService extends RecentMessagesService {
   }
 }
 
-class FakeUrlLauncher extends UrlLauncherPlatform {
-  bool succeed = true;
-  String? lastUrl;
-  PreferredLaunchMode? lastMode;
-
-  @override
-  LinkDelegate? get linkDelegate => null;
-
-  @override
-  Future<bool> canLaunch(String url) async => true;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    lastUrl = url;
-    lastMode = options.mode;
-    return succeed;
-  }
-
-  @override
-  Future<void> closeWebView() async {}
-}
-
 // Bar over a fake composer through the real ChatBody, so overlay order and
 // the composer gap match production layout.
 Widget noticeHarness(ChatNoticeController controller) {
@@ -509,23 +453,6 @@ Widget noticeHarness(ChatNoticeController controller) {
         emoteMaxFraction: 0.5,
         composer: const SizedBox(key: Key('notice-composer'), height: 56),
         notice: ChatNoticeBar(controller: controller),
-      ),
-    ),
-  );
-}
-
-Widget snackHarness() {
-  return MaterialApp(
-    scaffoldMessengerKey: rootScaffoldMessengerKey,
-    navigatorObservers: [SnackPopObserver()],
-    home: Scaffold(
-      body: Builder(
-        builder: (context) => Center(
-          child: TextButton(
-            onPressed: () => AppSnack.show(context, 'from button'),
-            child: const Text('show snack'),
-          ),
-        ),
       ),
     ),
   );
