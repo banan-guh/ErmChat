@@ -29,7 +29,7 @@ double _flutterBlur(double radius) =>
 /// Username filled with a gradient or image 7TV paint. Paints one paragraph
 /// whose foreground carries the shader, so no ShaderMask layer and no
 /// shadow underlay. Solid paints never reach here: they ride a TextSpan.
-class PaintedUsernameText extends StatelessWidget {
+class PaintedUsernameText extends StatefulWidget {
   final SevenTvPaintService service;
   final SevenTvPaint paint;
   final String text;
@@ -52,41 +52,52 @@ class PaintedUsernameText extends StatelessWidget {
   });
 
   @override
+  State<PaintedUsernameText> createState() => _PaintedUsernameTextState();
+}
+
+class _PaintedUsernameTextState extends State<PaintedUsernameText> {
+  _NamePainter? _painter;
+
+  @override
+  void dispose() {
+    _painter?.disposePainter();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     // The texture tick repaints the name alone while the row is on screen.
     // Its first frame lands on that same tick, so no rebuild is needed.
-    return _buildText(
-      context,
-      TickerMode.valuesOf(context).enabled ? service.frameTicker(paint) : null,
-    );
-  }
-
-  Widget _buildText(BuildContext context, Listenable? ticker) {
-    final style = DefaultTextStyle.of(context).style.merge(baseStyle);
+    final ticker = TickerMode.valuesOf(context).enabled
+        ? widget.service.frameTicker(widget.paint)
+        : null;
+    final style = DefaultTextStyle.of(context).style.merge(widget.baseStyle);
     final textDirection = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
     final size = _measure(style, textDirection, textScaler);
+    final painter = _NamePainter(
+      service: widget.service,
+      namePaint: widget.paint,
+      text: widget.text,
+      style: style,
+      fallbackColor: widget.fallbackColor,
+      baseColor: widget.baseColor,
+      shadows: paintTextShadows(widget.paint),
+      textDirection: textDirection,
+      textScaler: textScaler,
+      repaint: ticker,
+    );
+    // The build replaces the attached painter, so release the old paragraph
+    // now instead of waiting for GC.
+    _painter?.disposePainter();
+    _painter = painter;
     // A paragraph paints at its parent offset without moving the canvas, so
     // a foreground shader would sit at the row origin and show only its end
     // stops. CustomPaint translates first, aligning the shader with the name.
-    Widget name = CustomPaint(
-      size: size,
-      painter: _NamePainter(
-        service: service,
-        namePaint: paint,
-        text: text,
-        style: style,
-        fallbackColor: fallbackColor,
-        baseColor: baseColor,
-        shadows: paintTextShadows(paint),
-        textDirection: textDirection,
-        textScaler: textScaler,
-        repaint: ticker,
-      ),
-    );
+    Widget name = CustomPaint(size: size, painter: painter);
     // A frame change repaints this layer only, not the row around it.
     if (ticker != null) name = RepaintBoundary(child: name);
-    return Semantics(label: text, child: name);
+    return Semantics(label: widget.text, child: name);
   }
 
   // Measured sizes by text, style and scaler: a texture revision rebuilds the
@@ -99,11 +110,11 @@ class PaintedUsernameText extends StatelessWidget {
     TextDirection textDirection,
     TextScaler textScaler,
   ) {
-    final key = (text, style, textDirection, textScaler);
+    final key = (widget.text, style, textDirection, textScaler);
     final known = _sizes[key];
     if (known != null) return known;
     final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
+      text: TextSpan(text: widget.text, style: style),
       textDirection: textDirection,
       textScaler: textScaler,
     )..layout();
@@ -156,6 +167,14 @@ class _NamePainter extends CustomPainter {
   // per frame is pure churn; the span only changes when the texture lands.
   TextPainter? _painter;
   InlineSpan? _laidOut;
+
+  /// Releases the cached paragraph when this painter is replaced or its
+  /// owning widget disposes.
+  void disposePainter() {
+    _painter?.dispose();
+    _painter = null;
+    _laidOut = null;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
