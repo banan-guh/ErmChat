@@ -161,7 +161,7 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(context.l10n.uploaderHint, style: const TextStyle(height: 1.4)),
+          const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             key: ValueKey(_presetFieldRevision),
             initialValue: _presetId,

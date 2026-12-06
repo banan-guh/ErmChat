@@ -649,7 +649,6 @@
   "uploaderSaved": "Uploader settings saved",
   "resetUploaderTitle": "Reset uploader?",
   "reset": "Reset",
-  "uploaderHint": "Uploads go to this endpoint, and the link is pasted into your message. Defaults to kappa.lol.",
   "uploaderPresets": "Presets",
   "uploaderPresetKappa": "kappa.lol",
   "uploaderPresetFemboy": "femboy.beauty",
