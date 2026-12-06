@@ -1029,20 +1029,7 @@ class ArchiveStore {
           'senders': senders == null ? null : encodeWordList(senders),
           'states': states == null ? null : encodeWordList(states),
         });
-        for (final MapEntry(key: root, value: r) in refs.entries) {
-          b.rawInsert(
-            'INSERT OR IGNORE INTO thread_refs(channel, root_id, block_id, ts, '
-            'count) VALUES(?, ?, ?, ?, ?)',
-            [channel, root, blockId, r.ts, r.count],
-          );
-          if (r.author.isNotEmpty || r.preview.isNotEmpty) {
-            b.rawInsert(
-              'INSERT OR IGNORE INTO thread_roots(channel, root_id, author, '
-              'preview) VALUES(?, ?, ?, ?)',
-              [channel, root, r.author, r.preview],
-            );
-          }
-        }
+        _putThreadRefs(b, channel, blockId, refs);
         _putRefs(b, channel, refs);
         for (final e in emoteDefs.entries) {
           b.insert('emote_defs', {
@@ -1075,6 +1062,30 @@ class ArchiveStore {
       _maxSpan[channel] = endTs - startTs;
     }
   });
+
+  /// Records [refs] against [blockId]; the root row carries the author and
+  /// preview when the reply had them.
+  static void _putThreadRefs(
+    Batch b,
+    String channel,
+    int blockId,
+    Map<String, ThreadRootRef> refs,
+  ) {
+    for (final MapEntry(key: root, value: r) in refs.entries) {
+      b.rawInsert(
+        'INSERT OR IGNORE INTO thread_refs(channel, root_id, block_id, ts, '
+        'count) VALUES(?, ?, ?, ?, ?)',
+        [channel, root, blockId, r.ts, r.count],
+      );
+      if (r.author.isNotEmpty || r.preview.isNotEmpty) {
+        b.rawInsert(
+          'INSERT OR IGNORE INTO thread_roots(channel, root_id, author, '
+          'preview) VALUES(?, ?, ?, ?)',
+          [channel, root, r.author, r.preview],
+        );
+      }
+    }
+  }
 
   /// Records reply roots with the time of their newest reply.
   static void _putRefs(
@@ -1199,20 +1210,7 @@ class ArchiveStore {
           // A reindex replaces the block's old roots, so a baked edit that
           // removed replies also drops their counts.
           batch.rawDelete('DELETE FROM thread_refs WHERE block_id = ?', [id]);
-          for (final MapEntry(key: root, value: r) in found[i].entries) {
-            batch.rawInsert(
-              'INSERT OR IGNORE INTO thread_refs(channel, root_id, block_id, '
-              'ts, count) VALUES(?, ?, ?, ?, ?)',
-              [channel, root, id, r.ts, r.count],
-            );
-            if (r.author.isNotEmpty || r.preview.isNotEmpty) {
-              batch.rawInsert(
-                'INSERT OR IGNORE INTO thread_roots(channel, root_id, author, '
-                'preview) VALUES(?, ?, ?, ?)',
-                [channel, root, r.author, r.preview],
-              );
-            }
-          }
+          _putThreadRefs(batch, channel, id, found[i]);
           batch.rawUpdate('UPDATE blocks SET threads = 1 WHERE id = ?', [id]);
         }
         await batch.commit(noResult: true);
@@ -2597,20 +2595,7 @@ class ArchiveStore {
             b.rawDelete('DELETE FROM thread_refs WHERE block_id = ?', [
               blocks[i]['id'],
             ]);
-            for (final MapEntry(key: root, value: ref) in r.refs.entries) {
-              b.rawInsert(
-                'INSERT OR IGNORE INTO thread_refs(channel, root_id, '
-                'block_id, ts, count) VALUES(?, ?, ?, ?, ?)',
-                [channel, root, blocks[i]['id'], ref.ts, ref.count],
-              );
-              if (ref.author.isNotEmpty || ref.preview.isNotEmpty) {
-                b.rawInsert(
-                  'INSERT OR IGNORE INTO thread_roots(channel, root_id, '
-                  'author, preview) VALUES(?, ?, ?, ?)',
-                  [channel, root, ref.author, ref.preview],
-                );
-              }
-            }
+            _putThreadRefs(b, channel, blocks[i]['id'] as int, r.refs);
           }
           // A removed row leaves the block and its minute bucket, so the
           // activity rail stays exact.
@@ -2811,20 +2796,7 @@ class ArchiveStore {
           g,
         );
         final b = txn.batch();
-        for (final MapEntry(key: root, value: r) in m.refs.entries) {
-          b.rawInsert(
-            'INSERT OR IGNORE INTO thread_refs(channel, root_id, block_id, ts, '
-            'count) VALUES(?, ?, ?, ?, ?)',
-            [channel, root, blockId, r.ts, r.count],
-          );
-          if (r.author.isNotEmpty || r.preview.isNotEmpty) {
-            b.rawInsert(
-              'INSERT OR IGNORE INTO thread_roots(channel, root_id, author, '
-              'preview) VALUES(?, ?, ?, ?)',
-              [channel, root, r.author, r.preview],
-            );
-          }
-        }
+        _putThreadRefs(b, channel, blockId, m.refs);
         await b.commit(noResult: true);
         _maxSpan.remove(channel);
         return true;
