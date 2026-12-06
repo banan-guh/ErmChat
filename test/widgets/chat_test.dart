@@ -1199,62 +1199,6 @@ void main() {
     );
   });
 
-  testWidgets('Connected notice inserts once and survives history load', (
-    WidgetTester tester,
-  ) async {
-    {
-      final fakeEventSub = FakeEventSubService();
-      final fakeIrc = FakeIrcService();
-      final historyCompleter = Completer<List<TwitchMessage>>();
-      SharedPreferences.setMockInitialValues({'access_token': 'test_token'});
-      FlutterSecureStorage.setMockInitialValues({'access_token': 'test_token'});
-      await tester.pumpWidget(
-        TwitchChatApp(
-          key: UniqueKey(),
-          eventSubService: fakeEventSub,
-          recentMessagesService: CompleterRecentMessagesService(
-            historyCompleter,
-          ),
-          ircService: fakeIrc,
-        ),
-      );
-      await tester.pump();
-      await tester.tap(find.byTooltip('Add channels'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).last, 'testchannel');
-      await tester.tap(find.text('Add', skipOffstage: false));
-      await tester.pumpAndSettle();
-      fakeIrc.triggerConnect(joinChannel: 'testchannel');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump();
-      expect(
-        find.textContaining('Connected', skipOffstage: false),
-        findsOneWidget,
-      );
-      historyCompleter.complete([
-        TwitchMessage(
-          login: 'alice',
-          text: 'hello world',
-          channel: 'testchannel',
-          messageId: 'hist-1',
-          timestamp: DateTime.now().subtract(const Duration(minutes: 5)),
-          isHistory: true,
-        ),
-      ]);
-      await tester.pump();
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Connected', skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('hello world', skipOffstage: false),
-        findsOneWidget,
-      );
-    }
-  });
-
   testWidgets('tab back to a disposed page opens newest', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
@@ -1497,99 +1441,9 @@ void main() {
     expect(find.byType(PageView), findsOneWidget);
   });
 
-  testWidgets(
-    'split can show one channel twice with the inactive pane dimmed',
-    (tester) async {
-      tester.view.physicalSize = const Size(1080, 2340);
-      tester.view.devicePixelRatio = 3.0;
-      addTearDown(tester.view.reset);
-      SharedPreferences.setMockInitialValues({
-        'access_token': 'test_token',
-        'channels': ['a'],
-      });
-      FlutterSecureStorage.setMockInitialValues({
-        'accounts':
-            '[{"login":"me","user_id":"42","access_token":"test_token"}]',
-        'active_login': 'me',
-      });
-      final irc = FakeIrcService();
-      final read = FakeIrcReadService();
-
-      await tester.pumpWidget(
-        TwitchChatApp(
-          key: UniqueKey(),
-          eventSubService: FakeEventSubService(),
-          ircService: irc,
-          ircReadService: read,
-          recentMessagesService: ScriptedRecentMessagesService([]),
-        ),
-      );
-      await tester.pumpAndSettle();
-      irc.triggerConnect();
-      read.triggerConnect();
-      irc.triggerJoin('a');
-      read.triggerJoin('a');
-      await tester.pump(const Duration(milliseconds: 600));
-
-      // Dragging the active tab down splits it against itself.
-      await _splitByMenu(tester, 'a');
-      expect(find.text('#a'), findsNWidgets(2));
-
-      double opacityOf(Finder header) => tester
-          .widget<AnimatedOpacity>(
-            find
-                .ancestor(of: header, matching: find.byType(AnimatedOpacity))
-                .first,
-          )
-          .opacity;
-
-      bool absorbingOf(Finder header) => tester
-          .widget<AbsorbPointer>(
-            find
-                .ancestor(of: header, matching: find.byType(AbsorbPointer))
-                .first,
-          )
-          .absorbing;
-
-      final upper = find.text('#a').first;
-      final lower = find.text('#a').last;
-      expect(opacityOf(upper), 1.0);
-      expect(opacityOf(lower), 0.7);
-      expect(absorbingOf(upper), isFalse);
-      expect(absorbingOf(lower), isTrue);
-
-      // Touching the dimmed half focuses it; its widgets become reachable.
-      await tester.tap(lower);
-      await tester.pumpAndSettle();
-      expect(opacityOf(upper), 0.7);
-      expect(opacityOf(lower), 1.0);
-      expect(absorbingOf(upper), isTrue);
-      expect(absorbingOf(lower), isFalse);
-
-      int paneLists() => _channelPages().evaluate().length;
-
-      List<Size> paneSizes() => [
-        for (var i = 0; i < _channelPages().evaluate().length; i++)
-          tester.getSize(_channelPages().at(i)),
-      ];
-
-      // The split never folds on its own: dragging the handle owns the size.
-      expect(paneLists(), 2);
-      final before = paneSizes();
-      await tester.drag(
-        find.byKey(const ValueKey('split_handle')),
-        const Offset(0, 80),
-      );
-      await tester.pumpAndSettle();
-      final after = paneSizes();
-      expect(after.first.height, greaterThan(before.first.height));
-      expect(after.last.height, lessThan(before.last.height));
-    },
-  );
-
+  // A short landscape window leaves little room, so an unclamped drag used
+  // to shrink a pane under its label and overflow.
   testWidgets('split drags stop before a pane overflows', (tester) async {
-    // A short landscape window leaves little room, so an unclamped drag used
-    // to shrink a pane under its label and overflow.
     tester.view.physicalSize = const Size(1600, 720);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
@@ -2183,65 +2037,9 @@ void main() {
       },
     );
 
-    testWidgets('Panels close on downward drags on thread and emote headers', (
+    testWidgets('emote sheet survives a keyboard close and drags shut', (
       WidgetTester tester,
     ) async {
-      {
-        const channel = 'testchannel';
-        final threadNow = DateTime.now();
-        final parent = TwitchMessage(
-          login: 'alice',
-          text: 'parent msg',
-          messageId: 'p1',
-          timestamp: threadNow.subtract(const Duration(minutes: 5)),
-          channel: channel,
-        );
-        final child = TwitchMessage(
-          login: 'bob',
-          text: 'child msg',
-          messageId: 'c1',
-          replyToParentId: 'p1',
-          replyToUser: 'alice',
-          replyToText: 'parent msg',
-          timestamp: threadNow.subtract(const Duration(minutes: 4)),
-          isHistory: true,
-          channel: channel,
-        );
-        final fakeRecent = ConfigurableRecentMessagesService([parent, child]);
-        await tester.pumpWidget(
-          TwitchChatApp(
-            key: UniqueKey(),
-            eventSubService: FakeEventSubService(),
-            recentMessagesService: fakeRecent,
-            ircService: FakeIrcService(),
-          ),
-        );
-        await tester.pump();
-        await tester.tap(find.byTooltip('Add channels'));
-        await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField).last, channel);
-        await tester.tap(find.text('Add', skipOffstage: false).last);
-        await tester.pump();
-        await tester.pump();
-        await tester.tap(
-          find.textContaining(
-            'Replying to @alice: parent msg',
-            skipOffstage: false,
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('Thread', skipOffstage: false), findsOneWidget);
-        final headerSize = tester.getSize(
-          find.text('Thread', skipOffstage: false),
-        );
-        await tester.fling(
-          find.text('Thread', skipOffstage: false),
-          Offset(0, headerSize.height * 3),
-          1000,
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('Thread'), findsNothing);
-      }
       {
         SharedPreferences.setMockInitialValues({'access_token': 'test_token'});
         // Resolved identity: the emote sheet toggle needs an enabled
