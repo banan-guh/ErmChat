@@ -391,43 +391,45 @@ void main() {
       expect(child.emotePositions!.single.emoteCode, 'PogChamp');
     });
 
-    test('parseAnnouncementChild rejects non-announcements', () {
-      for (final (name, raw) in [
+    test('child parsers reject mismatched lines', () {
+      final TwitchMessage? Function(String) parseAnnouncement =
+          RecentMessagesService.parseAnnouncementChild;
+      final TwitchMessage? Function(String) parseSub =
+          RecentMessagesService.parseSubChild;
+      for (final (name, parse, raw) in <(String, TwitchMessage? Function(String), String)>[
         (
-          'non-announcement USERNOTICE',
+          'announcement child rejects resub',
+          parseAnnouncement,
           '@msg-id=resub;login=ronni;$ts :tmi.twitch.tv USERNOTICE #xqc :Great stream!',
         ),
         (
-          'announcement without text',
+          'announcement child rejects textless announcement',
+          parseAnnouncement,
           '@msg-id=announcement;msg-param-color=ORANGE;login=mm2pl;$ts :tmi.twitch.tv USERNOTICE #xqc',
         ),
         (
-          'PRIVMSG',
+          'announcement child rejects PRIVMSG',
+          parseAnnouncement,
           '@display-name=forsen :f!f@f.tmi.twitch.tv PRIVMSG #xqc :hi',
         ),
-      ]) {
-        printOnFailure(name);
-        expect(RecentMessagesService.parseAnnouncementChild(raw), isNull);
-      }
-    });
-
-    test('parseSubChild rejects non-subs', () {
-      for (final (name, raw) in [
         (
-          'announcement USERNOTICE',
+          'sub child rejects announcement',
+          parseSub,
           '@msg-id=announcement;msg-param-color=BLUE;login=mm2pl;$ts :tmi.twitch.tv USERNOTICE #xqc :hello',
         ),
         (
-          'resub without user message',
+          'sub child rejects textless resub',
+          parseSub,
           '@msg-id=resub;login=ronni;$ts :tmi.twitch.tv USERNOTICE #xqc',
         ),
         (
-          'PRIVMSG',
+          'sub child rejects PRIVMSG',
+          parseSub,
           '@display-name=forsen :f!f@f.tmi.twitch.tv PRIVMSG #xqc :hi',
         ),
       ]) {
         printOnFailure(name);
-        expect(RecentMessagesService.parseSubChild(raw), isNull);
+        expect(parse(raw), isNull);
       }
     });
 
@@ -860,63 +862,69 @@ void main() {
     });
   });
 
-  group('getBlockedUsers', () {
-    test('follows pagination and lowercases logins', () async {
-      final requests = <String>[];
-      final api = TwitchApi(
-        client: MockClient((request) async {
-          requests.add(request.url.toString());
-          if (!request.url.queryParameters.containsKey('after')) {
-            return http.Response(
-              '{"data": [{"user_login": "BADUSER", "user_id": "1"}, '
-              '{"user_login": "zuck", "user_id": "2"}], '
-              '"pagination": {"cursor": "next-page"}}',
-              200,
-            );
-          }
+  test('paged lookups follow cursors and merge pages', () async {
+    final blockedRequests = <String>[];
+    final blockedApi = TwitchApi(
+      client: MockClient((request) async {
+        blockedRequests.add(request.url.toString());
+        if (!request.url.queryParameters.containsKey('after')) {
           return http.Response(
-            '{"data": [{"user_login": "another", "user_id": "3"}], '
-            '"pagination": {}}',
+            '{"data": [{"user_login": "BADUSER", "user_id": "1"}, '
+            '{"user_login": "zuck", "user_id": "2"}], '
+            '"pagination": {"cursor": "next-page"}}',
             200,
           );
-        }),
-      );
-      auth.userId = 'me123';
+        }
+        return http.Response(
+          '{"data": [{"user_login": "another", "user_id": "3"}], '
+          '"pagination": {}}',
+          200,
+        );
+      }),
+    );
+    auth.userId = 'me123';
 
-      final blocked = await api.getBlockedUsers(auth);
+    final blocked = await blockedApi.getBlockedUsers(auth);
 
-      expect(blocked, {'baduser', 'zuck', 'another'});
-      expect(requests, hasLength(2));
-      expect(requests[0], contains('broadcaster_id=me123'));
-      expect(requests[0], contains('first=100'));
-      expect(requests[0], isNot(contains('after=')));
-      expect(requests[1], contains('after=next-page'));
-    });
-  });
+    expect(blocked, {'baduser', 'zuck', 'another'}, reason: 'blocked users');
+    expect(blockedRequests, hasLength(2), reason: 'blocked users');
+    expect(
+      blockedRequests[0],
+      contains('broadcaster_id=me123'),
+      reason: 'blocked users',
+    );
+    expect(blockedRequests[0], contains('first=100'), reason: 'blocked users');
+    expect(
+      blockedRequests[0],
+      isNot(contains('after=')),
+      reason: 'blocked users',
+    );
+    expect(
+      blockedRequests[1],
+      contains('after=next-page'),
+      reason: 'blocked users',
+    );
 
-  group('moderators', () {
-    test('getModerators follows pagination and returns logins', () async {
-      final requests = <String>[];
-      final api = TwitchApi(
-        client: MockClient((request) async {
-          requests.add(request.url.toString());
-          if (!request.url.queryParameters.containsKey('after')) {
-            return http.Response(
-              '{"data": [{"user_login": "alice"}], '
-              '"pagination": {"cursor": "next"}}',
-              200,
-            );
-          }
-          return http.Response('{"data": [{"user_login": "bob"}]}', 200);
-        }),
-      );
+    final modRequests = <String>[];
+    final modApi = TwitchApi(
+      client: MockClient((request) async {
+        modRequests.add(request.url.toString());
+        if (!request.url.queryParameters.containsKey('after')) {
+          return http.Response(
+            '{"data": [{"user_login": "alice"}], '
+            '"pagination": {"cursor": "next"}}',
+            200,
+          );
+        }
+        return http.Response('{"data": [{"user_login": "bob"}]}', 200);
+      }),
+    );
 
-      final logins = await api.getModerators(auth, 'b1');
+    final logins = await modApi.getModerators(auth, 'b1');
 
-      expect(logins, ['alice', 'bob']);
-      expect(requests, hasLength(2));
-      expect(requests[0], contains('broadcaster_id=b1'));
-    });
+    expect(logins, ['alice', 'bob'], reason: 'moderators');
+    expect(modRequests, hasLength(2), reason: 'moderators');
+    expect(modRequests[0], contains('broadcaster_id=b1'), reason: 'moderators');
   });
 
   group('ModActions', () {
@@ -943,7 +951,7 @@ void main() {
       expect(body['reason'], 'spam');
     });
 
-    test('refuses self and broadcaster targets', () async {
+    test('guard clauses fail before the mod call', () async {
       for (final (name, loginId, failure) in [
         ('refuses self targets', 'mod1', ModFailure.selfTarget),
         (
@@ -961,57 +969,34 @@ void main() {
         expect(result.failure, failure, reason: name);
         expect(seen, hasLength(1), reason: 'no mod call after guard');
       }
-    });
 
-    test('unknown login fails without a mod call', () async {
-      final seen = <http.BaseRequest>[];
-      final api = TwitchApi(
+      final unknownSeen = <http.BaseRequest>[];
+      final unknownApi = TwitchApi(
         client: MockClient((request) async {
-          seen.add(request);
+          unknownSeen.add(request);
           return http.Response('{"data": []}', 200);
         }),
       );
-      final result = await modActions(
-        api,
+      final unknown = await modActions(
+        unknownApi,
       ).banUser(auth, 'testchannel', login: 'ghost');
-      expect(result.ok, isFalse);
-      expect(result.failure, ModFailure.unknownUser);
-      expect(seen, hasLength(1));
-    });
+      expect(unknown.ok, isFalse, reason: 'unknown login');
+      expect(unknown.failure, ModFailure.unknownUser, reason: 'unknown login');
+      expect(unknownSeen, hasLength(1), reason: 'unknown login');
 
-    test('missing ids fail as notJoined without HTTP', () async {
-      final seen = <http.BaseRequest>[];
-      final api = stubApi(seen);
+      final missingSeen = <http.BaseRequest>[];
+      final missingApi = stubApi(missingSeen);
       final noChannel = await modActions(
-        api,
+        missingApi,
         channels: const {},
       ).clearChat(auth, 'testchannel');
-      expect(noChannel.failure, ModFailure.notJoined);
+      expect(noChannel.failure, ModFailure.notJoined, reason: 'no channel');
       final noMod = await modActions(
-        api,
+        missingApi,
         moderatorId: null,
       ).clearChat(auth, 'testchannel');
-      expect(noMod.failure, ModFailure.notJoined);
-      expect(seen, isEmpty);
-    });
-
-    test('API 403 surfaces the permission reason', () async {
-      final seen = <http.BaseRequest>[];
-      final api = stubApi(
-        seen,
-        routes: {
-          'POST /helix/moderation/bans': http.Response(
-            '{"message": "forbidden"}',
-            403,
-          ),
-        },
-      );
-      final result = await modActions(
-        api,
-      ).banUser(auth, 'testchannel', login: 'target');
-      expect(result.ok, isFalse);
-      expect(result.failure, ModFailure.apiError);
-      expect(result.reason, contains("don't have permission"));
+      expect(noMod.failure, ModFailure.notJoined, reason: 'no moderator');
+      expect(missingSeen, isEmpty, reason: 'no HTTP without ids');
     });
 
     test('failureReason maps 401, 403, 429, and Helix messages', () async {
@@ -1046,6 +1031,14 @@ void main() {
         )).reason,
         'The user is not a moderator.',
         reason: "Twitch's own 403 reason beats the generic line",
+      );
+      final forbidden = await banWith(403, '{"message": "forbidden"}');
+      expect(forbidden.ok, isFalse, reason: 'bare forbidden body');
+      expect(forbidden.failure, ModFailure.apiError, reason: 'bare forbidden');
+      expect(
+        forbidden.reason,
+        contains("don't have permission"),
+        reason: 'bare forbidden body',
       );
       expect(
         (await banWith(429, 'slow down')).reason,
@@ -1082,6 +1075,29 @@ void main() {
         'https://api.twitch.tv/helix/moderation/chat?broadcaster_id=broadcaster1&moderator_id=mod1',
       );
     });
+
+    test(
+      'decideHeldMessage: notJoined without ids, apiError on rejection',
+      () async {
+        final seen = <http.BaseRequest>[];
+        final api = stubApi(
+          seen,
+          routes: {
+            'POST /helix/moderation/automod/message': http.Response('', 403),
+          },
+        );
+        final noIds = await modActions(
+          api,
+          moderatorId: null,
+        ).decideHeldMessage(auth, 'testchannel', messageId: 'm', allow: false);
+        expect(noIds.failure, ModFailure.notJoined);
+        final denied = await modActions(
+          api,
+        ).decideHeldMessage(auth, 'testchannel', messageId: 'm', allow: false);
+        expect(denied.failure, ModFailure.apiError);
+        expect(seen, hasLength(1));
+      },
+    );
   });
 
   late EventSubDecoder service;
@@ -1312,78 +1328,70 @@ void main() {
       expect(events.single.durationSeconds, 120);
     });
 
-    test('forgetChannel drops the broadcaster mapping', () {
-      final events = <ModerationEvent>[];
-      service.onModeration.listen(events.add);
-      service.forgetChannel('testchannel');
-      service.feed(_moderate(action: 'clear', meta: const {}));
-      expect(events, isEmpty, reason: 'late events for a left channel drop');
-    });
-
-    test('ignores unknown types and unmapped channels', () {
-      for (final (name, type, broadcaster) in [
+    test('ignores unknown types, unmapped channels, and left channels', () {
+      for (final (name, type, broadcaster, forget) in [
         (
           'ignores notifications for unknown subscription types',
           'channel.chat.message',
           'broadcaster1',
+          false,
         ),
         (
           'drops events without a channel mapping',
           'channel.moderate',
           'unknown_broadcaster',
+          false,
+        ),
+        (
+          'late events for a left channel drop',
+          'channel.moderate',
+          'broadcaster1',
+          true,
         ),
       ]) {
+        if (forget) service.forgetChannel('testchannel');
         final events = <ModerationEvent>[];
         service.onModeration.listen(events.add);
-        service.feed(<String, dynamic>{
-          'metadata': <String, dynamic>{
-            'message_type': 'notification',
-            'subscription_type': type,
-          },
-          'payload': <String, dynamic>{
-            'subscription': <String, dynamic>{
-              'condition': <String, dynamic>{
-                'broadcaster_user_id': broadcaster,
-              },
-            },
-            'event': <String, dynamic>{'action': 'clear'},
-          },
-        });
+        service.feed(
+          forget
+              ? _moderate(action: 'clear', meta: const {})
+              : <String, dynamic>{
+                  'metadata': <String, dynamic>{
+                    'message_type': 'notification',
+                    'subscription_type': type,
+                  },
+                  'payload': <String, dynamic>{
+                    'subscription': <String, dynamic>{
+                      'condition': <String, dynamic>{
+                        'broadcaster_user_id': broadcaster,
+                      },
+                    },
+                    'event': <String, dynamic>{'action': 'clear'},
+                  },
+                },
+        );
         expect(events, isEmpty, reason: name);
       }
     });
   });
 
+  Map<String, dynamic> widget(
+    String type,
+    Map<String, dynamic> event,
+  ) => <String, dynamic>{
+    'metadata': <String, dynamic>{
+      'message_type': 'notification',
+      'subscription_type': type,
+    },
+    'payload': <String, dynamic>{
+      'subscription': <String, dynamic>{
+        'condition': <String, dynamic>{'broadcaster_user_id': 'broadcaster1'},
+      },
+      'event': event,
+    },
+  };
+
   group('notification (shield/shoutout/warning feed)', () {
-    Map<String, dynamic> topic(
-      String type,
-      Map<String, dynamic> event,
-    ) => <String, dynamic>{
-      'metadata': <String, dynamic>{
-        'message_type': 'notification',
-        'subscription_type': type,
-      },
-      'payload': <String, dynamic>{
-        'subscription': <String, dynamic>{
-          'condition': <String, dynamic>{'broadcaster_user_id': 'broadcaster1'},
-        },
-        'event': event,
-      },
-    };
-
-    test('shield begin/end toggle active', () async {
-      final events = <ShieldModeEvent>[];
-      service.onShieldMode.listen(events.add);
-      service.feed(
-        topic('channel.shield_mode.begin', {'moderator_user_name': 'moduser'}),
-      );
-      service.feed(
-        topic('channel.shield_mode.end', {'moderator_user_name': 'moduser'}),
-      );
-      expect(events.map((e) => e.active), [true, false]);
-      expect(events[0].channel, 'testchannel');
-    });
-
     test('decodes feed notifications', () {
       for (final (name, type, event, stream, check)
           in <
@@ -1395,6 +1403,26 @@ void main() {
               void Function(dynamic),
             )
           >[
+            (
+              'shield begin activates',
+              'channel.shield_mode.begin',
+              {'moderator_user_name': 'moduser'},
+              () => service.onShieldMode,
+              (e) {
+                expect(e.active, isTrue);
+                expect(e.channel, 'testchannel');
+              },
+            ),
+            (
+              'shield end deactivates',
+              'channel.shield_mode.end',
+              {'moderator_user_name': 'moduser'},
+              () => service.onShieldMode,
+              (e) {
+                expect(e.active, isFalse);
+                expect(e.channel, 'testchannel');
+              },
+            ),
             (
               'shoutout create',
               'channel.shoutout.create',
@@ -1608,7 +1636,7 @@ void main() {
         printOnFailure(name);
         final events = <Object>[];
         stream().listen(events.add);
-        service.feed(topic(type, event));
+        service.feed(widget(type, event));
         expect(events, hasLength(1));
         check(events.single);
       }
@@ -1656,55 +1684,50 @@ void main() {
       return event;
     }
 
-    test('hold queues with user, text, and category', () async {
-      final events = <AutomodHeldEvent>[];
-      service.onAutomodHeld.listen(events.add);
-      service.feed(automod('automod.message.hold', heldEvent()));
-      expect(events, hasLength(1));
-      expect(events[0].channel, 'testchannel');
-      expect(events[0].messageId, 'msg-1');
-      expect(events[0].userLogin, 'spammer');
-      expect(events[0].text, 'bad text here');
-      expect(events[0].category, 'bullying');
-      expect(events[0].status, 'held');
+    test(
+      'hold decodes both wire shapes and update normalizes status',
+      () async {
+        final events = <AutomodHeldEvent>[];
+        service.onAutomodHeld.listen(events.add);
+        service.feed(automod('automod.message.hold', heldEvent()));
+        expect(events, hasLength(1));
+        expect(events[0].channel, 'testchannel');
+        expect(events[0].messageId, 'msg-1');
+        expect(events[0].userLogin, 'spammer');
+        expect(events[0].text, 'bad text here');
+        expect(events[0].category, 'bullying');
+        expect(events[0].status, 'held');
 
-      final blocked = heldEvent(category: null)..['reason'] = 'blocked_term';
-      service.feed(automod('automod.message.hold', blocked));
-      expect(
-        events[1].category,
-        'blocked_term',
-        reason: 'falls back to reason',
-      );
-    });
+        final blocked = heldEvent(category: null)..['reason'] = 'blocked_term';
+        service.feed(automod('automod.message.hold', blocked));
+        expect(
+          events[1].category,
+          'blocked_term',
+          reason: 'falls back to reason',
+        );
 
-    test('v1 shape reads bare message string and top-level category', () async {
-      final events = <AutomodHeldEvent>[];
-      service.onAutomodHeld.listen(events.add);
-      service.feed(
-        automod('automod.message.hold', <String, dynamic>{
-          'broadcaster_user_id': 'broadcaster1',
-          'user_login': 'spammer',
-          'message_id': 'msg-9',
-          'message': 'v1 bad text',
-          'category': 'swearing',
-          'level': 2,
-          'held_at': '2026-01-01T00:00:00Z',
-        }),
-      );
-      expect(events, hasLength(1));
-      expect(events[0].text, 'v1 bad text');
-      expect(events[0].category, 'swearing');
-    });
+        service.feed(
+          automod('automod.message.hold', <String, dynamic>{
+            'broadcaster_user_id': 'broadcaster1',
+            'user_login': 'spammer',
+            'message_id': 'msg-9',
+            'message': 'v1 bad text',
+            'category': 'swearing',
+            'level': 2,
+            'held_at': '2026-01-01T00:00:00Z',
+          }),
+        );
+        expect(events, hasLength(3));
+        expect(events[2].text, 'v1 bad text', reason: 'v1 bare message string');
+        expect(events[2].category, 'swearing', reason: 'v1 top-level category');
 
-    test('update lowercases the resolution status', () async {
-      final events = <AutomodHeldEvent>[];
-      service.onAutomodHeld.listen(events.add);
-      service.feed(
-        automod('automod.message.update', heldEvent(status: 'Approved')),
-      );
-      expect(events, hasLength(1));
-      expect(events[0].status, 'approved');
-    });
+        service.feed(
+          automod('automod.message.update', heldEvent(status: 'Approved')),
+        );
+        expect(events, hasLength(4));
+        expect(events[3].status, 'approved', reason: 'status reads lowercased');
+      },
+    );
 
     test('drops holds without a message id or channel mapping', () async {
       final events = <AutomodHeldEvent>[];
@@ -1722,101 +1745,54 @@ void main() {
   });
 
   group('manageHeldAutoModMessages', () {
-    test('POSTs moderator, msg id, and ALLOW with no query params', () async {
-      late http.Request captured;
-      final api = createApi(
-        (req) => captured = req,
-        respond: () => http.Response('', 204),
-      );
-      final ok = await api.manageHeldAutoModMessages(
-        auth,
-        moderatorId: 'mod1',
-        messageId: 'msg-1',
-        allow: true,
-      );
-      expect(ok, isTrue);
-      expect(captured.method, 'POST');
-      expect(
-        captured.url.toString(),
-        'https://api.twitch.tv/helix/moderation/automod/message',
-      );
-      expect(jsonDecode(captured.body), {
-        'user_id': 'mod1',
-        'msg_id': 'msg-1',
-        'action': 'ALLOW',
-      });
-      expectAuthHeaders(captured);
-    });
+    test('posts ALLOW or DENY and fails on non-204', () async {
+      for (final (name, allow, action) in [
+        ('ALLOW', true, 'ALLOW'),
+        ('DENY', false, 'DENY'),
+      ]) {
+        late http.Request captured;
+        final api = createApi(
+          (req) => captured = req,
+          respond: () => http.Response('', 204),
+        );
+        expect(
+          await api.manageHeldAutoModMessages(
+            auth,
+            moderatorId: 'mod1',
+            messageId: 'msg-1',
+            allow: allow,
+          ),
+          isTrue,
+          reason: name,
+        );
+        expect(captured.method, 'POST', reason: name);
+        expect(
+          captured.url.toString(),
+          'https://api.twitch.tv/helix/moderation/automod/message',
+          reason: name,
+        );
+        expect(jsonDecode(captured.body), {
+          'user_id': 'mod1',
+          'msg_id': 'msg-1',
+          'action': action,
+        }, reason: name);
+        expectAuthHeaders(captured);
+      }
 
-    test('DENY posts DENY; non-204 fails', () async {
-      http.Request? captured;
-      final api = TwitchApi(
-        client: MockClient((request) async {
-          captured = request;
-          final body = jsonDecode(request.body) as Map<String, dynamic>;
-          return http.Response('', body['action'] == 'DENY' ? 204 : 400);
-        }),
-      );
+      final failing = createApi((_) {}, respond: () => http.Response('', 400));
       expect(
-        await api.manageHeldAutoModMessages(
-          auth,
-          moderatorId: 'mod1',
-          messageId: 'msg-1',
-          allow: false,
-        ),
-        isTrue,
-      );
-      expect(jsonDecode(captured!.body)['action'], 'DENY');
-      expect(
-        await api.manageHeldAutoModMessages(
+        await failing.manageHeldAutoModMessages(
           auth,
           moderatorId: 'mod1',
           messageId: 'msg-1',
           allow: true,
         ),
         isFalse,
+        reason: 'non-204 fails',
       );
-      expect(api.lastErrorStatus, 400);
+      expect(failing.lastErrorStatus, 400);
     });
   });
-
-  group('ModActions.decideHeldMessage', () {
-    test('notJoined without ids, apiError on rejection', () async {
-      final seen = <http.BaseRequest>[];
-      final api = stubApi(
-        seen,
-        routes: {
-          'POST /helix/moderation/automod/message': http.Response('', 403),
-        },
-      );
-      final noIds = await modActions(
-        api,
-        moderatorId: null,
-      ).decideHeldMessage(auth, 'testchannel', messageId: 'm', allow: false);
-      expect(noIds.failure, ModFailure.notJoined);
-      final denied = await modActions(
-        api,
-      ).decideHeldMessage(auth, 'testchannel', messageId: 'm', allow: false);
-      expect(denied.failure, ModFailure.apiError);
-      expect(seen, hasLength(1));
-    });
-  });
-
-  Map<String, dynamic> widget(
-    String type,
-    Map<String, dynamic> event,
-  ) => <String, dynamic>{
-    'metadata': <String, dynamic>{
-      'message_type': 'notification',
-      'subscription_type': type,
-    },
-    'payload': <String, dynamic>{
-      'subscription': <String, dynamic>{
-        'condition': <String, dynamic>{'broadcaster_user_id': 'broadcaster1'},
-      },
-      'event': event,
-    },
-  };
 
   group('notification (channel.hype_train)', () {
     test(
@@ -1862,12 +1838,6 @@ void main() {
   });
 
   group('parseIrcMessage', () {
-    test('parses PING message', () {
-      final msg = parseIrcMessage('PING :tmi.twitch.tv');
-      expect(msg, isNotNull);
-      expect(msg!.command, 'PING');
-    });
-
     test('handles malformed message', () {
       final msg = parseIrcMessage(':');
       expect(msg, isNull);
@@ -1875,6 +1845,7 @@ void main() {
 
     test('parses tag-carrying IRC lines', () {
       for (final (name, line, command, trailing) in [
+        ('parses PING message', 'PING :tmi.twitch.tv', 'PING', 'tmi.twitch.tv'),
         (
           'parses CLEARCHAT with tags (timeout)',
           '@ban-duration=300;target-user-id=12345 :tmi.twitch.tv CLEARCHAT #xqc :forsen',
@@ -2069,7 +2040,7 @@ void main() {
   });
 
   group('parseIrcGifPositions', () {
-    test('parses docs example into one attachment', () {
+    test('parses entries and skips malformed ones', () {
       const text = '[Y A Y Yes GIF by Djemilah Birnie]';
       final gifs = parseIrcGifPositions(
         '0-33|joSNxeswxuc74Juo8X|https://media4.giphy.com/media/joSNxeswxuc74Juo8X/giphy.gif?cid=abc&rid=giphy.gif&ct=g',
@@ -2081,20 +2052,18 @@ void main() {
       expect(gifs.first.startIndex, 0);
       expect(gifs.first.endIndex, text.length);
       expect(gifs.first.url, contains('media4.giphy.com'));
-    });
 
-    test('skips malformed entries and non-https urls', () {
-      const text = 'hello world';
-      final gifs = parseIrcGifPositions(
+      const words = 'hello world';
+      final kept = parseIrcGifPositions(
         'bogus,0-4|id1|http://insecure/x.gif,0-4|id2|https://giphy.com/x.gif',
-        originalText: text,
-        strippedText: text,
+        originalText: words,
+        strippedText: words,
       );
-      expect(gifs, hasLength(1));
-      expect(gifs!.first.gifId, 'id2');
+      expect(kept, hasLength(1), reason: 'malformed and http entries drop');
+      expect(kept!.first.gifId, 'id2');
     });
 
-    test('full PRIVMSG with gifs tag round-trips through json', () {
+    test('full PRIVMSG round-trips gif, delete time, and badge art', () {
       const raw =
           '@badge-info=subscriber/30;badges=broadcaster/1,subscriber/0;'
           'color=#033700;display-name=TwitchDev;emotes=;first-msg=0;flags=;'
@@ -2108,11 +2077,9 @@ void main() {
       final restored = TwitchMessage.fromJson(msg.toJson());
       expect(restored.gifAttachments, hasLength(1));
       expect(restored.gifAttachments!.first.url, msg.gifAttachments!.first.url);
-    });
 
-    test('persistence keeps delete time and archived badge art', () {
       final at = DateTime.utc(2026, 11, 10, 12, 34, 56);
-      final msg = TwitchMessage(
+      final deleted = TwitchMessage(
         login: 'alice',
         text: 'hi',
         deleted: true,
@@ -2128,13 +2095,13 @@ void main() {
           ),
         ],
       );
-      final restored = TwitchMessage.fromJson(msg.toJson());
-      expect(restored.deletedAt!.isAtSameMomentAs(at), isTrue);
+      final revived = TwitchMessage.fromJson(deleted.toJson());
+      expect(revived.deletedAt!.isAtSameMomentAs(at), isTrue);
       expect(
-        restored.badges!.single.drawn?.imageUrl,
-        msg.badges!.single.drawn!.imageUrl,
+        revived.badges!.single.drawn?.imageUrl,
+        'https://example.test/badge.png',
       );
-      expect(restored.badges!.single.drawn?.title, '12-Month Subscriber');
+      expect(revived.badges!.single.drawn?.title, '12-Month Subscriber');
     });
   });
 }
