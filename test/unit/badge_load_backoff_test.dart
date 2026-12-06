@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:ermchat/widgets/badge_image.dart';
@@ -111,5 +112,10 @@ void main() {
     );
     expect(BadgeLoadBackoff.isPermanent(TimeoutException('slow')), isFalse);
     expect(BadgeLoadBackoff.isPermanent(ClientException('offline')), isFalse);
+    expect(BadgeLoadBackoff.isPermanent(SocketException('offline')), isFalse);
+    expect(
+      BadgeLoadBackoff.isPermanent(const HandshakeException('bad tls')),
+      isFalse,
+    );
   });
 }

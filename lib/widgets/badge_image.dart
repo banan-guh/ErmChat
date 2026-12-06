@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:clock/clock.dart';
@@ -32,13 +33,18 @@ class BadgeLoadBackoff {
   }
 
   /// Whether [error] never recovers: a gone URL (404, 410) or bytes the image
-  /// decoder rejects. Socket errors, timeouts and 5xx keep the short retry.
+  /// decoder rejects. IO errors, timeouts and 5xx keep the short retry.
   static bool isPermanent(Object error) {
     if (error is HttpExceptionWithStatus) {
       final code = error.statusCode;
       return code < 500 && code != 408 && code != 429;
     }
-    return error is! TimeoutException && error is! ClientException;
+    if (error is IOException ||
+        error is TimeoutException ||
+        error is ClientException) {
+      return false;
+    }
+    return true;
   }
 
   void record(String url, {required bool permanent}) {
