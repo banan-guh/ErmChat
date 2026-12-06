@@ -4,6 +4,7 @@ import '../../theme_colors.dart';
 import '../../util/layout_density.dart';
 import '../../util/timestamp_formatter.dart';
 import '../../widgets/dialogs.dart';
+import '../../widgets/sheet_grabber.dart';
 import 'custom_layout_screen.dart';
 import 'prefs_tiles.dart';
 import 'settings_page.dart';
@@ -290,21 +291,6 @@ class _AccentSwatch extends StatelessWidget {
   }
 }
 
-/// The grabber both picker sheets draw. [showDragHandle] draws its own with
-/// different spacing, so the sheets keep this one.
-Widget _sheetDragHandle() {
-  return Center(
-    child: Container(
-      width: 32,
-      height: 4,
-      decoration: BoxDecoration(
-        color: Colors.grey[400],
-        borderRadius: BorderRadius.circular(Radii.small),
-      ),
-    ),
-  );
-}
-
 class _ThemePickerSheet extends StatelessWidget {
   final ThemeMode current;
 
@@ -324,7 +310,7 @@ class _ThemePickerSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sheetDragHandle(),
+          const SheetGrabber(),
           const SizedBox(height: 8),
           for (final entry in _options(context.l10n).entries)
             ListTile(
@@ -378,7 +364,7 @@ class _LayoutPickerSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sheetDragHandle(),
+          const SheetGrabber(),
           const SizedBox(height: 8),
           for (final entry in _options(context.l10n).entries)
             ListTile(

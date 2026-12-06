@@ -7,6 +7,7 @@ import '../services/emote_manager.dart';
 import '../util/insets.dart';
 import '../util/sheet_drag.dart';
 import 'design_tokens.dart';
+import 'sheet_grabber.dart';
 
 enum OverlayPanel { closed, thread, mentions, modView }
 
@@ -201,14 +202,7 @@ class PanelManager {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Align(
               alignment: Alignment.topCenter,
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade400,
-                  borderRadius: BorderRadius.circular(Radii.small),
-                ),
-              ),
+              child: const SheetGrabber(width: 36),
             ),
           ),
           ?header,

@@ -4,6 +4,7 @@ import '../l10n/l10n.dart';
 import '../models/twitch_message.dart';
 import '../util/thread_utils.dart';
 import 'design_tokens.dart';
+import 'sheet_grabber.dart';
 
 // Reply target card floated above the composer. The framework BottomSheet
 // owns the drag; the card slides out of its fixed slot, so the composer never
@@ -91,16 +92,7 @@ class _ReplyHeaderState extends State<ReplyHeader>
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 8, bottom: 8),
-                  child: SizedBox(
-                    width: 32,
-                    height: 4,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade400,
-                        borderRadius: BorderRadius.circular(Radii.small),
-                      ),
-                    ),
-                  ),
+                  child: const SheetGrabber(),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),

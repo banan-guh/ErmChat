@@ -5,6 +5,7 @@ import '../l10n/l10n.dart';
 import 'app_snack.dart';
 import 'emote_scale_resolver.dart';
 import 'sheet_action_row.dart';
+import 'sheet_grabber.dart';
 import '../emotes/emote.dart';
 import '../emotes/emote_picker.dart';
 import '../services/emote_images.dart';
@@ -297,16 +298,7 @@ class _EmoteSheetState extends State<EmoteSheet>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Center(
-            child: Container(
-              width: 32,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[400],
-                borderRadius: BorderRadius.circular(Radii.small),
-              ),
-            ),
-          ),
+          const SheetGrabber(),
           if (hasMultiple) ...[
             const SizedBox(height: 4),
             TabBar(

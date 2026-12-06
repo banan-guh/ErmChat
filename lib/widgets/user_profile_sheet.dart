@@ -26,6 +26,7 @@ import 'badge_image.dart';
 import 'mod_view.dart';
 import 'row_gate.dart';
 import 'sheet_action_row.dart';
+import 'sheet_grabber.dart';
 import 'design_tokens.dart';
 import 'dialogs.dart';
 
@@ -600,16 +601,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: Center(
-            child: Container(
-              width: 32,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[400],
-                borderRadius: BorderRadius.circular(Radii.small),
-              ),
-            ),
-          ),
+          child: const SheetGrabber(),
         ),
         const SizedBox(height: 10),
         if (_error != null)

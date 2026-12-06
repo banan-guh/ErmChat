@@ -14,6 +14,7 @@ import 'island_metrics.dart' show kComposerIslandMargin;
 import 'emote_scale_resolver.dart';
 import 'design_tokens.dart';
 import 'row_gate.dart';
+import 'sheet_grabber.dart';
 
 class EmoteMenuPanelWidget extends ConsumerStatefulWidget {
   final ScrollController scrollController;
@@ -218,18 +219,7 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
                       top: 15,
                       bottom: 8,
                     ), // exactly 15 to line up with the other line
-                    child: Center(
-                      child: SizedBox(
-                        width: 32,
-                        height: 4,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade400,
-                            borderRadius: BorderRadius.circular(Radii.small),
-                          ),
-                        ),
-                      ),
-                    ),
+                    child: const SheetGrabber(),
                   ),
                   Expanded(
                     child: TabbedLayout(
