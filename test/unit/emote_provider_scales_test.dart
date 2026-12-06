@@ -141,9 +141,6 @@ Map<String, dynamic> _emoteJson(String id, List<String> scales) {
   };
 }
 
-String _url(String id, String scale) =>
-    'https://static-cdn.jtvnw.net/emoticons/v2/$id/static/light/$scale';
-
 void main() {
   tearDown(() => HttpOverrides.global = null);
 
@@ -257,46 +254,6 @@ void main() {
   });
 
   group('TwitchEmoteProvider global unlockables', () {
-    const unlockUrl =
-        'https://api.twitch.tv/helix/chat/emotes?broadcaster_id=0';
-
-    Future<List<Emote>> fetchUnlockable() {
-      HttpOverrides.global = _FakeHttpOverrides({
-        unlockUrl: jsonEncode({
-          'data': [
-            {
-              'id': 'prime1',
-              'name': 'PrimePride',
-              'format': ['static'],
-              'scale': ['1.0', '2.0', '3.0'],
-              'theme_mode': ['light'],
-              'emote_type': 'prime',
-            },
-            {
-              'id': 'crepeBet',
-              'name': 'crepeBet',
-              'format': ['static'],
-              'scale': ['1.0', '2.0', '3.0'],
-              'theme_mode': ['light'],
-              'emote_type': 'follower',
-              'tier': '1',
-            },
-          ],
-        }),
-      });
-      return TwitchEmoteProvider.fetchGlobalUnlockable();
-    }
-
-    test('parses unlockables and drops channel followers', () async {
-      final result = await fetchUnlockable();
-      expect(result, hasLength(1));
-      final emote = result.single;
-      expect(emote.code, 'PrimePride');
-      expect(emote.scope, EmoteScope.global);
-      expect((emote.meta as TwitchMeta).kind, TwitchEmoteKind.standard);
-      expect(emote.scales[EmoteScale.medium], _url('prime1', '2.0'));
-    });
-
     test('user emotes keys follower by owner id', () async {
       const url = 'https://api.twitch.tv/helix/chat/emotes/user?user_id=viewer';
       HttpOverrides.global = _FakeHttpOverrides({

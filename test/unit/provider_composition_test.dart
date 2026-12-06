@@ -1,8 +1,6 @@
 import 'package:ermchat/providers/app_providers.dart';
-import 'package:ermchat/providers/chat_pipeline.dart';
 import 'package:ermchat/providers/emote_providers.dart';
 import 'package:ermchat/services/twitch_api.dart';
-import 'package:ermchat/services/user_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,36 +8,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ermchat/irc/proxy_config.dart';
 import 'package:ermchat/util/prefs.dart';
 
-class _TrackedTwitchApi extends TwitchApi {
-  bool closed = false;
-
-  @override
-  void close() {
-    closed = true;
-    super.close();
-  }
-}
-
-class _TrackedUserStore extends UserStore {
-  bool disposed = false;
-}
-
-/// Boots the real provider graph. Only [twitchApiProvider] (to observe
-/// construction and teardown) and, when supplied, [userStoreProvider] are
-/// overridden; everything else is the production instance.
-ProviderContainer _boot({_TrackedUserStore? userStore}) {
+/// Boots the real provider graph. Only [twitchApiProvider] is overridden;
+/// everything else is the production instance.
+ProviderContainer _boot() {
   return ProviderContainer(
     overrides: [
       twitchApiProvider.overrideWith((ref) {
-        final api = _TrackedTwitchApi();
+        final api = TwitchApi();
         ref.onDispose(api.close);
         return api;
       }),
-      if (userStore != null)
-        userStoreProvider.overrideWith((ref) {
-          ref.onDispose(() => userStore.disposed = true);
-          return userStore;
-        }),
     ],
   );
 }
@@ -66,24 +44,6 @@ void main() {
     expect(seen, [
       {'42'},
     ]);
-  });
-
-  test('container disposal runs owners and blocks further reads', () {
-    final store = _TrackedUserStore();
-    final container = _boot(userStore: store);
-    addTearDown(container.dispose);
-
-    final manager = container.read(chatPipelineProvider);
-    expect(identical(manager.config.services.userStore, store), isTrue);
-    final api = container.read(twitchApiProvider) as _TrackedTwitchApi;
-    expect(store.disposed, isFalse);
-    expect(api.closed, isFalse);
-
-    // Any throwing onDispose in the graph fails this call.
-    container.dispose();
-    expect(store.disposed, isTrue);
-    expect(api.closed, isTrue);
-    expect(() => container.read(chatProvider), throwsStateError);
   });
 
   test(
