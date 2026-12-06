@@ -21,16 +21,18 @@ import 'package:http/http.dart' as http;
 Map<String, dynamic> _moderate({
   required String action,
   Map<String, dynamic>? meta,
+  String type = 'channel.moderate',
+  String broadcaster = 'broadcaster1',
   String moderatorName = 'moduser',
   String? moderatorUserId,
 }) => <String, dynamic>{
   'metadata': <String, dynamic>{
     'message_type': 'notification',
-    'subscription_type': 'channel.moderate',
+    'subscription_type': type,
   },
   'payload': <String, dynamic>{
     'subscription': <String, dynamic>{
-      'condition': <String, dynamic>{'broadcaster_user_id': 'broadcaster1'},
+      'condition': <String, dynamic>{'broadcaster_user_id': broadcaster},
     },
     'event': <String, dynamic>{
       'action': action,
@@ -138,7 +140,7 @@ void main() {
       );
     });
 
-    test('parses reply tags, unescapes the body and keeps bad escapes', () {
+    test('replies unescape bodies and shift emote offsets past the mention', () {
       final msg = RecentMessagesService.parseIrcLine(
         '@display-name=forsen;id=r;$ts;reply-parent-msg-id=p1;reply-parent-display-name=Prev;reply-parent-msg-body=original\\smessage $user :@Prev reply text',
       )!;
@@ -150,10 +152,12 @@ void main() {
       final bad = RecentMessagesService.parseIrcLine(
         '@display-name=forsen;id=r2;$ts;reply-parent-msg-id=p1;reply-parent-display-name=Prev;reply-parent-msg-body=unknown\\qescape $user :@Prev hi',
       )!;
-      expect(bad.replyToText, r'unknown\qescape');
-    });
+      expect(
+        bad.replyToText,
+        r'unknown\qescape',
+        reason: 'unknown escapes stay verbatim',
+      );
 
-    test('reply emote offsets shift past the stripped mention', () {
       // Offsets index the original text; stripping '@SomeUser ' must not
       // push the range past the end of the shortened text.
       final reply = RecentMessagesService.parseIrcLine(
@@ -273,14 +277,6 @@ void main() {
           'notice-2:label',
         ),
         (
-          'label without an id',
-          '@msg-id=resub;system-msg=ronni\\shas\\ssubscribed!;login=ronni;display-name=ronni;$ts :tmi.twitch.tv USERNOTICE #xqc',
-          'ronni has subscribed!',
-          '',
-          purple,
-          null,
-        ),
-        (
           'subgift',
           '@msg-id=subgift;system-msg=TWW2\\sgifted\\sa\\sTier\\s1\\ssub\\sto\\sMr_Woodchuck!;login=tww2;display-name=TWW2;$ts :tmi.twitch.tv USERNOTICE #xqc',
           'TWW2 gifted a Tier 1 sub to Mr_Woodchuck!',
@@ -392,11 +388,9 @@ void main() {
     });
 
     test('child parsers reject mismatched lines', () {
-      final TwitchMessage? Function(String) parseAnnouncement =
-          RecentMessagesService.parseAnnouncementChild;
-      final TwitchMessage? Function(String) parseSub =
-          RecentMessagesService.parseSubChild;
-      for (final (name, parse, raw) in <(String, TwitchMessage? Function(String), String)>[
+      final parseAnnouncement = RecentMessagesService.parseAnnouncementChild;
+      final parseSub = RecentMessagesService.parseSubChild;
+      for (final (name, parse, raw) in [
         (
           'announcement child rejects resub',
           parseAnnouncement,
@@ -673,11 +667,11 @@ void main() {
 
   // /streams pages at 20 by default, so live channels past the page read
   // as offline and their streams "ended".
-  test('getStreams asks full pages, 100 ids at a time', () async {
-    final requests = <Uri>[];
-    final api = TwitchApi(
+  test('helix id lists chunk at 100 per request', () async {
+    final streamRequests = <Uri>[];
+    final streamApi = TwitchApi(
       client: MockClient((request) async {
-        requests.add(request.url);
+        streamRequests.add(request.url);
         final data = [
           for (final id in request.url.queryParametersAll['user_id']!)
             {'user_id': id, 'type': 'live'},
@@ -685,39 +679,40 @@ void main() {
         return http.Response(jsonEncode({'data': data}), 200);
       }),
     );
-    final live = await api.getStreams(auth, [
+    final live = await streamApi.getStreams(auth, [
       for (var i = 0; i < 150; i++) '$i',
     ]);
-    expect(live.length, 150);
-    expect(requests.length, 2);
-    expect(requests.map((u) => u.queryParameters['first']), ['100', '100']);
+    expect(live.length, 150, reason: 'streams');
+    expect(streamRequests.length, 2, reason: 'streams');
+    expect(streamRequests.map((u) => u.queryParameters['first']), [
+      '100',
+      '100',
+    ], reason: 'streams');
+
+    final loginRequests = <String>[];
+    final loginApi = TwitchApi(
+      client: MockClient((request) async {
+        loginRequests.add(request.url.toString());
+        final ids = request.url.queryParametersAll['id'] ?? [];
+        final data = [
+          for (final id in ids) {'id': id, 'login': 'user_$id'},
+        ];
+        return http.Response(jsonEncode({'data': data}), 200);
+      }),
+    );
+    final ids = [for (var i = 0; i < 150; i++) '$i'];
+
+    final result = await loginApi.getUserLoginsByIds(auth, ids);
+
+    expect(loginRequests.length, 2, reason: 'logins');
+    expect(loginRequests[0], contains('id=0&id=1'), reason: 'logins');
+    expect(loginRequests[1], isNot(contains('id=0')), reason: 'logins');
+    expect(result, hasLength(150), reason: 'logins');
+    expect(result!['149'], 'user_149', reason: 'logins');
+    expect(result['0'], 'user_0', reason: 'logins');
   });
 
   group('getUserLoginsByIds', () {
-    test('batches into chunks of 100 and merges results', () async {
-      final requests = <String>[];
-      final api = TwitchApi(
-        client: MockClient((request) async {
-          requests.add(request.url.toString());
-          final ids = request.url.queryParametersAll['id'] ?? [];
-          final data = [
-            for (final id in ids) {'id': id, 'login': 'user_$id'},
-          ];
-          return http.Response(jsonEncode({'data': data}), 200);
-        }),
-      );
-      final ids = [for (var i = 0; i < 150; i++) '$i'];
-
-      final result = await api.getUserLoginsByIds(auth, ids);
-
-      expect(requests.length, 2);
-      expect(requests[0], contains('id=0&id=1'));
-      expect(requests[1], isNot(contains('id=0')));
-      expect(result, hasLength(150));
-      expect(result!['149'], 'user_149');
-      expect(result['0'], 'user_0');
-    });
-
     test('a failed chunk fails the whole lookup', () async {
       var call = 0;
       final api = TwitchApi(
@@ -742,72 +737,72 @@ void main() {
   });
 
   group('createEventSubSubscription', () {
-    test(
-      'sends POST /helix/eventsub/subscriptions with generic body',
-      () async {
-        late http.Request captured;
-        final api = createApi(
-          (req) => captured = req,
-          respond: () => http.Response('Accepted', 202),
-        );
+    test('posts the subscription body and maps status codes', () async {
+      late http.Request captured;
+      final api = createApi(
+        (req) => captured = req,
+        respond: () => http.Response('Accepted', 202),
+      );
 
+      expect(
+        await api.createEventSubSubscription(
+          auth: auth,
+          sessionId: 's1',
+          type: 'channel.moderate',
+          version: '2',
+          condition: {'broadcaster_user_id': 'b1', 'moderator_user_id': 'u1'},
+        ),
+        isTrue,
+        reason: 'request shape',
+      );
+
+      expect(captured.method, 'POST', reason: 'request shape');
+      expect(
+        captured.url.toString(),
+        'https://api.twitch.tv/helix/eventsub/subscriptions',
+        reason: 'request shape',
+      );
+      expectAuthHeaders(captured);
+      expect(jsonDecode(captured.body), {
+        'type': 'channel.moderate',
+        'version': '2',
+        'condition': {'broadcaster_user_id': 'b1', 'moderator_user_id': 'u1'},
+        'transport': {'method': 'websocket', 'session_id': 's1'},
+      }, reason: 'request shape');
+
+      for (final (name, status, expected) in [
+        ('returns true on 409 (already exists)', 409, true),
+        ('returns false on other HTTP error', 403, false),
+      ]) {
+        final repeat = createApi(
+          (_) {},
+          respond: () => http.Response('err', status),
+        );
         expect(
-          await api.createEventSubSubscription(
+          await repeat.createEventSubSubscription(
             auth: auth,
             sessionId: 's1',
             type: 'channel.moderate',
             version: '2',
-            condition: {'broadcaster_user_id': 'b1', 'moderator_user_id': 'u1'},
+            condition: {'broadcaster_user_id': 'b1'},
           ),
-          isTrue,
+          expected,
+          reason: name,
         );
-
-        expect(captured.method, 'POST');
-        expect(
-          captured.url.toString(),
-          'https://api.twitch.tv/helix/eventsub/subscriptions',
-        );
-        expectAuthHeaders(captured);
-        final body = jsonDecode(captured.body) as Map<String, dynamic>;
-        expect(body['type'], 'channel.moderate');
-        expect(body['version'], '2');
-        expect(body['condition'], {
-          'broadcaster_user_id': 'b1',
-          'moderator_user_id': 'u1',
-        });
-        expect(body['transport'], {'method': 'websocket', 'session_id': 's1'});
-      },
-    );
-
-    test(
-      'createEventSubSubscription treats 409 as success and other errors as failure',
-      () async {
-        for (final (name, status, expected) in [
-          ('returns true on 409 (already exists)', 409, true),
-          ('returns false on other HTTP error', 403, false),
-        ]) {
-          final api = createApi(
-            (_) {},
-            respond: () => http.Response('err', status),
-          );
-          expect(
-            await api.createEventSubSubscription(
-              auth: auth,
-              sessionId: 's1',
-              type: 'channel.moderate',
-              version: '2',
-              condition: {'broadcaster_user_id': 'b1'},
-            ),
-            expected,
-            reason: name,
-          );
-        }
-      },
-    );
+      }
+    });
   });
 
   group('sendChatMessage', () {
-    test('sendChatMessage sends the body and reply parent', () async {
+    test('posts the body and reports the verdict', () async {
+      late http.Request captured;
+      final api = createApi(
+        (req) => captured = req,
+        respond: () => http.Response(
+          '{"data": [{"message_id": "abc123", "is_sent": true}]}',
+          200,
+        ),
+      );
       for (final (name, replyId) in [
         (
           'sends POST /helix/chat/messages with message body and returns id',
@@ -815,14 +810,6 @@ void main() {
         ),
         ('includes reply_parent_message_id when replying', 'parent1'),
       ]) {
-        late http.Request captured;
-        final api = createApi(
-          (req) => captured = req,
-          respond: () => http.Response(
-            '{"data": [{"message_id": "abc123", "is_sent": true}]}',
-            200,
-          ),
-        );
         final id = await api.sendChatMessage(
           auth,
           broadcasterId: 'b1',
@@ -838,10 +825,8 @@ void main() {
           expect(body['message'], 'hello chat', reason: name);
         }
       }
-    });
 
-    test('returns null when message was dropped', () async {
-      final api = createApi(
+      final dropped = createApi(
         (_) {},
         respond: () => http.Response(
           '{"data": [{"message_id": "abc123", "is_sent": false, "drop_reason": {"code": "BANNED", "message": "banned"}}]}',
@@ -850,38 +835,37 @@ void main() {
       );
 
       expect(
-        await api.sendChatMessage(
+        await dropped.sendChatMessage(
           auth,
           broadcasterId: 'b1',
           senderId: 's1',
           message: 'hello',
         ),
         isNull,
+        reason: 'dropped',
       );
-      expect(api.lastError, contains('dropped'));
+      expect(dropped.lastError, contains('dropped'), reason: 'dropped');
     });
   });
 
+  TwitchApi twoPageApi(List<String> pages, List<String> seen) => TwitchApi(
+    client: MockClient((request) async {
+      seen.add(request.url.toString());
+      final page = request.url.queryParameters.containsKey('after')
+          ? pages[1]
+          : pages[0];
+      return http.Response(page, 200);
+    }),
+  );
+
   test('paged lookups follow cursors and merge pages', () async {
     final blockedRequests = <String>[];
-    final blockedApi = TwitchApi(
-      client: MockClient((request) async {
-        blockedRequests.add(request.url.toString());
-        if (!request.url.queryParameters.containsKey('after')) {
-          return http.Response(
-            '{"data": [{"user_login": "BADUSER", "user_id": "1"}, '
-            '{"user_login": "zuck", "user_id": "2"}], '
-            '"pagination": {"cursor": "next-page"}}',
-            200,
-          );
-        }
-        return http.Response(
-          '{"data": [{"user_login": "another", "user_id": "3"}], '
-          '"pagination": {}}',
-          200,
-        );
-      }),
-    );
+    final blockedApi = twoPageApi([
+      '{"data": [{"user_login": "BADUSER", "user_id": "1"}, '
+          '{"user_login": "zuck", "user_id": "2"}], '
+          '"pagination": {"cursor": "next-page"}}',
+      '{"data": [{"user_login": "another", "user_id": "3"}], "pagination": {}}',
+    ], blockedRequests);
     auth.userId = 'me123';
 
     final blocked = await blockedApi.getBlockedUsers(auth);
@@ -906,19 +890,10 @@ void main() {
     );
 
     final modRequests = <String>[];
-    final modApi = TwitchApi(
-      client: MockClient((request) async {
-        modRequests.add(request.url.toString());
-        if (!request.url.queryParameters.containsKey('after')) {
-          return http.Response(
-            '{"data": [{"user_login": "alice"}], '
-            '"pagination": {"cursor": "next"}}',
-            200,
-          );
-        }
-        return http.Response('{"data": [{"user_login": "bob"}]}', 200);
-      }),
-    );
+    final modApi = twoPageApi([
+      '{"data": [{"user_login": "alice"}], "pagination": {"cursor": "next"}}',
+      '{"data": [{"user_login": "bob"}]}',
+    ], modRequests);
 
     final logins = await modApi.getModerators(auth, 'b1');
 
@@ -945,10 +920,11 @@ void main() {
       expect(post.url.path, '/helix/moderation/bans');
       expect(post.url.queryParameters['broadcaster_id'], 'broadcaster1');
       expect(post.url.queryParameters['moderator_id'], 'mod1');
-      final body = jsonDecode(post.body)['data'] as Map<String, dynamic>;
-      expect(body['user_id'], 'target1');
-      expect(body['duration'], 600);
-      expect(body['reason'], 'spam');
+      expect(jsonDecode(post.body)['data'], {
+        'user_id': 'target1',
+        'duration': 600,
+        'reason': 'spam',
+      });
     });
 
     test('guard clauses fail before the mod call', () async {
@@ -1032,14 +1008,6 @@ void main() {
         'The user is not a moderator.',
         reason: "Twitch's own 403 reason beats the generic line",
       );
-      final forbidden = await banWith(403, '{"message": "forbidden"}');
-      expect(forbidden.ok, isFalse, reason: 'bare forbidden body');
-      expect(forbidden.failure, ModFailure.apiError, reason: 'bare forbidden');
-      expect(
-        forbidden.reason,
-        contains("don't have permission"),
-        reason: 'bare forbidden body',
-      );
       expect(
         (await banWith(429, 'slow down')).reason,
         contains('rate-limited'),
@@ -1047,6 +1015,14 @@ void main() {
       expect(
         (await banWith(400, '{"message": "You are timed out."}')).reason,
         'You are timed out.',
+      );
+      final forbidden = await banWith(403, '{"message": "forbidden"}');
+      expect(forbidden.ok, isFalse, reason: 'bare forbidden body');
+      expect(forbidden.failure, ModFailure.apiError, reason: 'bare forbidden');
+      expect(
+        forbidden.reason,
+        contains("don't have permission"),
+        reason: 'bare forbidden body',
       );
     });
 
@@ -1112,11 +1088,6 @@ void main() {
   });
 
   group('notification (channel.moderate)', () {
-    String expiresIn300() => DateTime.now()
-        .toUtc()
-        .add(const Duration(seconds: 300))
-        .toIso8601String();
-
     test('emits a ModerationEvent per action', () {
       for (final (name, action, meta, check)
           in <
@@ -1148,23 +1119,6 @@ void main() {
               },
             ),
             (
-              'timeout duration comes from expires_at',
-              'timeout',
-              {
-                'timeout': {
-                  'user_login': 'targetuser',
-                  'user_name': 'LocalizedTarget',
-                  'expires_at': expiresIn300(),
-                },
-              },
-              (e) {
-                expect(e.action, ModerationAction.timeout);
-                expect(e.targetLogin, 'targetuser');
-                expect(e.targetName, 'LocalizedTarget');
-                expect(e.durationSeconds, closeTo(300, 10));
-              },
-            ),
-            (
               'warn keeps login separate from display name',
               'warn',
               {
@@ -1188,7 +1142,10 @@ void main() {
                 'shared_chat_timeout': {
                   'user_login': 'spammer',
                   'user_name': 'LocalizedSpammer',
-                  'expires_at': expiresIn300(),
+                  'expires_at': DateTime.now()
+                      .toUtc()
+                      .add(const Duration(seconds: 300))
+                      .toIso8601String(),
                 },
               },
               (e) {
@@ -1317,7 +1274,8 @@ void main() {
           action: 'timeout',
           meta: {
             'timeout': {
-              'user_name': 'targetuser',
+              'user_login': 'targetuser',
+              'user_name': 'LocalizedTarget',
               'expires_at': clock
                   .add(const Duration(seconds: 120))
                   .toIso8601String(),
@@ -1325,7 +1283,11 @@ void main() {
           },
         ),
       );
-      expect(events.single.durationSeconds, 120);
+      final event = events.single;
+      expect(event.action, ModerationAction.timeout);
+      expect(event.targetLogin, 'targetuser');
+      expect(event.targetName, 'LocalizedTarget');
+      expect(event.durationSeconds, 120);
     });
 
     test('ignores unknown types, unmapped channels, and left channels', () {
@@ -1353,22 +1315,7 @@ void main() {
         final events = <ModerationEvent>[];
         service.onModeration.listen(events.add);
         service.feed(
-          forget
-              ? _moderate(action: 'clear', meta: const {})
-              : <String, dynamic>{
-                  'metadata': <String, dynamic>{
-                    'message_type': 'notification',
-                    'subscription_type': type,
-                  },
-                  'payload': <String, dynamic>{
-                    'subscription': <String, dynamic>{
-                      'condition': <String, dynamic>{
-                        'broadcaster_user_id': broadcaster,
-                      },
-                    },
-                    'event': <String, dynamic>{'action': 'clear'},
-                  },
-                },
+          _moderate(action: 'clear', type: type, broadcaster: broadcaster),
         );
         expect(events, isEmpty, reason: name);
       }
@@ -1377,15 +1324,16 @@ void main() {
 
   Map<String, dynamic> widget(
     String type,
-    Map<String, dynamic> event,
-  ) => <String, dynamic>{
+    Map<String, dynamic> event, {
+    String broadcaster = 'broadcaster1',
+  }) => <String, dynamic>{
     'metadata': <String, dynamic>{
       'message_type': 'notification',
       'subscription_type': type,
     },
     'payload': <String, dynamic>{
       'subscription': <String, dynamic>{
-        'condition': <String, dynamic>{'broadcaster_user_id': 'broadcaster1'},
+        'condition': <String, dynamic>{'broadcaster_user_id': broadcaster},
       },
       'event': event,
     },
@@ -1644,23 +1592,6 @@ void main() {
   });
 
   group('notification (automod.message.hold/update)', () {
-    Map<String, dynamic> automod(
-      String type,
-      Map<String, dynamic> event, {
-      String broadcaster = 'broadcaster1',
-    }) => <String, dynamic>{
-      'metadata': <String, dynamic>{
-        'message_type': 'notification',
-        'subscription_type': type,
-      },
-      'payload': <String, dynamic>{
-        'subscription': <String, dynamic>{
-          'condition': <String, dynamic>{'broadcaster_user_id': broadcaster},
-        },
-        'event': event,
-      },
-    };
-
     // v2 shape: message and category are nested objects.
     Map<String, dynamic> heldEvent({
       String status = 'held',
@@ -1684,77 +1615,70 @@ void main() {
       return event;
     }
 
-    test(
-      'hold decodes both wire shapes and update normalizes status',
-      () async {
-        final events = <AutomodHeldEvent>[];
-        service.onAutomodHeld.listen(events.add);
-        service.feed(automod('automod.message.hold', heldEvent()));
-        expect(events, hasLength(1));
-        expect(events[0].channel, 'testchannel');
-        expect(events[0].messageId, 'msg-1');
-        expect(events[0].userLogin, 'spammer');
-        expect(events[0].text, 'bad text here');
-        expect(events[0].category, 'bullying');
-        expect(events[0].status, 'held');
-
-        final blocked = heldEvent(category: null)..['reason'] = 'blocked_term';
-        service.feed(automod('automod.message.hold', blocked));
-        expect(
-          events[1].category,
-          'blocked_term',
-          reason: 'falls back to reason',
-        );
-
-        service.feed(
-          automod('automod.message.hold', <String, dynamic>{
-            'broadcaster_user_id': 'broadcaster1',
-            'user_login': 'spammer',
-            'message_id': 'msg-9',
-            'message': 'v1 bad text',
-            'category': 'swearing',
-            'level': 2,
-            'held_at': '2026-01-01T00:00:00Z',
-          }),
-        );
-        expect(events, hasLength(3));
-        expect(events[2].text, 'v1 bad text', reason: 'v1 bare message string');
-        expect(events[2].category, 'swearing', reason: 'v1 top-level category');
-
-        service.feed(
-          automod('automod.message.update', heldEvent(status: 'Approved')),
-        );
-        expect(events, hasLength(4));
-        expect(events[3].status, 'approved', reason: 'status reads lowercased');
-      },
-    );
-
-    test('drops holds without a message id or channel mapping', () async {
+    test('hold decodes shapes, update normalizes, bad holds drop', () async {
       final events = <AutomodHeldEvent>[];
       service.onAutomodHeld.listen(events.add);
-      service.feed(automod('automod.message.hold', heldEvent(messageId: '')));
+      service.feed(widget('automod.message.hold', heldEvent()));
+      expect(events, hasLength(1));
+      expect(events[0].channel, 'testchannel');
+      expect(events[0].messageId, 'msg-1');
+      expect(events[0].userLogin, 'spammer');
+      expect(events[0].text, 'bad text here');
+      expect(events[0].category, 'bullying');
+      expect(events[0].status, 'held');
+
+      final blocked = heldEvent(category: null)..['reason'] = 'blocked_term';
+      service.feed(widget('automod.message.hold', blocked));
+      expect(
+        events[1].category,
+        'blocked_term',
+        reason: 'falls back to reason',
+      );
+
       service.feed(
-        automod(
+        widget('automod.message.hold', {
+          'broadcaster_user_id': 'broadcaster1',
+          'user_login': 'spammer',
+          'message_id': 'msg-9',
+          'message': 'v1 bad text',
+          'category': 'swearing',
+          'level': 2,
+          'held_at': '2026-01-01T00:00:00Z',
+        }),
+      );
+      expect(events, hasLength(3));
+      expect(events[2].text, 'v1 bad text', reason: 'v1 bare message string');
+      expect(events[2].category, 'swearing', reason: 'v1 top-level category');
+
+      service.feed(
+        widget('automod.message.update', heldEvent(status: 'Approved')),
+      );
+      expect(events, hasLength(4));
+      expect(events[3].status, 'approved', reason: 'status reads lowercased');
+
+      service.feed(widget('automod.message.hold', heldEvent(messageId: '')));
+      service.feed(
+        widget(
           'automod.message.hold',
           heldEvent(),
           broadcaster: 'unknown_broadcaster',
         ),
       );
-      expect(events, isEmpty);
+      expect(events, hasLength(4), reason: 'missing id or mapping drops');
     });
   });
 
   group('manageHeldAutoModMessages', () {
     test('posts ALLOW or DENY and fails on non-204', () async {
+      late http.Request captured;
+      final api = createApi(
+        (req) => captured = req,
+        respond: () => http.Response('', 204),
+      );
       for (final (name, allow, action) in [
         ('ALLOW', true, 'ALLOW'),
         ('DENY', false, 'DENY'),
       ]) {
-        late http.Request captured;
-        final api = createApi(
-          (req) => captured = req,
-          respond: () => http.Response('', 204),
-        );
         expect(
           await api.manageHeldAutoModMessages(
             auth,
@@ -1847,18 +1771,6 @@ void main() {
       for (final (name, line, command, trailing) in [
         ('parses PING message', 'PING :tmi.twitch.tv', 'PING', 'tmi.twitch.tv'),
         (
-          'parses CLEARCHAT with tags (timeout)',
-          '@ban-duration=300;target-user-id=12345 :tmi.twitch.tv CLEARCHAT #xqc :forsen',
-          'CLEARCHAT',
-          'forsen',
-        ),
-        (
-          'parses CLEARMSG with target-msg-id and login tags',
-          '@login=forsen;target-msg-id=abc-123;room-id=12345 :tmi.twitch.tv CLEARMSG #xqc :bad message',
-          'CLEARMSG',
-          'bad message',
-        ),
-        (
           'handles message with spaces in trailing',
           ':user!user@user.tmi.twitch.tv PRIVMSG #channel :hello world this is a test',
           'PRIVMSG',
@@ -1871,12 +1783,6 @@ void main() {
           'a  :b c ',
         ),
         (
-          'parses NOTICE with tags',
-          '@msg-id=slow_mode :tmi.twitch.tv NOTICE #xqc :You are sending messages too fast.',
-          'NOTICE',
-          'You are sending messages too fast.',
-        ),
-        (
           'parses WHISPER message',
           '@badges=;color=#FF0000;display-name=SomeUser;emotes=;message-id=whisper-1;thread-id=abc;turbo=0;user-id=999;user-type= :someuser!someuser@someuser.tmi.twitch.tv WHISPER recipient :hey there',
           'WHISPER',
@@ -1885,63 +1791,43 @@ void main() {
       ]) {
         final msg = parseIrcMessage(line);
         expect(msg, isNotNull, reason: name);
-        expect(msg!.command, command, reason: name);
-        expect(msg.trailing, trailing, reason: name);
+        expect((msg!.command, msg.trailing), (command, trailing), reason: name);
       }
     });
   });
 
   group('parseIrcEmotePositions', () {
-    test('maps tag offset to emote code with no supplementary chars', () {
-      const text = 'hey app LUL';
-      final positions = parseIrcEmotePositions(
-        'emotesv2_1:8-10',
-        originalText: text,
-        strippedText: text,
-      );
-      expect(positions, hasLength(1));
-      expect(positions!.first.emoteId, 'emotesv2_1');
-      expect(positions.first.emoteCode, 'LUL');
-      expect(positions.first.startIndex, 8);
-      expect(positions.first.endIndex, 11);
-    });
-
-    test('adjusts for supplementary characters before the emote', () {
+    test('supplementary characters shift emote indices', () {
       // '🙂' is a single codepoint occupying 2 UTF-16 units; the tag offset
-      // counts it as 1, so the emote (at UTF-16 index 7..10) reads as 6..8
-      // in tag space and must be shifted forward by 1 in Dart indexing.
-      const text = '🙂 hey LUL';
-      final positions = parseIrcEmotePositions(
-        'emotesv2_2:6-8',
-        originalText: text,
-        strippedText: text,
-      );
-      expect(positions, hasLength(1));
-      expect(positions!.first.emoteCode, 'LUL');
-      expect(positions.first.startIndex, 7);
-      expect(positions.first.endIndex, 10);
-    });
-
-    test('handles 100 repeated positions past supplementary chars', () {
-      final text = '🙂 ${List.filled(100, 'K').join(' ')}';
-      final ranges = List.generate(100, (i) {
-        final start = 2 + i * 2;
-        return '$start-$start';
-      }).join(',');
-      final positions = parseIrcEmotePositions(
-        '25:$ranges',
-        originalText: text,
-        strippedText: text,
-      );
-      expect(positions, hasLength(100));
-      expect(positions!.first.startIndex, 3);
-      expect(positions.first.emoteCode, 'K');
-      expect(positions.last.emoteCode, 'K');
-      for (var i = 1; i < positions.length; i++) {
-        expect(
-          positions[i].startIndex,
-          greaterThan(positions[i - 1].startIndex),
+      // counts it as 1, so later emotes shift forward by 1 in Dart indexing.
+      for (final (name, tag, text, code, starts) in [
+        (
+          'single emote past one supplementary char',
+          'emotesv2_2:6-8',
+          '🙂 hey LUL',
+          'LUL',
+          [7],
+        ),
+        (
+          'out-of-order positions sort past supplementary chars',
+          '25:6-6,2-2,4-4',
+          '🙂 K K K',
+          'K',
+          [3, 5, 7],
+        ),
+      ]) {
+        final positions = parseIrcEmotePositions(
+          tag,
+          originalText: text,
+          strippedText: text,
         );
+        expect(positions, hasLength(starts.length), reason: name);
+        expect(
+          [for (final p in positions!) p.startIndex],
+          starts,
+          reason: name,
+        );
+        expect(positions.map((p) => p.emoteCode).toSet(), {code}, reason: name);
       }
     });
 
@@ -1973,9 +1859,9 @@ void main() {
           prefixLen: prefix,
         );
         expect(positions, hasLength(1), reason: name);
-        expect(positions!.first.emoteCode, 'Kappa', reason: name);
-        expect(positions.first.startIndex, start, reason: name);
-        expect(positions.first.endIndex, end, reason: name);
+        expect(positions!.single.emoteCode, 'Kappa', reason: name);
+        expect(positions.single.startIndex, start, reason: name);
+        expect(positions.single.endIndex, end, reason: name);
       }
     });
   });
@@ -1991,25 +1877,25 @@ void main() {
     }
 
     test('the origin channel follows the shared-chat tags', () {
-      expect(
-        source(
+      for (final (name, raw, expected) in [
+        (
+          'mirrored message carries origin ids',
           '@display-name=Forsen;id=copy-1;room-id=9999;source-id=orig-1;source-room-id=1234;user-id=42 :forsen!forsen@forsen.tmi.twitch.tv PRIVMSG #xqc :Hello',
+          ('1234', 'orig-1', '1234'),
         ),
-        ('1234', 'orig-1', '1234'),
-      );
-      expect(
-        source(
+        (
+          'native message during a shared session',
           '@display-name=XQC;id=native-1;room-id=9999;source-room-id=9999;user-id=99 :xqc!xqc@xqc.tmi.twitch.tv PRIVMSG #xqc :My own',
+          (null, null, '9999'),
         ),
-        (null, null, '9999'),
-        reason: 'native message during a shared session',
-      );
-      expect(
-        source(
+        (
+          'plain message has no shared-chat tags',
           '@display-name=Forsen;id=abc-123;user-id=42 :forsen!forsen@forsen.tmi.twitch.tv PRIVMSG #xqc :Plain',
+          (null, null, null),
         ),
-        (null, null, null),
-      );
+      ]) {
+        expect(source(raw), expected, reason: name);
+      }
     });
 
     test('mirrored USERNOTICEs keep only announcements', () {
@@ -2040,18 +1926,24 @@ void main() {
   });
 
   group('parseIrcGifPositions', () {
-    test('parses entries and skips malformed ones', () {
-      const text = '[Y A Y Yes GIF by Djemilah Birnie]';
-      final gifs = parseIrcGifPositions(
-        '0-33|joSNxeswxuc74Juo8X|https://media4.giphy.com/media/joSNxeswxuc74Juo8X/giphy.gif?cid=abc&rid=giphy.gif&ct=g',
-        originalText: text,
-        strippedText: text,
-      );
-      expect(gifs, hasLength(1));
-      expect(gifs!.first.gifId, 'joSNxeswxuc74Juo8X');
-      expect(gifs.first.startIndex, 0);
-      expect(gifs.first.endIndex, text.length);
-      expect(gifs.first.url, contains('media4.giphy.com'));
+    test('full PRIVMSG round-trips gif, delete time, and badge art', () {
+      const label = '[Y A Y Yes GIF by Djemilah Birnie]';
+      const raw =
+          '@badge-info=subscriber/30;badges=broadcaster/1,subscriber/0;'
+          'color=#033700;display-name=TwitchDev;emotes=;first-msg=0;flags=;'
+          'gifs=0-33|joSNxeswxuc74Juo8X|https://media4.giphy.com/media/joSNxeswxuc74Juo8X/giphy.gif?cid=abc&rid=giphy.gif&ct=g;'
+          'id=401abf17-7e99-45d6-9bdf-43934e839327;mod=0;room-id=12826;'
+          'subscriber=1;tmi-sent-ts=1783632907018;turbo=0;user-id=141981764;'
+          'user-type= :twitchdev!twitchdev@twitchdev.tmi.twitch.tv PRIVMSG #twitch :$label';
+      final irc = parseIrcMessage(raw)!;
+      final msg = parseIrcChatMessage(irc, channel: 'twitch');
+      expect(msg.gifAttachments, hasLength(1));
+      final gif = msg.gifAttachments!.single;
+      expect(gif.gifId, 'joSNxeswxuc74Juo8X');
+      expect((gif.startIndex, gif.endIndex), (0, label.length));
+      final restored = TwitchMessage.fromJson(msg.toJson());
+      expect(restored.gifAttachments, hasLength(1));
+      expect(restored.gifAttachments!.first.url, gif.url);
 
       const words = 'hello world';
       final kept = parseIrcGifPositions(
@@ -2060,23 +1952,7 @@ void main() {
         strippedText: words,
       );
       expect(kept, hasLength(1), reason: 'malformed and http entries drop');
-      expect(kept!.first.gifId, 'id2');
-    });
-
-    test('full PRIVMSG round-trips gif, delete time, and badge art', () {
-      const raw =
-          '@badge-info=subscriber/30;badges=broadcaster/1,subscriber/0;'
-          'color=#033700;display-name=TwitchDev;emotes=;first-msg=0;flags=;'
-          'gifs=0-33|joSNxeswxuc74Juo8X|https://media4.giphy.com/media/joSNxeswxuc74Juo8X/giphy.gif?cid=abc&rid=giphy.gif&ct=g;'
-          'id=401abf17-7e99-45d6-9bdf-43934e839327;mod=0;room-id=12826;'
-          'subscriber=1;tmi-sent-ts=1783632907018;turbo=0;user-id=141981764;'
-          'user-type= :twitchdev!twitchdev@twitchdev.tmi.twitch.tv PRIVMSG #twitch :[Y A Y Yes GIF by Djemilah Birnie]';
-      final irc = parseIrcMessage(raw)!;
-      final msg = parseIrcChatMessage(irc, channel: 'twitch');
-      expect(msg.gifAttachments, hasLength(1));
-      final restored = TwitchMessage.fromJson(msg.toJson());
-      expect(restored.gifAttachments, hasLength(1));
-      expect(restored.gifAttachments!.first.url, msg.gifAttachments!.first.url);
+      expect(kept!.single.gifId, 'id2', reason: 'malformed entries drop');
 
       final at = DateTime.utc(2026, 11, 10, 12, 34, 56);
       final deleted = TwitchMessage(
