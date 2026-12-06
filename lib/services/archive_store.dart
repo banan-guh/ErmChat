@@ -113,6 +113,10 @@ class ArchiveStore {
   /// How long a finished upkeep waits before the next one may start.
   static const Duration upkeepEvery = Duration(hours: 24);
 
+  /// A chat gap this long before the next stream means the older one ended;
+  /// its last archived minute bounds the end.
+  static const Duration _streamGap = Duration(hours: 6);
+
   final Database _db;
   final DateTime Function() _now;
   final Map<String, Future<_ChannelTables>> _tables = {};
@@ -213,6 +217,10 @@ class ArchiveStore {
         await store._sweepThreadRefs();
         await store._saveMeta('thread_refs_swept', '1');
         store._threadRefsSwept = true;
+      }
+      final healedStreams = await store._healStreams();
+      if (healedStreams > 0) {
+        logDebug('[Archive] closed $healedStreams stale streams');
       }
       if (store._indexedVersion != schemaVersion) {
         await store._backfillIndexes();
@@ -1498,6 +1506,76 @@ class ArchiveStore {
     'UPDATE streams SET ended_at = ? WHERE stream_id = ?',
     [endedTs, id],
   );
+
+  /// Closes an open stream at the last archived chat minute before a long
+  /// gap. A stream with a newer stream in the same channel always closes. The
+  /// latest stream closes only when its own chat has been quiet for the gap,
+  /// so a live stream with recent chat stays open. A stream with no archived
+  /// chat is left alone rather than inventing a time. Runs on open, so a
+  /// missed end write heals on the next launch.
+  Future<int> _healStreams() async {
+    final now = _now().millisecondsSinceEpoch;
+    final rows = await _db.rawQuery(
+      'SELECT s.stream_id, s.channel, s.started_at, '
+      '(SELECT MIN(n.started_at) FROM streams n '
+      ' WHERE n.channel = s.channel AND n.started_at > s.started_at) '
+      'AS next_start FROM streams s WHERE s.ended_at IS NULL',
+    );
+    var healed = 0;
+    for (final row in rows) {
+      final channel = row['channel'];
+      final started = row['started_at']! as int;
+      final next = row['next_start'] as int?;
+      final upper = next ?? now;
+      if (upper <= started) continue;
+      final first = started ~/ 60000;
+      if (next == null) {
+        // The latest stream may still be live: one indexed max, no scan.
+        final last =
+            (await _db.rawQuery(
+                  'SELECT MAX(minute) AS last FROM minute_counts '
+                  'WHERE channel = ? AND minute >= ? AND minute < ?',
+                  [channel, first, upper ~/ 60000],
+                )).first['last']
+                as int?;
+        if (last == null) continue;
+        if (now - (last + 1) * 60000 < _streamGap.inMilliseconds) continue;
+        await _db.rawUpdate(
+          'UPDATE streams SET ended_at = ? '
+          'WHERE stream_id = ? AND ended_at IS NULL',
+          [min((last + 1) * 60000, upper), row['stream_id']],
+        );
+        healed++;
+        continue;
+      }
+      // A newer stream exists, so this one ended. Find the last chat minute
+      // before the first long gap.
+      final minutes = await _db.rawQuery(
+        'SELECT minute FROM minute_counts WHERE channel = ? '
+        'AND minute >= ? AND minute < ? ORDER BY minute',
+        [channel, first, next ~/ 60000],
+      );
+      int? previous;
+      int? beforeGap;
+      for (final m in minutes) {
+        final minute = m['minute']! as int;
+        if (previous != null && minute - previous >= _streamGap.inMinutes) {
+          beforeGap = previous;
+          break;
+        }
+        previous = minute;
+      }
+      final last = beforeGap ?? previous;
+      if (last == null) continue;
+      await _db.rawUpdate(
+        'UPDATE streams SET ended_at = ? '
+        'WHERE stream_id = ? AND ended_at IS NULL',
+        [min((last + 1) * 60000, next), row['stream_id']],
+      );
+      healed++;
+    }
+    return healed;
+  }
 
   /// Marks rows by [login] (every chatter when null) from [fromTs] to
   /// [toTs] (epoch ms, inclusive) deleted.

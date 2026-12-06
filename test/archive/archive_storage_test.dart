@@ -1868,6 +1868,103 @@ void main() {
     await store.close();
   });
 
+  test('open ends a stale stream at its last archived minute', () async {
+    final path = _newPath();
+    final start = DateTime.utc(2026, 10, 1, 9);
+    final startMinute = start.millisecondsSinceEpoch ~/ 60000;
+    final next = start.add(const Duration(days: 2));
+    var store = await _open(path, now: () => _t0);
+    await store.putStream(
+      channel: _channel,
+      id: 'old',
+      startedTs: start.millisecondsSinceEpoch,
+    );
+    await store.putStream(
+      channel: _channel,
+      id: 'new',
+      startedTs: next.millisecondsSinceEpoch,
+    );
+    await store.appendBlock(
+      channel: _channel,
+      startTs: start.millisecondsSinceEpoch,
+      endTs: next.millisecondsSinceEpoch,
+      count: 3,
+      data: ArchiveBlock.encode(const []),
+      minutes: {startMinute: 1, startMinute + 1: 1, startMinute + 420: 1},
+    );
+    await store.close();
+
+    store = await _open(path, now: () => _t0);
+    final streams = await store.streams(_channel, 0);
+    await store.close();
+
+    expect(streams, hasLength(2));
+    expect(
+      streams.first.endedTs,
+      (startMinute + 2) * 60000,
+      reason: 'the end sits at the last minute before the long gap',
+    );
+    expect(streams.last.endedTs, isNull, reason: 'the newer stream is open');
+  });
+
+  test('open leaves a stale stream alone without archived chat', () async {
+    final path = _newPath();
+    final start = DateTime.utc(2026, 10, 1, 9);
+    var store = await _open(path, now: () => _t0);
+    await store.putStream(
+      channel: _channel,
+      id: 'old',
+      startedTs: start.millisecondsSinceEpoch,
+    );
+    await store.putStream(
+      channel: _channel,
+      id: 'new',
+      startedTs: start.add(const Duration(days: 2)).millisecondsSinceEpoch,
+    );
+    await store.close();
+
+    store = await _open(path, now: () => _t0);
+    final streams = await store.streams(_channel, 0);
+    await store.close();
+
+    expect(
+      streams.first.endedTs,
+      isNull,
+      reason: 'nothing in the archive says when it ended',
+    );
+  });
+
+  test('open ends a quiet latest stream after the gap', () async {
+    final path = _newPath();
+    final start = DateTime.utc(2026, 10, 1, 9);
+    final startMinute = start.millisecondsSinceEpoch ~/ 60000;
+    var store = await _open(path, now: () => _t0);
+    await store.putStream(
+      channel: _channel,
+      id: 'latest',
+      startedTs: start.millisecondsSinceEpoch,
+    );
+    await store.appendBlock(
+      channel: _channel,
+      startTs: start.millisecondsSinceEpoch,
+      endTs: start.add(const Duration(hours: 2)).millisecondsSinceEpoch,
+      count: 2,
+      data: ArchiveBlock.encode(const []),
+      minutes: {startMinute: 1, startMinute + 60: 1},
+    );
+    await store.close();
+
+    store = await _open(path, now: () => start.add(const Duration(days: 2)));
+    final streams = await store.streams(_channel, 0);
+    await store.close();
+
+    expect(
+      streams.single.endedTs,
+      (startMinute + 61) * 60000,
+      reason: 'the last archived minute bounds the end',
+    );
+  });
+
   test('an older database gains the read indexes on open', () async {
     final path = _newPath();
     final fromTs = _t0.millisecondsSinceEpoch;
