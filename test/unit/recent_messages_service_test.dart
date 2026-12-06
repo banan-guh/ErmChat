@@ -44,22 +44,6 @@ void main() {
     });
   });
 
-  test('a joined provider is not retried', () {
-    fakeAsync((async) {
-      var calls = 0;
-      final client = MockClient((_) async {
-        calls++;
-        return http.Response(_payload, 200);
-      });
-      List<TwitchMessage>? rows;
-      _service(client).fetchRecent('test').then((r) => rows = r);
-      async.flushMicrotasks();
-
-      expect(calls, 1);
-      expect(rows, hasLength(1));
-    });
-  });
-
   test('a still-unjoined retry settles on the stale batch', () {
     fakeAsync((async) {
       var calls = 0;

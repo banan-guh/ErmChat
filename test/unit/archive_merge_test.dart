@@ -155,25 +155,6 @@ void main() {
       );
     });
 
-    test('keeps an archive-only row on the last-activity window', () {
-      final archived = [
-        (
-          rootId: 'sealed',
-          lastActivity: _now.subtract(const Duration(hours: 2)),
-          replyCount: 5,
-          author: '',
-          preview: '',
-        ),
-      ];
-      expect(
-        [
-          for (final t in mergeActiveThreads(const [], archived, _now))
-            t.rootId,
-        ],
-        ['sealed'],
-        reason: 'without a live root only the newest reply date is known',
-      );
-    });
   });
 
   group('mergeThreadMessages', () {

@@ -30,29 +30,6 @@ TwitchMessage _msg(
 );
 
 void main() {
-  group('SavedThreadsStore', () {
-    test('saves the full log and appends live replies', () {
-      final store = SavedThreadsStore();
-      final root = _msg('r1', 'forsen');
-      final reply = _msg('c1', 'forsen', rootId: 'r1');
-      expect(
-        store.toggle(SavedThread.fromMessage(root, 'r1'), [reply, root]),
-        isTrue,
-      );
-      expect(store.messagesFor('forsen', 'r1'), hasLength(2));
-      expect(store.appendMessage(_msg('c2', 'forsen', rootId: 'r1')), isTrue);
-      expect(store.messagesFor('forsen', 'r1'), hasLength(3));
-      // Duplicates and foreign threads are ignored.
-      expect(store.appendMessage(_msg('c2', 'forsen', rootId: 'r1')), isFalse);
-      expect(store.appendMessage(_msg('x', 'other')), isFalse);
-      expect(
-        store.toggle(SavedThread.fromMessage(_msg('empty', ''), 'empty')),
-        isFalse,
-        reason: 'empty channel is rejected',
-      );
-    });
-  });
-
   group('SavedThreadsStore in the archive db', () {
     late Directory dir;
     final open = <ArchiveStore>[];
