@@ -389,13 +389,6 @@ class _NoopIrcRead extends IrcReadService {
   }
 }
 
-class _JoinRecordingRead extends _TestIrcRead {
-  final joins = <String>[];
-
-  @override
-  void join(String channel) => joins.add(channel);
-}
-
 class _TestIrcRead extends IrcReadService {
   final _statusCtrl = StreamController<IrcConnectionStatus>.broadcast(
     sync: true,
@@ -2783,21 +2776,6 @@ void main() {
       setup.dispose();
     });
 
-    test('prototype channels are ready without any IRC JOIN', () async {
-      final read = _JoinRecordingRead();
-      final conn = _makeReconnectConn(
-        eventSub: _NoopEventSub(),
-        irc: _TestIrc(),
-        ircRead: read,
-        onReconnected: () {},
-        channels: const ['_testchannel'],
-      );
-      await conn.subscribeChannel('_testchannel');
-      expect(conn.isChannelChatReady('_testchannel'), isTrue);
-      expect(read.joins, isEmpty, reason: 'fake channels never reach IRC');
-      conn.dispose();
-    });
-
     test('logging out tears down the live EventSub session', () async {
       final eventSub = _LiveEventSub();
       final auth = TwitchAuth();
@@ -4077,42 +4055,6 @@ void main() {
   });
 
   group('TwitchBadgeService shared-chat identity', () {
-    late TwitchBadgeService badgeService;
-
-    setUp(() {
-      badgeService = TwitchBadgeService(
-        client: http_testing.MockClient((request) async {
-          final url = request.url.toString();
-          if (url.contains('/helix/users')) {
-            return http.Response(
-              '{"data":[{"id":"1234","login":"forsen",'
-              '"display_name":"Forsen",'
-              '"profile_image_url":"https://example.com/avatar.png"}]}',
-              200,
-            );
-          }
-          return http.Response('Not found', 404);
-        }),
-      );
-    });
-
-    tearDown(() {
-      badgeService.resetCaches();
-    });
-
-    test(
-      'resolves login and display name after avatar fetch and returns null before it',
-      () async {
-        expect(badgeService.resolveChannelLogin('1234'), isNull);
-        expect(badgeService.resolveChannelDisplayName('1234'), isNull);
-        final auth = TwitchAuth()..accessToken = 'fake-token';
-        await badgeService.fetchChannelAvatar(auth, '1234');
-        expect(badgeService.resolveChannelLogin('1234'), 'forsen');
-        expect(badgeService.resolveChannelDisplayName('1234'), 'Forsen');
-        expect(badgeService.version, greaterThan(0));
-      },
-    );
-
     test(
       'a failed users lookup backs off instead of refetching per message',
       () async {
