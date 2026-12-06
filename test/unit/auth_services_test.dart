@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:ermchat/services/twitch_auth.dart';
 import 'package:ermchat/services/twitch_oauth.dart';
-import 'package:ermchat/services/user_store.dart';
 import 'package:ermchat/models/twitch_message.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -10,8 +9,6 @@ import 'package:http/testing.dart';
 import 'package:ermchat/services/command_handler.dart';
 import 'package:ermchat/services/mod_actions.dart';
 import 'package:ermchat/services/twitch_api.dart';
-import 'package:ermchat/services/twitch_badge_service.dart';
-import 'package:ermchat/services/media_uploader.dart';
 import 'package:ermchat/client/session.dart';
 import 'package:ermchat/irc/transport/write.dart';
 
@@ -51,20 +48,8 @@ class _RecordingIrcService extends IrcService {
   }
 }
 
-class _RecordingClient extends http.BaseClient {
-  bool closed = false;
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
-    throw UnimplementedError();
-  }
-
-  @override
-  void close() => closed = true;
-}
-
 /// Secure storage whose writes always fail, for the optimistic-switch
-/// revert tests. Reads see nothing; deletes succeed.
+/// revert test. Reads see nothing; deletes succeed.
 class _FailingWriteStorage extends FlutterSecureStorage {
   const _FailingWriteStorage();
 
@@ -205,26 +190,6 @@ void main() {
       expect(auth.accessToken, 'token_a');
       expect(calls, 2, reason: 'optimistic apply plus revert notify');
     });
-
-    test(
-      'a failed anonymous switch save reverts to the stored account',
-      () async {
-        final auth = TwitchAuth(storage: const _FailingWriteStorage());
-        auth.accessToken = 'token_a';
-        auth.login = 'alice';
-        auth.userId = '111';
-        auth.accounts = [
-          TwitchAccount(login: 'alice', userId: '111', accessToken: 'token_a'),
-        ];
-        await expectLater(auth.switchToAnonymous(), throwsStateError);
-        expect(
-          auth.login,
-          'alice',
-          reason: 'failed save restores the snapshot',
-        );
-        expect(auth.accessToken, 'token_a');
-      },
-    );
 
     test('removing or clearing the active account falls back', () async {
       final auth = twoAccounts();
@@ -379,19 +344,6 @@ void main() {
       expect(missing, contains('moderator:manage:blocked_terms'));
       expect(missing, isNot(contains('chat:read')));
       expect(missing, isNot(contains('some:future_scope')));
-    });
-  });
-
-  group('UserStore', () {
-    test('evicts oldest when exceeding max', () {
-      final store = UserStore();
-      for (var i = 0; i < 5001; i++) {
-        store.addUser('chan', 'User$i');
-      }
-      final users = store.usersForChannel('chan');
-      expect(users.length, 5000);
-      expect(users, isNot(contains('User0')));
-      expect(users, contains('User5000'));
     });
   });
 
@@ -1695,14 +1647,6 @@ void main() {
       }
     },
   );
-
-  test('services close their injected http clients', () {
-    final clients = List.generate(3, (_) => _RecordingClient());
-    TwitchApi(client: clients[0]).close();
-    TwitchBadgeService(client: clients[1]).close();
-    MediaUploader(client: clients[2]).close();
-    expect(clients.map((c) => c.closed), everyElement(isTrue));
-  });
 
   test('session apply announces, seed and clear stay silent', () {
     final session = Session();

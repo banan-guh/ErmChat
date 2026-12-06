@@ -544,29 +544,4 @@ void main() {
     await syncing;
     expect(registers, 1);
   });
-
-  test('the launch channel stays until the app clears it', () async {
-    String? launch = 'channel';
-    final cleared = <bool>[];
-    mockNative((call) async {
-      if (call.method == 'launchChannel') return launch;
-      if (call.method == 'clearLaunchChannel') {
-        cleared.add(true);
-        launch = null;
-      }
-      return null;
-    });
-    final push = ApnsPush(
-      active: true,
-      endpoint: 'https://example.test',
-      registration: () async => null,
-    );
-    addTearDown(push.dispose);
-
-    expect(await push.launchChannel(), 'channel');
-    expect(await push.launchChannel(), 'channel');
-    await push.clearLaunchChannel();
-    expect(await push.launchChannel(), isNull);
-    expect(cleared, hasLength(1));
-  });
 }

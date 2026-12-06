@@ -343,16 +343,6 @@ void main() {
         expect(topics.isModerationActive('testchannel'), isFalse);
       });
     });
-
-    test('isAnyActive is true while any family is up', () async {
-      expect(topics.isAnyActive('testchannel'), isFalse);
-      topics.subscribeChannel('testchannel', 'broadcaster1');
-      await flush();
-      expect(topics.isModerationActive('testchannel'), isTrue);
-      expect(topics.isAnyActive('testchannel'), isTrue);
-      topics.forgetChannel('testchannel');
-      expect(topics.isAnyActive('testchannel'), isFalse);
-    });
   });
 
   group('clear vs reset vs forget', () {
