@@ -59,32 +59,27 @@ void main() {
       },
     );
 
-    test('dedupes against the buffer and within the batch', () {
+    test('dedupes rows and caps the buffer keeping the newest', () {
       final chat = _chat();
       final t = DateTime(2026, 8, 21, 10);
-      chat.mentions.add([_mention('m1', t)], maxMessages: 10);
+      chat.mentions.add([_mention('m1', t)], maxMessages: 4);
       chat.mentions.add([
         _mention('m2', t.add(const Duration(minutes: 1))),
         _mention('m1', t),
-      ], maxMessages: 10);
+      ], maxMessages: 4);
 
       expect(chat.mentions.items.map((m) => m.messageId), ['m2', 'm1']);
-    });
 
-    test('caps the buffer keeping the newest messages', () {
-      final chat = _chat();
-      final msgs = [
-        for (var i = 0; i < 6; i++)
-          _mention('m$i', DateTime(2026, 8, 20, 12, i)),
-      ];
-
-      chat.mentions.add(msgs, maxMessages: 4);
+      chat.mentions.add([
+        for (var i = 3; i <= 6; i++)
+          _mention('m$i', t.add(Duration(minutes: i))),
+      ], maxMessages: 4);
 
       expect(chat.mentions.items.map((m) => m.messageId), [
+        'm6',
         'm5',
         'm4',
         'm3',
-        'm2',
       ]);
     });
   });

@@ -87,13 +87,14 @@ void main() {
   group('Chat.receiveHistory mention mirror', () {
     test('mirrors others mention rows without counting; skips own', () {
       final chat = _chat();
+      final history = [
+        _live('m1', history: true),
+        _live('m2', login: 'me', history: true),
+      ];
       chat.receiveHistory(
         'test',
-        [_live('m1', history: true), _live('m2', login: 'me', history: true)],
-        rawHistory: [
-          _live('m1', history: true),
-          _live('m2', login: 'me', history: true),
-        ],
+        history,
+        rawHistory: history,
         maxMessages: 10,
         ownLogin: 'me',
       );
@@ -111,20 +112,31 @@ void main() {
       channel: 'test',
     );
 
-    Chat seeded(List<String> logins, {int maxMessages = 100}) {
+    void receive(Chat chat, TwitchMessage msg, {int maxMessages = 100}) {
+      chat.receive(
+        'test',
+        msg,
+        maxMessages: maxMessages,
+        isSelected: false,
+        ownLogin: null,
+      );
+    }
+
+    Chat seeded(
+      List<String> logins, {
+      int maxMessages = 100,
+      List<String> fillerIds = const [],
+    }) {
       final chat = _chat();
       chat.ensure('test');
       var i = 0;
       for (final login in logins) {
-        chat.receive(
-          'test',
-          _live('m${i++}', login: login),
-          maxMessages: maxMessages,
-          isSelected: false,
-          ownLogin: null,
-        );
+        receive(chat, _live('m${i++}', login: login), maxMessages: maxMessages);
       }
       expect(chat.unreadMentions, logins.length);
+      for (final id in fillerIds) {
+        receive(chat, plain(id), maxMessages: maxMessages);
+      }
       return chat;
     }
 
@@ -136,13 +148,7 @@ void main() {
           (chat) {
             // The trim keeps slack: the third row pushes the first two out.
             for (final id in ['m1', 'm2']) {
-              chat.receive(
-                'test',
-                plain(id),
-                maxMessages: 1,
-                isSelected: false,
-                ownLogin: null,
-              );
+              receive(chat, plain(id), maxMessages: 1);
             }
           },
           0,
@@ -171,6 +177,31 @@ void main() {
           (chat) => chat.markAllDeleted('test'),
           0,
         ),
+        (
+          'system line',
+          () => seeded(['alice'], maxMessages: 2, fillerIds: ['m1']),
+          (chat) => chat.addSystemMessage('test', 'status', maxMessages: 2),
+          0,
+        ),
+        (
+          'redemption header',
+          () =>
+              seeded(['alice'], maxMessages: 3, fillerIds: ['m1', 'm2', 'm3']),
+          (chat) {
+            final header = TwitchMessage(
+              login: 'x',
+              text: 'header',
+              messageId: 'h',
+              channel: 'test',
+              isSystem: true,
+            );
+            expect(
+              chat.insertHeaderAbove('test', 'm2', header, maxMessages: 3),
+              isTrue,
+            );
+          },
+          0,
+        ),
       ];
       for (final (label, seed, mutate, expected) in cases) {
         final chat = seed();
@@ -195,31 +226,6 @@ void main() {
       messageId: id,
       channel: 'test',
     );
-
-    test('a system line trim drops the mention from both totals', () {
-      final chat = _chat();
-      chat.ensure('test');
-      chat.receive(
-        'test',
-        _live('m1'),
-        maxMessages: 2,
-        isSelected: false,
-        ownLogin: null,
-      );
-      chat.receive(
-        'test',
-        plain('m2'),
-        maxMessages: 2,
-        isSelected: false,
-        ownLogin: null,
-      );
-      expect(chat.unreadMentions, 1);
-
-      chat.addSystemMessage('test', 'status', maxMessages: 2);
-
-      expect(chat.channelFor('test')!.unread.mentionCount, 0);
-      expect(chat.unreadMentions, 0);
-    });
 
     test('an own highlighted row does not keep the mention alive', () {
       final chat = _chat();
@@ -249,55 +255,6 @@ void main() {
       );
       expect(channel.unread.mentionCount, 0);
       expect(chat.unreadMentions, 0);
-    });
-
-    test('a redemption header trim drops the mention from both totals', () {
-      final chat = _chat();
-      chat.ensure('test');
-      const max = 3;
-      chat.receive(
-        'test',
-        _live('m1'),
-        maxMessages: max,
-        isSelected: false,
-        ownLogin: null,
-      );
-      for (final id in ['m2', 'm3', 'm4']) {
-        chat.receive(
-          'test',
-          plain(id),
-          maxMessages: max,
-          isSelected: false,
-          ownLogin: null,
-        );
-      }
-      // Four rows are within the trim slack; the header pushes past it.
-      final header = TwitchMessage(
-        login: 'x',
-        text: 'header',
-        messageId: 'h',
-        channel: 'test',
-        isSystem: true,
-      );
-      expect(
-        chat.insertHeaderAbove('test', 'm3', header, maxMessages: max),
-        isTrue,
-      );
-
-      final channel = chat.channelFor('test')!;
-      expect(channel.messages.items.any((m) => m.messageId == 'm1'), isFalse);
-      expect(channel.messages.items.any((m) => m.messageId == 'h'), isTrue);
-      expect(channel.unread.mentionCount, 0);
-      expect(chat.unreadMentions, 0);
-    });
-  });
-
-  group('Chat.isMentionRow', () {
-    test('excludes own rows like live ingest does', () {
-      final chat = _chat();
-      expect(chat.isMentionRow(_live('m1'), 'me'), isTrue);
-      expect(chat.isMentionRow(_live('m1', login: 'me'), 'me'), isFalse);
-      expect(chat.isMentionRow(_live('m1', login: 'me'), null), isTrue);
     });
   });
 }

@@ -40,30 +40,19 @@ void main() {
     test('clearAccountScopedState keeps rows and threads', () {
       final chat = _chat();
       final channel = chat.ensure('test');
-      channel.receive(
+      for (final msg in [
         _live('m1', login: 'me'),
-        maxMessages: 100,
-        isSelected: true,
-        ownLogin: 'me',
-      );
-      channel.receive(
         _live('m2'),
-        maxMessages: 100,
-        isSelected: true,
-        ownLogin: 'me',
-      );
-      channel.receive(
         _live('r1', login: 'alice'),
-        maxMessages: 100,
-        isSelected: true,
-        ownLogin: 'me',
-      );
-      channel.receive(
         _reply('c1', 'r1'),
-        maxMessages: 100,
-        isSelected: true,
-        ownLogin: 'me',
-      );
+      ]) {
+        channel.receive(
+          msg,
+          maxMessages: 100,
+          isSelected: true,
+          ownLogin: 'me',
+        );
+      }
       channel.threads.syncSavedKeys('test', {'test:r1'});
       final mentionMsg = _live('m3', highlight: _mention);
       channel.receive(
@@ -311,13 +300,14 @@ void main() {
     test('a channel delete or edit touches the mirrored mention row', () {
       final chat = _chat(now: () => DateTime(2026, 1, 1));
       chat.ensure('test');
-      chat.receive(
+      void receive(String id) => chat.receive(
         'test',
-        _live('m1', channel: 'test', highlight: _mention),
+        _live(id, channel: 'test', highlight: _mention),
         maxMessages: 100,
         isSelected: false,
         ownLogin: null,
       );
+      receive('m1');
       final emitted = <String?>[];
       chat.mentions.messages.mutations.addListener(emitted.add);
       var before = chat.mentions.version.value;
@@ -336,13 +326,7 @@ void main() {
       chat.touchMentionRow('missing');
       expect(chat.mentions.version.value, before + 1);
 
-      chat.receive(
-        'test',
-        _live('m2', channel: 'test', highlight: _mention),
-        maxMessages: 100,
-        isSelected: false,
-        ownLogin: null,
-      );
+      receive('m2');
       before = chat.mentions.version.value;
       expect(
         chat.channelFor('test')!.messages.updateText('m2', 'edited'),
