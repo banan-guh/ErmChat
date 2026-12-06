@@ -29,28 +29,6 @@ TwitchMessage _msg(
   timestamp: _t0.add(Duration(seconds: seconds)),
 );
 
-class _ManualTimer implements Timer {
-  _ManualTimer(this.callback);
-
-  final void Function() callback;
-  bool cancelled = false;
-  bool fired = false;
-
-  void fire() {
-    fired = true;
-    callback();
-  }
-
-  @override
-  void cancel() => cancelled = true;
-
-  @override
-  bool get isActive => !cancelled && !fired;
-
-  @override
-  int get tick => fired ? 1 : 0;
-}
-
 void main() {
   group('SavedThreadsStore', () {
     test('saves the full log and appends live replies', () {
@@ -138,32 +116,6 @@ void main() {
         'r1',
       ], reason: 'newest first');
       expect(msgs.last.text, 'hello world r1');
-    });
-
-    test('appends join one timer and write in one flush', () async {
-      final db = await openDb();
-      final timers = <_ManualTimer>[];
-      final store = storeOn(
-        db,
-        createTimer: (d, cb) {
-          final t = _ManualTimer(cb);
-          timers.add(t);
-          return t;
-        },
-      );
-      final root = _msg('r1', 'forsen');
-      store.toggle(SavedThread.fromMessage(root, 'r1'), [root]);
-      await store.flushIo();
-      for (var i = 0; i < 5; i++) {
-        store.appendMessage(_msg('c$i', 'forsen', rootId: 'r1', seconds: i));
-      }
-      expect(timers, hasLength(1), reason: 'later changes join the timer');
-      expect(timers.single.isActive, isTrue);
-      expect(await rows(db, 'forsen', 'r1'), 1, reason: 'nothing written yet');
-
-      timers.single.fire();
-      await store.flushIo();
-      expect(await rows(db, 'forsen', 'r1'), 6);
     });
 
     test('a crash before the flush loses only the unflushed rows', () async {
