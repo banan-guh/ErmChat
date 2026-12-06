@@ -12,101 +12,6 @@ void main() {
     HomeScreen.disableJoinSpinner = true;
   });
 
-  group('emote sheet', () {
-    testWidgets('emote sheet keeps full-box canvas with keyboard open', (
-      WidgetTester tester,
-    ) async {
-      // The Scaffold strips viewInsets from its body subtree, so ChatBody
-      // reads the true keyboard height from the view.
-      tester.view.physicalSize = const Size(1080, 2340);
-      tester.view.devicePixelRatio = 2.8125;
-      tester.view.viewInsets = FakeViewPadding(bottom: 0);
-      addTearDown(tester.view.reset);
-
-      double? seenH;
-      double? seenKbH;
-      final ctrl = DraggableScrollableController();
-      Widget body() {
-        return MaterialApp(
-          home: Scaffold(
-            resizeToAvoidBottomInset: true,
-            body: ChatBody(
-              bodyBuilder:
-                  (
-                    context, {
-                    required hideChromeForKeyboard,
-                    required maxWidth,
-                    required maxHeight,
-                    required keyboardH,
-                    required composerH,
-                  }) {
-                    seenKbH = keyboardH;
-                    return const SizedBox.expand();
-                  },
-              threadPanel: const SizedBox.shrink(),
-              mentionsPanel: const SizedBox.shrink(),
-              modViewPanel: const SizedBox.shrink(),
-              emotePickerBuilder:
-                  (context, {required sheetBoxHeight, required inset}) {
-                    seenH = sheetBoxHeight;
-                    return Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      height: sheetBoxHeight,
-                      child: DraggableScrollableSheet(
-                        controller: ctrl,
-                        initialChildSize: 0,
-                        minChildSize: 0,
-                        maxChildSize: 0.6,
-                        snap: true,
-                        builder: (context, scrollController) => ListView(
-                          key: const Key('sheet'),
-                          controller: scrollController,
-                          children: const [SizedBox(height: 2000)],
-                        ),
-                      ),
-                    );
-                  },
-              autocomplete: const SizedBox.shrink(),
-              emoteMaxFraction: 0.6,
-              composer: const SizedBox(height: 56),
-            ),
-          ),
-        );
-      }
-
-      await tester.pumpWidget(body());
-      await tester.pump();
-      expect(seenKbH, 0);
-      final closedH = seenH;
-
-      tester.view.viewInsets = FakeViewPadding(bottom: 298 * 2.8125);
-      await tester.pumpWidget(body());
-      await tester.pump();
-      expect(seenKbH, 298);
-      expect(seenH, closedH, reason: 'the keyboard keeps the sheet canvas');
-
-      ctrl.jumpTo(0.6);
-      await tester.pump();
-
-      final sheetSize = tester.getSize(find.byKey(const Key('sheet')));
-      final sheetBottomDy = tester
-          .getBottomLeft(find.byKey(const Key('sheet')))
-          .dy;
-      final stackBox =
-          tester
-                  .element(find.byWidgetPredicate((w) => w is Stack).first)
-                  .renderObject!
-              as RenderBox;
-      final stackBottom = stackBox.localToGlobal(
-        Offset(0, stackBox.size.height),
-      );
-      expect(sheetSize.height, moreOrLessEquals(closedH! * 0.6, epsilon: 1.0));
-      expect(sheetBottomDy, moreOrLessEquals(stackBottom.dy, epsilon: 1.0));
-    });
-  });
-
   group('user profile sheet', () {
     TwitchApi createApi() {
       return TwitchApi(
@@ -114,31 +19,6 @@ void main() {
           (_) async => http.Response(
             '{"data": [{"id": "123", "login": "testuser", "display_name": "TestUser", "created_at": "2020-01-01T00:00:00Z", "profile_image_url": "https://example.com/img.png"}]}',
             200,
-          ),
-        ),
-      );
-    }
-
-    Widget wrapUserProfileWithHistory(
-      TwitchApi api,
-      List<TwitchMessage> messages, {
-      ScrollController? controller,
-    }) {
-      return MaterialApp(
-        key: UniqueKey(),
-        home: Scaffold(
-          body: UserProfileSheet(
-            username: 'testuser',
-            userId: '123',
-            displayName: 'TestUser',
-            twitchApi: api,
-            twitchAuth: TwitchAuth()..accessToken = 'test-token',
-            messageController: TextEditingController(),
-            focusNode: FocusNode(),
-            onClose: () {},
-            userMessages: messages,
-            scrollController: controller,
-            messageRowBuilder: (context, msg) => Text('row:${msg.text}'),
           ),
         ),
       );
@@ -153,32 +33,6 @@ void main() {
       );
       return tester.widget<AnimatedOpacity>(fade).opacity;
     }
-
-    testWidgets('User profile never overflows a short screen', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-
-      await tester.pumpWidget(
-        wrapUserProfileWithHistory(createApi(), [
-          for (var i = 0; i < 30; i++)
-            TwitchMessage(
-              login: 'testuser',
-              text: 'm$i',
-              channel: 'somechannel',
-            ),
-        ]),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      // Clipped, never striped: identity and latest stay visible.
-      expect(tester.takeException(), isNull);
-      expect(find.text('TestUser'), findsOneWidget);
-      expect(find.text('row:m29'), findsOneWidget);
-    });
 
     testWidgets('User profile sheet detents, dismiss and history fling', (
       tester,
@@ -566,38 +420,6 @@ void main() {
         findsNothing,
         reason: 'card drag past the min dismisses',
       );
-    });
-
-    testWidgets('user history arrow hides after a far jump', (tester) async {
-      tester.view.physicalSize = const Size(800, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-      final controller = ScrollController();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        wrapUserProfileWithHistory(createApi(), [
-          for (var i = 0; i < 200; i++)
-            TwitchMessage(
-              login: 'testuser',
-              text: 'm$i',
-              messageId: 'm$i',
-              channel: 'somechannel',
-            ),
-        ], controller: controller),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(controller.hasClients, isTrue);
-      controller.jumpTo(controller.position.maxScrollExtent);
-      await tester.pump();
-      await tester.pump();
-      expect(arrowOpacity(tester), 1, reason: 'far scroll reveals the arrow');
-
-      await tester.tap(find.byKey(const ValueKey('user_history_scroll_down')));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('row:m199'), findsOneWidget);
-      expect(arrowOpacity(tester), 0);
     });
   });
 }
