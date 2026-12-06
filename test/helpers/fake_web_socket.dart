@@ -11,8 +11,6 @@ class FakeWebSocketSink implements WebSocketSink {
   final _done = Completer<void>();
   bool throwOnNextAdd = false;
 
-  StreamSink<dynamic> get sink => this;
-
   @override
   void add(dynamic data) {
     if (throwOnNextAdd) {

@@ -2,7 +2,7 @@ import 'package:ermchat/emotes/emote.dart';
 
 /// Twitch render status from the API tier/emote_type pair, mirroring the
 /// provider mapping.
-TwitchEmoteKind twitchKindOf(String? tier, String? emoteType) {
+TwitchEmoteKind _twitchKindOf(String? tier, String? emoteType) {
   final value = tier?.trim();
   final hasTier = value != null && value.isNotEmpty;
   if (emoteType == 'follower') return TwitchEmoteKind.follower;
@@ -29,9 +29,9 @@ Emote makeTestEmote({
   code: code,
   meta: switch (type) {
     EmoteType.twitch => TwitchMeta(
-      kind: twitchKindOf(tier, emoteType),
+      kind: _twitchKindOf(tier, emoteType),
       subTier:
-          twitchKindOf(tier, emoteType) == TwitchEmoteKind.sub &&
+          _twitchKindOf(tier, emoteType) == TwitchEmoteKind.sub &&
               (tier?.trim().isNotEmpty ?? false)
           ? int.tryParse(tier!.trim())
           : null,
