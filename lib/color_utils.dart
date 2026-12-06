@@ -8,7 +8,7 @@ import 'models/highlight_state.dart';
 /// importing a rendering library directly.
 export 'dart:ui' show Color;
 
-const officialColors = [
+const _officialColors = [
   '#FF0000',
   '#0000FF',
   '#008000',
@@ -49,7 +49,7 @@ Color? announcementColorFor(String? value) {
 
 String pickColor(String username) {
   final hash = username.codeUnits.fold(0, (h, c) => h * 31 + c);
-  return officialColors[hash.abs() % officialColors.length];
+  return _officialColors[hash.abs() % _officialColors.length];
 }
 
 Color? parseColor(String? color, {Color? background}) {
@@ -58,10 +58,10 @@ Color? parseColor(String? color, {Color? background}) {
   if (value == null) return null;
   final c = Color(value);
   if (background == null) return c;
-  return normalizeColor(c, background);
+  return _normalizeColor(c, background);
 }
 
-double luminance(Color c) {
+double _luminance(Color c) {
   double r = c.r;
   double g = c.g;
   double b = c.b;
@@ -71,13 +71,13 @@ double luminance(Color c) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-Color normalizeColor(Color color, Color background) {
+Color _normalizeColor(Color color, Color background) {
   final hsl = HSLColor.fromColor(color);
   final hue = hsl.hue;
   final saturation = hsl.saturation;
   double lightness = hsl.lightness;
 
-  final isLight = luminance(background) > 0.5;
+  final isLight = _luminance(background) > 0.5;
   final huePercentage = hue / 360.0;
 
   if (isLight) {
@@ -106,7 +106,7 @@ Color normalizeColor(Color color, Color background) {
   return HSLColor.fromAHSL(1, hue, saturation, lightness).toColor();
 }
 
-/// Perceptual brightness of [c] in 0..1. Unlike linear [luminance] (which
+/// Perceptual brightness of [c] in 0..1. Unlike linear [_luminance] (which
 /// over-weights green and makes reds/purples look brighter than they measure),
 /// this sqrt-weighted metric tracks how bright a hue actually reads, so a
 /// saturated red or purple is scored as bright as it looks.
@@ -120,17 +120,17 @@ double brightness(Color c) {
 /// Global strength of equalized highlight tints. The anchor hue is lifted to
 /// this fraction of its natural contrast so highlights read evenly without
 /// blowing out at high opacity.
-const highlightStrength = 0.8;
+const _highlightStrength = 0.8;
 
-/// Shift [color]'s HSL lightness so its blended luminance distance from
+/// Shift [color]'s HSL lightness so its blended _luminance distance from
 /// [surface] matches [anchor]'s. Equalizes perceived contrast across hues
-/// (the highlight-tint analogue of [normalizeColor] for text). Hue and
+/// (the highlight-tint analogue of [_normalizeColor] for text). Hue and
 /// saturation are preserved; only lightness moves.
 Color matchTintContrast(
   Color color,
   Color surface,
   Color anchor, {
-  double strength = highlightStrength,
+  double strength = _highlightStrength,
 }) {
   assert(strength > 0 && strength <= 1, 'strength must be in (0, 1]');
   final bgLum = brightness(surface);
@@ -176,8 +176,8 @@ Color matchTintContrast(
 Color accentRowColor(Color accent, Color surface, double opacity) {
   final hue = HSLColor.fromColor(accent).hue;
   final strength = (hue >= 210 && hue <= 300)
-      ? highlightStrength * 0.85
-      : highlightStrength;
+      ? _highlightStrength * 0.85
+      : _highlightStrength;
   final tint = matchTintContrast(
     accent,
     surface,
@@ -190,14 +190,14 @@ Color accentRowColor(Color accent, Color surface, double opacity) {
 /// Built-in highlight palette, dark then light themes. Order:
 /// mention/red, redemption/teal, elevated/gold, first-message/green,
 /// automod/blue.
-const highlightPaletteDark = <Color>[
+const _highlightPaletteDark = <Color>[
   Color(0xFF8C3A3B),
   Color(0xFF00606B),
   Color(0xFF6B5800),
   Color(0xFF3A6600),
   Color(0xFF1F4E8C),
 ];
-const highlightPaletteLight = <Color>[
+const _highlightPaletteLight = <Color>[
   Color(0xFFCF5050),
   Color(0xFF458B93),
   Color(0xFFB08D2A),
@@ -210,7 +210,7 @@ const highlightPaletteLight = <Color>[
 /// dulled below its natural vividness (everything else is lifted up to it).
 Color highlightAnchor(Color surface) {
   final bg = brightness(surface);
-  final palette = bg < 0.5 ? highlightPaletteDark : highlightPaletteLight;
+  final palette = bg < 0.5 ? _highlightPaletteDark : _highlightPaletteLight;
   Color best = palette.first;
   var bestDist = (brightness(best) - bg).abs();
   for (final c in palette.skip(1)) {
@@ -233,7 +233,7 @@ Color highlightRowColor(
 }) {
   opacity = opacity.clamp(0.0, 1.0);
   final isDark = brightness(surface) < 0.5;
-  final palette = isDark ? highlightPaletteDark : highlightPaletteLight;
+  final palette = isDark ? _highlightPaletteDark : _highlightPaletteLight;
   final anchor = highlightAnchor(surface);
   final base =
       state.customColor ??
