@@ -262,6 +262,7 @@
   "settingArchiveEnabled": "Chat archive",
   "archiveRestartTitle": "Restart required",
   "archiveRestartNote": "Applies after restart",
+  "restart": "Restart",
   "archiveNeeded": "Needs the chat archive",
   "archiveSetsBuffer": "The chat archive sets this",
   "archiveApply": "Apply",

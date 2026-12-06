@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../providers/feature_providers.dart';
+import '../../services/app_restart.dart';
 import '../../services/archive.dart';
 import '../../services/recent_messages.dart';
 import '../../util/constants.dart';
@@ -27,8 +28,16 @@ void _showArchiveRestartPrompt(BuildContext context) {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: Text(ctx.l10n.close),
+          child: Text(ctx.l10n.cancel),
         ),
+        if (AppRestart.isSupported)
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              AppRestart.restart();
+            },
+            child: Text(ctx.l10n.restart),
+          ),
       ],
     ),
   );

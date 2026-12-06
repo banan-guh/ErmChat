@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -33,6 +34,10 @@ class MainActivity : FlutterActivity() {
     // Device facts: memory budgets (image cache, frame capture) and bug report
     // diagnostics; also the screen-edge area kept from the back gesture.
     private val deviceChannelName = "ermchat/device"
+
+    // Restarts the activity so settings read once at launch (the archive)
+    // take effect without a manual close and reopen.
+    private val appChannelName = "ermchat/app"
 
     // System Picture-in-Picture for the stream player (DankChat pattern, no
     // plugin): Dart drives `setAutoEnter` from player state and calls
@@ -105,6 +110,20 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, appChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "restart" -> {
+                        result.success(null)
+                        val intent = Intent.makeRestartActivityTask(
+                            ComponentName(this, MainActivity::class.java),
+                        )
+                        startActivity(intent)
+                        finish()
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         pipMethodChannel =
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, pipChannelName)
         pipMethodChannel?.setMethodCallHandler { call, result ->
