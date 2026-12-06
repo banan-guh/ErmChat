@@ -272,31 +272,34 @@ void main() {
       async.flushMicrotasks();
     }
 
-    test('by default every channel joins and restores at launch', () async {
-      final booted = boot({
-        'channels': ['one', 'two', 'three'],
-        'reopen_last_channel': true,
-        'last_channel': 'two',
-        'archive_enabled': false,
-      });
-      await booted.session.loadRecentMessagesConfig();
-      await booted.session.loadChannels();
-      expect(booted.conn.subscribed, ['one', 'two', 'three']);
-      expect(booted.history.started, [
-        'two',
-      ], reason: 'the visible channel reads its archive first');
+    test(
+      'launch joins and restores every channel unless lazy holds them',
+      () async {
+        for (final (name, archive, lazy) in [
+          ('eager launch', false, false),
+          ('the archive overrides lazy mode', true, true),
+        ]) {
+          final booted = boot({
+            'channels': ['one', 'two', 'three'],
+            'reopen_last_channel': true,
+            'last_channel': 'two',
+            'archive_enabled': archive,
+            'lazy_channels': lazy,
+          });
+          await booted.session.loadRecentMessagesConfig();
+          await booted.session.loadChannels();
+          expect(booted.conn.subscribed, ['one', 'two', 'three'], reason: name);
+          expect(booted.history.started, ['two'], reason: name);
 
-      booted.history.gates['two']!.complete();
-      await pumpEventQueue();
-      expect(booted.history.started, [
-        'two',
-        'one',
-        'three',
-      ], reason: 'a skipped gap fill leaves a hole in the archive');
+          booted.history.gates['two']!.complete();
+          await pumpEventQueue();
+          expect(booted.history.started, ['two', 'one', 'three'], reason: name);
 
-      drain(booted.history);
-      await pumpEventQueue();
-    });
+          drain(booted.history);
+          await pumpEventQueue();
+        }
+      },
+    );
 
     test('removing the selected channel keeps its tab position', () async {
       final booted = boot({
@@ -327,7 +330,7 @@ void main() {
       await pumpEventQueue();
     });
 
-    test('saved backfills start in a staggered pair', () {
+    test('saved backfills start in a staggered pair and stop on dispose', () {
       fakeAsync((async) {
         const stagger = Duration(milliseconds: 250);
         final booted = boot({
@@ -373,38 +376,7 @@ void main() {
           'four',
         ]);
 
-        drain(booted.history);
-        async.flushMicrotasks();
-        async.elapse(stagger);
-        drain(booted.history);
-        async.flushMicrotasks();
-        expect(booted.history.started, [
-          'launch',
-          'one',
-          'two',
-          'three',
-          'four',
-          'five',
-          'six',
-        ]);
-        booted.session.dispose();
-      });
-    });
-
-    test('dispose drops queued startup backfills', () {
-      fakeAsync((async) {
-        final booted = boot({
-          'channels': ['launch', 'one', 'two'],
-          'reopen_last_channel': true,
-          'last_channel': 'launch',
-          'archive_enabled': false,
-        }, startupBackfillStagger: const Duration(milliseconds: 250));
-        kickOff(booted, async);
-        booted.history.gates['launch']!.complete();
-        async.flushMicrotasks();
-        async.elapse(const Duration(milliseconds: 250));
-        expect(booted.history.started, ['launch', 'one']);
-
+        // Disposing mid-queue never starts the pending saved-channel reads.
         booted.session.dispose();
         drain(booted.history);
         async.elapse(const Duration(seconds: 1));
@@ -412,6 +384,9 @@ void main() {
         expect(booted.history.started, [
           'launch',
           'one',
+          'two',
+          'three',
+          'four',
         ], reason: 'disposed sessions never start pending saved-channel reads');
       });
     });
@@ -539,33 +514,16 @@ void main() {
       drain(booted.history);
       await pumpEventQueue();
     });
-
-    test('lazy mode is inert while the archive is on', () async {
-      final booted = boot({
-        'channels': ['one', 'two', 'three'],
-        'reopen_last_channel': true,
-        'last_channel': 'two',
-        'archive_enabled': true,
-        'lazy_channels': true,
-      });
-      await booted.session.loadRecentMessagesConfig();
-      await booted.session.loadChannels();
-      expect(booted.conn.subscribed, ['one', 'two', 'three']);
-
-      booted.history.gates['two']!.complete();
-      await pumpEventQueue();
-      expect(booted.history.started, ['two', 'one', 'three']);
-
-      drain(booted.history);
-      await pumpEventQueue();
-    });
   });
 
   group('ChannelSession.history mergeHistory', () {
     const noticeText = 'This room is now in slow mode.';
 
-    TwitchMessage historyNotice(int tsMs) => RecentMessagesService.parseIrcLine(
-      '@msg-id=slow_on;rm-received-ts=$tsMs :tmi.twitch.tv NOTICE #test :$noticeText',
+    TwitchMessage historyNotice(
+      String text,
+      int tsMs,
+    ) => RecentMessagesService.parseIrcLine(
+      '@msg-id=slow_on;rm-received-ts=$tsMs :tmi.twitch.tv NOTICE #test :$text',
       channel: 'test',
     )!;
 
@@ -583,6 +541,14 @@ void main() {
     }
 
     test('a provider fallback or recovery posts one channel notice', () async {
+      SharedPreferences.setMockInitialValues({});
+      final chat = mergeChat();
+      addTearDown(chat.dispose);
+      final recent = _EmptyRecent();
+      final session = _channelSession(chat, recent: recent);
+      addTearDown(session.dispose);
+      await session.loadRecentMessagesConfig();
+
       for (final (kind, text) in [
         (
           'fallback',
@@ -593,14 +559,6 @@ void main() {
           'history.example.com is recovering, so some messages may be missing.',
         ),
       ]) {
-        SharedPreferences.setMockInitialValues({});
-        final chat = mergeChat();
-        addTearDown(chat.dispose);
-        final recent = _EmptyRecent();
-        final session = _channelSession(chat, recent: recent);
-        addTearDown(session.dispose);
-        await session.loadRecentMessagesConfig();
-
         if (kind == 'fallback') {
           recent.fallbackNotices.emit((channel: 'test', provider: 'Zneix'));
         } else {
@@ -619,11 +577,11 @@ void main() {
       addTearDown(chat.dispose);
       final session = _channelSession(chat);
       const t0 = 1767225600000;
-      session.history.mergeHistory('test', [historyNotice(t0)]);
-      session.history.mergeHistory('test', [historyNotice(t0)]);
+      session.history.mergeHistory('test', [historyNotice(noticeText, t0)]);
+      session.history.mergeHistory('test', [historyNotice(noticeText, t0)]);
       expect(sysRows(chat, noticeText), 1);
 
-      final now = DateTime.now();
+      final now = DateTime.now().millisecondsSinceEpoch;
       chat
           .channelFor('test')!
           .receive(
@@ -632,17 +590,14 @@ void main() {
               text: 'Live only notice.',
               isSystem: true,
               channel: 'test',
-              timestamp: now,
+              timestamp: DateTime.fromMillisecondsSinceEpoch(now),
             ),
             maxMessages: 500,
             isSelected: true,
             ownLogin: null,
           );
       session.history.mergeHistory('test', [
-        RecentMessagesService.parseIrcLine(
-          '@msg-id=x;rm-received-ts=${now.millisecondsSinceEpoch} :tmi.twitch.tv NOTICE #test :Live only notice.',
-          channel: 'test',
-        )!,
+        historyNotice('Live only notice.', now),
       ]);
       expect(sysRows(chat, 'Live only notice.'), 1);
     });

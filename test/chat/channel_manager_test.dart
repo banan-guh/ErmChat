@@ -82,117 +82,86 @@ class _FakeNotifications with _Unimplemented implements NotificationService {}
 
 void main() {
   group('ChannelManager shell dirtying', () {
-    ({
-      ChannelManager manager,
-      _FakeSession session,
-      _FakeComposer composer,
-      ValueNotifier<List<String>> names,
-      ValueNotifier<int> index,
-      Map<String, ValueNotifier<bool>> atBottom,
-      int Function() dirty,
-    })
-    harness({
-      List<String> names = const ['one', 'two'],
-      String? selected = 'one',
-    }) {
-      final session = _FakeSession(names: names, selected: selected);
-      final composer = _FakeComposer();
-      final channelNotifier = ValueNotifier<List<String>>(List.of(names));
-      final selectedTabIndex = ValueNotifier(0);
-      final atBottom = <String, ValueNotifier<bool>>{};
-      var dirty = 0;
-      final manager = ChannelManager(
-        session: session,
-        composer: composer,
-        threads: _FakeThreads(),
-        broadcastWidgets: _FakeBroadcastWidgets(),
-        tileCache: {},
-        channelNotifier: channelNotifier,
-        selectedTabIndex: selectedTabIndex,
-        isMounted: () => true,
-        markDirty: () => dirty++,
-        mutate: (fn) => fn(),
-        closePanel: () async {},
-        atBottomNotifier: (channel) =>
-            atBottom.putIfAbsent(channel, () => ValueNotifier(true)),
-        disposeChannelNotifiers: (_) {},
-        forgetAtBottomNotifier: (_) {},
-        forgetSearch: (_) {},
-        invalidateCaches: () {},
-        notificationService: _FakeNotifications(),
-        mentionPush: () => false,
-      );
-      addTearDown(() {
-        manager.dispose();
-        session.dispose();
-        channelNotifier.dispose();
-        selectedTabIndex.dispose();
-        for (final notifier in atBottom.values) {
-          notifier.dispose();
-        }
-      });
-      return (
-        manager: manager,
-        session: session,
-        composer: composer,
-        names: channelNotifier,
-        index: selectedTabIndex,
-        atBottom: atBottom,
-        dirty: () => dirty,
-      );
-    }
-
     test(
       'membership, order, selection and add focus dirty the shell',
       () async {
-        final h = harness();
-
+        final session = _FakeSession(
+          names: const ['one', 'two'],
+          selected: 'one',
+        );
+        final composer = _FakeComposer();
+        final channelNotifier = ValueNotifier<List<String>>(['one', 'two']);
+        final selectedTabIndex = ValueNotifier(0);
+        final atBottom = <String, ValueNotifier<bool>>{};
+        var dirty = 0;
+        final manager = ChannelManager(
+          session: session,
+          composer: composer,
+          threads: _FakeThreads(),
+          broadcastWidgets: _FakeBroadcastWidgets(),
+          tileCache: {},
+          channelNotifier: channelNotifier,
+          selectedTabIndex: selectedTabIndex,
+          isMounted: () => true,
+          markDirty: () => dirty++,
+          mutate: (fn) => fn(),
+          closePanel: () async {},
+          atBottomNotifier: (channel) =>
+              atBottom.putIfAbsent(channel, () => ValueNotifier(true)),
+          disposeChannelNotifiers: (_) {},
+          forgetAtBottomNotifier: (_) {},
+          forgetSearch: (_) {},
+          invalidateCaches: () {},
+          notificationService: _FakeNotifications(),
+          mentionPush: () => false,
+        );
+        addTearDown(() {
+          manager.dispose();
+          session.dispose();
+          channelNotifier.dispose();
+          selectedTabIndex.dispose();
+          for (final notifier in atBottom.values) {
+            notifier.dispose();
+          }
+        });
         // Content-only notifies repaint rows without rebuilding the strip.
-        h.session.emit();
-        h.session.emit();
-        expect(h.dirty(), 0);
-        expect(h.names.value, ['one', 'two']);
-        expect(h.index.value, 0);
-        expect(h.composer.focuses, 0);
+        session.emit();
+        session.emit();
+        expect(dirty, 0);
+        expect(channelNotifier.value, ['one', 'two']);
+        expect(selectedTabIndex.value, 0);
+        expect(composer.focuses, 0);
 
-        h.session.reorder(['two', 'one']);
-        h.session.emit();
-        expect(h.dirty(), 1);
-        expect(h.names.value, ['two', 'one']);
-        expect(h.index.value, 1);
+        session.reorder(['two', 'one']);
+        session.emit();
+        expect(dirty, 1);
+        expect(channelNotifier.value, ['two', 'one']);
+        expect(selectedTabIndex.value, 1);
 
-        h.session.select('two');
-        h.session.emit();
-        expect(h.dirty(), 2);
-        expect(h.index.value, 0);
+        session.select('two');
+        session.emit();
+        expect(dirty, 2);
+        expect(selectedTabIndex.value, 0);
 
-        await h.manager.addChannel('three');
-        expect(h.dirty(), 3);
-        expect(h.names.value, ['two', 'one', 'three']);
-        expect(h.index.value, 2);
-        expect(h.atBottom['three']?.value, isTrue);
-        expect(h.composer.focuses, 1);
+        await manager.addChannel('three');
+        expect(dirty, 3);
+        expect(channelNotifier.value, ['two', 'one', 'three']);
+        expect(selectedTabIndex.value, 2);
+        expect(atBottom['three']?.value, isTrue);
+        expect(composer.focuses, 1);
 
-        h.session.emit();
+        session.emit();
+        expect(dirty, 3, reason: 'the post-subscribe notify is content-only');
+
+        manager.commitChannelSelection(0, rebuild: false);
+        session.emit();
+        expect(dirty, 3, reason: 'selection already committed its own UI path');
+
+        await manager.addChannel('', focus: true);
+        session.emit();
+        expect(dirty, 3);
         expect(
-          h.dirty(),
-          3,
-          reason: 'the post-subscribe notify is content-only',
-        );
-
-        h.manager.commitChannelSelection(0, rebuild: false);
-        h.session.emit();
-        expect(
-          h.dirty(),
-          3,
-          reason: 'selection already committed its own UI path',
-        );
-
-        await h.manager.addChannel('', focus: true);
-        h.session.emit();
-        expect(h.dirty(), 3);
-        expect(
-          h.composer.focuses,
+          composer.focuses,
           1,
           reason: 'a failed add must not retain focus',
         );
