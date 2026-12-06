@@ -163,10 +163,18 @@ void main() {
       expect(channel.messages.version.value, before + 1);
     });
 
-    test('user deletes emit only the affected ids', () {
+    test('user deletes match case-insensitively, emitting affected ids', () {
       final messages = Messages(channel: 'test');
       addTearDown(messages.dispose);
-      messages.add(_live('m1'), maxMessages: 100);
+      messages.add(
+        TwitchMessage(
+          login: 'Alice',
+          text: 'hello',
+          messageId: 'm1',
+          channel: 'test',
+        ),
+        maxMessages: 100,
+      );
       messages.add(_live('m2'), maxMessages: 100);
       messages.add(
         TwitchMessage(
@@ -183,7 +191,11 @@ void main() {
       messages.mutations.addAllListener(() => allCount++);
 
       final before = messages.version.value;
-      expect(messages.markUserDeleted('alice'), isTrue);
+      expect(
+        messages.markUserDeleted('ALICE'),
+        isTrue,
+        reason: 'CLEARCHAT sweeps all rows from the user regardless of case',
+      );
       expect(
         messages.byId('m1')!.deletedAt,
         isNotNull,
@@ -198,26 +210,6 @@ void main() {
       expect(messages.version.value, before + 2);
       expect(allCount, 1);
       expect(emitted, ['m2', 'm1']);
-    });
-
-    test('user delete matches mixed-case login', () {
-      final messages = Messages(channel: 'test');
-      addTearDown(messages.dispose);
-      messages.add(
-        TwitchMessage(
-          login: 'Alice',
-          text: 'hello',
-          messageId: 'm1',
-          channel: 'test',
-        ),
-        maxMessages: 100,
-      );
-      expect(
-        messages.markUserDeleted('ALICE'),
-        isTrue,
-        reason: 'CLEARCHAT sweeps all rows from the user regardless of case',
-      );
-      expect(messages.byId('m1')!.deleted, isTrue);
     });
 
     test('saved and pinned rows survive the cap through lazy exemptions', () {
