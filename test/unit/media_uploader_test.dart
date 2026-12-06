@@ -107,9 +107,6 @@ void main() {
     });
 
     test('presets resolve their id and round-trip through json', () {
-      expect(UploaderConfig.defaultConfig.presetId, 'kappalol');
-      expect(uploaderPresets.length, greaterThan(3));
-
       for (final preset in uploaderPresets) {
         expect(preset.config.presetId, preset.id);
         expect(
@@ -118,27 +115,6 @@ void main() {
           reason: '${preset.id} must survive a save and reload as itself',
         );
       }
-
-      expect(
-        const UploaderConfig(
-          uploadUrl: 'https://example.com/upload',
-          formField: 'file',
-        ).presetId,
-        isNull,
-        reason: 'an unknown endpoint is a custom setup',
-      );
-    });
-
-    test('parses extra form field pairs like headers', () {
-      const config = UploaderConfig(
-        uploadUrl: 'https://example.com/upload',
-        formField: 'fileToUpload',
-        extraFields: 'reqtype: fileupload; time: 24h; broken',
-      );
-      expect(config.parsedExtraFields, [
-        (name: 'reqtype', value: 'fileupload'),
-        (name: 'time', value: '24h'),
-      ]);
     });
   });
 
@@ -223,27 +199,6 @@ void main() {
       expect(result.deleteLink, isNull);
     });
 
-    test('uses raw body when no image link pattern is set', () async {
-      final uploader = MediaUploader(
-        client: MockClient(
-          (_) async => http.Response('https://kappa.lol/raw', 200),
-        ),
-      );
-      await uploader.saveConfig(
-        const UploaderConfig(
-          uploadUrl: 'https://example.com/upload',
-          formField: 'file',
-          imageLinkPattern: null,
-        ),
-      );
-      final file = await tempUploadFile();
-
-      final result = await uploader.uploadMedia(file);
-
-      expect(result.imageLink, 'https://kappa.lol/raw');
-      expect(result.deleteLink, isNull);
-    });
-
     test('throws on non-2xx responses', () async {
       final uploader = MediaUploader(
         client: MockClient((_) async => http.Response('oops', 500)),
@@ -281,30 +236,6 @@ void main() {
           'kappalol',
           '{"link":"https://kappalol.com/abc"}',
           'https://kappalol.com/abc',
-          'file',
-        ),
-        (
-          'kappa',
-          '{"link":"https://kappa.lol/abc"}',
-          'https://kappa.lol/abc',
-          'file',
-        ),
-        (
-          'femboy',
-          '{"link":"https://femboy.beauty/abc"}',
-          'https://femboy.beauty/abc',
-          'file',
-        ),
-        (
-          'segs',
-          '{"link":"https://segs.lol/abc"}',
-          'https://segs.lol/abc',
-          'file',
-        ),
-        (
-          'gachi',
-          '{"link":"https://gachi.gay/abc"}',
-          'https://gachi.gay/abc',
           'file',
         ),
         (

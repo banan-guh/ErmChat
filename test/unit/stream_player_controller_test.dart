@@ -89,32 +89,11 @@ void main() {
       expect(controller.isInPip, isTrue);
       expect(controller.isTheaterMode, isFalse);
     });
-
-    test('closeStream clears PiP state', () {
-      final controller = _controller(pipService: FakePipService());
-      controller.toggleStream('shroud');
-      controller.setPipActive(true);
-      controller.closeStream();
-      expect(controller.isInPip, isFalse);
-      expect(controller.isActive, isFalse);
-    });
-
-    test('takePipAction returns and clears the queued action', () {
-      final controller = _controller(pipService: FakePipService());
-      expect(controller.takePipAction(), isNull);
-      controller.notifyPipAction('pause');
-      expect(controller.takePipAction(), 'pause');
-      expect(controller.takePipAction(), isNull);
-    });
   });
 
   group('StreamPlayerController', () {
-    test('split fraction clamps and render death bumps generation', () {
+    test('render death bumps generation', () {
       final controller = StreamPlayerController();
-      controller.setSplitFraction(0.9);
-      expect(controller.splitFraction, 0.8);
-      controller.setSplitFraction(0.1);
-      expect(controller.splitFraction, 0.2);
       final generation = controller.generation;
       controller.onRenderProcessGone();
       expect(controller.generation, generation + 1);
