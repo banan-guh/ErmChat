@@ -1,5 +1,4 @@
-- sent msgs, img upload presets, general ux polish
-- made dankchat 3 and 4 presets more polished
-- faster startup and optimization
-- hardened networking
-- history fallback / reliability fixes
+- hold and drag channel tabs to reorder
+- faster startup, archive and emote loading
+- better settings
+- made account switching a bit better
