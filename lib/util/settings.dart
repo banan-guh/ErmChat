@@ -292,6 +292,16 @@ abstract final class Settings {
   // `section` is the header its result points at. A setting no tile reveals,
   // such as device state or a dev flag, is `anchored: false`.
 
+  /// A developer flag on the About page: off by default, never exported.
+  static Setting<bool> _devFlag(String key, String id) => Setting(
+    key,
+    false,
+    id: id,
+    page: 'about',
+    anchored: false,
+    exported: false,
+  );
+
   static final themeMode = EnumSetting(
     'themeMode',
     ThemeMode.system,
@@ -1018,43 +1028,24 @@ abstract final class Settings {
   );
 
   /// The next update check reports a fake newer version.
-  static final armUpdate = Setting(
-    'dev_arm_update',
-    false,
-    id: 'arm_update',
-    page: 'about',
-    anchored: false,
-    exported: false,
-  );
+  static final armUpdate = _devFlag('dev_arm_update', 'arm_update');
 
   /// The user card shows mod actions in any channel, live or not.
-  static final forceModActions = Setting(
+  static final forceModActions = _devFlag(
     'dev_force_mod_actions',
-    false,
-    id: 'force_mod_actions',
-    page: 'about',
-    anchored: false,
-    exported: false,
+    'force_mod_actions',
   );
 
   /// The view menu offers the stream on a channel that is not live.
-  static final devShowOfflineStream = Setting(
+  static final devShowOfflineStream = _devFlag(
     'dev_show_offline_stream',
-    false,
-    id: 'dev_show_offline_stream',
-    page: 'about',
-    anchored: false,
-    exported: false,
+    'dev_show_offline_stream',
   );
 
   /// Mod menu entries stay available on owned/moderated channels, sans EventSub.
-  static final devForceModTools = Setting(
+  static final devForceModTools = _devFlag(
     'dev_force_mod_tools',
-    false,
-    id: 'dev_force_mod_tools',
-    page: 'about',
-    anchored: false,
-    exported: false,
+    'dev_force_mod_tools',
   );
 
   static final List<Setting<Object?>> all = [
