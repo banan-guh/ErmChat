@@ -317,12 +317,11 @@ final commandHandlerProvider = Provider<CommandHandler>((ref) {
     getCurrentUserId: () => session.userId,
     strings: ref.read(stringsProvider),
     getCurrentUserLogin: () => session.login,
-    addSystemMessage: (channel, text) => chat
-        .channelFor(channel)
-        ?.addSystemMessage(
-          text,
-          maxMessages: ref.read(maxMessagesPerChannelProvider),
-        ),
+    addSystemMessage: (channel, text) => chat.addSystemMessage(
+      channel,
+      text,
+      maxMessages: ref.read(maxMessagesPerChannelProvider),
+    ),
     whisperAddSystemMessage: (channel, text) =>
         signals.whisperSystem.emit((channel: channel, text: text)),
     onWhisperSent: (target, message) =>

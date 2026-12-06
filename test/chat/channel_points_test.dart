@@ -76,13 +76,16 @@ void main() {
       final header = row('redemp:r1', system: true);
 
       expect(
-        channel.insertHeaderAbove('missing', header, maxMessages: max),
+        channel.insertHeaderAbove('missing', header, maxMessages: max).inserted,
         isFalse,
       );
-      expect(channel.insertHeaderAbove('m2', header, maxMessages: max), isTrue);
+      expect(
+        channel.insertHeaderAbove('m2', header, maxMessages: max).inserted,
+        isTrue,
+      );
       expect(ids(), ['m2', 'redemp:r1', 'm1']);
       expect(
-        channel.insertHeaderAbove('m1', header, maxMessages: max),
+        channel.insertHeaderAbove('m1', header, maxMessages: max).inserted,
         isFalse,
         reason: 'header id already buffered',
       );

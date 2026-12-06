@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter/foundation.dart';
 
 import '../models/twitch_message.dart';
@@ -227,20 +229,7 @@ class Chat {
   /// shows after a rule change. Dots survive only while a countable mention
   /// row remains.
   void _recountUnread(Channel c) {
-    final unread = c.unread;
-    final before = unread.mentionCount;
-    if (before == 0) return;
-    final remaining = c.messages.items
-        .where(
-          (m) =>
-              !m.isSystem &&
-              !m.isHistory &&
-              !m.deleted &&
-              (m.highlight?.hasMention ?? false) &&
-              !filter.hides(m),
-        )
-        .length;
-    final dropped = unread.dropMentions(remaining);
+    final dropped = c.reconcileMentions(filter.hides);
     if (dropped == 0) return;
     _setUnreadMentions(_unreadMentions - dropped);
     unreadVersion.value++;
@@ -375,6 +364,82 @@ class Chat {
     final c = _channels[channel];
     if (c == null) return;
     _dropRootMentions(c.truncate(maxMessages, filter.hides));
+  }
+
+  /// Writes a kernel system row and moves the root total by any counted
+  /// mentions the trim dropped.
+  bool addSystemMessage(
+    String channel,
+    String text, {
+    Color? accent,
+    String? messageId,
+    required int maxMessages,
+  }) {
+    final target = _channels[channel];
+    if (target == null) return false;
+    final result = target.addSystemMessage(
+      text,
+      accent: accent,
+      messageId: messageId,
+      maxMessages: maxMessages,
+    );
+    _dropRootMentions(result.droppedMentions);
+    return result.added;
+  }
+
+  /// Positioned variant of [addSystemMessage], for stream and status rows.
+  bool addSystemMessageAt(
+    String channel,
+    String text, {
+    required String messageId,
+    required DateTime at,
+    required int maxMessages,
+    Color? accent,
+  }) {
+    final target = _channels[channel];
+    if (target == null) return false;
+    final result = target.addSystemMessageAt(
+      text,
+      messageId: messageId,
+      at: at,
+      maxMessages: maxMessages,
+      accent: accent,
+    );
+    _dropRootMentions(result.droppedMentions);
+    return result.added;
+  }
+
+  /// Writes a connect-state row and moves the root total by any counted
+  /// mentions the trim dropped.
+  bool addConnStatus(
+    String channel,
+    SystemLine status, {
+    required int maxMessages,
+  }) {
+    final target = _channels[channel];
+    if (target == null) return false;
+    final result = target.addConnStatus(status, maxMessages: maxMessages);
+    _dropRootMentions(result.droppedMentions);
+    return result.added;
+  }
+
+  /// Retro-inserts a redemption header and moves the root total by any
+  /// counted mentions the trim dropped.
+  bool insertHeaderAbove(
+    String channel,
+    String targetMessageId,
+    TwitchMessage header, {
+    required int maxMessages,
+  }) {
+    final target = _channels[channel];
+    if (target == null) return false;
+    final result = target.insertHeaderAbove(
+      targetMessageId,
+      header,
+      maxMessages: maxMessages,
+    );
+    _dropRootMentions(result.droppedMentions);
+    return result.inserted;
   }
 
   /// Moves the root total down by [dropped] counted mentions a channel verb

@@ -727,7 +727,9 @@ void main() {
       addTearDown(chat.dispose);
       final channel = chat.ensure('test');
       expect(
-        channel.addSystemMessage('hello', messageId: 'dup', maxMessages: 10),
+        channel
+            .addSystemMessage('hello', messageId: 'dup', maxMessages: 10)
+            .added,
         isTrue,
       );
       for (var i = 0; i < 4; i++) {
@@ -740,7 +742,9 @@ void main() {
       }
       final before = channel.messages.length;
       expect(
-        channel.addSystemMessage('hello', messageId: 'dup', maxMessages: 1),
+        channel
+            .addSystemMessage('hello', messageId: 'dup', maxMessages: 1)
+            .added,
         isFalse,
       );
       expect(channel.messages.length, before);

@@ -171,9 +171,8 @@ class PubSubPointsConsumer {
     PointRedemption redemption,
   ) {
     final header = _headerMessage(channel, redemption);
-    final target = chat.channelFor(channel);
-    if (target == null) return false;
-    final inserted = target.insertHeaderAbove(
+    final inserted = chat.insertHeaderAbove(
+      channel,
       targetMessageId,
       header,
       maxMessages: getMaxMessages(),

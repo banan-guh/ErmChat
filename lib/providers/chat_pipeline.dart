@@ -36,17 +36,18 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
     String? messageId,
     bool keep = false,
   }) {
-    final target = chat.channelFor(channel);
-    final added =
-        target?.addSystemMessage(
-          text,
-          accent: accent,
-          messageId: messageId,
-          maxMessages: ref.read(maxMessagesPerChannelProvider),
-        ) ??
-        false;
+    final added = chat.addSystemMessage(
+      channel,
+      text,
+      accent: accent,
+      messageId: messageId,
+      maxMessages: ref.read(maxMessagesPerChannelProvider),
+    );
     if (added && keep) {
-      archive?.writer.add(channel, target!.messages.items.first);
+      archive?.writer.add(
+        channel,
+        chat.channelFor(channel)!.messages.items.first,
+      );
     }
   }
 
@@ -117,12 +118,11 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
               messageId: messageId,
               keep: keep,
             ),
-        onConnStatus: (channel, status) => chat
-            .channelFor(channel)
-            ?.addConnStatus(
-              status,
-              maxMessages: ref.read(maxMessagesPerChannelProvider),
-            ),
+        onConnStatus: (channel, status) => chat.addConnStatus(
+          channel,
+          status,
+          maxMessages: ref.read(maxMessagesPerChannelProvider),
+        ),
         onBanner: signals.banner.emit,
         onLoginExpired: signals.loginExpired.emit,
         onSendNotDelivered: signals.sendNotDelivered.emit,

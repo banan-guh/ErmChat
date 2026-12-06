@@ -326,7 +326,8 @@ class ChatStatusComposer {
             if ((stream[k] as String?)?.trim() case final v? when v.isNotEmpty)
               v,
         ];
-        target.addSystemMessageAt(
+        chat.addSystemMessageAt(
+          channel,
           details.isEmpty
               ? strings().streamStarted
               : strings().streamStartedWith(details.join(' - ')),
@@ -379,7 +380,8 @@ class ChatStatusComposer {
     ({String id, DateTime? startedAt, DateTime seenAt, bool ended}) marker,
   ) {
     onStreamEnded?.call(marker.id, marker.seenAt);
-    target.addSystemMessageAt(
+    chat.addSystemMessageAt(
+      target.name,
       [
         strings().streamEnded,
         ?_durationText(marker.startedAt, marker.seenAt),
@@ -431,7 +433,8 @@ class ChatStatusComposer {
     onStreamEnded?.call(streamId, video.endedAt);
     _refinedEnds[userId] = (id: streamId, endedAt: video.endedAt);
     target.messages.removeSystem('sys_stream:$streamId:end');
-    target.addSystemMessageAt(
+    chat.addSystemMessageAt(
+      channel,
       [
         strings().streamEnded,
         ?_durationText(video.startedAt, video.endedAt),

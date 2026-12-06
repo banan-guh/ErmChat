@@ -548,8 +548,6 @@ class ChannelSession extends ChangeNotifier {
   }
 
   void _addSystemMessage(String channel, String text) {
-    chat
-        .channelFor(channel)
-        ?.addSystemMessage(text, maxMessages: maxMessages());
+    chat.addSystemMessage(channel, text, maxMessages: maxMessages());
   }
 }

@@ -67,6 +67,11 @@ class Channel {
   final Points points;
   final ChannelInfo info;
 
+  /// Ingest facts the mention reconcile needs after eviction: the account's
+  /// own login and the hide rule. System and header paths have neither.
+  String? _ownLogin;
+  bool Function(TwitchMessage)? _hides;
+
   /// One live message. Runs children in order: add, decay, index, unread.
   ReceiveResult receive(
     TwitchMessage msg, {
@@ -81,6 +86,8 @@ class Channel {
       maxMessages: maxMessages,
       buildExemptions: () => threads.exemptions,
     );
+    if (ownLogin != null) _ownLogin = ownLogin;
+    if (hides != null) _hides = hides;
     if (!change.inserted) {
       return const ReceiveResult(
         inserted: false,
@@ -232,9 +239,9 @@ class Channel {
   ) => messages.restampSenderEmotes(userIds, resolve);
 
   /// Retro-inserts a redemption header above an already-buffered chat line.
-  /// System rows skip unread counting; truncation decay runs in the same
-  /// step so callers never write channel children directly.
-  bool insertHeaderAbove(
+  /// System rows skip unread counting; a trim drops counted mentions from the
+  /// channel count and reports them, so the root can move its total.
+  ({bool inserted, int droppedMentions}) insertHeaderAbove(
     String targetMessageId,
     TwitchMessage header, {
     required int maxMessages,
@@ -245,9 +252,14 @@ class Channel {
       maxMessages: maxMessages,
       buildExemptions: () => threads.exemptions,
     );
-    if (!change.inserted) return false;
+    if (!change.inserted) {
+      return (inserted: false, droppedMentions: 0);
+    }
     threads.decay(change.evicted);
-    return true;
+    return (
+      inserted: true,
+      droppedMentions: change.evicted.isEmpty ? 0 : _reconcileUnread(_hides),
+    );
   }
 
   /// Adds the loading-history line with a stable id so removal is exact.
@@ -323,42 +335,49 @@ class Channel {
   }
 
   /// Lowers the channel mention count to what the buffer still shows. The
-  /// predicate is the caller-owned hide rule (the root passes its filter);
-  /// a deleted row counts for nothing. Returns the dropped count so the
-  /// root can move its total by the same.
+  /// predicate is the caller-owned hide rule; own rows, history, system and
+  /// deleted rows count for nothing. Returns the dropped count so the root
+  /// can move its total by the same.
   int _reconcileUnread(bool Function(TwitchMessage)? hides) {
     final before = unread.mentionCount;
     if (before == 0) return 0;
-    final hide = hides ?? _showAll;
+    final hide = hides ?? _hides ?? _showAll;
+    final own = _ownLogin?.toLowerCase();
     var remaining = 0;
     for (final m in messages.items) {
       if (m.isSystem || m.isHistory || m.deleted) continue;
       if (!(m.highlight?.hasMention ?? false)) continue;
+      if (own != null && m.login.toLowerCase() == own) continue;
       if (!hide(m)) remaining++;
     }
     return unread.dropMentions(remaining);
   }
 
+  /// Applies the current hide rule to the channel count, for a rule change
+  /// that did not touch the buffer. Returns the dropped count.
+  int reconcileMentions(bool Function(TwitchMessage)? hides) =>
+      _reconcileUnread(hides);
+
   static bool _showAll(TwitchMessage _) => false;
 
-  /// Inserts a system row and prunes the buffer in one step. Returns false
-  /// without pruning when [Messages.addSystem] folded the row away.
-  bool addSystemMessage(
+  /// Inserts a system row and prunes the buffer in one step. Returns whether
+  /// the row landed and how many counted mentions the trim dropped.
+  ({bool added, int droppedMentions}) addSystemMessage(
     String text, {
     Color? accent,
     String? messageId,
     required int maxMessages,
   }) {
     if (!messages.addSystem(text, accent: accent, messageId: messageId)) {
-      return false;
+      return (added: false, droppedMentions: 0);
     }
-    truncate(maxMessages);
-    return true;
+    return (added: true, droppedMentions: truncate(maxMessages));
   }
 
   /// Inserts a system row at its [at] position (see [Messages.addSystemAt])
-  /// and prunes the buffer in one step. Returns false for a repeated id.
-  bool addSystemMessageAt(
+  /// and prunes the buffer in one step. Returns false without pruning when a
+  /// repeated id folds the row away.
+  ({bool added, int droppedMentions}) addSystemMessageAt(
     String text, {
     required String messageId,
     required DateTime at,
@@ -371,18 +390,21 @@ class Channel {
       at: at,
       accent: accent,
     )) {
-      return false;
+      return (added: false, droppedMentions: 0);
     }
-    truncate(maxMessages);
-    return true;
+    return (added: true, droppedMentions: truncate(maxMessages));
   }
 
   /// Inserts a connect-state row (see [Messages.addConnStatus]) and prunes
   /// the buffer in one step. Returns false when folding dropped it.
-  bool addConnStatus(SystemLine status, {required int maxMessages}) {
-    if (!messages.addConnStatus(status)) return false;
-    truncate(maxMessages);
-    return true;
+  ({bool added, int droppedMentions}) addConnStatus(
+    SystemLine status, {
+    required int maxMessages,
+  }) {
+    if (!messages.addConnStatus(status)) {
+      return (added: false, droppedMentions: 0);
+    }
+    return (added: true, droppedMentions: truncate(maxMessages));
   }
 
   void clearForAccountSwitch() {
