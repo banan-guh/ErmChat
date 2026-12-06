@@ -1032,24 +1032,6 @@ abstract final class Settings {
     exported: false,
   );
 
-  static final testChatWidgets = Setting(
-    'test_chat_widgets',
-    false,
-    id: 'test_chat_widgets',
-    page: 'about',
-    anchored: false,
-    exported: false,
-  );
-
-  /// Live poll, prediction and hype train cards. Pins always show.
-  static final liveChatWidgets = Setting(
-    'dev_live_chat_widgets',
-    true,
-    id: 'live_chat_widgets',
-    page: 'about',
-    anchored: false,
-    exported: false,
-  );
   static final useBrowserOAuth = Setting(
     'use_browser_oauth',
     false,
@@ -1185,8 +1167,6 @@ abstract final class Settings {
     linkJoinAll,
     proxyEnabled,
     proxyUrl,
-    testChatWidgets,
-    liveChatWidgets,
     useBrowserOAuth,
     armUpdate,
     forceModActions,

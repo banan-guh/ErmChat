@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+
 import '../../l10n/l10n.dart';
 import '../../util/log.dart';
 import '../../services/fake_chat_feed.dart';
@@ -8,10 +10,9 @@ import 'dev_settings_screen.dart';
 import 'settings_page.dart';
 
 class AboutScreen extends StatefulWidget {
-  final ValueChanged<bool>? onTestWidgetsChanged;
   final FakeChatFeed? fakeChat;
 
-  const AboutScreen({super.key, this.onTestWidgetsChanged, this.fakeChat});
+  const AboutScreen({super.key, this.fakeChat});
 
   @override
   State<AboutScreen> createState() => _AboutScreenState();
@@ -47,10 +48,7 @@ class _AboutScreenState extends State<AboutScreen> {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => DevSettingsScreen(
-            onTestWidgetsChanged: widget.onTestWidgetsChanged,
-            fakeChat: widget.fakeChat,
-          ),
+          builder: (_) => DevSettingsScreen(fakeChat: widget.fakeChat),
         ),
       );
     }

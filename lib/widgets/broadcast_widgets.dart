@@ -7,13 +7,11 @@ import '../eventsub/decode/events.dart';
 import '../l10n/l10n.dart';
 import '../services/emote_manager.dart';
 import '../services/mod_actions.dart' show ModResult;
-import '../util/prefs.dart';
-import '../util/settings.dart';
 import 'chat_widget_cards.dart';
 import 'chat_widget_cutout.dart';
 import 'seven_tv_paint_service.dart';
 
-// Chat overlay widgets (hype train, poll, prediction, pin) plus test fakes.
+// Chat overlay widgets: hype train, poll, prediction and pin cards.
 class BroadcastWidgets {
   BroadcastWidgets({
     required this.selectedChannel,
@@ -57,22 +55,10 @@ class BroadcastWidgets {
   PageController pageCtrlFor(String channel) =>
       _pageCtrls.putIfAbsent(channel, PageController.new);
 
-  Timer? _testWidgetsTimer;
-  int _fakeLevel = 1;
-  int _fakeProgress = 0;
-  int _fakeGoal = 100;
-  int _fakePollA = 120;
-  int _fakePollB = 80;
-  int _fakePollC = 40;
-  int _fakePredYes = 900;
-  int _fakePredNo = 450;
-  DateTime? _fakeTrainEndsAt;
-
   bool mounted = true;
 
   void dispose() {
     mounted = false;
-    _testWidgetsTimer?.cancel();
     for (final t in _pinExpiry.values) {
       t.cancel();
     }
@@ -85,19 +71,15 @@ class BroadcastWidgets {
     notifier.dispose();
   }
 
-  // Live polls, predictions and hype trains are a dev opt-in until verified on real streams;
-  // pins always show. End events always apply.
-  static bool get _liveWidgets => Settings.liveChatWidgets.value;
-
+  // Live poll, prediction and hype train events always replace what the
+  // channel shows; pins always show too. End events clear the card.
   void onHypeTrain(HypeTrainEvent event) {
     if (!mounted) return;
     final shown = _shownCard();
     if (event.kind == HypeTrainKind.end) {
       hypeTrains.remove(event.channel);
-    } else if (_liveWidgets) {
-      hypeTrains[event.channel] = event;
     } else {
-      return;
+      hypeTrains[event.channel] = event;
     }
     notifier.value++;
     _clampPage(shown);
@@ -108,10 +90,8 @@ class BroadcastWidgets {
     final shown = _shownCard();
     if (event.kind == PollKind.end) {
       polls.remove(event.channel);
-    } else if (_liveWidgets) {
-      polls[event.channel] = event;
     } else {
-      return;
+      polls[event.channel] = event;
     }
     notifier.value++;
     _clampPage(shown);
@@ -122,10 +102,8 @@ class BroadcastWidgets {
     final shown = _shownCard();
     if (event.kind == PredictionKind.end) {
       predictions.remove(event.channel);
-    } else if (_liveWidgets) {
-      predictions[event.channel] = event;
     } else {
-      return;
+      predictions[event.channel] = event;
     }
     notifier.value++;
     _clampPage(shown);
@@ -197,112 +175,6 @@ class BroadcastWidgets {
     pins.remove(channel);
     notifier.value++;
     _clampPage(shown);
-  }
-
-  Future<void> loadTestWidgets() async {
-    await Prefs.load();
-    if (!mounted) return;
-    applyTestWidgets(Settings.testChatWidgets.value);
-  }
-
-  void setTestWidgets(bool value) {
-    if (!mounted) return;
-    applyTestWidgets(value);
-  }
-
-  void applyTestWidgets(bool value) {
-    if (value) {
-      _startTestWidgets();
-    } else {
-      _stopTestWidgets();
-    }
-  }
-
-  void _startTestWidgets() {
-    _fakeTrainEndsAt = DateTime.now().add(const Duration(minutes: 5));
-    _testWidgetsTimer?.cancel();
-    _testWidgetsTimer = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => _tickTestWidgets(),
-    );
-    _tickTestWidgets();
-  }
-
-  void _stopTestWidgets() {
-    _testWidgetsTimer?.cancel();
-    _testWidgetsTimer = null;
-    if (!mounted) return;
-    hypeTrains.clear();
-    polls.clear();
-    predictions.clear();
-    widgetsMinimized.clear();
-    notifier.value++;
-  }
-
-  void _tickTestWidgets() {
-    if (!mounted) return;
-    final channel = selectedChannel();
-    if (channel == null) return;
-    hypeTrains.clear();
-    polls.clear();
-    predictions.clear();
-
-    _fakeProgress += 9;
-    if (_fakeProgress >= _fakeGoal) {
-      _fakeLevel++;
-      _fakeGoal += 100;
-      _fakeProgress = 0;
-    }
-    hypeTrains[channel] = HypeTrainEvent(
-      channel: channel,
-      kind: HypeTrainKind.progress,
-      rawKind: 'progress',
-      level: _fakeLevel,
-      progress: _fakeProgress,
-      goal: _fakeGoal,
-      total: _fakeGoal,
-      expiresAt: _fakeTrainEndsAt,
-      topContributions: [
-        HypeTrainContribution(userName: 'fakebits', type: 'BITS', total: 5000),
-        HypeTrainContribution(userName: 'fakesub', type: 'SUBS', total: 12),
-      ],
-    );
-
-    _fakePollA += 3;
-    _fakePollB += 2;
-    _fakePollC += 1;
-    polls[channel] = PollEvent(
-      channel: channel,
-      kind: PollKind.progress,
-      rawKind: 'progress',
-      title: 'Fake poll: what should we play?',
-      choices: [
-        PollChoice(title: 'Minecraft', votes: _fakePollA),
-        PollChoice(title: 'Terraria', votes: _fakePollB),
-        PollChoice(title: 'Stardew', votes: _fakePollC),
-      ],
-      status: 'ACTIVE',
-    );
-
-    _fakePredYes += 12;
-    _fakePredNo += 5;
-    predictions[channel] = PredictionEvent(
-      channel: channel,
-      kind: PredictionKind.progress,
-      rawKind: 'progress',
-      title: 'Fake prediction: will we win?',
-      outcomes: [
-        PredictionOutcome(
-          title: 'Yes',
-          users: _fakePredYes,
-          channelPoints: 9000,
-        ),
-        PredictionOutcome(title: 'No', users: _fakePredNo, channelPoints: 4500),
-      ],
-      status: 'ACTIVE',
-    );
-    notifier.value++;
-    _clampPage();
   }
 
   /// [unpin], when the user moderates [channel], offers Unpin on its pin.

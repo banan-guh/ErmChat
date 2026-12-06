@@ -1059,7 +1059,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _imageHosts.addListener(_retile);
     _removeFilterListener = _chat.filter.changed.add(_retile);
     _loadNotificationSettings();
-    _broadcastWidgets.loadTestWidgets();
     _channelNotifier.addListener(_syncChannelSubs);
     _chat.mentions.version.addListener(_onMentionsContent);
     _syncChannelSubs();
@@ -2210,7 +2209,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 emoteManager: _emoteManager,
                 onPipEnabledChanged: _streamPlayer.setPipEnabled,
                 onWebSessionChanged: _streamPlayer.reload,
-                onTestWidgetsChanged: _broadcastWidgets.setTestWidgets,
                 fakeChat: _fakeChat,
               ),
       ),

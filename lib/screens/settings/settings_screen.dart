@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../l10n/l10n.dart';
 import '../../models/emote_fetch_tier.dart';
 import '../../services/analytics_service.dart';
@@ -71,9 +72,6 @@ class SettingsScreen extends StatelessWidget {
   /// pick it up.
   final VoidCallback? onWebSessionChanged;
 
-  /// Live hook for the dev-only test-widgets toggle (About > 7 taps).
-  final ValueChanged<bool>? onTestWidgetsChanged;
-
   /// Dev-only synthetic chat load and the fill size (message limit).
   final FakeChatFeed? fakeChat;
 
@@ -102,7 +100,6 @@ class SettingsScreen extends StatelessWidget {
     this.emoteManager,
     this.onPipEnabledChanged,
     this.onWebSessionChanged,
-    this.onTestWidgetsChanged,
     this.fakeChat,
   });
 
@@ -255,10 +252,7 @@ class SettingsScreen extends StatelessWidget {
       endsGroup: false,
     ),
     SettingsPageId.about: (
-      build: () => AboutScreen(
-        onTestWidgetsChanged: onTestWidgetsChanged,
-        fakeChat: fakeChat,
-      ),
+      build: () => AboutScreen(fakeChat: fakeChat),
       icon: Icons.info,
       title: (l) => l.pageAbout,
       listed: true,
