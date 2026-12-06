@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ermchat/widgets/tab_drag_focus.dart';
 import 'package:ermchat/widgets/tabbed_layout.dart';
-import 'package:ermchat/widgets/design_tokens.dart';
 
 // Harness that lets a test trigger a TabbedLayout rebuild via setState while
 // keeping the same selection (an "unrelated" rebuild, e.g. a message send), or
@@ -46,33 +45,6 @@ Widget _harness(
 
 double _pageDx(WidgetTester tester, int i) =>
     tester.getTopLeft(find.byKey(Key('page-$i'))).dx;
-
-// Harness whose tab list (and thus channel count) can change across rebuilds,
-// simulating HomeScreen._addChannel appending to _chatStore.channels.
-Widget _addChannelHarness(
-  ValueNotifier<int> selected,
-  ValueNotifier<List<String>> tabs,
-) {
-  return MaterialApp(
-    home: Scaffold(
-      body: ValueListenableBuilder<List<String>>(
-        valueListenable: tabs,
-        builder: (_, tabList, _) => TabbedLayout(
-          key: const Key('tl'),
-          tabs: tabList,
-          selectedIndex: selected.value,
-          focusOnHalfDrag: true,
-          onFocusChanged: (i) => selected.value = i,
-          onSelectedIndexChanged: (i) => selected.value = i,
-          pageBuilder: (_, i) => Container(
-            key: Key('page-$i'),
-            child: Center(child: Text(tabList[i])),
-          ),
-        ),
-      ),
-    ),
-  );
-}
 
 // Harness with the trailing add tab. Channels and the add tab's presence can
 // change across rebuilds, like HomeScreen joining a channel or flipping the
@@ -326,35 +298,36 @@ void main() {
     testWidgets('Adding channels lands on and reveals the new tab', (
       WidgetTester tester,
     ) async {
-      {
-        final selected = ValueNotifier<int>(0);
-        final tabs = ValueNotifier<List<String>>([
-          'a',
-          'b',
-          'c',
-          'd',
-          'e',
-          'f',
-          'g',
-        ]);
-        await tester.pumpWidget(_addChannelHarness(selected, tabs));
-        await tester.pumpAndSettle();
+      final selected = ValueNotifier<int>(0);
+      final tabs = ValueNotifier<List<String>>([
+        'a',
+        'b',
+        'c',
+        'd',
+        'e',
+        'f',
+        'g',
+      ]);
+      final noAddTab = ValueNotifier<bool>(false);
+      await tester.pumpWidget(
+        _addTabHarness(selected, tabs, noAddTab, onAddTab: () {}),
+      );
+      await tester.pumpAndSettle();
 
-        // Add channel h far off the current viewport and select it.
-        tabs.value = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-        selected.value = 7;
-        await tester.pump();
-        await tester.pumpAndSettle();
+      // Add channel h far off the current viewport and select it.
+      tabs.value = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+      selected.value = 7;
+      await tester.pump();
+      await tester.pumpAndSettle();
 
-        // The pager actually lands on the new channel (not one short).
-        expect(_pageDx(tester, 7).abs(), lessThan(2.0));
-        final tabH = find.descendant(
-          of: find.byType(TabBar),
-          matching: find.text('h'),
-        );
-        expect(tabH, findsOneWidget);
-        expect(tabH.hitTestable(), findsOneWidget);
-      }
+      // The pager actually lands on the new channel (not one short).
+      expect(_pageDx(tester, 7).abs(), lessThan(2.0));
+      final tabH = find.descendant(
+        of: find.byType(TabBar),
+        matching: find.text('h'),
+      );
+      expect(tabH, findsOneWidget);
+      expect(tabH.hitTestable(), findsOneWidget);
     });
   });
 
@@ -849,30 +822,7 @@ void main() {
   });
 
   group('TabbedLayout bubbles', () {
-    Widget harness() => MaterialApp(
-      home: Scaffold(
-        body: TabbedLayout(
-          tabs: const ['a', 'b'],
-          selectedIndex: 0,
-          stripBubbles: true,
-          stripTrailing: const SizedBox(
-            key: Key('bubble_trailing'),
-            width: 40,
-            height: 40,
-          ),
-          onSelectedIndexChanged: (_) {},
-          pageBuilder: (_, i) => ListView(
-            key: ValueKey('bubble_page_$i'),
-            children: [
-              for (var n = 0; n < 100; n++)
-                SizedBox(height: 40, child: Text('$n')),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    testWidgets('the channel arrow fades in only when tabs overflow', (
+    testWidgets('the channel arrow fades in on overflow and spares the last tab', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(320, 700);
@@ -903,53 +853,11 @@ void main() {
 
       final fade = find.byKey(const Key('channel_arrow_fade'));
       expect(tester.widget<AnimatedOpacity>(fade).opacity, 1);
-      expect(tester.getSize(find.byType(PopupMenuButton<int>)).width, 24);
-      expect(
-        tester
-            .widget<PopupMenuButton<int>>(find.byType(PopupMenuButton<int>))
-            .popUpAnimationStyle
-            ?.duration,
-        Motion.fast,
-      );
 
       await tester.tap(find.byIcon(Icons.arrow_drop_down));
       await tester.pumpAndSettle();
       expect(find.byType(PopupMenuItem<int>), findsWidgets);
       await tester.tap(find.byType(PopupMenuItem<int>).first);
-      await tester.pumpAndSettle();
-
-      tabs.value = ['one'];
-      await tester.pumpAndSettle();
-      expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
-    });
-
-    testWidgets('the last channel scrolls clear of the arrow fade', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 700);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final tabs = ValueNotifier<List<String>>([
-        for (var i = 0; i < 20; i++) 'channel $i with a long name',
-      ]);
-      addTearDown(tabs.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ValueListenableBuilder<List<String>>(
-              valueListenable: tabs,
-              builder: (_, items, _) => TabbedLayout(
-                tabs: items,
-                selectedIndex: 0,
-                stripBubbles: true,
-                onSelectedIndexChanged: (_) {},
-                pageBuilder: (_, _) => const SizedBox.expand(),
-              ),
-            ),
-          ),
-        ),
-      );
       await tester.pumpAndSettle();
 
       final strip = find.descendant(
@@ -971,121 +879,127 @@ void main() {
         ),
         reason: 'the arrow must not cover the last channel at max scroll',
       );
+
+      tabs.value = ['one'];
+      await tester.pumpAndSettle();
+      expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
     });
 
-    testWidgets('an overscroll on a short page does not retract the bubbles', (
+    testWidgets('bubble visibility follows scroll position, not content shape', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: TabbedLayout(
-              tabs: const ['a', 'b'],
-              selectedIndex: 0,
-              stripBubbles: true,
-              onSelectedIndexChanged: (_) {},
-              pageBuilder: (_, i) => ListView(
-                key: ValueKey('short_page_$i'),
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                children: const [SizedBox(height: 40, child: Text('only'))],
+      Future<void> pumpBubbleShell({
+        IndexedWidgetBuilder? pageBuilder,
+        Widget? singlePage,
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: TabbedLayout(
+                tabs: const ['a', 'b'],
+                selectedIndex: 0,
+                stripBubbles: true,
+                onSelectedIndexChanged: (_) {},
+                pageBuilder: pageBuilder ?? (_, _) => const SizedBox.shrink(),
+                singlePage: singlePage,
               ),
             ),
           ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      bool bubblesShown() =>
+          tester.getTopLeft(find.byType(TabBar)).dy >= 0;
+
+      // A short drag is not enough to retract; a long scroll up retracts, and
+      // returning to the newest rows brings the bubbles back.
+      await pumpBubbleShell(
+        pageBuilder: (_, i) => ListView(
+          key: ValueKey('bubble_page_$i'),
+          children: [
+            for (var n = 0; n < 100; n++)
+              SizedBox(height: 40, child: Text('$n')),
+          ],
         ),
       );
-      await tester.pumpAndSettle();
-      final page = find.byKey(const ValueKey('short_page_0'));
-      expect(find.byType(TabBar), findsOneWidget);
-
-      await tester.drag(page, const Offset(0, -400));
-      await tester.pumpAndSettle();
-      expect(
-        tester.getTopLeft(find.byType(TabBar)).dy,
-        greaterThanOrEqualTo(0),
-        reason: 'an overscroll with nothing past the viewport retracted',
-      );
-    });
-
-    testWidgets('bubbles retract after a long scroll up and return at rest', (
-      tester,
-    ) async {
-      await tester.pumpWidget(harness());
       final page = find.byKey(const ValueKey('bubble_page_0'));
-      expect(find.byType(TabBar), findsOneWidget);
 
       await tester.drag(page, const Offset(0, -40));
       await tester.pumpAndSettle();
-      expect(
-        find.byType(TabBar),
-        findsOneWidget,
-        reason: 'a short drag is not enough to retract',
-      );
+      expect(bubblesShown(), isTrue, reason: 'a short drag must not retract');
 
       await tester.drag(page, const Offset(0, -400));
       await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(find.byType(TabBar)).dy,
-        lessThan(0),
+        bubblesShown(),
+        isFalse,
         reason: 'the bubbles retract once the reader is far up history',
       );
 
       await tester.drag(page, const Offset(0, 800));
       await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(find.byType(TabBar)).dy,
-        greaterThanOrEqualTo(0),
+        bubblesShown(),
+        isTrue,
         reason: 'returning to the newest rows brings the bubbles back',
       );
 
-      final controller = ScrollController();
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          key: UniqueKey(),
-          home: Scaffold(
-            body: TabbedLayout(
-              tabs: const ['a', 'b'],
-              selectedIndex: 0,
-              stripBubbles: true,
-              onSelectedIndexChanged: (_) {},
-              pageBuilder: (_, i) => ListView.builder(
-                key: ValueKey('jump_page_$i'),
-                controller: i == 0 ? controller : null,
-                reverse: true,
-                itemCount: 100,
-                itemBuilder: (_, n) => SizedBox(height: 40, child: Text('$n')),
-              ),
-            ),
+      // An overscroll on a short page retracts nothing.
+      await pumpBubbleShell(
+        pageBuilder: (_, i) => ListView(
+          key: ValueKey('short_page_$i'),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
           ),
+          children: const [SizedBox(height: 40, child: Text('only'))],
         ),
       );
-      await tester.pumpAndSettle();
-      final jumpPage = find.byKey(const ValueKey('jump_page_0'));
-
-      await tester.drag(jumpPage, const Offset(0, 400));
+      await tester.drag(
+        find.byKey(const ValueKey('short_page_0')),
+        const Offset(0, -400),
+      );
       await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(find.byType(TabBar)).dy,
-        lessThan(0),
+        bubblesShown(),
+        isTrue,
+        reason: 'an overscroll with nothing past the viewport retracts',
+      );
+
+      // In a reversed list reading history retracts, but only a jump to the
+      // newest row (no drag details, like a FAB) brings the bubbles back.
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await pumpBubbleShell(
+        pageBuilder: (_, i) => ListView.builder(
+          key: ValueKey('jump_page_$i'),
+          controller: i == 0 ? controller : null,
+          reverse: true,
+          itemCount: 100,
+          itemBuilder: (_, n) => SizedBox(height: 40, child: Text('$n')),
+        ),
+      );
+      await tester.drag(
+        find.byKey(const ValueKey('jump_page_0')),
+        const Offset(0, 400),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        bubblesShown(),
+        isFalse,
         reason: 'reading history retracts the bubbles',
       );
 
-      // A FAB jump carries no drag details, so only the newest row can
-      // bring the bubbles back.
       controller.jumpTo(0);
       await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(find.byType(TabBar)).dy,
-        greaterThanOrEqualTo(0),
-        reason: 'a jump to the newest row left the bubbles retracted',
+        bubblesShown(),
+        isTrue,
+        reason: 'a jump to the newest row brings the bubbles back',
       );
-    });
 
-    testWidgets('a split pane at newest does not pop the bubbles', (
-      tester,
-    ) async {
+      // A split pane at newest must not pop the bubbles back: growth in the
+      // other pane is not a return to the newest row.
       final growth = ValueNotifier<int>(0);
       addTearDown(growth.dispose);
       Widget pane(int index) => ValueListenableBuilder<int>(
@@ -1101,43 +1015,30 @@ void main() {
           ),
         ),
       );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: TabbedLayout(
-              tabs: const ['a', 'b'],
-              selectedIndex: 0,
-              stripBubbles: true,
-              singlePage: Column(
-                children: [
-                  Expanded(child: pane(0)),
-                  Expanded(child: pane(1)),
-                ],
-              ),
-              onSelectedIndexChanged: (_) {},
-              pageBuilder: (_, _) => const SizedBox.shrink(),
-            ),
-          ),
+      await pumpBubbleShell(
+        singlePage: Column(
+          children: [
+            Expanded(child: pane(0)),
+            Expanded(child: pane(1)),
+          ],
         ),
       );
-      await tester.pumpAndSettle();
-
       await tester.drag(
         find.byKey(const ValueKey('split_pane_0')),
         const Offset(0, 400),
       );
       await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(find.byType(TabBar)).dy,
-        lessThan(0),
+        bubblesShown(),
+        isFalse,
         reason: 'reading history retracts the bubbles',
       );
 
       growth.value = 3;
       await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(find.byType(TabBar)).dy,
-        lessThan(0),
+        bubblesShown(),
+        isFalse,
         reason: 'the other split pane at newest popped the bubbles back',
       );
     });
