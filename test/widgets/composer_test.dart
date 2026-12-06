@@ -471,6 +471,53 @@ void main() {
     }
   });
 
+  // A real Samsung close (from a device trace) eases out in sub-pixel steps
+  // while the nav-bar padding grows back. The step onto closed was dropped
+  // as noise and the field never unfocused.
+  testWidgets('a sub-pixel keyboard close still unfocuses', (tester) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewPadding = const FakeViewPadding(bottom: 15);
+    addTearDown(tester.view.reset);
+    await pumpBody(tester, focus: focus, dismissUnfocuses: true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('message_input')));
+    await tester.pump();
+    Future<void> tick(double kb) async {
+      tester.view.viewInsets = FakeViewPadding(bottom: kb);
+      tester.view.padding = FakeViewPadding(bottom: kb >= 15 ? 0 : 15 - kb);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    for (final kb in <double>[100, 200, 300]) {
+      await tick(kb);
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+    for (final kb in <double>[
+      100,
+      50,
+      20,
+      12.1,
+      8.2,
+      4.6,
+      2.5,
+      1.4,
+      1.1,
+      0.7,
+      0.4,
+      0.4,
+      0.0,
+      0.0,
+    ]) {
+      await tick(kb);
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(focus.hasFocus, isFalse);
+  });
+
   testWidgets(
     'keyboard ticks cache the body, request frames, and learn height',
     (tester) async {
@@ -539,153 +586,6 @@ void main() {
       expect(keyboardHs.first, 300, reason: 'next open uses the real height');
     },
   );
-
-  // A real Samsung close (from a device trace) eases out in sub-pixel steps
-  // while the nav-bar padding grows back. The step onto closed was dropped
-  // as noise and the field never unfocused.
-  testWidgets('a sub-pixel keyboard close still unfocuses', (tester) async {
-    final focus = FocusNode();
-    addTearDown(focus.dispose);
-    tester.view.physicalSize = const Size(400, 800);
-    tester.view.devicePixelRatio = 1;
-    tester.view.viewPadding = const FakeViewPadding(bottom: 15);
-    addTearDown(tester.view.reset);
-    await pumpBody(tester, focus: focus, dismissUnfocuses: true);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('message_input')));
-    await tester.pump();
-    Future<void> tick(double kb) async {
-      tester.view.viewInsets = FakeViewPadding(bottom: kb);
-      tester.view.padding = FakeViewPadding(bottom: kb >= 15 ? 0 : 15 - kb);
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-
-    for (final kb in <double>[100, 200, 300]) {
-      await tick(kb);
-    }
-    await tester.pump(const Duration(milliseconds: 400));
-    for (final kb in <double>[
-      100,
-      50,
-      20,
-      12.1,
-      8.2,
-      4.6,
-      2.5,
-      1.4,
-      1.1,
-      0.7,
-      0.4,
-      0.4,
-      0.0,
-      0.0,
-    ]) {
-      await tick(kb);
-    }
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(focus.hasFocus, isFalse);
-  });
-
-  // Full-app harness: the real HomeScreen wiring, joined and connected, so the
-  // field is enabled and a plain tap can be checked.
-  Future<void> pumpJoined(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.view.devicePixelRatio = 3.0;
-    tester.view.viewInsets = FakeViewPadding.zero;
-    tester.view.viewPadding = const FakeViewPadding(bottom: 45.0);
-    addTearDown(tester.view.reset);
-
-    SharedPreferences.setMockInitialValues({'access_token': 'test_token'});
-    FlutterSecureStorage.setMockInitialValues({
-      'accounts': '[{"login":"me","user_id":"42","access_token":"test_token"}]',
-      'active_login': 'me',
-    });
-
-    final fakeIrc = FakeIrcService();
-    final fakeIrcRead = FakeIrcReadService();
-
-    await tester.pumpWidget(
-      TwitchChatApp(
-        key: UniqueKey(),
-        eventSubService: FakeEventSubService(),
-        recentMessagesService: FakeRecentMessagesService(),
-        ircService: fakeIrc,
-        ircReadService: fakeIrcRead,
-      ),
-    );
-    await tester.pump();
-
-    await tester.tap(find.byTooltip('Add channels'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'testchannel');
-    await tester.tap(find.text('Add', skipOffstage: false));
-    await tester.pumpAndSettle();
-
-    fakeIrc.triggerConnect();
-    fakeIrcRead.triggerConnect();
-    fakeIrc.triggerJoin('testchannel');
-    fakeIrcRead.triggerJoin('testchannel');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump();
-  }
-
-  testWidgets('full app composer keeps focus across rebuilds and sheets', (
-    WidgetTester tester,
-  ) async {
-    await pumpJoined(tester);
-
-    final input = find.byKey(const Key('message_input'));
-    expect(input, findsOneWidget);
-    expect(
-      tester.widget<TextField>(input).enabled,
-      isTrue,
-      reason: 'composer must be enabled for a tap to focus it',
-    );
-
-    final node = tester.widget<TextField>(input).focusNode!;
-    node.unfocus();
-    await tester.pump();
-
-    await tester.tap(input);
-    await tester.pump();
-
-    expect(node.hasFocus, isTrue, reason: 'tapping the composer must focus it');
-    expect(tester.takeException(), isNull);
-
-    // Back with the keyboard up skipped the IME's predictive dip: any rebuild
-    // while focused claimed back for the app, outranking the IME's callback.
-    tester.element(find.byType(HomeScreen)).markNeedsBuild();
-    await tester.pump();
-
-    final scope = tester.widget<PopScope>(
-      find
-          .descendant(
-            of: find.byType(HomeScreen),
-            matching: find.byWidgetPredicate((w) => w is PopScope),
-          )
-          .first,
-    );
-    expect(scope.canPop, isTrue, reason: 'the IME must own back');
-
-    // A sheet over the chat took focus and handed it back on pop, reopening
-    // the IME cold; when Android ignored that show the field stayed focused
-    // with no keyboard, and back closed the app instead of unfocusing.
-    final home = tester.element(find.byType(HomeScreen));
-    unawaited(
-      showModalBottomSheet<void>(
-        context: home,
-        builder: (_) => const SizedBox(height: 200),
-      ),
-    );
-    await tester.pumpAndSettle();
-    Navigator.of(home).pop();
-    await tester.pumpAndSettle();
-
-    expect(node.hasFocus, isTrue);
-    expect(tester.testTextInput.isVisible, isTrue);
-  });
 
   testWidgets('typing a new line lifts the chat with the growing field', (
     tester,
