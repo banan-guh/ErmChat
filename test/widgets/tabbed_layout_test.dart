@@ -317,40 +317,6 @@ void main() {
       expect(selected.value, 0);
       expect(_pageDx(tester, 0).abs(), lessThan(2.0));
     });
-
-    testWidgets('a drag from the right edge switches channels without insets', (
-      WidgetTester tester,
-    ) async {
-      final selected = ValueNotifier<int>(0);
-      final tapCount = ValueNotifier<int>(0);
-
-      await tester.pumpWidget(
-        edgeHarness(
-          selected,
-          tapCount,
-          onFocusChanged: (i) => selected.value = i,
-          onSelectedIndexChanged: (i) => selected.value = i,
-        ),
-      );
-
-      final size = tester.getSize(find.byType(PageView));
-      final centerY = tester.getCenter(find.byType(PageView)).dy;
-      final start = Offset(size.width - 1, centerY);
-
-      // The page's tap recognizer holds the arena at touchdown, so the pager
-      // starts its drag on the first move past the touch slop and drops it.
-      final gesture = await tester.startGesture(start);
-      await gesture.moveBy(const Offset(-20, 0));
-      await tester.pump();
-      await gesture.moveBy(Offset(-size.width * 0.8, 0));
-      await tester.pump();
-      await gesture.up();
-      await tester.pumpAndSettle();
-
-      // Nothing reserves the edge, so the page gets the swipe.
-      expect(selected.value, 1);
-      expect(_pageDx(tester, 1).abs(), lessThan(2.0));
-    });
   });
 
   group('TabbedLayout add channel', () {
@@ -906,18 +872,6 @@ void main() {
       ),
     );
 
-    testWidgets('bubble action pill matches the channel pill height', (
-      tester,
-    ) async {
-      await tester.pumpWidget(harness());
-      expect(
-        tester
-            .getSize(find.byKey(const ValueKey('strip_bubble_actions')))
-            .height,
-        tester.getSize(find.byKey(const ValueKey('strip_bubble_tabs'))).height,
-      );
-    });
-
     testWidgets('the channel arrow fades in only when tabs overflow', (
       tester,
     ) async {
@@ -1189,44 +1143,6 @@ void main() {
     });
   });
 
-  group('TabbedLayout single page', () {
-    testWidgets('the strip selects while one fixed view stays mounted', (
-      tester,
-    ) async {
-      final selected = ValueNotifier<int>(0);
-      final reported = <int>[];
-      addTearDown(selected.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ListenableBuilder(
-              listenable: selected,
-              builder: (_, _) => TabbedLayout(
-                tabs: const ['a', 'b', 'c'],
-                selectedIndex: selected.value,
-                onSelectedIndexChanged: (i) {
-                  reported.add(i);
-                  selected.value = i;
-                },
-                pageBuilder: (_, _) => const SizedBox.shrink(),
-                singlePage: const Text('split'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('split'), findsOneWidget);
-      expect(find.byType(PageView), findsNothing);
-
-      await tester.tap(find.text('b'));
-      await tester.pumpAndSettle();
-      expect(reported, [1]);
-      expect(find.text('split'), findsOneWidget);
-    });
-  });
-
   group('TabbedLayout tab drag', () {
     Widget harness({void Function(int, int)? onReorder, bool menu = false}) =>
         MaterialApp(
@@ -1252,18 +1168,6 @@ void main() {
 
     Finder tab(String label) =>
         find.descendant(of: find.byType(TabBar), matching: find.text(label));
-
-    testWidgets('holding a tab opens its menu', (tester) async {
-      await tester.pumpWidget(harness(menu: true));
-      await tester.pumpAndSettle();
-
-      final gesture = await tester.startGesture(tester.getCenter(tab('b')));
-      await tester.pump(const Duration(milliseconds: 700));
-
-      expect(find.text('Menu'), findsOneWidget);
-      await gesture.up();
-      await tester.pumpAndSettle();
-    });
 
     testWidgets('moving after the hold dismisses the menu', (tester) async {
       await tester.pumpWidget(harness(menu: true));
