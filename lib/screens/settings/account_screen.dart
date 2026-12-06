@@ -42,6 +42,10 @@ class _AccountScreenState extends State<AccountScreen> {
   String? _authError;
   String? _browserAuthState;
   String? _browserAuthUrl;
+
+  /// The account a re-login should land on, checked before its token is
+  /// committed. Null when adding an account.
+  String? _browserTarget;
   String? _connectedLogin;
   final _pasteController = TextEditingController();
   TwitchApi? _ownApi;
@@ -109,12 +113,12 @@ class _AccountScreenState extends State<AccountScreen> {
       context,
       onCookies: (c) => cookies = c,
     );
+    final target = adding ? null : widget.twitchAuth.activeAccount;
     if (Settings.useBrowserOAuth.value) {
-      _startBrowserOAuth(forceVerify: adding);
+      _startBrowserOAuth(forceVerify: adding, target: target?.login);
       return;
     }
     final starter = widget.oAuthStarter;
-    final target = adding ? null : widget.twitchAuth.activeAccount;
     final saved = target?.webCookies;
     // Captured before an add clears the jar, so cancelling puts the active
     // account's session back instead of leaving the player signed out.
@@ -194,7 +198,14 @@ class _AccountScreenState extends State<AccountScreen> {
       if (target != null) {
         final actual = await _tokenLogin(token);
         if (!mounted) return;
-        if (actual != null && actual.toLowerCase() != target.toLowerCase()) {
+        if (actual == null) {
+          setState(() {
+            _authState = _AuthState.error;
+            _authError = context.l10n.loginVerifyFailed;
+          });
+          return;
+        }
+        if (actual.toLowerCase() != target.toLowerCase()) {
           await _rejectWrongAccount(target, actual);
           return;
         }
@@ -266,12 +277,13 @@ class _AccountScreenState extends State<AccountScreen> {
     return active.webCookies;
   }
 
-  void _startBrowserOAuth({bool forceVerify = false}) {
+  void _startBrowserOAuth({bool forceVerify = false, String? target}) {
     final urlInfo = TwitchOAuth.generateAuthUrl(forceVerify: forceVerify);
     if (urlInfo == null) return;
 
     _browserAuthUrl = urlInfo.url;
     _browserAuthState = urlInfo.state;
+    _browserTarget = target;
     _pasteController.clear();
 
     setState(() => _authState = _AuthState.pasteToken);
@@ -279,7 +291,7 @@ class _AccountScreenState extends State<AccountScreen> {
     launchUrl(Uri.parse(urlInfo.url), mode: LaunchMode.externalApplication);
   }
 
-  void _submitPastedUrl() {
+  Future<void> _submitPastedUrl() async {
     final pasted = _pasteController.text.trim();
     if (pasted.isEmpty) return;
 
@@ -303,6 +315,25 @@ class _AccountScreenState extends State<AccountScreen> {
           _authError = TwitchOAuth.stateMismatchError(context.l10n);
         });
         return;
+      }
+      final target = _browserTarget;
+      if (target != null) {
+        final actual = await _tokenLogin(token);
+        if (!mounted) return;
+        if (actual == null) {
+          setState(() {
+            _authState = _AuthState.error;
+            _authError = context.l10n.loginVerifyFailed;
+          });
+          return;
+        }
+        if (actual.toLowerCase() != target.toLowerCase()) {
+          setState(() {
+            _authState = _AuthState.error;
+            _authError = context.l10n.loginWrongAccount(actual, target);
+          });
+          return;
+        }
       }
       widget.twitchAuth.setCredentials(accessToken: token);
       setState(() => _authState = _AuthState.success);

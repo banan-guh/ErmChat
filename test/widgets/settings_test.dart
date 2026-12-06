@@ -325,6 +325,12 @@ void main() {
     var calls = 0;
     final api = TwitchApi(
       client: MockClient((request) async {
+        if (request.url.host == 'id.twitch.tv') {
+          return http.Response(
+            '{"login":"alice","user_id":"111","expires_in":3600,"scopes":[]}',
+            200,
+          );
+        }
         return http.Response(
           '{"data":[{"id":"111","login":"alice","display_name":"Alice"}]}',
           200,
@@ -470,6 +476,42 @@ void main() {
     );
     expect(
       find.textContaining('signed in as bob', skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a re-login that cannot be verified is rejected', (tester) async {
+    final auth = TwitchAuth();
+    auth.setCredentials(accessToken: 'old-token');
+    auth.setUser('alice', '111');
+    auth.markActiveExpired();
+    final api = TwitchApi(
+      client: MockClient((request) async {
+        if (request.url.host == 'id.twitch.tv') {
+          return http.Response('unavailable', 503);
+        }
+        return http.Response(
+          '{"data":[{"id":"111","login":"alice","display_name":"Alice"}]}',
+          200,
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: AccountScreen(
+          twitchAuth: auth,
+          twitchApi: api,
+          oAuthStarter: () async => 'unverified-token',
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Log in again', skipOffstage: false));
+    await tester.pumpAndSettle();
+    expect(auth.accessToken, 'old-token', reason: 'unverified token committed');
+    expect(
+      find.textContaining("Couldn't verify", skipOffstage: false),
       findsOneWidget,
     );
   });

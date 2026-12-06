@@ -577,6 +577,7 @@
   "levelNotifyOnly": "Notify only",
   "levelNotifyMuted": "Notify (muted)",
   "loginFailed": "Couldn't log in to Twitch. Try again.",
+  "loginVerifyFailed": "Couldn't verify that account. Try again.",
   "setupClientIdMessage": "Open lib/twitch_config.dart and replace YOUR_CLIENT_ID_HERE with your Twitch Client ID.",
   "setupConsoleHint": "Get one at dev.twitch.tv/console/apps",
   "loginLinkMissing": "That link has no login in it. Copy the whole address from the browser, including the part after #.",
