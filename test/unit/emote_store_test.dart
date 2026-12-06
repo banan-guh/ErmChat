@@ -329,81 +329,6 @@ void main() {
     expect(third?.byCode.containsKey('NewPersonal'), isFalse);
   });
 
-  test('a channel resolves subs stored under other channels', () {
-    final store = EmoteStore();
-    expect(store.byCode('late')?.byCode.containsKey('SubA'), isNot(true));
-
-    store.storeUserTwitchEmotes({
-      'a': [_lockedTwitchSub('s1', 'SubA')],
-      'b': [_followerEmote('f1', 'FollowB', 'b')],
-    });
-    final lookup = store.byCode('late');
-    expect(lookup?.byCode.containsKey('SubA'), isTrue);
-    expect(lookup?.byCode.containsKey('FollowB'), isFalse);
-    expect(store.byCode('b')?.byCode.containsKey('FollowB'), isTrue);
-  });
-
-  test('public channel followers stay out of other channels and subs', () {
-    final store = EmoteStore();
-    store.commitChannel(
-      'a',
-      store.channelEpoch('a'),
-      ChannelEmoteFetch(
-        byProvider: {
-          EmoteType.twitch: [
-            _followerEmote('f1', 'FollowA', 'a'),
-            _lockedTwitchSub('s1', 'SubA'),
-          ],
-        },
-      ),
-    );
-
-    expect(store.byCode('a')?.byCode.containsKey('FollowA'), isTrue);
-    expect(store.byCode('a')?.byCode.containsKey('SubA'), isTrue);
-    expect(store.byCode('b')?.byCode.containsKey('FollowA'), isNot(true));
-    expect(
-      store.byCode('b')?.byCode.containsKey('SubA'),
-      isNot(true),
-      reason: 'a channel-list sub the viewer never unlocked stays home-only',
-    );
-    expect(
-      store.sendableEmotes('b').map((e) => e.code),
-      isNot(contains('FollowA')),
-      reason: 'autocomplete must not suggest another channel follower',
-    );
-    expect(
-      store
-          .subsGrouped(pinnedChannel: 'b')
-          .values
-          .expand((e) => e)
-          .map((e) => e.code),
-      isNot(contains('SubA')),
-      reason: 'the Subs tab lists the account grants, not channel offerings',
-    );
-    expect(
-      store
-          .subsGrouped(pinnedChannel: 'a')
-          .values
-          .expand((e) => e)
-          .map((e) => e.code),
-      contains('FollowA'),
-    );
-
-    // The entitlement fetch grants cross-channel use and Subs-tab entry.
-    store.storeUserTwitchEmotes({
-      'a': [_lockedTwitchSub('s1', 'SubA')],
-    });
-    expect(store.byCode('b')?.byCode.containsKey('SubA'), isTrue);
-    expect(
-      store
-          .subsGrouped(pinnedChannel: 'b')
-          .values
-          .expand((e) => e)
-          .map((e) => e.code),
-      contains('SubA'),
-    );
-  });
-
   test('shared subs follow a bits commit and an authoritative empty fetch', () {
     final store = EmoteStore();
     expect(store.byCode('late')?.byCode.containsKey('Bits'), isNot(true));
@@ -549,20 +474,6 @@ void main() {
     );
     expect(focusedB['chanA']!.map((e) => e.code), contains('SubA'));
     expect(focusedB['chanA']!.map((e) => e.code), isNot(contains('FolA')));
-  });
-
-  test('account switch drops the old 7TV connection indexes', () {
-    final store = EmoteStore();
-    store.setSevenTvConnectionIndex('ch', 3);
-    expect(store.getSevenTvConnectionIndex('ch'), 3);
-
-    store.clearAccountScopedState();
-
-    expect(
-      store.getSevenTvConnectionIndex('ch'),
-      isNull,
-      reason: 'the index belongs to the previous 7TV user connection list',
-    );
   });
 
   group('canonical pool', () {

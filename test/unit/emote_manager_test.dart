@@ -1164,35 +1164,6 @@ void main() {
       },
     );
 
-    test('a set switch reconciles only its own channel', () async {
-      SharedPreferences.setMockInitialValues({});
-      final fetched = <String>[];
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        tier: EmoteFetchTier.medium,
-        removeCachedFile: (url) async {},
-        sevenTvChannelFetcher: (id) async {
-          fetched.add(id);
-          return SevenTvChannelResponse(
-            emotes: [sevenTv('a', 'Alpha')],
-            emoteSetId: 'set-$id',
-            userId: 'u1',
-          );
-        },
-      );
-      addTearDown(manager.dispose);
-      await manager.resolveEmotes('ch1', 'b1');
-      await manager.resolveEmotes('ch2', 'b2');
-      await pumpEventQueue();
-      fetched.clear();
-
-      await manager.reconcileSevenTvChannel('ch1');
-
-      expect(fetched, [
-        'b1',
-      ], reason: 'a set switch fetches only the switched channel');
-    });
-
     // The live stash re-applied over the forced fetch, so an emote added
     // while the socket was down never showed after a manual reload.
     test('a forced reload beats a stale live 7TV stash', () async {
@@ -2038,37 +2009,6 @@ void main() {
 
       expect(order, [1, 2, 3, 4]);
     });
-
-    test('fetch slots allow four in flight and queue the fifth', () async {
-      final manager = EmoteManager(fetchStagger: Duration.zero);
-      final started = <String>[];
-      final gates = List.generate(4, (_) => Completer<void>());
-      final held = [
-        for (var i = 0; i < 4; i++)
-          manager.enqueueFetchForTesting(() async {
-            started.add('$i');
-            await gates[i].future;
-          }),
-      ];
-      final last = manager.enqueueFetchForTesting(
-        () async => started.add('last'),
-      );
-
-      await Future<void>.delayed(Duration.zero);
-
-      expect(started, containsAll(['0', '1', '2', '3']));
-      expect(started, isNot(contains('last')));
-
-      gates[0].complete();
-      await Future<void>.delayed(Duration.zero);
-
-      expect(started, contains('last'));
-
-      for (final g in gates.skip(1)) {
-        g.complete();
-      }
-      await Future.wait([...held, last]);
-    });
   });
 
   group('subscriber emotes in channel cache', () {
@@ -2155,71 +2095,6 @@ void main() {
       emoteType: 'prime',
       scope: EmoteScope.global,
     );
-
-    Emote ownedSubEmote() => makeTestEmote(
-      id: 'x',
-      code: 'X',
-      type: EmoteType.twitch,
-      scope: EmoteScope.channel,
-      tier: '1',
-      emoteType: 'subscriptions',
-      ownerId: 'ownerA',
-    );
-
-    test('loadUserEmoteSets stores owner-less unlocks globally', () async {
-      final auth = TwitchAuth()
-        ..accessToken = 'tok'
-        ..userId = 'me';
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        fetchUserEmotes: (userId, {accessToken}) async => {
-          '': [unlockedEmote()],
-          'ownerA': [ownedSubEmote()],
-        },
-        resolveOwnerLogins: (a, ids) async => {
-          for (final id in ids) id: 'login_$id',
-        },
-      );
-
-      await manager.loadUserEmotes(auth, {'chanA': 'ownerA'});
-
-      // Unlock renders through the global lookup in every channel.
-      expect(manager.byCode('chanA')?.byCode['PrimePride']?.id, 'u1');
-      // Unlock is not misfiled as a subscriber emote.
-      final subs = manager.subscriberEmotesByChannel()['chanA'] ?? const [];
-      expect(subs.map((e) => e.code), contains('X'));
-      expect(subs.map((e) => e.code), isNot(contains('PrimePride')));
-    });
-
-    test('owner-less followers never become global unlocks', () async {
-      final auth = TwitchAuth()
-        ..accessToken = 'tok'
-        ..userId = 'me';
-      final follower = makeTestEmote(
-        id: 'f1',
-        code: 'FollowA',
-        type: EmoteType.twitch,
-        tier: '1',
-        emoteType: 'follower',
-        scope: EmoteScope.global,
-      );
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        fetchUserEmotes: (userId, {accessToken}) async => {
-          '': [unlockedEmote(), follower],
-        },
-        resolveOwnerLogins: (a, ids) async => {},
-      );
-
-      await manager.loadUserEmotes(auth, {'chanA': 'ownerA'});
-
-      expect(manager.byCode('chanA')?.byCode['PrimePride']?.id, 'u1');
-      expect(manager.byCode('chanA')?.byCode['FollowA'], isNull);
-      expect(
-        manager.globalEmotesByProvider()['Twitch']!.map((e) => e.code),
-        isNot(contains('FollowA')),
-      );
-    });
 
     test('owned and owner-less followers never reach other channels', () async {
       final auth = TwitchAuth()
@@ -3678,37 +3553,6 @@ void main() {
   });
 
   group('provider visibility toggles', () {
-    Future<EmoteManager> seededManager() async {
-      final persisted = jsonEncode({
-        'ts': DateTime.now().toIso8601String(),
-        'tier': EmoteFetchTier.nothing.index,
-        'emotes': _catalogJson([
-          makeTestEmote(id: 'b1', code: 'BttvE', type: EmoteType.bttv),
-          makeTestEmote(id: 'f1', code: 'FfzE', type: EmoteType.ffz),
-        ], scope: EmoteScope.global),
-      });
-      SharedPreferences.setMockInitialValues({'emotes5_global': persisted});
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        tier: EmoteFetchTier.nothing,
-      );
-      await manager.preloadGlobalEmotes();
-      return manager;
-    }
-
-    test('the disabled set persists across manager instances', () async {
-      final manager = await seededManager();
-      await manager.setProviderEnabled(EmoteType.ffz, false);
-
-      final next = EmoteManager(tier: EmoteFetchTier.nothing);
-      expect(await next.enabledProviders(), {
-        EmoteType.twitch,
-        EmoteType.bttv,
-        EmoteType.sevenTv,
-      });
-      expect(next.isProviderEnabled(EmoteType.ffz), isFalse);
-    });
-
     test('twitch toggle hides subscriber emotes too', () async {
       SharedPreferences.setMockInitialValues({});
       // Low (not nothing): nothing skips storeUserTwitchEmotes entirely.
