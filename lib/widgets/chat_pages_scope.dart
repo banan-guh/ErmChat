@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// The chat page stack a spam button anchors under, so it follows the tabs
-/// and stream instead of the app bar.
+/// The chat page stack a spam button anchors under, following tabs and stream, not the app bar.
 class ChatPagesScope extends InheritedWidget {
   const ChatPagesScope({
     super.key,

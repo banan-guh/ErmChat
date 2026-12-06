@@ -133,7 +133,6 @@ class ChromeMenuEntry {
   final String? label;
   final VoidCallback? onTap;
 
-  /// Leading icon.
   final IconData? icon;
 }
 

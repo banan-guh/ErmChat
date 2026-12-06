@@ -20,8 +20,7 @@ import 'seven_tv_paint_service.dart';
 import 'design_tokens.dart';
 import 'held_message_row.dart';
 
-/// A row to pulse so a jump lands somewhere visible. [token] makes a repeat
-/// jump to the same time a fresh request.
+/// A row to pulse so a jump lands somewhere visible; [token] makes a repeat jump to the same time fresh.
 class FlashRequest {
   const FlashRequest(this.time, this.token);
 
@@ -29,9 +28,8 @@ class FlashRequest {
   final int token;
 }
 
-/// How the chat lists build one row: the tile, its taps and its reply line.
-/// [ChatView] and the channel history list share it, so a row behaves the
-/// same in both. Caching and row parity stay with each list.
+/// How the chat lists build one row: tile, taps and reply line. Shared by [ChatView] and
+/// history, so rows behave the same; caching and parity stay with each list.
 class ChatRows {
   const ChatRows({
     required this.channel,
@@ -62,8 +60,7 @@ class ChatRows {
   final String channel;
   final MessageBuilder messageBuilder;
 
-  /// Opens the user profile sheet from the row's live context, so a cached
-  /// tile never taps through a disposed page.
+  /// Opens the user profile sheet from the row's live context, so a cached tile never taps through a disposed page.
   final void Function(
     BuildContext context,
     String login,
@@ -84,8 +81,7 @@ class ChatRows {
   /// Puts a name mention into the composer. Null falls back to copying.
   final void Function(String mention)? onInsertMention;
 
-  /// Resolves an AutoMod-held row from its inline buttons. Null hides held
-  /// rows on surfaces that do not moderate, like search and mentions.
+  /// Resolves an AutoMod-held row from its inline buttons; null hides held rows on non-moderating surfaces.
   final Future<void> Function(TwitchMessage msg, bool allow)? onHeldDecide;
   final TwitchMessage? Function(TwitchMessage)? onFindThreadRoot;
   final void Function(TwitchMessage)? onShowThreadView;
@@ -115,8 +111,7 @@ class ChatRows {
   /// Pulses the row at [FlashRequest.time] after a jump. Null never pulses.
   final ValueListenable<FlashRequest?>? flashRequest;
 
-  /// The row for [msg] at text [scale] over [surface], in a repaint
-  /// boundary.
+  /// The row for [msg] at text [scale] over [surface], in a repaint boundary.
   Widget tile(
     BuildContext context,
     TwitchMessage msg, {
@@ -143,12 +138,10 @@ class ChatRows {
     if (!skipHides && (hides?.call(msg) ?? false)) {
       return const SizedBox.shrink();
     }
-    // Lists cache the returned tile, so no closure here may capture
-    // [context]: it would pin the page that built it after disposal.
+    // Lists cache the returned tile, so no closure here may capture [context]: it would pin the disposed page.
     // Use the row's own channel for badge/emote resolution.
     final tileChannel = msg.channel ?? channel;
-    // System rows take no taps, reply line, paint, or embeds; the tile reads
-    // their body from systemBodyBuilder.
+    // System rows take no taps, reply line, paint, or embeds; the tile reads their body from systemBodyBuilder.
     final chatRow = !msg.isSystem;
     final summaryRow = summary && chatRow;
     final nameCopy = chatRow && !summaryRow
@@ -235,8 +228,7 @@ class ChatRows {
     return RepaintBoundary(child: row);
   }
 
-  /// Copies the sender in the mention format pref, trailing space included
-  /// like an inserted emote, and confirms in the chat notice bar with Paste.
+  /// Copies the sender in the mention format pref, trailing space included, confirming in the notice bar with Paste.
   Future<void> _copyUsername(BuildContext context, TwitchMessage msg) async {
     await Prefs.load();
     final text = formatMention(Settings.mentionFormat.value, mentionName(msg));
@@ -294,8 +286,7 @@ class ChatRows {
   }
 }
 
-/// Switches a channel page between replaying chat with its playing VOD and
-/// live chat. [live] means the page shows live chat right now.
+/// Switches a channel page between VOD replay chat and live chat; [live] means it shows live chat now.
 class VodChatButton extends StatelessWidget {
   const VodChatButton({
     super.key,
@@ -354,8 +345,7 @@ class ScrollDownButton extends StatelessWidget {
   }
 }
 
-/// Two soft pulses on the row a jump landed on, matching a settings search
-/// jump. Finite: the controller stops at 1.
+/// Two soft pulses on the row a jump landed on, like a settings search jump; the controller stops at 1.
 class _FlashHighlight extends StatefulWidget {
   const _FlashHighlight({
     required this.request,
@@ -426,7 +416,6 @@ class _FlashHighlightState extends State<_FlashHighlight>
       animation: _pulse,
       child: widget.child,
       builder: (context, child) {
-        // Two soft pulses, then gone. Same as a settings search jump.
         final t = _pulse.value;
         final strength = t == 0 || t == 1
             ? 0.0

@@ -24,7 +24,7 @@ import '../services/emote_manager.dart';
 class _EmoteSpanData {
   final Emote base;
 
-  /// Modifiers drawn on top of [base].
+  /// Modifiers drawn on [base].
   final List<Emote> overlays;
 
   /// Every attached modifier, hidden ones included, for the emote sheet.
@@ -40,8 +40,7 @@ class _EmoteSpanData {
     this.effects = 0,
   });
 
-  /// [base] with [mod] attached: hidden FFZ modifiers only add their effects
-  /// ([effectsOn] off drops those effects).
+  /// Attaches [mod]; hidden FFZ modifiers add only their effects.
   _EmoteSpanData attach(Emote mod, {required bool effectsOn}) {
     final fx = ffzEffects(mod);
     final hidden = fx & FfzEffect.hidden != 0;
@@ -198,12 +197,10 @@ class EmoteText {
       pendingSpace = null;
     }
 
-    // BTTV prefix modifiers waiting for the emote they apply to, and their
-    // source segments in case none follows.
+    // BTTV prefix modifiers awaiting their emote, plus source segments as fallback.
     var prefix = <Emote>[];
     var prefixEffects = 0;
     var prefixSegments = <_Segment>[];
-    // Unattached modifiers draw as the plain emotes they are.
     void dropPrefix() {
       for (final s in prefixSegments) {
         if (s is EmoteSegment) {
@@ -260,7 +257,6 @@ class EmoteText {
           buffer += seg.text;
           pendingSpace = (pendingSpace ?? '') + seg.text;
         } else {
-          // Don't flush: text runs must stay buffered until emote boundary for linkification.
           buffer += seg.text;
         }
       } else if (seg is EmoteSegment) {
@@ -272,7 +268,7 @@ class EmoteText {
           } else if (currentBase != null &&
               pendingSpace != null &&
               currentBaseEnd == seg.startIndex - pendingSpace!.length) {
-            // Consume separating whitespace so it isn't rendered between composited emotes.
+            // Consumed with the composite; never rendered between emotes.
             if (buffer.endsWith(pendingSpace!)) {
               buffer = buffer.substring(
                 0,
@@ -313,8 +309,7 @@ class EmoteText {
     ).map(_segmentForToken).toList();
   }
 
-  /// Rebuilds segments from a frozen resolution: emote tokens plus the text
-  /// between them, so no lookup or tokenize runs.
+  /// Rebuilds segments from frozen tokens plus the text between them.
   static List<_Segment> _segmentsFromTokens(
     String text,
     List<EmoteToken> tokens,
@@ -361,9 +356,7 @@ class EmoteText {
     required EmoteImages emoteImages,
     double scale = 1.0,
   }) {
-    // The resolver picks the best cached scale live and falls back to the code
-    // as text when nothing is cached on the nothing tier, or when the image no
-    // longer loads (a 7TV emote deleted after the row was baked).
+    // Best cached scale live; code as text when nothing cached or unloadable.
     final style = TextStyle(fontSize: 14 * scale);
     // Stock GIF frames must not repaint the row's text around this span.
     return RepaintBoundary(
@@ -382,7 +375,7 @@ class EmoteText {
     );
   }
 
-  // Bounding box across overlays; center each image. Clip.none for overflow.
+  // Bounding box across overlays, centered; Clip.none for overflow.
   static WidgetSpan _buildEmoteSpan(
     _EmoteSpanData data, {
     required EmoteImages emoteImages,
@@ -405,7 +398,6 @@ class EmoteText {
       if (o.height > maxH) maxH = o.height;
     }
 
-    // Stretch effects draw the emote at its own size, filled to the box.
     final stretch = emoteEffectStretches(fx);
     final imageSize = stretch ? rawSize : baseSize;
     Widget baseImage() {
@@ -434,7 +426,6 @@ class EmoteText {
 
     Widget? effected;
     if (fx != 0) {
-      // Slide scrolls a strip of two copies through the emote's box.
       final image = fx & FfzEffect.slide != 0
           ? OverflowBox(
               alignment: Alignment.centerLeft,
@@ -483,9 +474,7 @@ class EmoteText {
     // No per-emote Semantics: tile already wraps with excludeSemantics.
     Widget emoteWidget;
     if (data.overlays.isEmpty) {
-      // Unconstrained resolver: images and placeholders size to the emote
-      // box, but the text fallback (nothing cached at the nothing tier)
-      // flows as normal inline text instead of wrapping inside that box.
+      // Unconstrained resolver, so the text fallback flows as inline text.
       emoteWidget = effected ?? baseImage();
     } else {
       emoteWidget = SizedBox(
@@ -537,16 +526,14 @@ List<LinkifyElement> _linkifyChat(
 ) {
   return linkify(
     collapsed,
-    // looseUrl handles bare domains; show originText so the
-    // scheme stays visible and highlighted.
+    // looseUrl handles bare domains; originText keeps the scheme visible.
     options: const LinkifyOptions(
       humanize: true,
       looseUrl: true,
       defaultToHttps: true,
     ),
     linkifiers: [
-      // Email first: it needs the text whole, and stock UrlLinkifier
-      // would eat the host half of foo@gmail.com.
+      // Email first: UrlLinkifier would eat the host half.
       const SafeEmailLinkifier(),
       // Exact single-char domains before fuzzy fracture matching.
       const SingleCharDomainLinkifier(),
@@ -556,8 +543,7 @@ List<LinkifyElement> _linkifyChat(
         fractures: LinkWhitelist.instance.enabled,
         joinAll: LinkWhitelist.instance.joinAll,
       ),
-      // Stock linkify stops at four-letter TLDs, so `.beauty` and friends
-      // must be claimed before the loose matcher eats their path segments.
+      // Stock linkify stops at four-letter TLDs; claim longer ones first.
       const LongTldLinkifier(),
       const UrlLinkifier(),
       // Drops loose matches with empty labels.
@@ -566,12 +552,9 @@ List<LinkifyElement> _linkifyChat(
   );
 }
 
-/// Whether [text] could hold a link. Prose with a period is common, so this
-/// needs a scheme or a domain shape: label, dot, two or more lowercase
-/// letters, then a boundary. Uppercase after the dot reads as prose
-/// ("end.Next"). Split links only pass when their host is whitelisted or
-/// [LinkWhitelist.joinAll] has a path, which is exactly when the linkifier
-/// would join them.
+/// Whether [text] could hold a link: needs a scheme or a domain shape
+/// (label, dot, two or more lowercase letters, boundary). Split links pass
+/// only when the linkifier would join them.
 bool _looksLikeLink(String text, List<String>? whitelist) {
   for (var i = 0; i < text.length; i++) {
     final unit = text.codeUnitAt(i);
@@ -606,7 +589,6 @@ bool _looksLikeLink(String text, List<String>? whitelist) {
       end++;
     }
     if (end - start < 2) continue;
-    // A letter, digit or hyphen right after the domain means it continues.
     if (end < text.length && _isLabelUnit(text.codeUnitAt(end))) continue;
     if (spacedBefore || spacedAfter) {
       if (!_fracturedHostLinks(text, labelEnd, start, end, whitelist)) {
@@ -629,7 +611,6 @@ bool _fracturedHostLinks(
   final state = LinkWhitelist.instance;
   if (!state.enabled) return false;
   final tld = text.substring(tldStart, tldEnd).toLowerCase();
-  // The host may have earlier labels; dots stay glued to them.
   var first = labelEnd;
   while (first >= 0) {
     final unit = text.codeUnitAt(first);
@@ -655,9 +636,8 @@ bool _isLabelUnit(int unit) =>
     (unit >= 0x30 && unit <= 0x39) ||
     unit == 0x2D;
 
-/// Normalized URLs in [text] that look like raw image serves, in order and
-/// deduped, capped like the inline icons. Tile previews use this, so pass the
-/// same whitelist entries the span path uses or fractured links disagree.
+/// Raw image URLs in [text], deduped and capped. Pass the span path's
+/// whitelist entries or fractured links disagree.
 List<String> collectImageEmbedUrls(
   String text, {
   List<String>? linkWhitelist,

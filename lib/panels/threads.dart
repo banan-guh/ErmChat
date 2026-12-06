@@ -26,8 +26,7 @@ import '../widgets/tab_drag_focus.dart';
 import '../widgets/thread_graph.dart' as thread_graph;
 import '../widgets/island_metrics.dart';
 
-// Thread view, dashboard, and saved threads: data, open/show verbs,
-// and the thread panel builders.
+// Thread view, dashboard, saved threads: data, verbs, panel builders.
 class ThreadPanels {
   ThreadPanels({
     required this.panelManager,
@@ -99,8 +98,7 @@ class ThreadPanels {
   bool _archiveActiveReady = false;
   bool _archiveActiveDirty = false;
 
-  /// Replies of the open thread read from the archive, oldest first, keyed
-  /// by channel and root id.
+  /// Open thread's archived replies, oldest first, keyed by channel and root.
   String? _archivedThreadKey;
   List<TwitchMessage> _archivedThreadRows = const [];
   int _archivedThreadLoad = 0;
@@ -114,19 +112,15 @@ class ThreadPanels {
   final threadAtBottom = ValueNotifier(true);
   final threadPanelScrollCtrl = ScrollController();
 
-  /// Root of the thread the Thread tab rows belong to. Outlives
-  /// [PanelManager.openThreadRoot], which panel closes and channel switches
-  /// clear so main-chat sends never reply into a thread; the dashboard
-  /// restores it so the tab replies to the thread it shows.
+  /// Thread tab's root. Outlives [PanelManager.openThreadRoot], which closes
+  /// and switches clear so sends never reply into a thread.
   TwitchMessage? _lastThreadRoot;
 
-  /// Bumped when a show verb reopens the sheet. The tab view stays built
-  /// while closed and would slide to a new index, so it remounts on the
-  /// target tab instead.
+  /// Bumped when a show verb reopens the sheet; the tab view stays built
+  /// while closed, so it remounts instead of sliding.
   int _openCount = 0;
 
-  /// Half-drag focus: crossings report at 50% via [_onThreadsFocus],
-  /// settle syncs through [onThreadsTabChanged].
+  /// Half-drag focus: crossings report at 50%, settle syncs on tab change.
   late final tabDragFocus = TabDragFocus(
     tab: threadsTab,
     onFocusChanged: _onThreadsFocus,
@@ -146,8 +140,7 @@ class ThreadPanels {
     threadPanelScrollCtrl.dispose();
   }
 
-  // Walk the reply-parent chain to the root with cycle detection.
-  // A message that has children counts as root even with a parent.
+  // Walk the reply-parent chain to the root, with cycle detection.
   TwitchMessage? findThreadRoot(TwitchMessage msg) {
     return thread_graph.findThreadRoot(
       msg,
@@ -155,12 +148,10 @@ class ThreadPanels {
     );
   }
 
-  // Clear the open thread without touching the panel (channel switches,
-  // mentions/mod opens).
+  // Clear the open thread without touching the panel.
   void clearOpenThread() => panelManager.openThreadRoot = null;
 
-  // Holds the on-screen thread in the store; releases when none is open.
-  // Follows every openThreadRoot assignment via PanelManager.
+  // Hold the on-screen thread in the store; release when none is open.
   void syncPinnedThread() {
     for (final name in chat.names) {
       chat.channelFor(name)?.threads.clearPinned();
@@ -173,9 +164,7 @@ class ThreadPanels {
     }
   }
 
-  // Drop thread state pointing at a departed channel so the Thread tab
-  // never renders one that is no longer joined. Saved bookmarks are
-  // global and intentionally survive.
+  // Drop thread state for a departed channel; saved bookmarks survive.
   void forgetChannel(String channel) {
     threadLastSeen.removeWhere((k, _) => k.startsWith('$channel:'));
     _syncedHead.remove(channel);
@@ -197,14 +186,12 @@ class ThreadPanels {
   }) async {
     final channel = rootMsg.channel;
     if (channel == null) return;
-    // The picked row may be a reply. The thread header and the reply window
-    // follow the real root whenever the buffer or saved log holds it.
+    // The picked row may be a reply; follow the real root when held.
     final askedId = rootMsg.replyThreadRootId ?? rootMsg.messageId;
     final root = askedId == null
         ? rootMsg
         : (resolveThreadRootMessage(channel, askedId) ?? rootMsg);
-    // Picking a thread from the open dashboard swaps it in place; the sheet
-    // only closes and reopens when it was closed or the channel changes.
+    // Dashboard picks swap in place; reopen only when closed or moved.
     final inPlace =
         panelManager.activePanel == OverlayPanel.thread &&
         !panelManager.emoteSheetOpen &&
@@ -221,8 +208,7 @@ class ThreadPanels {
     if (!isMounted()) return;
     final rootId = root.replyThreadRootId ?? root.messageId;
     if (rootId != null) {
-      // A saved thread's log is read on open. The sheet stays hidden until it
-      // lands so no frame paints the previous thread's rows.
+      // Saved log reads on open; sheet stays hidden until it lands.
       await savedThreads.ensureMessages(channel, rootId);
       if (!isMounted()) return;
     }
@@ -238,9 +224,8 @@ class ThreadPanels {
       threadLastSeen['$channel:$rootId'] = DateTime.now();
       threadsListVersion.value++;
     }
-    // Jump, don't animate: the panel opens already on the Thread tab, so an
-    // animateTo would flash the strip swiping over from Active/Saved.
-    // jumpTo (not a bare index set) so the warp swallows travel updates.
+    // Jump, don't animate: the panel opens on the Thread tab, so animateTo
+    // would flash the strip; jumpTo swallows travel updates.
     if (!inPlace) _openCount++;
     tabDragFocus.jumpTo(0);
     if (inPlace) return;
@@ -256,12 +241,9 @@ class ThreadPanels {
     });
   }
 
-  // Opens the threads dashboard (Thread | Active | Saved tabs) without
-  // dropping a currently open thread: the Thread tab keeps its rows so the
-  // dashboard can be browsed and returned from.
+  // Open the dashboard without dropping the open thread; Thread keeps rows.
   Future<void> showThreadsDashboard({int tab = 1}) async {
-    // A closed panel already dropped its root; the last thread still owns
-    // the rows the Thread tab shows.
+    // A closed panel dropped its root; the last thread still owns the rows.
     final wasOpen = panelManager.openThreadRoot != null;
     final prevRoot = panelManager.openThreadRoot ?? _lastThreadRoot;
     final prevMsgs = List.of(panelManager.threadMessages);
@@ -271,14 +253,12 @@ class ThreadPanels {
     tabDragFocus.reset();
     composer.unfocus();
     panelManager.activePanel = OverlayPanel.thread;
-    // closePanel clears the manager's root; restore the open thread so the
-    // Thread tab survives dashboard browsing. Active stays per selected
-    // channel; the Thread tab may show another channel's thread.
+    // closePanel clears the root; restore it so the Thread tab survives.
+    // Active stays per selected channel.
     panelManager.openThreadRoot = prevRoot;
     _setThreadRows(prevMsgs);
     if (!wasOpen && prevRoot != null) {
-      // Rows froze while the panel was closed; catch up on missed replies,
-      // keeping the old rows if the buffer already forgot the thread.
+      // Rows froze while closed; catch up, keeping old rows if forgotten.
       final fresh = computeThreadMessages();
       if (fresh.isNotEmpty) _setThreadRows(fresh);
     }
@@ -288,9 +268,7 @@ class ThreadPanels {
       unawaited(_loadArchivedThread());
     }
     if (tab.clamp(0, 2) == 1) _loadActiveThreads();
-    // Same no-flash jump as showThreadView: the sheet opens already on the
-    // requested tab. jumpTo (not a bare index set) so the warp swallows
-    // travel updates.
+    // Same no-flash jump as showThreadView; jumpTo swallows travel updates.
     _openCount++;
     tabDragFocus.jumpTo(tab.clamp(0, 2));
     threadsListVersion.value++;
@@ -332,13 +310,11 @@ class ThreadPanels {
     }
   }
 
-  /// Newest buffer row already mirrored per channel, so live bumps walk only
-  /// the rows above it.
+  /// Newest mirrored buffer row per channel; live bumps walk only above it.
   final Map<String, TwitchMessage> _syncedHead = {};
 
-  // Mirror fresh channel rows into saved threads carrying that channel.
-  // [newOnly] stops at the last mirrored head (live inserts land on top);
-  // history merges insert mid-buffer, so they pass false for a full pass.
+  // Mirror fresh rows into saved threads. [newOnly] stops at the head for
+  // live inserts; history merges pass false for a full pass.
   void syncSavedWithChannel(String channel, {bool newOnly = false}) {
     if (!savedThreads.hasChannel(channel)) {
       _syncedHead.remove(channel);
@@ -356,17 +332,15 @@ class ThreadPanels {
     }
     if (appended) {
       unawaited(persistSaved());
-      // The dashboard lists are the only readers; a closed panel opens with a
-      // fresh build, so it takes no live bumps.
+      // Dashboard lists are the only readers; closed panels take no bumps.
       if (panelManager.activePanel == OverlayPanel.thread) {
         threadsListVersion.value++;
       }
     }
   }
 
-  /// Reads the Active tab's roots from the archive, then merges them with the
-  /// live buffer. A read in flight keeps the request pending, so a burst of
-  /// messages costs one more query, not one each.
+  /// Active roots from the archive, merged with live. In-flight reads keep
+  /// the request pending, so a burst costs one more query.
   void _loadActiveThreads() {
     final channel = selectedChannel() ?? panelManager.threadChannel;
     if (channel == null) return;
@@ -412,8 +386,7 @@ class ThreadPanels {
     }
   }
 
-  /// Loads the open thread's archived replies, then rebuilds the Thread tab
-  /// from live, saved and archive rows. Cached per root.
+  /// Open thread's archived replies, rebuilding from live, saved, archive.
   Future<void> _loadArchivedThread({bool force = false}) async {
     final root = panelManager.openThreadRoot ?? _lastThreadRoot;
     final channel = root?.channel;
@@ -439,8 +412,7 @@ class ThreadPanels {
     _showThreadRows(key);
   }
 
-  /// Opens on a header from the archive when the open row is a reply and no
-  /// buffer or saved row holds the real root.
+  /// Open on an archive header when no buffer or saved row holds the root.
   void _adoptArchivedRoot(List<TwitchMessage> rows) {
     final open = panelManager.openThreadRoot;
     final channel = open?.channel;
@@ -455,8 +427,7 @@ class ThreadPanels {
     _lastThreadRoot = header;
   }
 
-  /// The panel's ChatView keeps the list it was built with, so new rows go
-  /// into that list instead of a replacement, which the view would never see.
+  /// ChatView keeps its built list, so new rows go into it, not a copy.
   void _setThreadRows(List<TwitchMessage> rows) {
     panelManager.threadMessages
       ..clear()
@@ -474,8 +445,7 @@ class ThreadPanels {
     threadsListVersion.value++;
   }
 
-  /// A root header derived from a thread's first archived reply, for a thread
-  /// whose root row left the buffer and the store.
+  /// Root header from the first archived reply, for roots lost to eviction.
   TwitchMessage? _archivedRoot(
     String channel,
     String rootId,
@@ -493,20 +463,17 @@ class ThreadPanels {
     );
   }
 
-  // Thread branch of panel data fan-out: refresh the open thread or, with
-  // no thread selected, tick the Active list.
+  // Refresh the open thread or, with none selected, tick the Active list.
   void refreshOnData(String? changedChannel) {
     if (panelManager.activePanel != OverlayPanel.thread) return;
     final openRoot = panelManager.openThreadRoot;
     if (openRoot != null) {
-      // Skip recomputation unless the new message belongs to the open
-      // thread's channel; the thread only mutates when that channel moves.
+      // Skip unless the message belongs to the open thread's channel.
       if (changedChannel != null && changedChannel != openRoot.channel) return;
       panelManager.threadChannel = openRoot.channel;
       _setThreadRows(computeThreadMessages());
       threadMsgCount.value++;
-      // Watching the Thread tab marks it seen so the Active row does not
-      // flip back to unread while you stare at it.
+      // Watching the Thread tab marks it seen, clearing the unread row.
       if (effectiveThreadsTab == 0) {
         final channel = openRoot.channel;
         final rootId = openRoot.replyThreadRootId ?? openRoot.messageId;
@@ -533,8 +500,7 @@ class ThreadPanels {
   String? threadRootIdOf(TwitchMessage msg) =>
       msg.replyThreadRootId ?? msg.messageId;
 
-  // Resolves the actual root message for a thread key, so bookmarks snapshot
-  // the root's author/text instead of whichever reply got long-pressed.
+  // Resolve the root so bookmarks snapshot root author/text, not the reply.
   TwitchMessage? resolveThreadRootMessage(String channel, String rootId) {
     final indexed = chat.channelFor(channel)?.threads.threadFor(rootId);
     if (indexed != null) {
@@ -555,8 +521,7 @@ class ThreadPanels {
     return null;
   }
 
-  // Newest message of a thread by timestamp (insertion order is not a sort
-  // contract: history batches can arrive out of order).
+  // Newest message by timestamp; insertion order is not a sort contract.
   TwitchMessage? newestThreadMessage(List<TwitchMessage> msgs) {
     if (msgs.isEmpty) return null;
     var best = msgs.first;
@@ -592,9 +557,8 @@ class ThreadPanels {
     }
   }
 
-  // Full log for a thread key: live store first, then the persisted log for
-  // saved threads (dedup by id, newest-first). Used at save time and by the
-  // thread view so saved threads render fully offline.
+  // Full log for a thread key: live first, then the persisted log for saved
+  // threads (dedup by id). Used at save time and offline.
   List<TwitchMessage> computeThreadMessagesFor(String channel, String rootId) {
     final seen = <String>{};
     final out = <TwitchMessage>[];
@@ -645,8 +609,7 @@ class ThreadPanels {
     target ??= msgs?.firstOrNull;
     target ??= resolveThreadRootMessage(channel, summary.rootId);
     if (target == null) {
-      // A root no buffer holds anymore: its replies still carry its author
-      // and text.
+      // Root left the buffers; replies still carry its author and text.
       final reader = archiveReader;
       if (reader == null) {
         showNotice(strings().threadUnavailable);
@@ -668,8 +631,7 @@ class ThreadPanels {
   }
 
   void openSavedThread(SavedThread entry) {
-    // Saved threads open offline: the persisted log renders even when the
-    // channel is not joined, and no channel switch happens in that case.
+    // Saved threads open offline, with no switch when the channel is gone.
     final joined = chat.contains(entry.channel);
     final target =
         resolveThreadRootMessage(entry.channel, entry.rootId) ??
@@ -694,9 +656,8 @@ class ThreadPanels {
       messagesFor: (c) => chat.channelFor(c)?.messages.items,
       threadFor: (ch, rootId) => chat.channelFor(ch)?.threads.threadFor(rootId),
     );
-    // Saved threads merge the persisted full log so the view survives buffer
-    // eviction and restarts. Archived replies join both, and live rows win on
-    // id conflicts.
+    // Saved threads merge the persisted log so the view survives eviction.
+    // Live rows win id conflicts.
     final saved =
         channel != null &&
             rootId != null &&
@@ -725,8 +686,7 @@ class ThreadPanels {
   void _onThreadsFocus(int index) {
     if (index == 1) _loadActiveThreads();
     if (index == 0) unawaited(_loadArchivedThread());
-    // Returning to the Thread tab marks the open thread seen so its Active
-    // row clears its unread highlight.
+    // Returning to the Thread tab marks the open thread seen.
     if (index == 0 && panelManager.openThreadRoot != null) {
       final channel = panelManager.openThreadRoot!.channel;
       final rootId =
@@ -737,8 +697,7 @@ class ThreadPanels {
         threadsListVersion.value++;
       }
     }
-    // Live crossings rebuild through notifiers alone (list, composer);
-    // settle keeps the full rebuild for tab-tap parity.
+    // Crossings rebuild through notifiers; settle keeps the full rebuild.
     if (tabDragFocus.dragFocus.value == null) markDirty();
   }
 
@@ -772,9 +731,8 @@ class ThreadPanels {
           controller: threadsTab(),
           // Offsets the leading button so the tabs center on the screen.
           padding: const EdgeInsets.only(right: 40),
-          // Three tabs in the mentions-width island: center the strip so it
-          // reads the same, and let it scroll instead of clipping labels on
-          // narrow phones.
+          // Three tabs in the mentions-width island: center the strip and
+          // scroll instead of clipping on narrow phones.
           isScrollable: true,
           tabAlignment: TabAlignment.center,
           dividerHeight: 0,
@@ -868,8 +826,7 @@ class ThreadPanels {
             if (i == threads.length) return const IslandSpacer();
             final summary = threads[i];
             final unread = isThreadUnread(channel, summary);
-            // Orphan threads have no root yet; show the newest reply by
-            // timestamp so the row still identifies the conversation.
+            // Orphans have no root; show the newest reply to name the thread.
             final live = chat
                 .channelFor(channel)
                 ?.threads
@@ -888,8 +845,7 @@ class ThreadPanels {
                 ? display.text
                 : summary.previewText;
             final saved = savedThreads.isSaved(channel, summary.rootId);
-            // A root no live row or saved log holds still save by its archive
-            // preview, so the row keeps its bookmark without opening it.
+            // Archive-preview roots save without opening the thread.
             final saveTarget =
                 display ??
                 (summary.previewText.isEmpty
@@ -985,10 +941,9 @@ class ThreadPanels {
   }
 }
 
-/// Active threads: archive roots plus live roots the archive has not sealed.
-/// A root past Twitch's reply window drops even with a newer reply. A row
-/// with no live root keeps the [window] from last activity, since the archive
-/// row carries no root date. Longest first, then newest activity.
+/// Archive roots plus unsealed live roots. Past-window roots drop even with
+/// a newer reply; rootless rows keep the window from last activity.
+/// Longest first, then newest.
 List<ThreadSummary> mergeActiveThreads(
   List<ThreadSummary> live,
   List<ArchivedThreadRow> archived,
@@ -1014,8 +969,7 @@ List<ThreadSummary> mergeActiveThreads(
         rootId: a.rootId,
         root: held?.root,
         lastActivity: last,
-        // The archive is exact for sealed replies; a live count can hold
-        // rows it has not sealed yet.
+        // Archive counts sealed replies exactly; live counts may hold more.
         replyCount: held == null || a.replyCount >= held.replyCount
             ? a.replyCount
             : held.replyCount,
@@ -1043,9 +997,8 @@ List<ThreadSummary> mergeActiveThreads(
   return out.length > limit ? out.sublist(0, limit) : out;
 }
 
-/// One thread's rows: [live] and [saved] newest first, plus [archived]
-/// replies, deduped by id. The [root] row joins when the archive holds
-/// replies but no row carries the root id.
+/// One thread's rows: live and saved newest first, plus archived, deduped
+/// by id. Root joins when no archived row carries it.
 List<TwitchMessage> mergeThreadMessages({
   required List<TwitchMessage> live,
   required List<TwitchMessage> saved,

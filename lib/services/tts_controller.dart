@@ -31,9 +31,8 @@ class TtsOption {
   int get hashCode => Object.hash(id, label);
 }
 
-/// Reads chat messages aloud. Only the active channel is spoken;
-/// emotes/URLs can be stripped. Engine selection delegated to system settings
-/// (Android) or in-app (iOS).
+/// Reads chat messages aloud for the active channel; emotes/URLs can be
+/// stripped. Engine selection is a system setting on Android, in-app on iOS.
 class TtsController {
   FlutterTts? _engineInstance;
   final FlutterTts Function() _engineFactory;
@@ -84,9 +83,8 @@ class TtsController {
     return locale.replaceAll('_', '-');
   }
 
-  /// Loads settings and checks availability. Re-applies a previously chosen
-  /// option if any. Touches no engine while TTS is off: enabling it runs
-  /// [checkAndPrepare] first, so the launch path stays off the platform.
+  /// Loads settings and checks availability, re-applying any chosen option.
+  /// Touches no engine while off; enabling runs [checkAndPrepare] first.
   Future<void> init() async {
     await loadFromPrefs();
     if (!_enabled) return;
@@ -103,7 +101,6 @@ class TtsController {
     return true;
   }
 
-  /// Opens system TTS settings (Android only).
   Future<void> openSystemTtsSettings() async {
     try {
       await _channel.invokeMethod('openTtsSettings');
@@ -112,12 +109,10 @@ class TtsController {
     }
   }
 
-  /// Sentinel: "use system default". Returned when engine enumeration is
-  /// blocked.
+  /// "Use system default", returned when engine enumeration is blocked.
   static const defaultEngineId = '__default__';
 
-  /// Lists installed engines (Android) or voices (iOS). Falls back to default
-  /// when enumeration is blocked.
+  /// Installed engines (Android) or voices (iOS); falls back when blocked.
   Future<List<TtsOption>> fetchOptions() async {
     final useEngines = overrideIsAndroid ?? Platform.isAndroid;
     final useVoices =
@@ -138,7 +133,6 @@ class TtsController {
             await Future<void>.delayed(const Duration(milliseconds: 400));
           }
         }
-        // Enumeration blocked/empty: fall back to the default engine.
         try {
           final def = await _engine.getDefaultEngine as String?;
           if (def != null && def.isNotEmpty) {
@@ -206,7 +200,6 @@ class TtsController {
     return out;
   }
 
-  /// Applies and persists the selected engine/voice.
   Future<void> applyOption(TtsOption option) async {
     try {
       if (overrideIsAndroid ?? Platform.isAndroid) {
@@ -239,7 +232,6 @@ class TtsController {
     }
   }
 
-  /// Seeds the in-memory settings from persisted preferences.
   Future<void> loadFromPrefs() async {
     final prefs = await Prefs.load();
     _enabled = Settings.ttsEnabled.value;
@@ -308,7 +300,6 @@ class TtsController {
     _userIgnoreList.addAll(value);
   }
 
-  /// Speaks [msg] if it belongs to the active [selectedChannel].
   void handleMessage(
     String channel,
     TwitchMessage msg,

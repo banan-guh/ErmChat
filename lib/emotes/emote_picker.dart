@@ -63,7 +63,6 @@ class EmotePicker {
     if (scale == null) return null;
     final direct = emote.urlFor(scale);
     if (direct != null) return direct;
-    // Target scale absent: fall back to the most preferred available.
     for (final candidate in preferences[surface]!) {
       final url = emote.urlFor(candidate);
       if (url != null) return url;

@@ -7,9 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'chat_rows.dart';
 import 'island_metrics.dart';
 
-/// Rows a re-anchor shifted within one sliver: each row's new index by its
-/// key, and the layout offset at each new index. Live for the one rebuild
-/// and layout that apply the re-anchor.
+/// Rows a re-anchor shifted within one sliver: new index by key, and layout offset per
+/// index. Live for the one rebuild and layout applying it.
 class ChatMoves {
   final Map<String, int> indexOf = {};
   final Map<int, double> offsets = {};
@@ -22,10 +21,8 @@ class ChatMoves {
   }
 }
 
-/// A [SliverList] that restores the offsets of rows [ChatMoves] shifted. A
-/// moved child otherwise keeps no offset unless its new slot held a child
-/// last layout, and the sliver drops it or fails hit testing on it
-/// (flutter#153922).
+/// A [SliverList] restoring the offsets of moved rows; a moved child keeps no offset
+/// unless its new slot held a child last layout (flutter#153922).
 class MovingChatSliverList extends SliverList {
   const MovingChatSliverList({
     super.key,
@@ -66,9 +63,8 @@ class _RenderMovingChatSliverList extends RenderSliverList {
   }
 }
 
-/// Applies a resolver on top of the platform physics. Everything else
-/// delegates to the parent, so fling, overscroll and gesture routing are
-/// stock.
+/// Applies a resolver on top of the platform physics; everything else delegates
+/// to the parent, so fling, overscroll and gesture routing are stock.
 mixin _HoldPhysicsMixin on ScrollPhysics {
   double? Function(ScrollMetrics, bool bouncing) get resolve;
 
@@ -112,10 +108,9 @@ class _HoldBouncingPhysics extends BouncingScrollPhysics
       _HoldBouncingPhysics(parent: buildParent(ancestor), resolve: resolve);
 }
 
-/// The shared scroll surface for chat-like lists. It owns the reversed
-/// [CustomScrollView], the hold physics, the island inset and the
-/// scroll-down button. It knows nothing about live chat, the archive or
-/// markers; callers pass the slivers.
+/// The shared scroll surface for chat-like lists: reversed scroll view, hold physics,
+/// island inset and scroll-down button. It knows nothing of live chat or archive;
+/// callers pass the slivers.
 class ChatListShell extends StatelessWidget {
   const ChatListShell({
     super.key,
@@ -146,8 +141,7 @@ class ChatListShell extends StatelessWidget {
   final Key? center;
   final double? Function(ScrollMetrics metrics, bool bouncing)? resolve;
 
-  /// Takes drags even when the content fits, so a list with one rest still
-  /// stretches like any short list instead of going dead.
+  /// Takes drags even when the content fits, so a list with one rest still stretches instead of going dead.
   final bool alwaysScrollable;
   final ScrollPhysics? physics;
   final ValueListenable<bool>? atBottom;
@@ -155,16 +149,14 @@ class ChatListShell extends StatelessWidget {
   final Object? heroTag;
   final String? islandPage;
 
-  /// Whether this list clears the floating island. Split chat turns it off
-  /// for the pane that does not sit over it.
+  /// Whether this list clears the floating island; split chat turns it off for the pane off it.
   final bool clearsIsland;
   final ScrollCacheExtent? cacheExtent;
   final Key? scrollViewKey;
   final int? semanticChildCount;
   final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
 
-  /// iOS only: a tap on empty chat space dismisses the keyboard. Rows are
-  /// InkWells, so their own taps win the arena and never dismiss.
+  /// iOS only: a tap on empty chat dismisses the keyboard; rows are InkWells, so their taps win and never dismiss.
   final bool dismissKeyboardOnTap;
 
   ScrollPhysics _physics() {

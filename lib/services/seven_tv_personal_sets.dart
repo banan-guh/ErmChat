@@ -507,7 +507,6 @@ class SevenTvPersonalSets {
     _scheduleSave();
   }
 
-  /// Whether [setId] is one of the viewer's own personal sets.
   bool isViewerSet(String setId) => _personalSevenTvSetIds.contains(setId);
 
   /// Applies a socket emote_set.update to one of the viewer's own personal

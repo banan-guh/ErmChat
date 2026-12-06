@@ -250,16 +250,12 @@ class EmoteManager implements EmoteLookupSource {
   @override
   EmoteImages get images => _images;
 
-  /// Usage history plus recents; also the image eviction policy.
   EmoteUsageRegistry get usage => _usage;
 
-  /// Viewer and foreign 7TV personal sets.
   SevenTvPersonalSets get personalSets => _personalSets;
 
-  /// Twitch account emote sets (subs plus unlocks).
   TwitchEmoteSets get twitchSets => _twitchSets;
 
-  /// Global/channel catalog persistence.
   EmotePersistence get persistence => _persistence;
 
   /// Fetching tier controlling resolution, cache TTL, and 7TV reconcile gating.
@@ -493,7 +489,6 @@ class EmoteManager implements EmoteLookupSource {
     renamedBaseNames: renamedBaseNames,
   );
 
-  /// Whether [setId] is one of the viewer's own personal sets.
   bool isViewerPersonalSet(String setId) => _personalSets.isViewerSet(setId);
 
   /// Applies a socket emote_set.update to the viewer's own personal set.

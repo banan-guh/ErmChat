@@ -39,13 +39,11 @@ typedef HistoryBatch = ({
   String? note,
 });
 
-/// A channel whose history came from the fallback provider.
 typedef RecentMessagesFallback = ({String channel, String provider});
 
 /// A channel served stale history while its provider is not joined.
 typedef RecentMessagesRecovery = ({String channel, String provider});
 
-/// Recent-messages backend selector.
 enum RecentMessagesMode { auto, robotty, zneix, custom }
 
 /// Provider selection and failover order.

@@ -23,8 +23,7 @@ import '../../util/haptics.dart';
 import '../../widgets/app_snack.dart';
 import '../../util/settings.dart';
 
-/// Per-rule notify levels ride the Android foreground-service path or the
-/// iOS push server.
+/// Notify levels ride the Android service path or iOS push.
 final _pushSupported = !Platform.isIOS;
 
 /// iOS pushes through ermchat-notify, which mirrors the rules that notify.
@@ -49,7 +48,6 @@ class PingsScreen extends ConsumerStatefulWidget {
 }
 
 class _PingsScreenState extends ConsumerState<PingsScreen> {
-  /// Opacity picked while dragging, before the release writes it.
   double? _draggingOpacity;
 
   double get _opacity => _draggingOpacity ?? Settings.highlightOpacity.value;
@@ -57,8 +55,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
   /// The push server keeps iOS reachable; there is no service to turn on.
   bool get _keepAlive => _serverPush || Settings.backgroundService.value;
 
-  /// Preview lines: each word is an emote (true) or "erm" (false). Rolled
-  /// once so slider drags don't reshuffle them.
+  /// Preview lines; rolled once so drags do not reshuffle them.
   final _previewLines = List.generate(3, (_) => _rollErmLine(Random()));
 
   PingManager get _manager => ref.read(pingManagerProvider);
@@ -110,8 +107,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     widget.onBackgroundServiceChanged?.call(true);
   }
 
-  /// Saving a notifying rule while push is off turns push on too: the user
-  /// just asked to be notified, so a second switch elsewhere would be a trap.
+  /// A new notifying rule turns push on; the user just asked for it.
   void _ensurePush() {
     if (!ref.read(mentionPushProvider)) _setPush(true);
   }
@@ -191,7 +187,6 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
   ];
   static const _defaultMute = 2;
 
-  /// Step picked in the open mute panel, else null (closed).
   int? _muteChoice;
 
   static String _muteLabel(AppLocalizations l, Duration d) => d.inMinutes < 60
@@ -203,7 +198,6 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     _scheduleResumeRebuild();
   }
 
-  /// The mute panel under the notifications row: pick a duration, then mute.
   Widget _mutePanel(int choice) {
     final l = context.l10n;
     final last = _muteSteps.length - 1;
@@ -249,12 +243,10 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     );
   }
 
-  /// Opens the mute panel on the default step, or closes it when it is open.
   void _toggleMutePanel() =>
       setState(() => _muteChoice = _muteChoice == null ? _defaultMute : null);
 
-  /// The line under the notifications row: off, blocked, failed, muted until
-  /// [mutedUntil], or on.
+  /// Status line under the notifications row.
   String _statusText({
     required bool pushOn,
     required bool blocked,
@@ -272,9 +264,8 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     return l.mutedUntil(time);
   }
 
-  /// Master switch for rule and whisper notifications, plus a moon that
-  /// opens a panel to mute them for a while, or unmutes. Neither changes
-  /// the rules.
+  /// Master switch for rule and whisper notifications, plus a mute moon.
+  /// Neither changes the rules.
   Widget _notificationsTile(bool pushOn, bool muted) {
     final pause = ref.read(notificationPauseProvider.notifier);
     final until = ref.read(notificationPauseProvider);
@@ -384,7 +375,6 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
       if (r.kind == kind && (type == null || r.type == type)) r,
   ];
 
-  /// Tiles for the rules [_rulesOf] picks.
   List<Widget> _tilesOf(
     List<PingRule> rules,
     PingRuleKind kind, {
@@ -398,8 +388,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     if (level >= 3) _ensurePush();
   }
 
-  /// Notifications only arrive while the background connection runs, so
-  /// without it notifying controls are greyed and a tap says what to turn on.
+  /// Greyed without the background connection; a tap says what to turn on.
   void _keepAliveSnack() => AppSnack.show(
     context,
     context.l10n.notificationsNeedBackground,
@@ -414,8 +403,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     onAction: () => _setPush(true),
   );
 
-  /// Wraps a greyed tile so a tap explains what to turn on; a null
-  /// [onBlocked] leaves the tile as is.
+  /// Wraps a greyed tile so a tap explains what to turn on.
   Widget _blockedTap(VoidCallback? onBlocked, Widget tile) {
     if (onBlocked == null) return tile;
     return GestureDetector(
@@ -878,7 +866,6 @@ class _ChatLine extends StatelessWidget {
   }
 }
 
-/// [text] with each of [marks] styled, e.g. the keyword a rule caught.
 List<InlineSpan> _markedSpans(
   String text,
   Iterable<Match> marks, {
@@ -908,7 +895,6 @@ const _builtinSettings = {
   'automod': SettingsRow.automodHighlight,
 };
 
-/// Editor notes for the builtins whose names undersell what they catch.
 String? _builtinNote(AppLocalizations l, String? type) => switch (type) {
   'redemption' => l.redemptionNote,
   'elevated' => l.elevatedNote,
@@ -929,8 +915,7 @@ String _ruleTitle(AppLocalizations l, PingRule rule) => switch (rule.kind) {
   _ => rule.pattern,
 };
 
-/// Only what differs from the defaults (whole word). The level shows on the
-/// tile's own slider, so it is not repeated here.
+/// Only non-defaults; the level shows on the tile slider.
 String? _ruleSubtitle(AppLocalizations l, PingRule rule) {
   final matchesAnywhere =
       _isListRule(rule) &&
@@ -953,7 +938,6 @@ HighlightType _typeOf(PingRule rule) => switch (rule.kind) {
   },
 };
 
-/// The row color chat would paint for [rule] with [colorArgb].
 Color _ruleTint(
   BuildContext context,
   PingRule rule,
@@ -1007,8 +991,7 @@ PingRule _withLevel(PingRule rule, int level) => rule.copyWith(
 
 typedef _Saved = ({PingRule rule, bool deleted});
 
-/// [rule] with the editor's [result] written over it. A result without a color
-/// clears the rule's own.
+/// Editor [result] over [rule]; no color clears the rule's own.
 PingRule _applyEdit(PingRule rule, _EditResult result) => rule.copyWith(
   pattern: result.pattern,
   wordBoundary: result.wholeWord,
@@ -1034,8 +1017,7 @@ PingRule _asNewRule(PingRule rule) => PingRule(
   colorArgb: rule.colorArgb,
 );
 
-/// Opens the rule editor and applies the result. Returns what was saved, or
-/// null when the editor was closed.
+/// Opens the editor, applies the result; null when closed.
 Future<_Saved?> _editRule(
   BuildContext context,
   PingManager manager,
@@ -1069,7 +1051,6 @@ Future<_Saved?> _editRule(
   return saved == null ? null : (rule: saved, deleted: false);
 }
 
-/// Creates the rule the editor drafted and persists it under a new id.
 _Saved _saveNewRule(PingManager manager, PingRule rule, _EditResult result) {
   final saved = _asNewRule(_applyEdit(rule, result));
   manager.upsertRule(saved);
@@ -1077,16 +1058,14 @@ _Saved _saveNewRule(PingManager manager, PingRule rule, _EditResult result) {
   return (rule: saved, deleted: false);
 }
 
-/// Shows [_RuleEditor] for [rule]: a full page when the rule takes typing, a
-/// sheet otherwise. Returns what the editor closed with, or null.
+/// Shows [_RuleEditor]: a page when the rule takes typing, a sheet otherwise.
 Future<_EditResult?> _showEditor(
   BuildContext context,
   PingRule rule, {
   required bool isNew,
   required ValueChanged<_EditResult>? onLiveChange,
 }) {
-  // Typing gets a full page so the keyboard never covers the form; the rest
-  // fit a sheet.
+  // Typing gets a page so the keyboard never covers the form.
   final typed = _isListRule(rule) || rule.kind == PingRuleKind.blacklist;
   Widget editor(_) => _RuleEditor(
     rule: rule,
@@ -1105,8 +1084,7 @@ Future<_EditResult?> _showEditor(
   }
   return Navigator.push<_EditResult>(
     context,
-    // A new rule is a draft (close discards it); an edit is already saved, so
-    // it gets a plain back arrow.
+    // A new rule is a draft; an edit is already saved.
     MaterialPageRoute(fullscreenDialog: isNew, builder: editor),
   );
 }
@@ -1133,8 +1111,7 @@ class _EditResult {
   final bool delete;
 }
 
-/// Rule editor, as a page or a sheet. Owns its TextEditingController and
-/// disposes it in [dispose], which only runs after the route has fully exited.
+/// Rule editor as page or sheet; dispose runs after the route exits.
 class _RuleEditor extends StatefulWidget {
   const _RuleEditor({
     required this.rule,
@@ -1146,11 +1123,9 @@ class _RuleEditor extends StatefulWidget {
   final PingRule rule;
   final bool isNew;
 
-  /// Bottom-sheet chrome instead of a full page.
   final bool sheet;
 
-  /// Set when editing an existing rule: every change persists at once, so
-  /// there is no Save. New rules still need Add to be created.
+  /// Existing rules persist on every change; new rules need Add.
   final ValueChanged<_EditResult>? onLiveChange;
 
   @override
@@ -1258,8 +1233,7 @@ class _RuleEditorState extends State<_RuleEditor> {
     );
   }
 
-  /// A sheet brings its own chrome; a page wraps the same body in a Scaffold
-  /// with the title and, for a new rule, the Add action.
+  /// A sheet brings its own chrome; a page wraps in a Scaffold.
   Widget _pageOrSheet(Widget body) {
     if (widget.sheet) return body;
     return Scaffold(
@@ -1295,7 +1269,6 @@ class _RuleEditorState extends State<_RuleEditor> {
     ),
   );
 
-  /// Whole word or anywhere, above the sample line that shows the difference.
   Widget _wordBoundaryToggle() => SegmentedButton<bool>(
     showSelectedIcon: false,
     segments: [
@@ -1306,7 +1279,6 @@ class _RuleEditorState extends State<_RuleEditor> {
     onSelectionChanged: (s) => _set(() => _wholeWord = s.first),
   );
 
-  /// Color heading with "use default", then the swatches.
   List<Widget> _colorSection(ThemeData theme) => [
     const SizedBox(height: 28),
     Row(
@@ -1377,8 +1349,7 @@ class _RuleEditorState extends State<_RuleEditor> {
     );
   }
 
-  /// One fixed sample line run through the real matcher, so switching modes
-  /// shows exactly which part of it lights up.
+  /// Sample line through the real matcher; mode switches light it up.
   Widget _matchExample(ThemeData theme) {
     const sample = 'pog poggers pogchamp';
     final re = PingManager.keywordRegExp('pog', wholeWord: _wholeWord);
@@ -1418,8 +1389,7 @@ class _RuleEditorState extends State<_RuleEditor> {
     );
   }
 
-  /// Applies an edit and, for an existing rule, persists it right away. An
-  /// emptied pattern waits until it has text again.
+  /// Applies an edit live; an emptied pattern waits for text.
   void _set(VoidCallback change) {
     setState(change);
     final live = widget.onLiveChange;
@@ -1429,7 +1399,6 @@ class _RuleEditorState extends State<_RuleEditor> {
   void _save() => Navigator.pop(context, _result());
 }
 
-/// A rule switch stop's name: off, highlight, mention, notify, notify only.
 String _levelName(AppLocalizations l, int level, bool paused) =>
     switch (level) {
       0 => l.levelOff,

@@ -8,8 +8,7 @@ import '../util/chrome_theme.dart';
 import '../widgets/design_tokens.dart';
 import '../util/haptics.dart';
 
-/// Holds the draft layout while the home screen is in edit mode. The chrome
-/// renders from [draft], so every change shows live.
+/// Draft layout edit mode renders from, so changes show live.
 class LayoutEditController extends ChangeNotifier {
   LayoutEditController(this.original) : _draft = original;
 
@@ -19,8 +18,7 @@ class LayoutEditController extends ChangeNotifier {
   ChromeThemeSpec _draft;
   LayoutBlock? _blocked;
 
-  /// The draft before [setCompact] pulled send into the field, kept until
-  /// another edit.
+  /// Draft before [setCompact] pulled send in; cleared on next edit.
   ChromeThemeSpec? _beforePull;
   Object? _dragging;
 
@@ -31,7 +29,6 @@ class LayoutEditController extends ChangeNotifier {
 
   bool get dirty => _draft != original;
 
-  /// The [ChromeAction] or [ComposerPart] being dragged, if any.
   Object? get dragging => _dragging;
 
   void drag(Object? item) {
@@ -45,8 +42,7 @@ class LayoutEditController extends ChangeNotifier {
       _draft.placeOf(part) == place ||
       (_dragging == part && _draft.canPlacePart(part, place));
 
-  /// Whether a field side offers a "+": the field has room, or the drag
-  /// in flight is already in the field and may move across.
+  /// Whether a field side offers a "+" while it has room.
   bool fieldOffers() {
     final dragged = _dragging;
     return switch (dragged) {
@@ -64,8 +60,7 @@ class LayoutEditController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Moves [action] to [slot] (before [index]), or removes it when [slot] is
-  /// null. A removal that would strand the app is refused and explained.
+  /// Moves [action] to [slot]; null removes it, or explains the refusal.
   void move(ChromeAction action, LayoutSlot? slot, {int? index}) {
     _dragging = null;
     if (slot == null) {
@@ -93,8 +88,7 @@ class LayoutEditController extends ChangeNotifier {
 
   void reset() => update(original);
 
-  /// Turns [ChromeThemeSpec.compact] on or off. Compact pulls send into the
-  /// field, and turning it off right after puts the layout back.
+  /// Toggles compact, pulling send into the field and back.
   void setCompact(bool on) {
     final before = _beforePull;
     if (!on && before != null) {
@@ -152,8 +146,7 @@ String _blockReason(AppLocalizations l, LayoutBlock block) => switch (block) {
   LayoutBlock.viewPath => l.layoutLockedViewPath,
 };
 
-/// One slot in edit mode: its buttons, then an insertion target while a
-/// button is dragged.
+/// One edit-mode slot: its buttons, plus a target while dragging.
 class LayoutSlotView extends StatelessWidget {
   const LayoutSlotView({
     super.key,
@@ -297,8 +290,7 @@ class _DashedBox extends CustomPainter {
       old.color != color || old.fill != fill || old.radius != radius;
 }
 
-/// A button as the real chrome draws it, marked editable by a faint tint and
-/// a thin dashed outline. [lifted] is the dragged copy.
+/// Editable chrome button; [lifted] is the dragged copy.
 class _EditFace extends StatelessWidget {
   const _EditFace({
     required this.icon,
@@ -355,7 +347,6 @@ class _EditFace extends StatelessWidget {
   }
 }
 
-/// Shows [items] as a menu over the button that owns [context].
 Future<T?> _showMenuAt<T>(BuildContext context, List<PopupMenuEntry<T>> items) {
   final box = context.findRenderObject() as RenderBox?;
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
@@ -394,13 +385,11 @@ PopupMenuItem<Object> _removeItem(BuildContext context, String? reason) {
   );
 }
 
-/// Draws a draggable cell's button. [lifted] builds the copy that follows
-/// the finger.
+/// A draggable cell's button; [lifted] is the dragged copy.
 typedef _CellContent = Widget Function({required bool lifted});
 
-/// The drag half both chips share: holds for [_grabDelay], then drags
-/// [data], reporting the drag to [controller]. A hold that never moved, and
-/// a plain tap, open the cell's menu instead of dragging.
+/// Shared drag half: holds [_grabDelay], then drags [data]. A tap or
+/// still hold opens the menu instead.
 class _DraggableCell<T extends Object> extends StatefulWidget {
   const _DraggableCell({
     required this.data,
@@ -409,7 +398,6 @@ class _DraggableCell<T extends Object> extends StatefulWidget {
     required this.content,
   });
 
-  /// The action or part being dragged.
   final T data;
   final LayoutEditController controller;
 
@@ -423,7 +411,6 @@ class _DraggableCell<T extends Object> extends StatefulWidget {
 }
 
 class _DraggableCellState<T extends Object> extends State<_DraggableCell<T>> {
-  /// How far the finger moved during the current hold.
   double _travel = 0;
 
   @override
@@ -462,9 +449,8 @@ class _DraggableCellState<T extends Object> extends State<_DraggableCell<T>> {
   }
 }
 
-/// An action as an editable button: placed in a slot or unplaced in the
-/// tray. It drags after a short hold, and a tap, or a hold that does not
-/// move, opens the move menu.
+/// Editable action button, placed or in the tray. Hold drags; tap or
+/// still hold opens the move menu.
 class EditChip extends StatefulWidget {
   const EditChip({
     super.key,
@@ -477,10 +463,9 @@ class EditChip extends StatefulWidget {
   final LayoutEditController controller;
   final ChromeAction action;
 
-  /// Where the button is placed, or null in the tray.
   final LayoutSlot? slot;
 
-  /// Its position in [slot]. A drop on it lands before it.
+  /// Its position in [slot]; drops land before it.
   final int index;
 
   @override
@@ -583,8 +568,7 @@ extension on ComposerPart {
   };
 }
 
-/// A composer button in edit mode: its button where it sits, an insertion
-/// target where a drag of it may land, nothing elsewhere.
+/// Composer button in edit mode: button, drop target, or nothing.
 class PartSlot extends StatelessWidget {
   const PartSlot({
     super.key,
@@ -614,8 +598,7 @@ class PartSlot extends StatelessWidget {
         tall: place == PartPlace.column,
       ),
     );
-    // The side column runs the island's full height, so its button and its
-    // target fill the column to show it.
+    // Side column fills full height, so button and target fill it.
     if (place == PartPlace.column) {
       return Padding(
         padding: const EdgeInsets.all(4),
@@ -651,8 +634,7 @@ class PartSlot extends StatelessWidget {
   }
 }
 
-/// The emote or send button as an editable button. It moves between places
-/// but never leaves.
+/// Emote/send button; moves between places but never leaves.
 class PartChip extends StatefulWidget {
   const PartChip({
     super.key,
@@ -709,8 +691,7 @@ class _PartChipState extends State<PartChip> {
   }
 }
 
-/// One side of the field row in edit mode: its buttons, then a "+" while
-/// the field row has room (or a drag of a button already in it may land).
+/// Field row side: buttons plus a "+" while it has room.
 class FieldSideView extends StatelessWidget {
   const FieldSideView({
     super.key,
@@ -803,7 +784,6 @@ class FieldSideView extends StatelessWidget {
   }
 }
 
-/// A menu entry: an icon, then its text.
 class _MenuLabel extends StatelessWidget {
   const _MenuLabel({required this.icon, required this.text});
 
@@ -816,8 +796,7 @@ class _MenuLabel extends StatelessWidget {
   );
 }
 
-/// The edit-mode panel under the real chrome: header actions, the spare
-/// buttons, the preset and header menus, and the few toggles.
+/// Edit-mode panel under the chrome: header, spares, menus, toggles.
 class LayoutEditTray extends StatelessWidget {
   const LayoutEditTray({
     super.key,
@@ -899,8 +878,7 @@ class LayoutEditTray extends StatelessWidget {
     );
   }
 
-  /// The unplaced actions. A dragged placed button swaps them for a target
-  /// that removes it.
+  /// Unplaced actions; a dragged placed button swaps in a remove target.
   Widget _spare(BuildContext context) {
     final l = context.l10n;
     final scheme = Theme.of(context).colorScheme;
@@ -946,8 +924,7 @@ class LayoutEditTray extends StatelessWidget {
         },
       );
     } else if (free.isNotEmpty) {
-      // An outlined pocket with a caption, so the spare buttons read as
-      // set aside rather than as part of the chrome.
+      // Outlined pocket marks spares as set aside, not chrome.
       content = Container(
         width: double.infinity,
         margin: const EdgeInsets.only(top: 8),

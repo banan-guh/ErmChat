@@ -8,17 +8,14 @@ import 'package:sqflite/sqflite.dart';
 import '../util/log.dart';
 import 'emote_meta_store.dart';
 
-/// One emote's view history as stored: last use (epoch ms), the newest unix
-/// hour of its window, and its hourly counts joined by commas.
+/// One emote's stored view history: last use, window hour, comma-joined counts.
 typedef UsageRow = ({String url, int lastUsed, int hour, String buckets});
 
 /// A chatter's 7TV paint and when it was confirmed (epoch ms).
 typedef PaintUserRow = ({String userId, String paintId, int at});
 
-/// SQLite store for emote view history and 7TV name paints. A change writes
-/// its own rows instead of rewriting a JSON blob. Everything here can be
-/// fetched or rebuilt, so a file that fails to open or to check is deleted
-/// and started over, and a store that cannot open leaves callers in memory.
+/// SQLite store for emote view history and 7TV paints; everything here
+/// can be rebuilt, so a bad file is deleted and callers stay in memory.
 class CacheDb {
   CacheDb._();
 
@@ -28,7 +25,6 @@ class CacheDb {
   static const _schemaVersion = 1;
   static const _walLimit = 1024 * 1024;
 
-  /// The JSON blobs these tables replace, deleted when the file is created.
   static const _legacyKeys = [
     'emote_usage',
     'seventv_paints_catalog',
@@ -154,8 +150,7 @@ class CacheDb {
     await _create(db);
   }
 
-  /// Runs [op], or returns [fallback] when the store is unavailable or the
-  /// call fails. A corrupt file is dropped so the next call starts over.
+  /// Runs [op], or [fallback] when unavailable; a corrupt file is dropped.
   Future<T> _run<T>(T fallback, Future<T> Function(Database db) op) async {
     final db = await _open();
     if (db == null) return fallback;
@@ -184,8 +179,6 @@ class CacheDb {
     } catch (_) {}
   }
 
-  // ---- Emote usage ---------------------------------------------------------
-
   Future<List<UsageRow>> usage() => _run(const [], (db) async {
     final rows = await db.query('emote_usage');
     return [
@@ -198,7 +191,6 @@ class CacheDb {
     ];
   });
 
-  /// Upserts [rows] and deletes [removed] in one transaction.
   Future<void> writeUsage(List<UsageRow> rows, Iterable<String> removed) =>
       _run(null, (db) async {
         final batch = db.batch();
@@ -216,10 +208,7 @@ class CacheDb {
         await batch.commit(noResult: true);
       });
 
-  // ---- 7TV paints ----------------------------------------------------------
-
-  /// Drops assignments confirmed before [beforeMs] and all but the newest
-  /// [keep], then returns the rest.
+  /// Drops assignments before [beforeMs] and all but the newest [keep].
   Future<List<PaintUserRow>> paintUsers({
     required int beforeMs,
     required int keep,
@@ -240,7 +229,6 @@ class CacheDb {
     ];
   });
 
-  /// Upserts [rows] and deletes [removed] in one transaction.
   Future<void> writePaintUsers(
     List<PaintUserRow> rows,
     Iterable<String> removed,
@@ -259,7 +247,6 @@ class CacheDb {
     await batch.commit(noResult: true);
   });
 
-  /// Each stored paint's 7TV JSON.
   Future<List<String>> paints() => _run(const [], (db) async {
     final rows = await db.query('paints', columns: ['data']);
     return [
@@ -268,8 +255,7 @@ class CacheDb {
     ];
   });
 
-  /// Upserts paints as (id, 7TV JSON). With [replace], [paints] is the whole
-  /// catalog and paints 7TV retired are dropped.
+  /// Upserts paints; with [replace], [paints] is the whole catalog.
   Future<void> writePaints(
     List<(String, String)> paints, {
     bool replace = false,
@@ -287,8 +273,7 @@ class CacheDb {
 
   /// When the paint catalog was last fetched, 0 when never.
   Future<int> paintCatalogAt() => _run(0, (db) async {
-    // Tables are created with the schema, but a cache from an older build is
-    // still at version 1 and gains this one on first use.
+    // Older caches lack this table; it is created on first use.
     await db.execute(_paintMetaTable);
     final rows = await db.query(
       'paint_meta',
@@ -300,7 +285,6 @@ class CacheDb {
     return rows.isEmpty ? 0 : (rows.first['value'] as int? ?? 0);
   });
 
-  /// Stamps the last paint catalog fetch.
   Future<void> setPaintCatalogAt(int ms) => _run(null, (db) async {
     await db.execute(_paintMetaTable);
     await db.insert('paint_meta', {

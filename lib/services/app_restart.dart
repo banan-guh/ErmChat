@@ -7,8 +7,7 @@ import '../util/log.dart';
 abstract final class AppRestart {
   static const _channel = MethodChannel('ermchat/app');
 
-  /// Only Android restarts the activity itself. Other platforms ask the user
-  /// to close and reopen the app instead.
+  /// Only Android restarts the activity itself; other platforms reopen manually.
   static bool get isSupported =>
       defaultTargetPlatform == TargetPlatform.android;
 

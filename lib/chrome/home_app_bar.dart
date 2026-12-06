@@ -23,7 +23,6 @@ import '../widgets/media_upload_controller.dart';
 import '../widgets/panel_manager.dart';
 import '../widgets/sent_history_button.dart';
 
-// Top app bar, chrome menu arrow, and their toggle/menu verbs.
 class HomeAppBar {
   HomeAppBar({
     required this.chat,
@@ -83,23 +82,18 @@ class HomeAppBar {
   final VoidCallback reconnect;
   final VoidCallback openSettings;
 
-  /// The chrome theme: which actions sit where.
   final ChromeThemeSpec Function() themeSpec;
 
-  /// The layout editor while edit mode is on, else null. The slots then
-  /// render as editable chips instead of working buttons.
+  /// Edit-mode editor; slots render as chips, not buttons.
   final LayoutEditController? Function() layoutEdit;
   final VoidCallback editLayout;
-
-  /// The composer owns the field text and sent-message history.
   final ComposerController composer;
 
   bool _isChannelLive(String channel) =>
       chat.channelFor(channel)?.info.isLive ?? false;
 
-  /// Whether the view menu offers the stream toggle: a running stream, no
-  /// login to fetch one, or a live channel. The dev setting offers it on any
-  /// selected channel, so an offline channel's player can be opened too.
+  /// View menu stream toggle: a running stream, no login, or a live
+  /// channel; the dev setting offers it anywhere.
   bool _showStreamToggle() =>
       streamPlayer.isActive ||
       !twitchAuth.isConfigured ||
@@ -118,8 +112,7 @@ class HomeAppBar {
     }
   }
 
-  /// The view menu in the button row. The row outlives fullscreen and a
-  /// hidden input, so the menu can always bring them back.
+  /// View menu in the row; the row outlives fullscreen and hidden input.
   Widget chromeMenu({VoidCallback? onCalendar}) {
     return ChromeMenuButton(
       onCalendar: onCalendar,
@@ -140,7 +133,6 @@ class HomeAppBar {
     );
   }
 
-  /// One chrome button, wherever the theme places it.
   Widget action(
     BuildContext context,
     ChromeAction action, {
@@ -158,7 +150,6 @@ class HomeAppBar {
     ),
   };
 
-  /// The strip's end: the theme's strip actions.
   Widget stripTrailing({VoidCallback? onCalendar}) {
     if (layoutEdit() case final edit?) {
       // The end target needs room, or the screen edge clips it.
@@ -178,7 +169,6 @@ class HomeAppBar {
     );
   }
 
-  /// Whether the strip ends in a join tab: only when no action places join.
   bool get stripJoinTab => !themeSpec().places(ChromeAction.join);
 
   bool joinBusy() =>
@@ -197,8 +187,7 @@ class HomeAppBar {
       listenable: joinBusyListenable,
       builder: (context, _) {
         final busy = joinBusy();
-        // Joining while still connecting is fine: the channel saves
-        // locally and the join runs through the usual retry path.
+        // Joining mid-connect is fine; the join runs the retry path.
         return IconButton(
           icon: const Icon(Icons.add),
           tooltip: busy
@@ -210,7 +199,6 @@ class HomeAppBar {
     );
   }
 
-  /// Label for the compact layout's trailing join tab.
   Widget joinTab(BuildContext context) {
     return Tooltip(
       message: context.l10n.addChannels,
@@ -229,9 +217,7 @@ class HomeAppBar {
     addChannelDialog();
   }
 
-  /// The button row's side inset, aligning its 44pt glyphs with the field's
-  /// 48pt icon boxes, so the row's end buttons line up under the field's
-  /// emote and send.
+  /// Row side inset aligning 44pt glyphs with the field's 48pt boxes.
   static const double _rowInset = 10;
 
   Widget mentionsButton(BuildContext context) {
@@ -264,9 +250,8 @@ class HomeAppBar {
     onPressed: openSettings,
   );
 
-  /// The ⋮ menu. Settings heads it when the theme folds it in; threads,
-  /// mentions and the view menu's entries join it when the theme places no
-  /// button for them, so none of them can go missing.
+  /// The ⋮ menu; settings heads it when folded in, unplaced entries join
+  /// so nothing goes missing.
   Widget overflowMenu(BuildContext context) {
     final l10n = context.l10n;
     final spec = themeSpec();
@@ -338,10 +323,8 @@ class HomeAppBar {
     );
   }
 
-  /// The island's button row: [leading] (the composer's emote button), the
-  /// theme's row actions, then [trailing] (send) on the right. The island
-  /// draws the surface, so the row is bare. [middle] fills the free space
-  /// between the buttons.
+  /// Island button row: [leading], row actions, [trailing]. The island
+  /// draws the surface, so the row is bare; [middle] fills the gap.
   Widget bottomBar(
     BuildContext context, {
     Widget? leading,
@@ -384,9 +367,8 @@ class HomeAppBar {
     Widget group(List<Widget> actions) => actions.isEmpty
         ? const SizedBox.shrink()
         : Row(mainAxisSize: MainAxisSize.min, children: actions);
-    // The row runs at 44pt so it and the field stay short: every button
-    // loses the stock vertical padding and its 48pt minimum, but keeps
-    // enough air for the icons not to crowd.
+    // 44pt row stays short: no vertical padding or 48pt minimum, with
+    // air so icons do not crowd.
     final row = IconButtonTheme(
       data: IconButtonThemeData(
         style: IconButton.styleFrom(
@@ -404,9 +386,8 @@ class HomeAppBar {
         ],
       ),
     );
-    // Inset like the field, so the row's end buttons line up under the
-    // field's emote and send. The bottom inset keeps the row's icons off the
-    // island's rim by the same air the field's top icons have.
+    // Inset aligns row ends under field emote/send; bottom inset keeps
+    // icons off the island rim.
     final inset = Padding(
       padding: EdgeInsets.fromLTRB(
         _rowInset,
@@ -419,15 +400,13 @@ class HomeAppBar {
     return KeyedSubtree(key: const Key('bottom_chrome_bar'), child: inset);
   }
 
-  /// The top app bar: the theme's, or with no channels (no strip to hold
-  /// the actions) join, the bell, ⋮ and settings.
+  /// Top app bar: the theme's, or join/bell/menu/settings with no channels.
   Widget appBar(BuildContext context, {bool transparent = false}) {
     final theme = Theme.of(context);
     final spec = themeSpec();
     final edit = layoutEdit();
     final appBarHeader = spec.header == HeaderStyle.appBar;
-    // With no channels there is no strip, so this bar stands in for it: a
-    // strip theme's join tab as a button, then the strip's own actions.
+    // No channels means no strip; this bar stands in for it.
     final stripless = chat.length == 0;
     final stripJoin = stripless && !appBarHeader && stripJoinTab;
     final actions = [
@@ -484,8 +463,7 @@ class HomeAppBar {
 
 const double _titleInset = 12;
 
-/// Whether the app's name fits an app bar [width] wide beside [buttons]
-/// 48pt buttons. A crowded bar drops the name rather than squeezing it.
+/// Whether the app name fits beside [buttons] 48pt buttons.
 bool appTitleFits(BuildContext context, double width, int buttons) {
   final title = TextPainter(
     text: TextSpan(

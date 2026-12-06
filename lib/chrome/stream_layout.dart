@@ -13,9 +13,8 @@ import 'channel_stack.dart';
 import 'home_app_bar.dart';
 import '../widgets/design_tokens.dart';
 
-// Pure rule for the stacked player: hide video when the keyboard leaves
-// under 9 chat lines; audio keeps playing. Extracted so unit tests cover
-// the threshold without a widget tree.
+// Hide stacked video when the keyboard leaves under 9 chat lines;
+// audio keeps playing. Split out so unit tests cover it.
 bool shouldShowStreamVideo({
   required double maxWidth,
   required double maxHeight,
@@ -26,22 +25,14 @@ bool shouldShowStreamVideo({
 }) {
   if (keyboardH <= 0) return true;
   final streamH = maxWidth * 9 / 16 * stackedScale;
-  // Body constraints already exclude the keyboard (Scaffold resizes),
-  // so maxHeight is the visible room; never subtract keyboardH again.
+  // maxHeight already excludes the keyboard; never subtract it again.
   return maxHeight - streamH - inputH >= chatFontSize * 9;
 }
 
-// Stacked player assembly. The video element stays at the same tree
-// position in both branches (same wrapper types, only heights/flags
-// change) so its State (WebView) survives keyboard toggles. When hidden
-// the video keeps its full size inside a 1px clip (still composited, so
-// audio keeps playing and the PlatformView never resizes). Never use
-// Visibility/Offstage here: a PlatformView going offstage in the same
-// frame the Scaffold resizes for the keyboard red-screens the body.
-//
-// [scale] shrinks the 16:9 height (half to full, never taller, so no
-// letterbox bars); with [onResize] set, a grip on the video's bottom edge
-// drags it, reporting each update as a scale delta so fast drags accumulate.
+// Video stays at one tree position so its WebView survives toggles. Hidden
+// video keeps full size in a 1px clip, so audio plays and nothing resizes.
+// Never Visibility/Offstage: it red-screens with the keyboard resize.
+// [scale] shrinks 16:9 height (0.5 to 1.0); [onResize] reports scale deltas.
 Widget buildStackedPlayer({
   required bool show,
   required Widget video,
@@ -110,8 +101,6 @@ Widget buildStackedPlayer({
 const double _splitHandleW = 16;
 
 class StreamPanels {
-  // Stream player layouts (stacked/theater/split), the body column router,
-  // and the stream toggle/player-changed verbs.
   StreamPanels({
     required this.streamPlayer,
     required this.pipService,
@@ -136,7 +125,6 @@ class StreamPanels {
   final PipService pipService;
   final Chat chat;
 
-  /// Saved channels still restoring at startup.
   final bool Function() channelsPending;
   final ChannelPanels channels;
   final HomeAppBar homeAppBar;
@@ -167,16 +155,13 @@ class StreamPanels {
     final enteringTheater = streamPlayer.isTheaterMode && !_wasTheaterMode;
     _wasTheaterMode = streamPlayer.isTheaterMode;
     markDirty();
-    // OS auto-enter follows eligibility (active video + opted in), sent
-    // only on flips to avoid channel spam. Mirrors DankChat's
-    // shouldEnablePictureInPictureAutoMode flow.
+    // Auto-enter sent only on flips; mirrors DankChat's auto mode flow.
     final autoEnter = streamPlayer.canPip;
     if (autoEnter != _lastAutoEnter) {
       _lastAutoEnter = autoEnter;
       unawaited(pipService.setAutoEnter(autoEnter));
     }
-    // Keeps the PiP window's play/pause icon truthful. The audio action
-    // icon is static, so audio-only flips need no native update.
+    // Keeps the PiP play/pause icon truthful; audio icon is static.
     final playing = streamPlayer.pipPlaying;
     if (playing != null && playing != _lastPipPlaying) {
       _lastPipPlaying = playing;
@@ -190,10 +175,8 @@ class StreamPanels {
     onChannelChanged(chat.names.indexOf(channel));
   }
 
-  // DankChat shouldShowStream: hide video when the keyboard leaves under
-  // 9 chat lines; audio keeps playing. inputH is the settled composer
-  // height measured post-layout by ChatBody, never read here: touching
-  // inputBarKey.size during build throws every frame (log spam + crash).
+  // Hide video when the keyboard leaves under 9 chat lines. inputH is
+  // measured post-layout; reading it during build throws.
   bool showStreamVideo({
     required double maxWidth,
     required double maxHeight,
@@ -221,8 +204,7 @@ class StreamPanels {
 
   Widget stackedPlayer(String channel, bool showVideo) {
     final show = showVideo && !streamPlayer.isAudioOnly;
-    // The inner video is an exact w x h box in both branches;
-    // the wrapper only changes the outer clip height, never the WebView.
+    // Inner video keeps exact size; only the clip height changes.
     final video = playerView(channel, visible: show);
     return StatefulBuilder(
       builder: (context, setLocal) => buildStackedPlayer(
@@ -244,8 +226,7 @@ class StreamPanels {
     );
   }
 
-  // Landscape theater: full-bleed video with a translucent chat overlay.
-  // The WebView keeps full size and is never resized (DankChat TheaterLayout).
+  // Theater: full-bleed video plus chat overlay, after DankChat.
   Widget theater(BuildContext context, String channel) {
     final scheme = Theme.of(context).colorScheme;
     final panelW = (MediaQuery.sizeOf(context).width - 120).clamp(200.0, 320.0);
@@ -292,8 +273,7 @@ class StreamPanels {
     );
   }
 
-  /// [hideChrome] drops the chat pane's app bar and tabs while the keyboard
-  /// leaves too little room, as portrait does.
+  /// Drops the chat pane chrome when the keyboard leaves too little room.
   Widget split(
     BuildContext context,
     String channel,
@@ -302,8 +282,7 @@ class StreamPanels {
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Past 16:9 at full height the video only gains side bars, so the
-        // player pane stops growing there.
+        // Past 16:9 the video only gains side bars; stop growing there.
         final maxFrac = (constraints.maxHeight * 16 / 9 / maxWidth).clamp(
           0.2,
           0.8,
@@ -319,8 +298,7 @@ class StreamPanels {
                 ),
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,
-                  // The handle centers under the finger, so the fraction
-                  // follows from where it is, not from summed deltas.
+                  // Fraction follows the handle position, not summed deltas.
                   onHorizontalDragUpdate: (details) {
                     final row = context.findRenderObject()! as RenderBox;
                     final x = row.globalToLocal(details.globalPosition).dx;
@@ -374,17 +352,15 @@ class StreamPanels {
     );
   }
 
-  // A tap on the stream also drops the keyboard, so a crowded landscape
-  // layout always has a way out (iOS has no back key). Taps still reach
-  // the player.
+  // A stream tap also drops the keyboard (iOS has no back key);
+  // taps still reach the player.
   Widget _dismissesKeyboard(Widget child) => Listener(
     onPointerDown: (_) => FocusManager.instance.primaryFocus?.unfocus(),
     child: child,
   );
 
-  /// Whether chat sits in a pane beside the stream (landscape theater with
-  /// chat shown, or split in landscape), matching [bodyColumn]. The
-  /// composer then docks under that pane so the stream keeps full height.
+  /// Whether chat sits beside the stream, matching [bodyColumn]; the
+  /// composer then docks under that pane.
   bool chatInPane(BuildContext context) {
     if (streamPlayer.currentChannel == null ||
         streamPlayer.isAudioOnly ||
@@ -409,9 +385,8 @@ class StreamPanels {
     final landscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final hideChrome = hideChromeForKeyboard;
-    // System PiP window shows the whole activity, so collapse to video-only
-    // (DankChat hides appbar/tabs/chat/input the same way). The app root draws
-    // the player above routes; this stays black so one player holds the key.
+    // PiP shows the whole activity, so collapse to video-only (DankChat
+    // parity); this stays black so one player holds the key.
     if (channel != null && streamPlayer.isInPip) {
       return const Column(
         children: [Expanded(child: ColoredBox(color: Colors.black))],
@@ -423,8 +398,7 @@ class StreamPanels {
         landscape) {
       return Column(children: [Expanded(child: theater(context, channel))]);
     }
-    // Landscape always splits: on a narrow phone (iPhone SE, 568pt) a
-    // stacked 16:9 player would fill the whole height and hide chat.
+    // Landscape always splits; stacked 16:9 would fill a small phone.
     if (channel != null && !streamPlayer.isAudioOnly && landscape) {
       return Column(
         children: [
@@ -434,10 +408,8 @@ class StreamPanels {
         ],
       );
     }
-    // The app bar's actions live in the tab strip, unless the chrome theme
-    // keeps an app bar. With no channels there is no strip, so the welcome
-    // view keeps the app bar. Saved channels count before they join, so a
-    // cold start opens compact.
+    // Actions live in the strip unless the theme keeps an app bar; the
+    // welcome view keeps the bar, and pending channels count as channels.
     final header = homeAppBar.themeSpec().header;
     final hasChannels = chat.names.isNotEmpty || channelsPending();
     final merged = hasChannels && header != HeaderStyle.appBar;
@@ -445,13 +417,11 @@ class StreamPanels {
         channel == null ||
         showStreamVideo(
           maxWidth: maxWidth,
-          // maxHeight is the room above the composer; the rule subtracts it.
           maxHeight: maxHeight + composerH,
           keyboardH: keyboardH,
           inputH: composerH,
         );
-    // The welcome view keeps the top app bar; with channels the strip owns
-    // the row and the player rides above it, attached to the chat's top edge.
+    // Welcome keeps the app bar; with channels the player rides the strip.
     return Column(
       children: [
         AnimatedSize(

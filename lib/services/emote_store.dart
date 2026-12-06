@@ -9,11 +9,7 @@ import '../util/signal.dart';
 import 'emote_fetcher.dart';
 
 /// One typed catalog change emitted by [EmoteStore].
-///
-/// [channel] null means a global change. A non-null [deltaCodes] marks a live
-/// 7TV delta (typing, picker, and menus read it live). A null [deltaCodes] on
-/// a channel change is a full refetch. [deadIds] are emotes a probe confirmed
-/// gone from 7TV.
+/// Null [channel] is global; null [deltaCodes] on a channel change is a full refetch.
 class EmoteChange {
   const EmoteChange({
     required this.version,
@@ -26,30 +22,18 @@ class EmoteChange {
   final String? channel;
   final Set<String>? deltaCodes;
 
-  /// Emote ids 7TV reports as gone. Rows drop them and archive reads skip
-  /// them, because their files no longer serve.
   final Set<String>? deadIds;
 }
 
-/// Owns the emote catalog state: provider lists per scope, 7TV identity and
-/// live sets, the merged lookup caches, and the id index.
-///
-/// Plain Dart object (no Riverpod, no Flutter). The manager feeds it fetches
-/// and observes [EmoteChange]; the Riverpod notifier bridges that stream to
-/// widgets. Personal 7TV emotes and account unlocks stay in the manager and
-/// arrive as overlay parameters on the lookup methods.
+/// Owns the emote catalog state.
 class EmoteStore {
-  // ── Change stream ───────────────────────────────────────────────────
   final _listeners = <void Function(EmoteChange)>[];
   bool _disposed = false;
   int _version = 0;
   EmoteChange? _lastChange;
 
-  /// Catalog version. Rendered rows ignore it (tokens bake at ingest);
-  /// typing, picker, and menus observe it through [lastChange].
   int get version => _version;
 
-  /// Most recent change, or null before the first one.
   EmoteChange? get lastChange => _lastChange;
 
   void addListener(void Function(EmoteChange) listener) =>
@@ -58,12 +42,9 @@ class EmoteStore {
   void removeListener(void Function(EmoteChange) listener) =>
       _listeners.remove(listener);
 
-  /// Each provider list a fetch returned, for the archive's set history.
-  /// Cache seeds, evictions and dropped providers never fire it.
   final fetched =
       ChatSignal<({String? channel, EmoteType provider, List<Emote> emotes})>();
 
-  /// Each 7TV live change as it arrives; [renamed] maps id to new name.
   final sevenTvChanged =
       ChatSignal<
         ({
@@ -81,10 +62,6 @@ class EmoteStore {
     sevenTvChanged.clear();
   }
 
-  /// Records a catalog change. [bumpVersion] false is the live 7TV delta
-  /// path: derived lookups drop so new messages and typing see it, while
-  /// rendered rows keep their baked tokens. Drops the affected merged cache
-  /// and notifies.
   void emitChange({
     String? channel,
     Set<String>? deltaCodes,
@@ -112,16 +89,10 @@ class EmoteStore {
     }
   }
 
-  /// Emits a global full change (fetch, personal set, visibility, account
-  /// reset, additive grant). Rendered rows ignore it; live surfaces re-read.
   void notifyCatalogChanged() => emitChange(channel: null);
 
-  /// Records a config-only update (tier, auto mode) without bumping the
-  /// version: catalog data is unchanged, live surfaces just re-read.
   void notifyConfigChanged() => emitChange(channel: null, bumpVersion: false);
 
-  /// Clears derived visibility caches and emits: disabled providers and
-  /// unlisted 7TV change what new messages, typing, and picker resolve.
   void notifyVisibilityChanged() {
     _subsByChannelCache = null;
     emitChange(channel: null);
@@ -129,8 +100,6 @@ class EmoteStore {
 
   final _deadIds = <String>{};
 
-  /// Emote ids a probe confirmed gone from 7TV. Reads and rendered rows treat
-  /// them as absent for the rest of the session.
   Set<String> get deadIds => _deadIds;
 
   List<Emote> _liveSevenTv(Iterable<Emote> emotes) => [
@@ -146,8 +115,6 @@ class EmoteStore {
     );
   }
 
-  /// Drops [ids] from every 7TV list and the pool, then emits a global change
-  /// carrying them so buffered rows and archive reads skip the dead emotes.
   void markDead(Iterable<String> ids) {
     if (_disposed) return;
     final dead = {
@@ -178,67 +145,41 @@ class EmoteStore {
     emitChange(channel: null, deadIds: dead);
   }
 
-  // ── Catalog state ───────────────────────────────────────────────────
-  // Global provider catalog plus an attempted flag. The catalog persists
-  // list-for-list, so per-provider retention and toggle rebuilds need no
-  // lossy reconstruction.
+  // Global provider catalog plus an attempted flag.
   EmoteCatalog _globalCatalog = EmoteCatalog();
   bool _globalAttempted = false;
-  // Last full global fetch, mirroring the per-channel stamps. A disk seed
-  // reports its own time, so freshness reads the newer of the two.
   DateTime? _globalFetchTime;
 
-  /// Last full global fetch, or null before the first one.
   DateTime? get globalFetchTime => _globalFetchTime;
-  // Epoch per scope: a forced refresh or evict bumps it, so a commit from an
-  // older in-flight fetch is dropped instead of overwriting newer state.
+  // Epoch per scope: a forced refresh or evict bumps it, so a stale commit drops.
   int _globalEpoch = 0;
-  // Per-channel emote metadata (code maps, not image bytes: decoded pixels
-  // and disk files are shared by URL across channels). One catalog per joined
-  // channel; evictChannel frees it on leave, so no cap is kept.
+  // Per-channel emote metadata. One catalog per joined channel.
   final _channelCatalogs = <String, EmoteCatalog>{};
   final _channelEpoch = <String, int>{};
-  // Account generation folded into every channel epoch, so an account switch
-  // drops all in-flight channel commits without tracking each one.
+  // Account generation drops all in-flight channel commits on account switch.
   int _channelEpochBase = 0;
   final _channelFetchTimes = <String, DateTime>{};
-  // Channels holding a full provider catalog (fetch or disk seed). Subs from
-  // USERSTATE or a stray 7TV delta create a catalog without filling it.
+  // Channels holding a full provider catalog (fetch or disk seed).
   final _channelLoaded = <String>{};
   final _emotesResolvedChannels = <String>{};
   final _sevenTvEmoteSetIds = <String, String>{};
   final _sevenTvUserIds = <String, String>{};
-  // Index of the channel's Twitch connection in the 7TV user's list, so a set
-  // switch on another platform is not applied to this channel.
+  // Index of the channel's Twitch connection in the 7TV user list.
   final _sevenTvConnectionIndexes = <String, int>{};
-  // Live 7TV list; re-applied after fetch rebuilds to avoid clobbering.
   final _sevenTvLive = <String, List<Emote>>{};
-  // Channels whose 7TV list came from a full fetch (or a disk seed), so a
-  // live delta can be stashed and re-applied over later rebuilds.
+  // Channels whose 7TV list came from a full fetch or disk seed.
   final _sevenTvFull = <String>{};
-  // Merged emotes: channel overrides global, personal 7TV merges everywhere.
-  // Cached until the next emit clears it. Split from the personal variant so
-  // other senders never inherit the viewer's private emotes from the cache.
+  // Merged emotes, cached until the next emit clears them.
   final _mergedCache = <String, EmoteLookup?>{};
   final _mergedPersonalCache = <String, EmoteLookup?>{};
-  // Per-sender foreign overlays keyed by the sender's lookup object. The
-  // overlay depends only on global visibility settings, not the channel, so
-  // one global cache serves every channel. The merged view wraps the current
-  // channel's base at read time.
   final _foreignOverlayCache = <EmoteLookup, Map<String, Emote>>{};
 
-  /// Cache bound. An entry is one sender's own set, not the channel map, so a
-  /// few dozen ride out a busy chat while the bound stays small.
   static const maxForeignOverlays = 32;
 
-  /// Cached foreign overlays, for the bound test.
   @visibleForTesting
   int get foreignOverlayCount => _foreignOverlayCache.length;
 
-  // Locked Twitch emotes (subs/bits) the account actually unlocked, from the
-  // entitlement fetch. The channel list also contains bits the viewer never
-  // cheered; those stay for rendering the sender but are never shared into
-  // other channels' autocomplete or picker.
+  // Locked Twitch emotes (subs/bits) the account unlocked.
   final _ownedTwitchIds = <String>{};
   Map<String, List<Emote>>? _subsByChannelCache;
 
@@ -269,12 +210,9 @@ class EmoteStore {
 
   bool hasChannelCache(String channel) => _channelCatalogs.containsKey(channel);
 
-  /// Whether a message parsed for [channel] now sees every catalog it can:
-  /// globals attempted and the channel's providers loaded.
   bool catalogComplete(String channel) =>
       _globalAttempted && _channelLoaded.contains(channel);
 
-  // ── Provider visibility ─────────────────────────────────────────────
   void setProviderVisibility(Set<EmoteType> disabled, bool allowUnlisted) {
     _disabledProviders
       ..clear()
@@ -288,27 +226,16 @@ class EmoteStore {
 
   bool get allowUnlisted7tv => _allowUnlisted7tv;
 
-  /// Sets unlisted 7TV rendering; true when the value actually changed.
   bool setAllowUnlisted(bool allowed) {
     if (allowed == _allowUnlisted7tv) return false;
     _allowUnlisted7tv = allowed;
     return true;
   }
 
-  // ── Canonical pool ────────────────────────────────────────────────
-  // Every Emote instance live surfaces share, keyed by id. Merge exits,
-  // commits, seeds, deltas, and the tokenizer all intern through here, so
-  // repeated lookups, picker tabs, and baked message tokens
-  // hold identical() instances for the same id. Last write wins; merge
-  // order is deterministic, so the pool converges to the merge winner on
-  // every read, and every pool write coincides with merged-cache
-  // invalidation. Empty ids are never pooled and pass through untouched.
+  // Every live Emote instance shares the pool, keyed by id.
   final _pool = <String, Emote>{};
 
-  /// Returns the canonical instance for [e]'s id, storing it first when the
-  /// pool holds a different object. Pass every externally built emote
-  /// (fetch decode, disk decode, fallback synthesis, renames, overlays)
-  /// through here before serving it.
+  /// Returns the canonical instance for [e]'s id.
   Emote intern(Emote e) {
     if (e.id.isEmpty) return e;
     final existing = _pool[e.id];

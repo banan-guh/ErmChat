@@ -5,10 +5,8 @@ import 'package:flutter/material.dart';
 import 'app_snack.dart';
 import 'design_tokens.dart';
 
-// Inline chat notice: lives in the chat column above the composer, so it
-// tracks keyboard and composer height changes by layout instead of a
-// frozen snackbar margin. A new notice replaces the current one unless it
-// asks to queue; each auto-dismisses.
+// Inline chat notice above the composer, tracking keyboard and composer height by layout.
+// A new notice replaces the current one unless queued; each auto-dismisses.
 class ChatBarNotice {
   const ChatBarNotice(this.message, {this.actionLabel, this.onAction});
 
@@ -24,8 +22,7 @@ class ChatNoticeController extends ChangeNotifier {
 
   ChatBarNotice? get current => _current;
 
-  /// Inserts the clipboard into the chat input. Set by the screen that owns
-  /// the composer, so any copy notice can offer Paste.
+  /// Inserts the clipboard into the chat input; set by the owning screen, so any copy notice offers Paste.
   VoidCallback? paste;
 
   void show(
@@ -40,8 +37,7 @@ class ChatNoticeController extends ChangeNotifier {
       actionLabel: actionLabel,
       onAction: onAction,
     );
-    // Startup notices land at unpredictable times; queued ones wait their
-    // turn instead of wiping each other out.
+    // Startup notices land unpredictably; queued ones wait their turn instead of wiping each other.
     if (queue && _current != null) {
       _queue.add((notice, duration));
       return;
@@ -83,9 +79,8 @@ class ChatNoticeController extends ChangeNotifier {
   }
 }
 
-// Renders the controller's notice styled like a floating snackbar, with an
-// 8dp gap below so it never touches the composer. Collapses to nothing
-// when there is no notice, so no stray gap remains.
+// Renders the controller's notice like a floating snackbar with an 8dp gap below;
+// collapses to nothing with no notice.
 class ChatNoticeBar extends StatelessWidget {
   const ChatNoticeBar({super.key, required this.controller});
 

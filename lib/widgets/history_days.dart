@@ -11,11 +11,9 @@ import '../util/history_timeline.dart';
 import 'design_tokens.dart';
 import '../util/haptics.dart';
 
-/// The days of a history list, opened from the menu's calendar: a full-height
-/// drawer that slides in from the right edge over the whole app, one row per
-/// day, oldest at the top and stacked from the bottom. A tapped day opens as
-/// a chat-activity waveform over that day's time; a touch on it picks a
-/// time, and letting go jumps there.
+/// The days of a history list from the menu's calendar: a full-height drawer over the
+/// whole app, one row per day. A tapped day opens as an activity waveform; touching it
+/// picks a time, letting go jumps there.
 class HistoryDays extends StatefulWidget {
   const HistoryDays({
     super.key,
@@ -29,8 +27,7 @@ class HistoryDays extends StatefulWidget {
     this.onStreams,
   });
 
-  /// Read on open: a time whose day opens straight away with the time
-  /// marked, or null for the list.
+  /// A time whose day opens straight away with the time marked; null for the list.
   final DateTime? Function()? takeOpenTime;
 
   /// Opens the list of every stream; null hides its button.
@@ -38,14 +35,12 @@ class HistoryDays extends StatefulWidget {
 
   final ActivityRail rail;
 
-  /// Whether the days are out. The drawer dims everything under it and
-  /// closes on a tap there.
+  /// Whether the days are out; the drawer dims everything under it and closes on a tap there.
   final ValueNotifier<bool> open;
 
   /// The list's time, whose day is highlighted.
   final DateTime? Function() viewTime;
 
-  /// A picked time.
   final ValueChanged<DateTime> onPick;
 
   /// The day numbers kept past retention, marked on their rows.
@@ -61,8 +56,7 @@ class HistoryDays extends StatefulWidget {
   State<HistoryDays> createState() => _HistoryDaysState();
 }
 
-/// Claims a touch on the open day at once, so a diagonal drag picks a time
-/// instead of paging channels.
+/// Claims a touch on the open day at once, so a diagonal drag picks a time instead of paging channels.
 class _EagerPan extends PanGestureRecognizer {
   @override
   void addAllowedPointer(PointerDownEvent event) {
@@ -110,8 +104,7 @@ class _HistoryDaysState extends State<HistoryDays>
   /// The list's day when the days opened, highlighted.
   int? _current;
 
-  /// The open day's index and its scale, weighted by activity so busy
-  /// stretches get room and quiet ones shrink.
+  /// The open day's index and scale, weighted by activity so busy stretches get room.
   int? _picked;
   RailScale? _scale;
   _WavePainter? _wave;
@@ -120,8 +113,7 @@ class _HistoryDaysState extends State<HistoryDays>
   final ValueNotifier<double?> _touch = ValueNotifier(null);
   int _lastHour = -1;
 
-  /// The drawer's width, and the waveform's top and height inside it, set at
-  /// layout.
+  /// The drawer's width, and the waveform's top and height inside it, set at layout.
   double _drawerW = 0;
   double _barTop = 0;
   double _barH = 1;
@@ -304,8 +296,8 @@ class _HistoryDaysState extends State<HistoryDays>
     );
   }
 
-  /// The scrim over the whole app and the drawer on it. It lives in the
-  /// navigator's overlay, so it dims the tab strip and the composer too.
+  /// The scrim over the whole app and the drawer on it; in the navigator's overlay,
+  /// so it dims tab strip and composer too.
   Widget _overlay(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final inset = MediaQueryData.fromView(View.of(context)).padding;
@@ -399,8 +391,7 @@ class _HistoryDaysState extends State<HistoryDays>
               ),
             ),
           ),
-          // The pointer drives the pick, so a still tap picks too; the pan
-          // only claims the touch.
+          // The pointer drives the pick, so a still tap picks too; the pan only claims the touch.
           Positioned.fill(
             child: Listener(
               onPointerDown: (e) => _onTouch(e.localPosition.dy),
@@ -488,8 +479,7 @@ class _HistoryDaysState extends State<HistoryDays>
     );
   }
 
-  /// A day's date as plain text on a rounded row; the list's day is tinted
-  /// and a kept day carries a bookmark.
+  /// A day's date on a rounded row; the list's day is tinted and a kept day carries a bookmark.
   Widget _day(ColorScheme scheme, int i) {
     final days = widget.rail.days;
     final on = days[i].day == _current;
@@ -551,8 +541,8 @@ class _HistoryDaysState extends State<HistoryDays>
     );
   }
 
-  /// The streams that ran on day [i]: one by its game (or title) and
-  /// length, several by count and total length. Null on a day without one.
+  /// The streams that ran on day [i]: one by game (or title) and length, several by
+  /// count and total. Null without one.
   String? _streamsLine(int i) {
     final from = widget.rail.days[i].start;
     final to = _endOf(i);
@@ -561,8 +551,7 @@ class _HistoryDaysState extends State<HistoryDays>
         if (s.end.isAfter(from) && s.start.isBefore(to)) s,
     ];
     if (streams.isEmpty) return null;
-    // Only the part on this day, so a stream across midnight (or one that
-    // never ends) counts once.
+    // Only the part on this day, so a stream across midnight counts once.
     final length = formatStreamLength(
       streams.fold(
         Duration.zero,
@@ -627,11 +616,9 @@ class _HistoryDaysState extends State<HistoryDays>
   }
 }
 
-/// An open day: chat activity as a filled curve on the right edge, growing
-/// left with the message count, time running down by [scale]. Streams tint
-/// the rows they cover, long quiet stretches fold into a dashed segment, and
-/// times label where activity starts and stops. Geometry builds once per
-/// size; painting only draws the cached paths and the touch line.
+/// An open day: chat activity as a filled curve on the right edge, time running down by
+/// [scale]. Streams tint covered rows, quiet stretches fold into a dashed segment, and
+/// geometry builds once per size; painting only draws cached paths and the touch line.
 class _WavePainter extends CustomPainter {
   _WavePainter({
     required this.rail,
@@ -750,8 +737,7 @@ class _WavePainter extends CustomPainter {
     final reach = math.max(1.0, w - _gutter - 4);
     double amp(int k) => max == 0 ? 0 : math.sqrt(smooth[k] / max) * reach;
 
-    // Knots (y, x): x is the curve's reach from the right edge, y strictly
-    // increasing.
+    // Knots (y, x): x is the curve's reach from the right edge, y strictly increasing.
     final ys = <double>[0];
     final xs = <double>[amp(0)];
     for (var k = 0; k < n; k++) {
@@ -832,8 +818,7 @@ class _WavePainter extends CustomPainter {
       }
     }
 
-    // Times at the edges of each active stretch, skipping any that would
-    // touch the label above.
+    // Times at active-stretch edges, skipping any that would touch the label above.
     var lastBottom = -4.0;
     void edge(int bucket, bool start) {
       final tp = _text(time.format(rail.local(at(bucket))));

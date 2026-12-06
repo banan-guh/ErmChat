@@ -35,30 +35,25 @@ class MessageBuilder {
   double gifHeight;
 
   /// Whether image links get an expand icon. Previews render outside the
-  /// cached spans (tile column), so only the icon joins the cache key.
+  /// cached spans, so only the icon joins the cache key.
   bool showImages;
 
-  /// Whether animated Twitch emotes play. Off renders them frozen through
-  /// the custom pipeline; on renders them via the stock image provider.
-  /// Joins the cache key so flips recompute spans lazily.
+  /// Whether animated Twitch emotes play. Off freezes them; flips join the key.
   bool animateGifs;
 
   /// Whether FFZ modifier effects apply. Joins the cache key.
   bool ffzEffects = true;
 
-  /// Whether BTTV prefix modifiers (`w!`, `h!` ...) apply. Joins the cache
-  /// key.
+  /// Whether BTTV prefix modifiers (`w!`, `h!` ...) apply. Joins the key.
   bool bttvModifiers = true;
 
   /// Inline image preview max height at textScale 1.0.
   double imageHeight;
 
-  /// Weight of chat body text. Rows read it; spans carry no weight, so it
-  /// stays out of the cache key.
+  /// Chat body text weight; spans carry none, so it stays out of the key.
   FontWeight fontWeight = FontWeight.w400;
 
-  /// How a tap on a name copies the username. Off opens the user card on
-  /// the first tap instead of waiting out the double-tap window.
+  /// Name-tap copy gesture. Off opens the user card on the first tap.
   NameCopyGesture nameCopyGesture = NameCopyGesture.off;
 
   /// Tap handler for email spans (copy + feedback). Null copies silently.
@@ -79,17 +74,13 @@ class MessageBuilder {
   }) : linkWhitelist = linkWhitelist ?? LinkWhitelist.instance,
        imageHosts = imageHosts ?? ImageEmbedHosts.instance;
 
-  // Render memos live here, not on the messages: the buffer stays plain data.
-  // Each is a bounded LRU, so scrolling a long buffer keeps only recent spans.
+  // Render memos live here so the buffer stays plain data; bounded LRUs.
   final _bodyCache = _SpanLru<_BodySpans>();
   final _badgeCache = _SpanLru<_BadgeSpans>();
 
-  /// Inputs the cached spans depend on. Emote tokens bake onto the message at
-  /// ingest, so a catalog change alone does not invalidate spans; only badge
-  /// data, link prefs, and gif/image prefs join the key, plus the tap handler
-  /// identities (a rebuilt closure must not reuse spans holding the old one).
-  /// A token reassignment (a late catalog, or a replaced emote) invalidates
-  /// through the stored token identity instead.
+  /// Inputs the cached spans depend on. Tokens bake at ingest, so catalog
+  /// changes alone never invalidate; reassignment and rebuilt tap handlers
+  /// invalidate by identity.
   _SpanKey _spanKey(double scale) => (
     badges: badgeService.version,
     links: linkWhitelist.revision,
@@ -112,8 +103,8 @@ class MessageBuilder {
     double textScale = 1.0,
     void Function(String url)? onImageTap,
   }) {
-    // Tile-bound image callbacks must not ride the shared cache: panels reuse
-    // message objects, and a cached closure would toggle the wrong tile.
+    // Tile-bound image callbacks skip the shared cache: panels reuse message
+    // objects, and a cached closure would toggle the wrong tile.
     if (onImageTap != null) {
       final fresh = _computeMessageSpans(
         msg,
@@ -130,9 +121,8 @@ class MessageBuilder {
         cached.key != key ||
         !identical(cached.tokens, msg.emoteTokens)) {
       final fresh = _computeMessageSpans(msg, channel, scale: textScale);
-      // Link and email spans own TapGestureRecognizers that have no dispose
-      // hook on message eviction, so never cache them. Link-heavy messages
-      // rebuild per tile instead of leaking recognizers per message.
+      // Link and email spans own undisposed recognizers, so never cache them;
+      // link-heavy messages rebuild per tile instead of leaking per message.
       if (_containsRecognizer(fresh)) {
         if (!colored) return fresh;
         return _recolor(fresh, _textStyle(msg, surface, textScale));
@@ -164,8 +154,7 @@ class MessageBuilder {
     );
   }
 
-  /// Whether [spans] is the shared cached body list for [msg], so the tile
-  /// knows not to own (and dispose) it.
+  /// Whether [spans] is the shared cached body list, so the tile never owns it.
   bool bodyIsCached(TwitchMessage msg, List<InlineSpan> spans) {
     final cached = _bodyCache.get(msg);
     return cached != null &&
@@ -184,7 +173,6 @@ class MessageBuilder {
     return false;
   }
 
-  /// Body style for action (/me) messages: the sender's color.
   TextStyle _textStyle(TwitchMessage msg, Color surface, double textScale) =>
       TextStyle(
         fontSize: 14 * textScale,
@@ -203,26 +191,20 @@ class MessageBuilder {
     ];
   }
 
-  /// Bakes [msg]'s emote tokens if they are not set, or re-parses a partial
-  /// row against the fuller live catalog, so a caller can read the spans
-  /// before the body builds. Partial until the catalogs land and a
-  /// shared-chat source resolves, as in the body path. Frozen complete rows
-  /// keep their baked tokens.
+  /// Bakes [msg]'s emote tokens when missing, or re-parses a partial row
+  /// against the live catalog. Frozen complete rows keep their tokens.
   List<EmoteToken>? ensureEmoteTokens(TwitchMessage msg, String channel) {
     if (msg.isSystem) return msg.emoteTokens;
     if (msg.emoteTokens != null && !msg.emotesPartial) return msg.emoteTokens;
     final (:tokens, :complete) = reparseEmoteTokens(msg, channel);
     msg.emoteTokens = tokens;
-    // An unresolved source parses against the local channel, which is not
-    // final: the row heals once the source login and its set land.
+    // Unresolved source parses against the local channel and heals later.
     msg.emotesPartial = !complete;
     return msg.emoteTokens;
   }
 
-  /// Recomputes [msg]'s emote tokens against the live mixer without
-  /// stamping the row, for the kernel restamp verbs. Shared-chat resolves
-  /// against the source channel's set; [complete] is false while a catalog
-  /// or the source login is still landing.
+  /// Recomputes [msg]'s tokens against the live mixer for kernel restamps.
+  /// [complete] is false while a catalog or the source login is landing.
   ({List<EmoteToken>? tokens, bool complete}) reparseEmoteTokens(
     TwitchMessage msg,
     String channel,
@@ -253,17 +235,14 @@ class MessageBuilder {
     final lookupChannel = msg.sourceBroadcasterId != null
         ? badgeService.resolveChannelLogin(msg.sourceBroadcasterId!) ?? channel
         : channel;
-    // Tokens baked at ingest: the row renders what it arrived with, never
-    // recomputed. Null (restored threads, archive rows) parses once against
-    // the live mixer here and sticks, partial while catalogs are still
-    // landing so a later commit can heal it. System rows parse to null and
+    // Ingest-baked tokens render as-is. Null rows (restored threads, archive)
+    // parse once here and stick, partial until catalogs land; system rows
     // fall back to the live lookup below.
     final resolved = ensureEmoteTokens(msg, channel);
     final channelEmotes = resolved == null
         ? emoteSource.lookup(lookupChannel, msg.userId)
         : null;
     final emoteScale = msg.isGigantifiedEmote ? kGigantifiedEmoteScale : 1.0;
-    // Giphy toggle off falls back to plain text (same as no attachments).
     final gifs = showGifs ? msg.gifAttachments : null;
     if (gifs == null || gifs.isEmpty) {
       return EmoteText.build(
@@ -285,8 +264,7 @@ class MessageBuilder {
         emoteImages: emoteSource.images,
       );
     }
-    // GIF messages: splice inline GIF images over their text ranges; GIF wins
-    // over emotes/text in its range, gaps render through the normal path.
+    // Splice inline GIFs over their text ranges; gaps take the normal path.
     final sorted = [...gifs]
       ..sort((a, b) => a.startIndex.compareTo(b.startIndex));
     final spans = <InlineSpan>[];
@@ -308,7 +286,7 @@ class MessageBuilder {
           );
         }
       }
-      // Rebase the frozen tokens onto this gap's text.
+      // Rebase frozen tokens onto this gap.
       final gapTokens = resolved == null
           ? null
           : <EmoteToken>[
@@ -356,11 +334,8 @@ class MessageBuilder {
     return spans;
   }
 
-  /// Inline chat GIF. Fixed box with contain fit. Memory-only stock provider
-  /// ([NetworkImage], no disk): Giphy GIFs are sparse one-offs, so they must
-  /// not consume emote disk slots or init disk I/O during span build. Decoded
-  /// at display size, and paused through [TickerMode] like stock GIFs, so
-  /// offscreen rows and the animations freeze hold the current frame.
+  /// Inline chat GIF in a fixed box. Memory-only stock provider: Giphy GIFs
+  /// are sparse one-offs, so they skip emote disk slots and span-build I/O.
   WidgetSpan _buildGifSpan(String url, double scale) {
     final height = gifHeight * scale;
     final width = gifHeight * 1.5 * scale;
@@ -420,9 +395,8 @@ class MessageBuilder {
     return spans;
   }
 
-  /// Channel-active badges for one message, newest resolution wins. Shared
-  /// chat avatar first, Twitch sets in tag order (unresolvable skipped),
-  /// then one third-party badge.
+  /// Channel-active badges for one message: shared-chat avatar, Twitch sets
+  /// in tag order, then one third-party badge.
   List<CardBadge> resolveCardBadges(String channel, TwitchMessage msg) {
     List<CardBadge>? out;
     final sharedChannelId = msg.sharedChatChannelId ?? msg.sourceBroadcasterId;
@@ -475,8 +449,7 @@ class MessageBuilder {
     final badgeSize = 18.0 * badgeScale;
     final spans = <WidgetSpan>[];
     for (final badge in badges) {
-      // BTTV serves its badges as SVG only, which the image decoder can't
-      // read.
+      // BTTV serves badges as SVG only, which the decoder can't read.
       final image = badge.isSvg
           ? SvgPicture.network(
               badge.url,
@@ -529,8 +502,7 @@ typedef _SpanKey = ({
   double scale,
 });
 
-/// Identity-keyed LRU of render memos, evicting the least recently used past
-/// [cap] entries.
+/// Identity-keyed LRU of render memos, capped at [cap] entries.
 class _SpanLru<V> {
   static const cap = 1000;
   final _map = LinkedHashMap<TwitchMessage, V>.identity();
@@ -555,20 +527,17 @@ class _BodySpans {
   final List<InlineSpan> spans;
   final _SpanKey key;
 
-  /// Token list the spans were built from. A restamp assigns a new list,
-  /// which is the only emote-driven invalidation; catalog changes alone
-  /// keep the identity and the freeze.
+  /// Token list the spans were built from. A restamp assigns a new list, the
+  /// only emote-driven invalidation.
   final List<EmoteToken>? tokens;
 
-  /// [spans] in the sender's color for action rows, and what it was built
-  /// for.
+  /// [spans] recolored for action rows, plus what it was built for.
   List<InlineSpan>? colored;
   String? coloredFrom;
   Color? coloredSurface;
 }
 
-/// Inputs the cached badge spans depend on: the third-party and Twitch badge
-/// versions, and the scale the badges draw at.
+/// Inputs the cached badge spans depend on: badge versions and draw scale.
 typedef _BadgeKey = (int, int, double);
 
 class _BadgeSpans {

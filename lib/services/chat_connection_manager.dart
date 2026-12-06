@@ -37,8 +37,7 @@ import '../chat/channel/messages.dart' show SystemLine;
 import '../chat/chat.dart';
 import '../client/session.dart';
 
-/// App-scope services the chat pipeline depends on, built by
-/// `chatPipelineProvider` and injectable for tests.
+/// App-scope chat pipeline services; injectable for tests.
 class ChatServices {
   ChatServices({
     required this.twitchApi,
@@ -60,7 +59,7 @@ class ChatServices {
   final TwitchApi twitchApi;
   final EventSubService eventSub;
 
-  /// Null disables redemption headers; the IRC highlight path still works.
+  /// Null disables redemption headers; IRC highlight still works.
   final PubSubService? pubSub;
   final IrcService irc;
   final IrcReadService ircRead;
@@ -72,22 +71,17 @@ class ChatServices {
   final PingManager? pingManager;
   final IgnoreManager? ignoreManager;
 
-  /// The shared JOIN budget both sockets were wired with; null disables
-  /// join-progress surfacing.
+  /// Shared JOIN budget; null disables join-progress surfacing.
   final JoinRateLimiter? joinBudget;
 
-  /// Announces the viewer to 7TV when they chat; null skips it (tests).
+  /// Announces the viewer to 7TV on chat; null skips it (tests).
   final SevenTvPresence? sevenTvPresence;
 }
 
-/// Coarse connect phase for UI copy. Single source of truth for anything
-/// that needs to distinguish "never connected", "lost connection" and "up":
-/// the input hint consumes this instead of owning its own connect flags.
+/// Connect phase for UI copy; input hint reads this instead of own flags.
 enum ChatPhase { connecting, reconnecting, online }
 
-/// Rendering and interaction signals flowing manager -> UI: system messages,
-/// focus and snackbar requests, plus reads of view-owned state the pipeline
-/// needs (selected channel, message cap).
+/// Manager to UI signals: system rows, focus and snackbar plus view reads.
 class ChatViewBridge {
   ChatViewBridge({
     required this.mentionsChannel,
@@ -104,8 +98,7 @@ class ChatViewBridge {
 
   final String mentionsChannel;
 
-  /// Writes a system row. [keep] archives it too: moderation, notices and
-  /// set changes stay in history, connection and send status do not.
+  /// Writes a system row. Kept rows archive too; connection rows do not.
   final void Function(
     String,
     String, {
@@ -115,7 +108,7 @@ class ChatViewBridge {
   })
   onSystemMessage;
 
-  /// Connect-state rows; the kernel folds them and supplies their text.
+  /// Connect-state rows; the kernel folds them.
   final void Function(String channel, SystemLine status) onConnStatus;
   final String? Function() getSelectedChannel;
   final int Function() getMaxMessagesPerChannel;
@@ -123,16 +116,14 @@ class ChatViewBridge {
   final VoidCallback? onLoginExpired;
   final void Function()? onFocusComposer;
 
-  /// A send provably never reached the wire; the shell restores the draft.
+  /// A send never reached the wire; the shell restores the draft.
   final void Function(String text)? onSendNotDelivered;
 
-  /// Current-language strings for system messages the pipeline composes.
+  /// Strings for system messages the pipeline composes.
   final AppLocalizations Function() strings;
 }
 
-/// Feature integrations: commands, reply state, analytics, TTS, EventSub
-/// widget events and account-scoped queries. Mostly optional; a missing
-/// sink disables that integration.
+/// Feature integrations; a missing sink disables it.
 class ChatSinks {
   ChatSinks({
     required this.onCommand,
@@ -211,12 +202,10 @@ class ChatConnectionManager {
 
   final ChatConnectionConfig config;
 
-  /// Bumped on connection-phase / channel-ready / reply-clear changes so the
-  /// composer can rebuild without forcing a full HomeScreen setState.
+  /// Bumped on phase and readiness changes so the composer rebuilds cheaply.
   final ValueNotifier<int> connectionStateNotifier = ValueNotifier(0);
 
-  // Decode layer: lifts typed events out of each socket's raw frames. The
-  // read decoder watches own echoes via the read socket's nick.
+  // Decode layer: typed events out of raw frames.
   @visibleForTesting
   late final IrcChatDecoder readDecoder = IrcChatDecoder(
     config.services.ircRead.onIrcMessage,
@@ -228,12 +217,12 @@ class ChatConnectionManager {
     isReadSocket: false,
   );
 
-  // EventSub decode layer: lifts typed events out of notification frames.
+  // EventSub decode layer.
   late final EventSubDecoder eventSubDecoder = EventSubDecoder(
     config.services.eventSub.onNotification,
   );
 
-  // Outbound send path and its send gates.
+  // Outbound send path and its gates.
   late final ChatSender _sender = ChatSender(
     irc: config.services.irc,
     session: config.session,
@@ -276,8 +265,7 @@ class ChatConnectionManager {
     },
   );
 
-  // EventSub subscription lifecycle: active/skip sets, subscribe paths,
-  // resubscribe, and the gate predicates.
+  // EventSub subscription lifecycle and gate predicates.
   late final EventSubTopics eventSubTopics = EventSubTopics(
     twitchApi: config.services.twitchApi,
     twitchAuth: config.services.twitchAuth,
@@ -300,9 +288,7 @@ class ChatConnectionManager {
     keep: true,
   );
 
-  // Single moderation ingest owner: IRC echoes and the EventSub
-  // channel.moderate stream both route here, so precedence and the analytics,
-  // feed, and system-line emission happen once per real action.
+  // Single moderation owner: IRC and EventSub route here, once per action.
   late final ModerationHub _moderation = ModerationHub(
     chat: config.chat,
     session: config.session,
@@ -315,8 +301,7 @@ class ChatConnectionManager {
     strings: config.bridge.strings,
   );
 
-  // PubSub redemption consumption: staged partners for IRC correlation
-  // plus standalone banners. Owns no socket; the service does.
+  // PubSub redemptions: staged IRC correlation plus standalone banners.
   late final PubSubPointsConsumer pubSubPointsConsumer = PubSubPointsConsumer(
     chat: config.chat,
     getMaxMessages: () => config.bridge.getMaxMessagesPerChannel(),
@@ -327,7 +312,7 @@ class ChatConnectionManager {
     strings: config.bridge.strings,
   );
 
-  // EventSub consumption: typed decoder events applied to the chat kernel.
+  // EventSub consumption: typed events applied to the kernel.
   late final EventSubConsumer eventSubConsumer = EventSubConsumer(
     chat: config.chat,
     topics: eventSubTopics,
@@ -339,7 +324,7 @@ class ChatConnectionManager {
     strings: config.bridge.strings,
   );
 
-  // 7TV event consumption: socket events applied to the emote manager.
+  // 7TV events applied to the emote manager.
   late final SevenTvConsumer _sevenTvConsumer = SevenTvConsumer(
     emoteManager: config.services.emoteManager,
     sevenTvClient: config.services.sevenTvClient,
@@ -347,16 +332,14 @@ class ChatConnectionManager {
     strings: config.bridge.strings,
   );
 
-  // Join-confirmation and read-socket-health state behind the readiness
-  // queries.
+  // Join-confirmation and read-socket health behind readiness queries.
   late final ChatReadiness _readiness = ChatReadiness(
     writeConnected: () => config.services.irc.isConnected,
     readConnected: () => config.services.ircRead.isConnected,
     readExpected: () => _lifecycle.readExpected,
   );
 
-  // Socket liveness: the foreground watchdog plus manual and automatic
-  // reconnect paths.
+  // Socket liveness: watchdog plus manual and automatic reconnect.
   late final ChatLiveness _liveness = ChatLiveness(
     irc: config.services.irc,
     ircRead: config.services.ircRead,
@@ -367,8 +350,7 @@ class ChatConnectionManager {
     twitchAuth: config.services.twitchAuth,
   );
 
-  // Connection lifecycle: connect orchestration, socket status listeners,
-  // watchdog, reconnect, token expiry and identity resolution.
+  // Connection lifecycle: orchestration, listeners, reconnect, identity.
   late final ChatLifecycle _lifecycle = ChatLifecycle(
     irc: config.services.irc,
     ircRead: config.services.ircRead,
@@ -397,7 +379,7 @@ class ChatConnectionManager {
     strings: config.bridge.strings,
   );
 
-  // Chat-content routing (PRIVMSG/CLEARMSG/CLEARCHAT/clears/own echo).
+  // Chat-content routing (PRIVMSG, clears, own echo).
   late final ChatIngestion _ingestion = ChatIngestion(
     irc: config.services.irc,
     ircRead: config.services.ircRead,
@@ -429,8 +411,7 @@ class ChatConnectionManager {
     pubSubPoints: pubSubPointsConsumer,
   );
 
-  // Channel-domain wiring (joins, Helix/emote/badge resolution, EventSub
-  // topic subscriptions, status composition).
+  // Channel domain: joins, Helix and emote resolution, status.
   late final ChatChannelSetup _channelSetup = ChatChannelSetup(
     twitchApi: config.services.twitchApi,
     eventSubDecoder: eventSubDecoder,
@@ -458,13 +439,10 @@ class ChatConnectionManager {
   );
   final _ingestionSubs = <StreamSubscription<void>>[];
 
-  /// Latest pin request per channel, so a slow response never overwrites a
-  /// newer one.
+  /// Latest pin request per channel; slow responses never overwrite newer ones.
   final _pinRequests = <String, int>{};
 
-  /// Reads [channel]'s current pin from Helix, or clears the card. Runs on
-  /// join, resubscribe and each pin event, since PubSub never replays. Mod
-  /// role only: Twitch refuses pin reads in channels the account watches.
+  /// Reads [channel]'s pin from Helix or clears the card. Mod role only.
   Future<void> syncPin(String channel) async {
     final auth = config.services.twitchAuth;
     final broadcasterId = config.chat.channelFor(channel)?.info.broadcasterId;
@@ -502,7 +480,7 @@ class ChatConnectionManager {
       }
     });
     if (!ok) return;
-    // A read started before an account switch or a leave must not paint.
+    // A read started before a switch or leave must not paint.
     if (_pinRequests[channel] != request || config.session.userId != userId) {
       return;
     }
@@ -510,11 +488,10 @@ class ChatConnectionManager {
       onPinned(PinnedMessageEvent(channel: channel, id: '', removed: true));
       return;
     }
-    // Helix pins carry no sender color, and the pinned message is often
-    // older than the buffer, so ask for it.
+    // Helix pins carry no color and may predate the buffer, so ask for it.
     var event = PinnedMessageEvent.fromHelix(channel, pin);
     if (event.senderId.isNotEmpty) {
-      // A color lookup is cosmetic: a failed request keeps the pin, uncolored.
+      // Color lookup is cosmetic: failure keeps the pin uncolored.
       String? color;
       try {
         color = await config.services.twitchApi.getUserChatColor(
@@ -532,7 +509,7 @@ class ChatConnectionManager {
     onPinned(event);
   }
 
-  /// Drops account-scoped pin cards and their refresh timers through the sink.
+  /// Drops account-scoped pin cards through the sink.
   void clearPinsForAccountSwitch() {
     for (final channel in config.chat.names) {
       config.sinks.onPinned?.call(
@@ -544,9 +521,7 @@ class ChatConnectionManager {
   void dispose() {
     _lifecycle.dispose();
     _liveness.dispose();
-    // This manager owned the session's join demand; drop its queued units so
-    // the shared bucket's pump timer can wind down instead of ticking on
-    // dead sockets forever.
+    // Drop queued join demand so the shared bucket pump can wind down.
     config.services.joinBudget?.clear();
     for (final sub in _ingestionSubs) {
       sub.cancel();
@@ -569,10 +544,9 @@ class ChatConnectionManager {
     readDecoder.clearSelfBadgesFor(channel);
   }
 
-  /// Drops per-channel subscription state (channel left); the next join
-  /// re-subscribes from scratch.
+  /// Drops per-channel state (channel left); next join re-subscribes.
   void forgetChannel(String channel) {
-    // Invalidate an in-flight pin read: it must not repaint a left channel.
+    // Invalidate an in-flight pin read so it cannot repaint a left channel.
     _pinRequests[channel] = (_pinRequests[channel] ?? 0) + 1;
     _readiness.forgetChannel(channel);
     _sender.forgetChannel(channel);
@@ -584,17 +558,15 @@ class ChatConnectionManager {
   void applySevenTvSettings({required bool emotes, required bool cosmetics}) =>
       _channelSetup.applySevenTvSettings(emotes: emotes, cosmetics: cosmetics);
 
-  /// Outbound send owner, exposed for tests.
+  /// Outbound send owner, for tests.
   @visibleForTesting
   ChatSender get sender => _sender;
 
-  /// Chat kernel root, exposed for tests.
+  /// Chat kernel root, for tests.
   @visibleForTesting
   Chat get chat => config.chat;
 
-  /// Posts Connected once history is in and the channel is usable: on the
-  /// read socket, its JOIN confirmed. The write socket is up near instantly,
-  /// so it alone would announce a channel that isn't reading chat yet.
+  /// Posts Connected once history is in and JOIN is confirmed.
   void maybeAddConnected(String channel) {
     if (_readiness.isChannelReady(channel) &&
         (config.chat.channelFor(channel)?.info.historyLoaded ?? false) &&
@@ -603,7 +575,7 @@ class ChatConnectionManager {
     }
   }
 
-  /// Whether event-driven moderation (and its Mod View rows) is up.
+  /// Whether event-driven moderation (and Mod View rows) is up.
   bool isModerationActive(String channel) =>
       eventSubTopics.isModerationActive(channel);
 
@@ -618,8 +590,7 @@ class ChatConnectionManager {
   /// Whether the session user owns [channel] (Channel tab gate).
   bool isBroadcaster(String channel) => eventSubTopics.isBroadcaster(channel);
 
-  /// Whether the account owns or moderates [channel], from the channel info
-  /// and IRC USERSTATE role, independent of EventSub moderation.
+  /// Whether the account owns or moderates [channel], from info and USERSTATE.
   bool hasModRole(String channel) =>
       eventSubTopics.isBroadcaster(channel) ||
       eventSubTopics.isSelfModerator(channel);
@@ -628,15 +599,13 @@ class ChatConnectionManager {
   Map<String, String> roomStateTags(String channel) =>
       _channelSetup.roomStateTags(channel);
 
-  /// Fires when any channel's merged ROOMSTATE tags change.
   Listenable get roomStateVersion => _channelSetup.roomStateVersion;
 
-  /// Seconds left on your timeout in [channel], null when none is active.
+  /// Seconds left on your timeout in [channel], null when none.
   int? remainingSelfTimeout(String channel) =>
       _sender.remainingSelfTimeout(channel);
 
-  /// Seconds left before you may send again in [channel] under slow mode,
-  /// null when none is active.
+  /// Seconds before you may send again under slow mode, null when none.
   int? remainingSlowCooldown(String channel) =>
       _sender.remainingSlowCooldown(channel);
 
@@ -648,7 +617,7 @@ class ChatConnectionManager {
   }) => _sender.repeatDelay(channel, gap: gap, privilegedGap: privilegedGap);
 
   Future<void> subscribeChannel(String channelName) async {
-    // Clear stale readiness so a re-subscribe re-earns its JOIN confirm.
+    // Clear stale readiness so a re-subscribe re-earns JOIN confirm.
     _readiness.forgetChannel(channelName);
     connectionStateNotifier.value++;
     await _channelSetup.subscribeChannel(channelName);
@@ -662,18 +631,13 @@ class ChatConnectionManager {
     TwitchMessage? replyTo,
   }) => _sender.send(text, channel, replyTo: replyTo);
 
-  /// Whether [text] expands to a slash command, so it must never be spammed.
+  /// Whether [text] expands to a slash command and must never be spammed.
   bool isCommandText(String text) => _sender.isCommandText(text);
 
-  /// Whether both IRC sockets are up. The write socket alone can deliver a
-  /// PRIVMSG, but without the read socket the local echo has no ride. The
-  /// read side only counts once it has connected at least once this session,
-  /// so environments without a read socket keep working.
+  /// Whether both IRC sockets are up. Write alone can send but echo needs read.
   bool get isChatPipeConnected => _readiness.pipeUp;
 
-  /// [ChatPhase] for the current session: connecting on a first boot,
-  /// reconnecting after any successful connect dropped, online otherwise.
-  /// Per-channel readiness ([isChannelChatReady]) layers on top in the view.
+  /// [ChatPhase] now: connecting, reconnecting after a drop, or online.
   ChatPhase get connectPhase {
     if (!_readiness.pipeUp) {
       return _readiness.everConnected
@@ -683,23 +647,16 @@ class ChatConnectionManager {
     return ChatPhase.online;
   }
 
-  /// Whether [channel]'s JOIN is confirmed on every participating socket -
-  /// the point at which a PRIVMSG lands AND echoes back locally. Drives the
-  /// chat input gate: between socket-connect and join-confirm, sends would
-  /// vanish. The read side gates whenever it is expected (authenticated
-  /// session, including its handshake window) or currently live; sessions
-  /// that genuinely have no read socket never block on it.
+  /// Whether [channel]'s JOIN is confirmed everywhere; gates the input.
   bool isChannelChatReady(String channel) => _readiness.isChannelReady(channel);
 
-  /// Whether the channel's JOIN went unconfirmed past the timeout (or was
-  /// refused) and is still retrying; the view stops spinning for it.
+  /// Whether the JOIN failed and is retrying; the view stops spinning.
   bool isChannelJoinFailed(String channel) => _readiness.isJoinFailed(channel);
 
   Future<void> connect() => _lifecycle.connect();
 
   void _setupSubscriptions() {
-    // connect() re-runs on every auth change; dropping the old subscriptions
-    // without cancelling them would leave every IRC event handled N times.
+    // Auth change re-runs connect(); cancel old subs to avoid N handling.
     for (final sub in _ingestionSubs) {
       sub.cancel();
     }
@@ -711,15 +668,13 @@ class ChatConnectionManager {
     final pubSub = config.services.pubSub;
     if (pubSub != null) {
       pubSubPointsConsumer.attach(pubSub.onRedemption);
-      // Viewer-side chat widgets; EventSub feeds the same sinks for the
-      // broadcaster.
+      // Viewer widgets; EventSub feeds the same sinks for the broadcaster.
       final sinks = config.sinks;
       _ingestionSubs.addAll([
         pubSub.onHypeTrain.listen((e) => sinks.onHypeTrain?.call(e)),
         pubSub.onPoll.listen((e) => sinks.onPoll?.call(e)),
         pubSub.onPrediction.listen((e) => sinks.onPrediction?.call(e)),
-        // The event shows at once; Helix then confirms it, which also
-        // settles an unpin whose id belongs to a pin read from Helix.
+        // Event shows at once; Helix then confirms it.
         pubSub.onPinned.listen((e) {
           sinks.onPinned?.call(e);
           unawaited(syncPin(e.channel));
@@ -731,33 +686,27 @@ class ChatConnectionManager {
     _sevenTvConsumer.attach();
   }
 
-  // Chat-content routing lives in [ChatIngestion]; kept as delegators so
-  // tests can feed synthetic messages through the same policy gates.
+  // Content routing lives in [ChatIngestion]; delegators for tests.
   @visibleForTesting
   void onMessage(TwitchMessage msg) => _ingestion.onMessage(msg);
 
   @visibleForTesting
   void onOwnIrcMessage(IrcMessage ircMsg) => _ingestion.onOwnIrcMessage(ircMsg);
 
-  /// Bumps [channel] to the front of the JOIN queue so the next pump tick
-  /// dispatches it first. No-op if not queued.
+  /// Bumps [channel] to the front of the JOIN queue. No-op if not queued.
   void focusChannel(String channel) {
     config.services.joinBudget?.bumpToFront(channel);
   }
 
-  /// Brute-force teardown + reconnect of every socket (manual "Reconnect"
-  /// button). Unlike [reconnectIfNecessary], it never checks liveness - it
-  /// always disconnects and re-establishes the IRC/EventSub/7TV connections.
+  /// Reconnects every socket (manual Reconnect); always disconnects first.
   void forceReconnect() => _liveness.forceReconnect();
 
   void reconnectIfNecessary() => _liveness.reconnectIfNecessary();
 
-  /// Drops sends still waiting for an ack: a backgrounded app cannot see the
-  /// echo, so a missing one says nothing about the message.
+  /// Voids sends waiting for an ack: backgrounded echo loss proves nothing.
   void voidPendingSends() => _sender.voidPendingSends();
 
-  /// Re-runs the per-channel data loads that failed earlier. Delegates to
-  /// [ChatChannelSetup], which owns the badge and emote retry path.
+  /// Retries failed per-channel data loads via [ChatChannelSetup].
   void retryChannelData(String channel) =>
       _channelSetup.retryChannelData(channel);
 }

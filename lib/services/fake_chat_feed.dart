@@ -7,9 +7,8 @@ import '../irc/message.dart';
 import '../models/twitch_message.dart';
 
 /// Seeded synthetic PRIVMSG load for battery tuning, fed through the real
-/// read decoder. Starts at `--dart-define=ERMCHAT_FAKE_CHAT=<msgs/sec>`; dev
-/// settings change the rate at runtime. The same seed and
-/// emote pool produce the same stream every run.
+/// read decoder from `--dart-define=ERMCHAT_FAKE_CHAT=<msgs/sec>`. The same
+/// seed and emote pool produce the same stream every run.
 class FakeChatFeed {
   FakeChatFeed({
     required this.decoder,
@@ -18,10 +17,10 @@ class FakeChatFeed {
     this.seed = 1,
   });
 
-  /// Starting messages per second; 0 leaves the feed off.
+  /// Starting messages per second; 0 is off.
   static const int defaultRate = int.fromEnvironment('ERMCHAT_FAKE_CHAT');
 
-  /// Whether feed rows reach the archive, for archive load testing. On with
+  /// Feed rows reach the archive for load testing with
   /// `--dart-define=ERMCHAT_FAKE_ARCHIVE=true`.
   static bool archived = const bool.fromEnvironment('ERMCHAT_FAKE_ARCHIVE');
 
@@ -36,7 +35,6 @@ class FakeChatFeed {
   Timer? _timer;
   int _n = 0;
 
-  /// Current messages per second; 0 is off.
   int get rate => _rate;
   int _rate = defaultRate;
 
@@ -72,30 +70,25 @@ class FakeChatFeed {
   ];
   static const _colors = ['#FF4500', '#1E90FF', '#9ACD32', '#DAA520', ''];
 
-  /// Whether a feed has run this session. Only then can a row be fake, so a
-  /// real chatter named like a fake one is never mistaken for one.
+  /// Whether a feed has run this session; only then can a row be fake.
   static bool _ran = false;
 
-  /// Whether [msg] came from a feed: its id or sender, or for a system line
-  /// (a timeout notice), a fake chatter it names. The archive skips these.
+  /// Whether [msg] came from a feed; the archive skips these.
   static bool owns(TwitchMessage msg) =>
       _ran &&
       ((msg.messageId?.startsWith(_idPrefix) ?? false) ||
           ownsLogin(msg.login) ||
           msg.isSystem && msg.text.contains(_userPrefix));
 
-  /// Whether [login] is a feed's chatter.
   static bool ownsLogin(String? login) =>
       _ran && (login?.startsWith(_userPrefix) ?? false);
 
-  /// Whether [id] is a feed's message id.
   static bool ownsId(String id) => _ran && id.startsWith(_idPrefix);
 
   static const _idPrefix = 'fake-';
   static const _userPrefix = 'fake_user';
 
-  /// Distinguishes this process's ids when the rows reach the archive, so a
-  /// restart adds rows instead of colliding with the previous run.
+  /// Per-process id part, so a restart adds rows instead of colliding.
   static final int _session = const bool.fromEnvironment('ERMCHAT_FAKE_ARCHIVE')
       ? DateTime.now().millisecondsSinceEpoch
       : 0;
@@ -109,7 +102,6 @@ class FakeChatFeed {
     });
   }
 
-  /// Restarts the live feed at [perSecond]; 0 stops it.
   void setRate(int perSecond) {
     _rate = max(0, perSecond);
     _timer?.cancel();
@@ -137,8 +129,7 @@ class FakeChatFeed {
   /// Recent (user, message id) pairs, targets for moderation lines.
   final List<(String, String)> _recent = [];
 
-  /// Mostly chat, with a timeout or single delete every ~40 lines so
-  /// moderation edits land on rows already on screen.
+  /// Mostly chat with a timeout or delete every ~40 lines, landing on screen.
   String _next(String ch) {
     final roll = _rng.nextInt(40);
     if (roll < 2 && _recent.length > 10) {
@@ -166,8 +157,7 @@ class FakeChatFeed {
     final parts = <String>[];
     final len = 1 + _rng.nextInt(8);
     for (var i = 0; i < len; i++) {
-      // About a third of the words are emotes, like a busy channel. Cubing
-      // the draw skews toward the pool's head so a few emotes dominate.
+      // About a third emotes, skewed to the pool's head like a busy channel.
       if (pool.isNotEmpty && _rng.nextInt(3) == 0) {
         final r = _rng.nextDouble();
         parts.add(pool[(r * r * r * pool.length).floor()].code);

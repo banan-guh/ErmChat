@@ -52,7 +52,6 @@ class HistoryActions {
   /// Thumbnail URLs by stream id, for the streams that still have a video.
   final Future<Map<String, String>> Function() thumbnails;
 
-  /// Plays the video on demand of a stream.
   final void Function(HistoryStream stream, String vodId) watchVod;
 
   /// The playing VOD's channel and archive time; the matching page follows.
@@ -62,23 +61,13 @@ class HistoryActions {
   final ValueNotifier<bool> vodLive;
 }
 
-/// Windowed history list over a [HistorySource].
-///
-/// One reversed `CustomScrollView` with a `center` sliver. The center sliver
-/// holds items older than [_anchor], the sliver before it holds newer items.
-/// An item is a row or a derived marker (stream start/end, day, empty
-/// stretch) that sits before its row in time. Rows load at the edge being
-/// approached and drop from the far edge ([HistoryWindow]). When the viewport
-/// drifts [_reanchorItems] items from the anchor, the anchor moves to the
-/// viewport and `correctBy` keeps the content still, so the far ends can trim
-/// without moving anything on screen. The menu's calendar opens the days
-/// ([HistoryDays]), which jump through [_jumpTo].
-///
-/// Live rows continue the source at the newest end. Arrivals append below
-/// the anchor, so nothing on screen moves; while following, the physics pins
-/// the list to the newest row in the same layout. Any other buffer change
-/// replaces the live tail, and a hold on the row at the viewport's bottom
-/// edge keeps that row still.
+/// Windowed history list over a [HistorySource]: one reversed scroll view
+/// with a `center` sliver, older items above [_anchor] and newer below.
+/// Rows load at the edge being approached and drop from the far edge;
+/// the anchor follows the viewport via `correctBy` so trimming never moves
+/// content on screen. Live rows continue the source at the newest end;
+/// arrivals append below the anchor, other changes hold the row at the
+/// viewport's bottom edge. The calendar opens [HistoryDays], via [_jumpTo].
 class HistoryView extends StatefulWidget {
   const HistoryView({
     super.key,
@@ -117,13 +106,11 @@ class HistoryView extends StatefulWidget {
 
   final String channel;
 
-  /// PageStorage slot for the reading position. Defaults to [channel]'s page;
-  /// other lists over the same channel (search, mentions) need their own so
-  /// they never overwrite it.
+  /// PageStorage slot for the reading position; other lists over this channel
+  /// need their own so they never overwrite it.
   final String? storageId;
 
-  /// Whether this list is [channel]'s page, which clears [channel]'s island
-  /// rather than the one on screen.
+  /// Whether this is [channel]'s page, clearing its island not the one on screen.
   final bool channelPage;
   final HistorySource source;
 
@@ -136,38 +123,32 @@ class HistoryView extends StatefulWidget {
   /// Clearance above the oldest row, below a floating header.
   final double topPadding;
 
-  /// Whether this list clears the floating composer island. A split pane
-  /// that does not sit over the island turns it off.
+  /// Whether this list clears the composer island; split panes off it turn this off.
   final bool clearsIsland;
 
   /// Jump buttons and window stats over the list, for the prototype channels.
   final bool debugControls;
 
-  /// The live buffer, newest first, continuing past the source's newest row.
-  /// Null when the source has no live chat.
+  /// The live buffer, newest first, past the source's newest row; null with no live chat.
   final List<TwitchMessage> Function()? live;
 
-  /// Whether opening at the newest rows starts from [live] and reads the
-  /// source behind it, so live chat never waits on the source. Off when the
-  /// caller already waited for the source's newest rows (search).
+  /// Whether opening at the newest rows starts from [live], reading the source
+  /// behind it. Off when the caller already read the newest rows (search).
   final bool liveFirst;
 
-  /// The source's newest rows, already read. Opening at the newest rows
-  /// uses them without a read, so the first frame already shows them.
+  /// The source's newest rows, already read, so the first frame shows them.
   final List<TwitchMessage>? newestRows;
 
   /// Bumps whenever [live] changes.
   final Listenable? liveVersion;
 
-  /// Bumps when an emote catalog lands, so source rows parsed before it
-  /// re-parse. Live rows heal through their buffer.
+  /// Bumps when an emote catalog lands, so rows parsed before it re-parse.
   final Listenable? emotesVersion;
 
   /// Bumps when account identity changes, so own-message repeat groups rebuild.
   final Listenable? accountVersion;
 
-  /// Tile caches by channel, then message id; the owner evicts edited rows
-  /// and may drop a channel's map. Null builds rows fresh.
+  /// Tile caches by channel, then message id, evicted on edit; null builds fresh.
   final Map<String, Map<String?, Widget>>? tileCache;
 
   /// Whether this is the channel page and may fold repeated messages.
@@ -176,24 +157,20 @@ class HistoryView extends StatefulWidget {
   /// The signed-in login, whose own messages never join a pile.
   final String? Function()? ownLogin;
 
-  /// Whether this page is the focused one. A jump waits until it is, since
-  /// an offstage list has no layout to place the target in.
+  /// Whether this page is focused; a jump waits until it is (offstage lists have no layout).
   final bool active;
 
-  /// Keep this list's state while its page is off screen. Panel lists set it
-  /// so a tab switch or a panel rebuild does not replay the archive query.
+  /// Keeps state while off screen, so a tab switch skips the archive query.
   final bool keepAlive;
 
-  /// True while the newest row is in view. Set true from outside (a tab tap)
-  /// to jump to the newest row.
+  /// True while the newest row is in view; set true from outside to jump there.
   final ValueNotifier<bool>? atBottomNotifier;
 
   /// Called with [channel] whenever [atBottomNotifier] flips.
   final void Function(String channel)? onScrollActivity;
 
-  /// Called every 40 s the page stays loaded, active and still, and again on
-  /// each scroll and arrival. The channel page hands it the archive's upkeep,
-  /// which must not compete with a read.
+  /// Called every 40 s while loaded, active and still, and on scroll and arrival;
+  /// upkeep must not compete with a read.
   final void Function()? onIdle;
 
   /// Hero tag for the scroll-down FAB. Defaults to [channel]-keyed.
@@ -206,28 +183,24 @@ class HistoryView extends StatefulWidget {
   /// Marks whole days with nothing recorded; off for search results.
   final bool emptyStretches;
 
-  /// A time to show, centered (a tapped search result). Consumed and reset
-  /// to null on open or whenever it is set.
+  /// A time to show, centered; consumed and reset to null on open.
   final ValueNotifier<DateTime?>? jumpRequest;
 
-  /// Set true (the menu's calendar) to open the days; consumed and reset to
-  /// false.
+  /// Set true (the menu calendar) to open the days; consumed on read.
   final ValueNotifier<bool>? calendarRequest;
 
   /// Keeping days and watching VODs; null offers neither.
   final HistoryActions? actions;
 
-  /// Whether the view menu floats in the top-right corner (fullscreen), so
-  /// the VOD chat toggle sits under it.
+  /// Whether the view menu floats top-right (fullscreen), with the VOD toggle under it.
   final bool underCornerMenu;
 
   @override
   State<HistoryView> createState() => _HistoryViewState();
 }
 
-/// One list item: a row at [pos], or a marker before it. [start] is true for
-/// the item a sliver may begin at when the anchor moves: the first of a row's
-/// group in time order (newer sliver) or the row itself (older sliver).
+/// One list item: a row at [pos], or a marker before it. [start] marks where
+/// a sliver may begin after the anchor moves.
 class _Item {
   const _Item(this.pos, this.marker, this.start);
 
@@ -236,8 +209,7 @@ class _Item {
   final bool start;
 }
 
-/// Starts a new scroll position where [start] says, read when the list first
-/// lays out, so a list opening at its newest row needs no jump a frame later.
+/// Starts the scroll where [start] says, so opening at the newest row needs no later jump.
 class _StartController extends ScrollController {
   _StartController(this.start, this.fits);
 
@@ -263,9 +235,8 @@ class _StartController extends ScrollController {
   );
 }
 
-/// Collapses the scroll range of a list that fits, so the gap below its rows
-/// is not drag room. The viewport stays full, so rows still draw behind the
-/// composer, and a short list still stretches like any other.
+/// Collapses the scroll range of a fitting list, so the gap below rows is not
+/// drag room; rows still draw behind the composer.
 class _FittedPosition extends ScrollPositionWithSingleContext {
   _FittedPosition({
     required super.physics,
@@ -308,9 +279,8 @@ class _HistoryViewState extends State<HistoryView>
   /// Rows landing at once, while following, that move the anchor to them.
   static const int _catchUpItems = 60;
 
-  /// Items the older sliver keeps so it always spans more than a viewport. The
-  /// viewport floors its scroll max at the anchor, so a shorter older sliver
-  /// would let the list scroll past the oldest row into empty space.
+  /// Items the older sliver keeps so it always spans the viewport; a shorter one
+  /// would scroll past the oldest row.
   static const int _minOlderItems = 80;
 
   /// Rows kept on each side of the viewport when trimming.
@@ -368,12 +338,10 @@ class _HistoryViewState extends State<HistoryView>
   /// Reading rows after [_replayQueue] from the source.
   _ReadAhead _readAhead = _ReadAhead.idle;
 
-  /// A replay load is in flight; ticks wait for it. Counts loads, so only
-  /// the latest one clears it.
+  /// A replay load is in flight; counts loads so only the latest clears it.
   int _replayLoads = 0;
   bool _replayJumping = false;
 
-  /// Why the replay waits, if it does.
   _ReplayPause _replayPause = _ReplayPause.none;
 
   bool _scrolled = false;
@@ -381,21 +349,17 @@ class _HistoryViewState extends State<HistoryView>
   DateFormat? _dayFmt;
   DateFormat? _shortDayFmt;
 
-  /// Position at the boundary: older rows sit above it, this row and newer
-  /// below.
+  /// Anchor position: older rows above it, this row and newer below.
   int _anchor = 0;
 
-  /// The window ends in the live buffer; rows from [_liveStart] on mirror it.
-  /// Rows before [_liveStart] left the buffer but stay until trimmed.
+  /// The window ends in the live buffer; rows before [_liveStart] left it but stay until trimmed.
   bool _liveAttached = false;
   int _liveStart = 0;
 
-  /// Sticks to the newest row as rows arrive. Only a user drag or wheel
-  /// clears it; coming to rest on the newest row sets it again.
+  /// Sticks to the newest row; a user drag or wheel clears it, resting there sets it again.
   bool _follow = true;
 
-  // True while a wheel or trackpad scroll event is being applied. Its scroll
-  // carries no drag details, so this marks it as the reader's own.
+  // True while a wheel or trackpad scroll applies; it carries no drag details.
   bool _pointerScroll = false;
 
   void _onPointerSignal(PointerSignalEvent event) {
@@ -405,8 +369,7 @@ class _HistoryViewState extends State<HistoryView>
     scheduleMicrotask(() => _pointerScroll = false);
   }
 
-  /// Row to keep still through the next layout: its key and the scroll
-  /// coordinate of its bottom edge before the change.
+  /// Row to keep still through the next layout: its key and bottom-edge scroll coordinate.
   ({String key, double coord})? _hold;
   static const double _followEps = 0.5;
 
@@ -423,9 +386,8 @@ class _HistoryViewState extends State<HistoryView>
   /// Slider position: 0 off, 20 always, 1..19 dynamic thresholds.
   double _compactRate = 0;
 
-  /// Folding state for the loaded window. The rate gate only re-reads while
-  /// following: flipping it unfolds every pile and moves the rows under a
-  /// reader who is up in history.
+  /// Folding state for the loaded window; the rate gate only re-reads while
+  /// following, so flipping it up in history unfolds every pile.
   bool _compactOn = false;
   bool _compactSeeded = false;
 
@@ -435,11 +397,9 @@ class _HistoryViewState extends State<HistoryView>
   Map<int, int> _repeatCounts = const {};
   Map<int, int> _repeatHidden = const {};
 
-  /// Rows the reader opened by a tap, by row key.
   final Set<String> _expanded = {};
 
-  /// Mirror of what this view last wrote to [HistoryView.atBottomNotifier],
-  /// so an outside write reads as a request to jump.
+  /// Mirror of the last write to [HistoryView.atBottomNotifier], so an outside write reads as a jump request.
   bool _atBottom = true;
   double _systemScale = 1;
 
@@ -450,23 +410,18 @@ class _HistoryViewState extends State<HistoryView>
   bool _firstPainted = false;
   bool _blankReported = false;
 
-  /// Ticks [HistoryView.onIdle] once the page rests, and stays null while it
-  /// does not.
+  /// Ticks [HistoryView.onIdle] once the page rests; null while it does not.
   Timer? _idleTimer;
 
-  /// Rest before an idle tick: long enough that a scroll or arriving chat is
-  /// never met by archive upkeep.
+  /// Idle delay, long enough that upkeep never meets a scroll or arrival.
   static const Duration idleDelay = Duration(seconds: 40);
 
-  /// Cache extent while a jump to the oldest end lays out: the rows above
-  /// the anchor all build, so the end lands exact instead of on an estimate
-  /// it then corrects in view.
+  /// Cache extent while a jump to the oldest end lays out, so the end lands exact instead of on an estimate.
   ScrollCacheExtent? _endCache;
   static const _endCacheExtent = ScrollCacheExtent.pixels(4000);
   String _status = '';
 
-  /// The VOD button's two sources merged once per pair, so a build does not
-  /// make the button unsubscribe and resubscribe.
+  /// The VOD button's merged sources; rebuilt only when the pair changes.
   Listenable? _vodSources;
   ValueListenable<({String channel, DateTime time})?>? _vodFollow;
   ValueNotifier<bool>? _vodLive;
@@ -501,9 +456,7 @@ class _HistoryViewState extends State<HistoryView>
     if (debugLogEnabled) _probeOpen();
   }
 
-  /// Logs the frames of the first moments after opening: how many ran long,
-  /// the worst build and raster, and how many images were already decoded,
-  /// which is none after a return from the background.
+  /// Logs the opening frames: how many ran long, worst build/raster, decoded images.
   void _probeOpen() {
     final images = PaintingBinding.instance.imageCache.currentSize;
     var frames = 0, slow = 0, build = 0, raster = 0;
@@ -548,8 +501,7 @@ class _HistoryViewState extends State<HistoryView>
   bool _started = false;
   bool _readingStarted = false;
 
-  /// Captured while the element is active: ancestor lookups fail in
-  /// [deactivate], so the reading position would never be saved.
+  /// Captured while active; ancestor lookups fail in [deactivate].
   PageStorageBucket? _bucket;
 
   @override
@@ -558,8 +510,7 @@ class _HistoryViewState extends State<HistoryView>
     _bucket = PageStorage.maybeOf(context);
     final scale = MediaQuery.textScalerOf(context).scale(1.0);
     if (!_started) {
-      // Tiles cached at this scale stay valid; a mounted page clears them
-      // when the scale changes.
+      // Tiles cached at this scale stay valid; a mounted page clears them on change.
       _systemScale = scale;
       _started = true;
     } else if (scale != _systemScale) {
@@ -573,8 +524,7 @@ class _HistoryViewState extends State<HistoryView>
         });
       }
     }
-    // Quiet pages preload offstage so first focus never paints empty. Live
-    // pages attach their buffer without touching the archive.
+    // Quiet pages preload offstage; live pages attach their buffer without the archive.
     if (!_readingStarted) {
       _readingStarted = true;
       _start();
@@ -649,13 +599,11 @@ class _HistoryViewState extends State<HistoryView>
     }
   }
 
-  /// Opens at the saved reading position or the newest row. Streams load
-  /// alongside and mark the rows once in, so they never hold up the rows.
+  /// Opens at the saved position or the newest row; streams mark rows once in, never holding them up.
   void _start() {
     final saved = _readSaved();
     final request = widget.active ? widget.jumpRequest?.value : null;
-    // A tab tap asks for the newest row before the page remounts, so the
-    // request arrives as the notifier's existing value, not as a change.
+    // A tab tap asks for the newest row before remount, arriving as the existing value.
     final newest = widget.atBottomNotifier?.value == true;
     if (request != null) {
       widget.jumpRequest!.value = null;
@@ -670,8 +618,7 @@ class _HistoryViewState extends State<HistoryView>
 
   int _streamsRequest = 0;
 
-  /// Reads the broadcasts and re-marks the rows; again whenever one starts,
-  /// ends or reopens, so a page never keeps a stale end.
+  /// Reads the broadcasts and re-marks rows, again on start/end/reopen, so ends never go stale.
   void _loadStreams() {
     if (!widget.active) return;
     final request = ++_streamsRequest;
@@ -692,12 +639,9 @@ class _HistoryViewState extends State<HistoryView>
         });
   }
 
-  // ---- Reading position ----------------------------------------------------
 
-  /// Where the reader was when the page unmounted: the row at the viewport's
-  /// bottom edge and how far its top sat above that edge. A page resting on
-  /// the newest row, following or not, saves nothing, so a loose follow flag
-  /// can never reopen it above live.
+  /// Reader position at unmount: the row at the viewport's bottom edge and its
+  /// offset. Resting on the newest row saves nothing.
   void _saveReading() {
     final bucket = _bucket;
     if (bucket == null) return;
@@ -724,7 +668,6 @@ class _HistoryViewState extends State<HistoryView>
 
   String get _storageId => widget.storageId ?? 'history:${widget.channel}';
 
-  // ---- Bottom --------------------------------------------------------------
 
   /// Mirrors the newest-row-in-view state to [HistoryView.atBottomNotifier].
   void _setAtBottom(bool value) {
@@ -738,14 +681,12 @@ class _HistoryViewState extends State<HistoryView>
     }
   }
 
-  /// Following counts as at the bottom, so the button never flashes while a
-  /// rejoin or layout is still bringing the newest row in.
+  /// Following counts as at the bottom, so the button never flashes mid-rejoin.
   void _syncAtBottom(ScrollMetrics m) => _setAtBottom(
     _follow || (_window.atNewest && m.pixels <= m.minScrollExtent + _followEps),
   );
 
-  /// Puts a following list back on the newest row when a layout left it
-  /// short of the end.
+  /// Puts a following list left short of the end back on the newest row.
   void _snapToNewest(ScrollPosition p) {
     if (_follow &&
         _window.atNewest &&
@@ -768,7 +709,6 @@ class _HistoryViewState extends State<HistoryView>
     await _openDays();
   }
 
-  /// Re-reads the kept days.
   Future<void> _refreshKept() async {
     final actions = widget.actions;
     if (actions == null) return;
@@ -832,7 +772,6 @@ class _HistoryViewState extends State<HistoryView>
     );
   }
 
-  /// The VOD button's merged sources, rebuilt only when the underlyings change.
   void _syncVodSources() {
     final actions = widget.actions;
     if (identical(actions?.follow, _vodFollow) &&
@@ -846,10 +785,8 @@ class _HistoryViewState extends State<HistoryView>
         : Listenable.merge([actions.follow, actions.vodLive]);
   }
 
-  /// Replays chat with a playing VOD: the list shows chat up to the VOD's
-  /// time and takes in rows as playback reaches them, like live chat. A
-  /// seek reloads around the new time, as does [reload] (resuming a replay
-  /// a jump elsewhere held). Closing the VOD returns to the newest row.
+  /// Replays chat with a playing VOD: shows chat up to its time, taking rows in
+  /// as playback reaches them. A seek reloads; closing returns to the newest row.
   void _onFollow({bool reload = false}) {
     final at = widget.actions?.follow.value;
     if (at == null) {
@@ -870,8 +807,7 @@ class _HistoryViewState extends State<HistoryView>
     if (seek) _replayPause = _ReplayPause.none;
     if (_replayPause != _ReplayPause.none) return;
     final shown = _replayAt;
-    // Far behind (back from a pause) reloads rather than reading every
-    // block in between.
+    // Far behind reloads rather than reading every block between.
     if (shown == null ||
         seek ||
         held ||
@@ -883,8 +819,7 @@ class _HistoryViewState extends State<HistoryView>
     }
   }
 
-  /// A VOD time step larger than this is a seek, not playback. Ticks come
-  /// about once a second, twice that at double speed.
+  /// A step larger than this is a seek; ticks come about once a second.
   static const _seekGap = Duration(seconds: 4);
 
   /// Rows the replay reads ahead of the VOD, at least.
@@ -916,8 +851,7 @@ class _HistoryViewState extends State<HistoryView>
     });
   }
 
-  /// Whether [m] is deleted only later than the replay has reached, so it
-  /// still shows unfaded.
+  /// Whether [m] is deleted only after the replay reached, so it still shows unfaded.
   bool _deletedLater(TwitchMessage m) {
     final at = _replayAt;
     final deletedAt = m.deletedAt;
@@ -927,8 +861,7 @@ class _HistoryViewState extends State<HistoryView>
         deletedAt.isAfter(at);
   }
 
-  /// Moves the replay on to [time]: queued rows it has reached join the
-  /// list, and the queue reads ahead when it runs short.
+  /// Moves the replay to [time]: reached queue rows join, and the queue reads ahead when short.
   void _advanceReplay(DateTime time) {
     final before = _replayAt;
     _replayAt = time;
@@ -1038,7 +971,6 @@ class _HistoryViewState extends State<HistoryView>
     if (live) _endReplay();
   }
 
-  /// Leaves the replay for the newest rows.
   void _endReplay() {
     _replayAt = null;
     _replayPause = _ReplayPause.none;
@@ -1071,8 +1003,7 @@ class _HistoryViewState extends State<HistoryView>
     if (n != null && n.value && !_atBottom) _jumpToNewest();
   }
 
-  /// Back to the newest row: a scroll when it is already near, otherwise a
-  /// fresh window.
+  /// Back to the newest row: scrolls when near, else a fresh window.
   void _jumpToNewest() {
     final replay = _replayAt;
     if (replay != null) {
@@ -1096,15 +1027,12 @@ class _HistoryViewState extends State<HistoryView>
     _jumpTo(null);
   }
 
-  /// Whether every row fits on screen at the newest end. The gap below the
-  /// rows is drag room there, so the list is held on its one rest.
+  /// Whether every row fits at the newest end, where the list rests on the gap below the rows.
   bool _fits(ScrollMetrics p) =>
       _fitsAt(p.minScrollExtent, p.viewportDimension);
 
   bool _fitsAt(double min, double viewport) {
-    // A reader in history is never held: the loaded rows may fit while more
-    // wait at the older end. At the newest end, a window that fits has one
-    // rest whatever the archive still holds.
+    // A reader in history is never held; at the newest end a fitting window has one rest.
     if (!_window.atNewest) return false;
     final older = _sliver(_olderKey)?.geometry?.scrollExtent;
     return older != null &&
@@ -1115,9 +1043,8 @@ class _HistoryViewState extends State<HistoryView>
   double _oldestEnd(ScrollPosition p) =>
       _fits(p) ? p.minScrollExtent : p.maxScrollExtent;
 
-  /// Keeps a jump to either end on it for a few frames. Extents past the
-  /// built rows are estimates until those rows lay out, so the first jump can
-  /// fall short or overshoot. A new jump or a touch ends it.
+  /// Keeps a jump to either end for a few frames; extents are estimates until rows
+  /// lay out. A new jump or touch ends it.
   void _settleAtEnd({required bool oldest, int tries = 4}) {
     final epoch = _epoch;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1143,7 +1070,6 @@ class _HistoryViewState extends State<HistoryView>
     });
   }
 
-  // ---- Gates ---------------------------------------------------------------
 
   void _scheduleGateSync() {
     if (_gateSyncScheduled) return;
@@ -1204,8 +1130,7 @@ class _HistoryViewState extends State<HistoryView>
     if (PerfProbe.enabled) AppLog.I.record('HIST', message);
   }
 
-  /// Logs a state the list should never reach, under its own tag so one
-  /// filter finds every report.
+  /// Logs a state the list should never reach, under its own tag.
   void _warn(String message) {
     logDebug('[hist!] ${widget.channel}: $message');
     if (PerfProbe.enabled) AppLog.I.record('HIST!', message);
@@ -1214,13 +1139,10 @@ class _HistoryViewState extends State<HistoryView>
   ScrollPosition? get _pos =>
       _controller.hasClients ? _controller.position : null;
 
-  // ---- Jumps ---------------------------------------------------------------
 
-  /// Replaces the window with rows around [time] (the newest rows when null)
-  /// and puts the boundary there: older rows above, the first row at or after
-  /// [time] and newer below, [fraction] of the viewport up from the bottom.
-  /// Awaits the rows first so the old content stays up until the new content
-  /// is ready.
+  /// Replaces the window with rows around [time] (newest when null), boundary
+  /// at the first row at or after [time] ([fraction] up from the bottom),
+  /// awaiting rows first so old content stays up.
   Future<void> _jumpTo(
     DateTime? time, {
     double fraction = 0,
@@ -1243,8 +1165,7 @@ class _HistoryViewState extends State<HistoryView>
     _hold = null;
     final sw = Stopwatch()..start();
     final source = widget.source;
-    // With live rows in the buffer the newest rows are on hand; history
-    // prepends as it reads, so the archive never holds up live chat.
+    // Live rows are on hand; history prepends as it reads, so the archive never holds up live chat.
     final liveRows = widget.live?.call();
     final liveFirst =
         widget.liveFirst &&
@@ -1254,18 +1175,14 @@ class _HistoryViewState extends State<HistoryView>
     final ready = time == null && rows == null && !_loaded
         ? widget.newestRows
         : null;
-    // Awaiting even a finished read paints a frame first, so rows on hand
-    // skip the await.
+    // Rows on hand skip the await: even a finished read paints a frame first.
     final loaded = liveFirst
         ? const <TwitchMessage>[]
         : ready ??
               await (rows ??
                   (time == null ? source.newest() : source.around(time)));
     if (!mounted || epoch != _epoch) return;
-    // A target near the oldest row needs the rows above it before the anchor
-    // can sit there; otherwise the older sliver could not span the viewport.
-    // Only await a read that is actually needed: awaiting a no-op still
-    // pushes the first paint a frame later.
+    // A target near the oldest row needs rows above it first; only await a read that is needed.
     const none = (rows: <TwitchMessage>[], asked: false);
     final ({List<TwitchMessage> rows, bool asked})? backfill;
     if (loaded.isEmpty || time == null) {
@@ -1279,15 +1196,13 @@ class _HistoryViewState extends State<HistoryView>
     if (backfill == null) return;
     final pos = _pos;
     if (pos != null && pos.hasPixels) {
-      // Stops any fling, then sets the offset silently so the next layout
-      // already sees the new content at the new offset.
+      // Stops any fling, then sets the offset silently for the next layout.
       pos.jumpTo(pos.pixels);
       pos.correctPixels(
         -offset -
             (pos.hasViewportDimension ? pos.viewportDimension * fraction : 0),
       );
-      // correctPixels notifies nothing and an unchanged window rebuilds no
-      // child, so a jump to the current anchor would never lay out.
+      // correctPixels notifies nothing, so a jump to the current anchor is forced to lay out.
       _sliver(_olderKey)?.markNeedsLayout();
     }
     final pinOldest = _placeAnchor(
@@ -1310,9 +1225,8 @@ class _HistoryViewState extends State<HistoryView>
     );
   }
 
-  /// Rows to attach above [loaded] for a jump to [time], and whether that read
-  /// ran: only a read that came back empty makes the target the oldest end.
-  /// Null when the jump was superseded while reading.
+  /// Rows above [loaded] for a jump to [time]; only an empty read makes the target
+  /// the oldest end. Null when superseded while reading.
   Future<({List<TwitchMessage> rows, bool asked})?> _backfillOlder(
     List<TwitchMessage> loaded,
     DateTime? time,
@@ -1323,8 +1237,7 @@ class _HistoryViewState extends State<HistoryView>
     final before = loaded.where((m) => m.timestamp.isBefore(time)).length;
     if (before >= _minOlderItems) return none;
     final source = widget.source;
-    // The read can return only rows already loaded when several share the
-    // first one's timestamp; step past them before trusting it.
+    // The read may return only loaded rows sharing the first timestamp; step past them.
     final held = {for (final m in loaded) HistoryWindow.keyOf(m)};
     var olderRows = await source.older(loaded.first.timestamp);
     if (!mounted || epoch != _epoch) return null;
@@ -1337,10 +1250,8 @@ class _HistoryViewState extends State<HistoryView>
     return (rows: olderRows, asked: true);
   }
 
-  /// Fills the window with [loaded] and [backfill] and puts the boundary at
-  /// [time]'s row, in one setState so a single frame shows the new content.
-  /// Returns whether the anchor had to move past the target to keep the older
-  /// sliver long, in which case the list rests on the oldest row.
+  /// Fills the window with [loaded] and [backfill] at [time]'s row in one setState;
+  /// returns whether the anchor moved past the target, resting on the oldest row.
   bool _placeAnchor({
     required List<TwitchMessage> loaded,
     required ({List<TwitchMessage> rows, bool asked}) backfill,
@@ -1367,9 +1278,7 @@ class _HistoryViewState extends State<HistoryView>
       var target = time == null || replay
           ? _window.end
           : _window.positionAt(time);
-      // A restored row newer than everything the read returned sits past
-      // the archive's newest, which trails live. Open at the bottom rather
-      // than a stale archive end.
+      // A restored row newer than the read sits past the archive end, which trails live; open at the bottom.
       if (!replay &&
           followIfUnplaced &&
           time != null &&
@@ -1377,28 +1286,24 @@ class _HistoryViewState extends State<HistoryView>
           widget.live != null) {
         _attachLive();
         _follow = true;
-        // The attached live rows sit past the old end, and following pins the
-        // newest row, so the anchor belongs at the end to lay out one screen.
+        // Attached live rows sit past the old end, so the anchor belongs at the end.
         target = _window.end;
       }
-      // At the oldest end the anchor moves newer so the older sliver stays
-      // long enough; the list then rests on the oldest row.
+      // At the oldest end the anchor moves newer to keep the older sliver long; the list rests on the oldest row.
       _anchor = _window.atOldest && target - _window.first < _minOlderItems
           ? (_window.first + _minOlderItems).clamp(_window.first, _window.end)
           : target;
       pinOldest = _anchor > target;
       if (pinOldest) _endCache = _endCacheExtent;
-      // A jump lands on a different stretch of chat, so seed folding from
-      // that window's own rate instead of the stretch the reader left.
+      // A jump lands on new chat, so seed folding from this window's own rate.
       _compactSeeded = false;
       _rebuildItems();
     });
     return pinOldest;
   }
 
-  /// Settles the jump after its first layout: reports the first painted rows,
-  /// clamps or pins the offset to the end, snaps a following list to the
-  /// newest row, and keeps waiting on the ends still estimated.
+  /// Settles the jump after its first layout: logs first paint, clamps to the end,
+  /// and waits on ends still estimated.
   void _settleAfterJump({
     required int epoch,
     required DateTime? time,
@@ -1427,8 +1332,7 @@ class _HistoryViewState extends State<HistoryView>
     });
   }
 
-  /// Recomputes repeat groups over the window. Positions stay stable, so
-  /// only the count maps change and the sliver rebuilds the rows it shows.
+  /// Recomputes repeat groups; positions stay stable, so only count maps change.
   void _regroup() {
     final w = _window;
     if (!_compact) {
@@ -1468,9 +1372,8 @@ class _HistoryViewState extends State<HistoryView>
     _repeatHidden = hidden;
   }
 
-  /// Messages in the minute leading up to the anchor, the row the reader is
-  /// looking at. That makes a rate threshold work on an archive segment, not
-  /// just the live tail. 0 when the window is empty.
+  /// Messages in the minute before the anchor, so a rate threshold works on an archive
+  /// segment. 0 when empty.
   int _windowRate() {
     final w = _window;
     if (w.isEmpty) return 0;
@@ -1489,8 +1392,7 @@ class _HistoryViewState extends State<HistoryView>
   /// Slider 1..19 to msgs/min: 1 is 100, 19 is 10.
   static int _compactThreshold(double value) => (100 - (value - 1) * 5).round();
 
-  /// Adds items for positions [from] on to the newer sliver, after rows
-  /// appended below an anchor at or before [from].
+  /// Appends items for positions [from] on to the newer sliver.
   void _appendItems(int from) {
     _regroup();
     final w = _window;
@@ -1554,10 +1456,8 @@ class _HistoryViewState extends State<HistoryView>
     _jumpTo(t, fraction: 0.5);
   }
 
-  // ---- Live ----------------------------------------------------------------
 
-  /// Ends the window in the live buffer. Call inside setState; the window
-  /// counts as newest even without a live buffer.
+  /// Ends the window in the live buffer inside setState; counts as newest even without one.
   void _attachLive() {
     _window.atNewest = true;
     if (widget.live == null) return;
@@ -1566,11 +1466,9 @@ class _HistoryViewState extends State<HistoryView>
     _syncLive(attaching: true);
   }
 
-  /// A live sync already waits for the next frame.
   bool _liveQueued = false;
 
-  /// Queues one live sync for the next frame, so several messages landing in
-  /// one frame cost one pass over the window instead of one per message.
+  /// Queues one live sync per frame, so same-frame arrivals cost one window pass.
   void _onLive() {
     if (!_liveAttached || _liveQueued) return;
     _liveQueued = true;
@@ -1584,8 +1482,7 @@ class _HistoryViewState extends State<HistoryView>
     if (!mounted || !_liveAttached) return;
     setState(() {
       _syncLive();
-      // A reader scrolled up keeps a window, not every arrival: past the cap
-      // the newest rows detach and read back from the source on the way down.
+      // A reader scrolled up keeps a window: past the cap the newest rows detach and read back on the way down.
       final n = _window.length;
       if (!_follow && n > _cap) {
         _trim();
@@ -1604,9 +1501,7 @@ class _HistoryViewState extends State<HistoryView>
     }
   }
 
-  /// Fades held rows a late delete covers. Runs after the moderation call
-  /// returns, so buffer rows are the kernel's to mark and stay untouched
-  /// here.
+  /// Fades held rows a late delete covers; buffer rows are the kernel's to mark.
   void _onClear(HistoryClear clear) {
     scheduleMicrotask(() {
       if (!mounted) return;
@@ -1640,11 +1535,8 @@ class _HistoryViewState extends State<HistoryView>
     });
   }
 
-  /// Drops cached tiles for rows parsed while catalogs were landing, so
-  /// their next build re-parses against the fuller catalog. Live rows heal
-  /// through the kernel restamp verbs (bumping the buffer version this list
-  /// follows and emitting per-row mutations); archive rows re-parse at
-  /// render. Neither path mutates rows here.
+  /// Drops cached tiles parsed while catalogs landed so they re-parse; live rows
+  /// heal through the kernel restamp verbs instead.
   void _onEmotes() {
     final w = _window;
     final cache = widget.tileCache?[widget.channel];
@@ -1661,16 +1553,14 @@ class _HistoryViewState extends State<HistoryView>
     if (_hold != null) _pos?.correctBy(0);
   }
 
-  /// Mirrors the live buffer into the window's tail. Arrivals append; any
-  /// other change replaces the tail from the first row that differs, holding
-  /// the row on screen. Call inside setState.
+  /// Mirrors the live buffer into the window tail inside setState: arrivals append,
+  /// other changes replace from the first difference.
   void _syncLive({bool attaching = false}) {
     final rows = widget.live?.call();
     if (rows == null || rows.isEmpty) return;
     final w = _window;
     final oldest = rows[rows.length - 1];
-    // The buffer only drops rows at its old end, so its oldest row sits at
-    // or after the last sync's start.
+    // The buffer only drops old-end rows, so its oldest sits at or after the last sync's start.
     int? k;
     final start = _liveStart < w.first ? w.first : _liveStart;
     for (var p = start; p < w.end; p++) {
@@ -1680,10 +1570,8 @@ class _HistoryViewState extends State<HistoryView>
       }
     }
     if (k == null) {
-      // The buffer moved past every row synced before (the page sat
-      // inactive): rows between may only be in the archive. Following
-      // starts over at the newest rows; a reader detaches and scrolling
-      // down reads them back.
+      // The buffer moved past every synced row: following restarts at the newest rows,
+      // a reader detaches and reads them back.
       if (!attaching &&
           !w.isEmpty &&
           oldest.timestamp.isAfter(w[w.end - 1].timestamp)) {
@@ -1696,8 +1584,7 @@ class _HistoryViewState extends State<HistoryView>
         }
         return;
       }
-      // Older rows joined the buffer (a history merge), or it is new to the
-      // window: everything from its oldest time comes from the buffer.
+      // Older rows joined the buffer: everything from its oldest time comes from it.
       final from = w.positionAt(oldest.timestamp);
       _liveStart = from;
       _replaceFrom(from, rows, rows.length - 1);
@@ -1725,12 +1612,9 @@ class _HistoryViewState extends State<HistoryView>
     _replaceFrom(p, rows, j);
   }
 
-  /// While following, moves the anchor to the newest row once more than a
-  /// re-anchor's worth of rows sit past it, or a [batch] bigger than a
-  /// screen lands at once (a page catching up after sitting inactive).
-  /// Pinning to the newest row would otherwise lay out every row past the
-  /// anchor in one frame. Returns whether it moved; the caller rebuilds the
-  /// items.
+  /// While following, moves the anchor to the newest row past a re-anchor's worth
+  /// of rows or a [batch] bigger than a screen. Returns whether it moved; the
+  /// caller rebuilds the items.
   bool _followAnchorFar({int batch = 0}) {
     if (!_follow) return false;
     if (batch <= _catchUpItems && _window.end - _anchor <= _reanchorItems) {
@@ -1740,8 +1624,7 @@ class _HistoryViewState extends State<HistoryView>
     return true;
   }
 
-  /// Replaces window rows from [from] on with [rows] from index [j] down to
-  /// the newest, holding the row on screen unless following.
+  /// Replaces window rows from [from] on with [rows] down to the newest, holding the row unless following.
   void _replaceFrom(int from, List<TwitchMessage> rows, int j) {
     final w = _window;
     if (!_follow) _captureHold();
@@ -1751,8 +1634,7 @@ class _HistoryViewState extends State<HistoryView>
     _anchor = _anchor.clamp(w.first, w.end);
     _followAnchorFar(batch: j + 1);
     _rebuildItems();
-    // Equal-height changes leave the extents alone; this makes the viewport
-    // run the physics anyway, so the hold applies.
+    // Equal-height changes leave extents alone; run the physics anyway so the hold applies.
     if (_hold != null) _pos?.correctBy(0);
   }
 
@@ -1764,9 +1646,7 @@ class _HistoryViewState extends State<HistoryView>
     _hold = (key: HistoryWindow.keyOf(at.row), coord: at.bottom);
   }
 
-  /// Walks the built children of the older or newer sliver, handing each one
-  /// and its parent data to [visit]. [visit] returns true to stop the walk,
-  /// which is also what this returns.
+  /// Walks a sliver's built children, handing each to [visit]; true stops the walk, which this also returns.
   bool _walkChildren(
     bool older,
     bool Function(RenderBox child, SliverMultiBoxAdaptorParentData pd) visit,
@@ -1783,8 +1663,7 @@ class _HistoryViewState extends State<HistoryView>
     return false;
   }
 
-  /// The row crossing the viewport's bottom edge, with the scroll
-  /// coordinates of its edges, from the last layout.
+  /// The row crossing the viewport's bottom edge with its scroll coordinates, from the last layout.
   ({TwitchMessage row, double bottom, double top})? _rowAtEdge() {
     final pos = _pos;
     if (pos == null || !pos.hasPixels) return null;
@@ -1810,9 +1689,7 @@ class _HistoryViewState extends State<HistoryView>
     return found;
   }
 
-  /// Scroll coordinate of the bottom edge of the row keyed [key], from the
-  /// current layout. Reads layout offsets and sliver extents only, so it is
-  /// safe during the viewport's layout.
+  /// Scroll coordinate of the row keyed [key]'s bottom edge, from the current layout; safe during viewport layout.
   double? _coordOf(String key) {
     double? coord;
     for (final older in const [true, false]) {
@@ -1852,8 +1729,7 @@ class _HistoryViewState extends State<HistoryView>
     if (_follow && _window.atNewest) {
       // The pin places the newest row, so a hold from before following is stale.
       _hold = null;
-      // Past the newest row while bouncing is the iOS overscroll, so leave
-      // it alone. Otherwise content shrank (a mount refining row estimates).
+      // Past the newest row while bouncing is iOS overscroll; otherwise content shrank.
       if (bouncing && m.pixels < m.minScrollExtent) return null;
       return m.minScrollExtent;
     }
@@ -1871,8 +1747,7 @@ class _HistoryViewState extends State<HistoryView>
 
   bool _onScrollNotification(ScrollNotification n) {
     if (n.depth != 0) return false;
-    // A drag on a list that fits must not consume its gap. Collapse the range
-    // before the first update, so both ends overscroll alike.
+    // A drag on a fitting list must not consume its gap; collapse the range first.
     if (n is ScrollStartNotification) {
       final p = _pos;
       if (p is _FittedPosition) p.holdFitted();
@@ -1881,8 +1756,7 @@ class _HistoryViewState extends State<HistoryView>
     final m = n.metrics;
     final atEnd =
         _window.atNewest && m.pixels <= m.minScrollExtent + _followEps;
-    // A finger held at the newest row keeps following, so arrivals during
-    // the drag cannot leave it above the bottom on release.
+    // A finger held at the newest row keeps following through arrivals during the drag.
     if (n is ScrollUpdateNotification &&
         (n.dragDetails != null || _pointerScroll)) {
       _follow = atEnd;
@@ -1911,10 +1785,8 @@ class _HistoryViewState extends State<HistoryView>
     return false;
   }
 
-  // ---- Maintenance ---------------------------------------------------------
 
-  /// Restarts the idle tick. Scrolling, arrivals and each layout reach it
-  /// through [_maintain], and a read in flight keeps it off.
+  /// Restarts the idle tick; reached through [_maintain], and a read in flight keeps it off.
   void _armIdle() {
     _idleTimer?.cancel();
     _idleTimer = null;
@@ -1983,8 +1855,7 @@ class _HistoryViewState extends State<HistoryView>
         : widget.source.older(edge));
     if (!mounted || epoch != _epoch) return;
     _loadingOlder = false;
-    // The read can return only rows already held when several share the
-    // edge's timestamp; step past them once before calling it the oldest.
+    // The read may return only held rows sharing the edge's time; step past them once.
     if (edge != null && rows.isNotEmpty && !_hasFresh(rows)) {
       _loadingOlder = true;
       rows = await widget.source.older(
@@ -2014,8 +1885,7 @@ class _HistoryViewState extends State<HistoryView>
       _trim();
       _rebuildItems();
     });
-    // Prepending can fold the boundary run into an older summary and drop
-    // the rows that were on screen; keep the edge row where the reader left it.
+    // Prepending can fold the boundary run into an older summary; keep the edge row put.
     if (_hold != null) _pos?.correctBy(0);
     _count('hblk');
     _scheduleMaintain();
@@ -2081,8 +1951,7 @@ class _HistoryViewState extends State<HistoryView>
     return rows.any((r) => !held.contains(HistoryWindow.keyOf(r)));
   }
 
-  /// Drops far-end rows while the window exceeds the cap. Only rows fully
-  /// beyond the anchor go, and only when the viewport is clear of them.
+  /// Drops far-end rows past the cap; only rows fully beyond the anchor, clear of the viewport.
   void _trim() {
     final v = _viewportPos();
     final w = _window;
@@ -2090,8 +1959,7 @@ class _HistoryViewState extends State<HistoryView>
       final dropOlder = v - w.first >= w.end - v;
       if (dropOlder) {
         final to = w.first + _trimChunk;
-        // The live rows stay whole, so a buffer above the cap keeps its
-        // mirror; [_syncLive] matches from [_liveStart].
+        // Live rows stay whole; [_syncLive] matches from [_liveStart].
         if (v - to < _keepNear ||
             to > _anchor ||
             (_liveAttached && to > _liveStart)) {
@@ -2108,8 +1976,7 @@ class _HistoryViewState extends State<HistoryView>
     }
   }
 
-  /// Position at the viewport's bottom edge, or [up] pixels above it, from
-  /// the last layout; the anchor when nothing is built.
+  /// Position at the viewport's bottom edge, or [up] above it; the anchor when nothing is built.
   int _viewportPos([double up = 0]) {
     final pos = _pos;
     if (pos == null || !pos.hasPixels) return _anchor;
@@ -2117,8 +1984,7 @@ class _HistoryViewState extends State<HistoryView>
     final older = p > 0;
     final edge = older ? p : -p;
     final items = older ? _olderItems : _newerItems;
-    // At the list's very end the edge sits exactly on the last built row's
-    // far side, so no row crosses it; that last row is the viewport row.
+    // At the very end no row crosses the edge; that last row is the viewport row.
     int? last;
     _walkChildren(older, (c, pd) {
       final offset = pd.layoutOffset;
@@ -2132,8 +1998,7 @@ class _HistoryViewState extends State<HistoryView>
     return last ?? _anchor;
   }
 
-  /// Reports once when neither sliver paints a row though the window holds
-  /// some, with the extents that explain the blank.
+  /// Reports once when no sliver paints a row though the window holds some, with the explaining extents.
   void _checkBlank(ScrollPosition pos) {
     final older = _sliver(_olderKey)?.geometry;
     final newer = _sliver(_newerKey)?.geometry;
@@ -2161,8 +2026,7 @@ class _HistoryViewState extends State<HistoryView>
     return ro is RenderSliverMultiBoxAdaptor ? ro : null;
   }
 
-  /// Moves the anchor to the first built item of the sliver the viewport is
-  /// in that can begin a sliver, once it is far from the current anchor.
+  /// Moves the anchor to the first sliver-starting built item in view, once far from the anchor.
   void _maybeReanchor(ScrollPosition pos) {
     final older = pos.pixels > 0;
     final sliver = _sliver(older ? _olderKey : _newerKey);
@@ -2172,8 +2036,7 @@ class _HistoryViewState extends State<HistoryView>
     final firstIndex =
         (first.parentData! as SliverMultiBoxAdaptorParentData).index;
     if (firstIndex == null || firstIndex < _reanchorItems) return;
-    // Markers cannot start a sliver: the boundary sits between whole row
-    // groups, so skip ahead to the first group start.
+    // Markers cannot start a sliver; skip ahead to the first group start.
     RenderBox? child = first;
     SliverMultiBoxAdaptorParentData? pd;
     while (child != null) {
@@ -2191,19 +2054,14 @@ class _HistoryViewState extends State<HistoryView>
     // The older sliver must keep enough items to span the viewport.
     if (older && items.length - index < _minOlderItems) return;
     final target = items[index];
-    // Older: the first row's near edge becomes the boundary, rows between
-    // move to the newer sliver, so pixels drop by that offset. Newer is the
-    // mirror image.
+    // Older moves the boundary to the first row's near edge; newer mirrors it.
     // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     final activity = pos.activity;
     final flinging = activity is BallisticScrollActivity;
     final velocity = flinging ? activity.velocity : 0.0;
     var correction = older ? -offset : offset;
     if (flinging && pos is ScrollPositionWithSingleContext) {
-      // The fling's simulation holds absolute pixels; restart it from the
-      // corrected position at the same speed so the fling carries on. The
-      // new animation spends its first frame at t=0, so the correction also
-      // carries one frame of travel to avoid a one-frame stall.
+      // The fling holds absolute pixels; restart it corrected at the same speed, plus one frame of travel.
       final hz = View.of(context).display.refreshRate;
       correction += velocity / (hz > 0 ? hz : 60);
       pos.correctBy(correction);
@@ -2211,9 +2069,7 @@ class _HistoryViewState extends State<HistoryView>
     } else {
       pos.correctBy(correction);
     }
-    // The built rows from the target on keep their sliver and shift down by
-    // the target's index and offset; handing both over lets the sliver move
-    // them instead of rebuilding every visible row.
+    // Handing over index and offset lets the sliver move rows instead of rebuilding them.
     final moves = older ? _olderMoves : _newerMoves;
     for (RenderBox? c = child; c != null; c = sliver!.childAfter(c)) {
       final d = c.parentData! as SliverMultiBoxAdaptorParentData;
@@ -2236,10 +2092,8 @@ class _HistoryViewState extends State<HistoryView>
     _scheduleMaintain();
   }
 
-  // ---- Days ----------------------------------------------------------------
 
-  /// Builds the rail the days come from when they open. A fresh archive has
-  /// no sealed minutes yet, so a missing or bucket-old rail rebuilds.
+  /// Builds the rail the days open from; a missing or bucket-old rail rebuilds.
   Future<void> _buildRail() async {
     if (!mounted || _railBuilding) return;
     final rail = _railReady.value;
@@ -2265,8 +2119,7 @@ class _HistoryViewState extends State<HistoryView>
     return _window.at(_viewportPos(pos.viewportDimension / 2))?.timestamp;
   }
 
-  /// Every stream of the channel on its own page, scrolled to [focus]; a
-  /// pick plays its VOD, or jumps to its start when there is none.
+  /// Every stream on its own page, scrolled to [focus]; a pick plays its VOD or jumps to its start.
   void _openStreams([HistoryStream? focus]) {
     final streams = [..._window.streams]
       ..sort((a, b) => b.start.compareTo(a.start));
@@ -2287,8 +2140,7 @@ class _HistoryViewState extends State<HistoryView>
     );
   }
 
-  /// Opens [stream]'s VOD, or jumps to its start when it has none (live,
-  /// expired, or signed out).
+  /// Opens [stream]'s VOD, or jumps to its start with none (live, expired, signed out).
   Future<void> _openStream(HistoryStream stream) async {
     final actions = widget.actions;
     if (actions != null && !stream.live) {
@@ -2309,9 +2161,7 @@ class _HistoryViewState extends State<HistoryView>
   /// A time picked in the days, centered.
   void _onPick(DateTime time) => _jumpTo(time, fraction: 0.5);
 
-  // ---- Build ---------------------------------------------------------------
 
-  /// The key [_item] gives the item's widget.
   String _itemKey(_Item item) =>
       item.marker?.key ?? HistoryWindow.keyOf(_window[item.pos]);
 
@@ -2356,9 +2206,7 @@ class _HistoryViewState extends State<HistoryView>
                 ),
         );
     }
-    // A real system row, so it carries the timestamp, font and tint of live
-    // system lines. A tap opens the marker sheet; empty stretches bring up the
-    // rail at the marker's time.
+    // A real system row with live tint and font; taps open the marker sheet, empty stretches the rail.
     return KeyedSubtree(
       key: ValueKey<String>(m.key),
       child: _tile(
@@ -2426,8 +2274,7 @@ class _HistoryViewState extends State<HistoryView>
             scale: widget.textScale * _systemScale,
             surface: Theme.of(context).scaffoldBackgroundColor,
             repeatCount: count,
-            // Collapsed, the pile carries no sender identity. Expanded, the
-            // summary shows who wrote the first copy.
+            // Collapsed piles carry no sender identity; expanded summaries show the first writer.
             summary: count > 1 && !expanded,
             skipHides: true,
             onTapRow: () => _toggleExpanded(key),
@@ -2440,9 +2287,8 @@ class _HistoryViewState extends State<HistoryView>
     return RowGate(key: ValueKey<String>(key), gates: _gates, child: child);
   }
 
-  /// Opens or closes the rows folded under [key]. Opening stops following so
-  /// live chat cannot pull the expanded group away, unless the tap changed no
-  /// row height. Closing at the newest edge follows again, like a scroll there.
+  /// Opens or closes the rows folded under [key]. Opening stops following unless
+  /// heights are unchanged; closing at the newest edge follows again.
   void _toggleExpanded(String key) {
     final open = _expanded.contains(key);
     final wasFollowing = _follow;
@@ -2458,8 +2304,7 @@ class _HistoryViewState extends State<HistoryView>
         _follow = false;
       }
     });
-    // Runs after the row lays out, so it can tell a real expansion from a tap
-    // that only flipped a flag.
+    // Runs after layout, to tell a real expansion from a flag-only tap.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final p = _pos;
@@ -2481,8 +2326,7 @@ class _HistoryViewState extends State<HistoryView>
     });
   }
 
-  /// The stream behind the chat's own stream start or end row, which taps
-  /// like the marker it stands in for.
+  /// The stream behind the chat's own stream start/end row, tapped like the marker it stands in for.
   ({HistoryStream stream, bool end})? _streamOfRow(TwitchMessage msg) {
     final id = msg.messageId;
     const prefix = 'sys_stream:';
@@ -2497,8 +2341,7 @@ class _HistoryViewState extends State<HistoryView>
   /// The checker stripe each cached tile was built with.
   static final _tileParity = Expando<bool>();
 
-  /// The row's tile from the cache, touched on use so eviction drops rows
-  /// scrolled away from, or a fresh one cached under its message id.
+  /// The row's cached tile, touched on use; or a fresh one cached under its message id.
   Widget _cachedTile(
     BuildContext context,
     TwitchMessage msg,
@@ -2519,8 +2362,7 @@ class _HistoryViewState extends State<HistoryView>
     final cache = widget.tileCache?.putIfAbsent(widget.channel, () => {});
     final id = msg.messageId;
     final hit = id == null ? null : cache?.remove(id);
-    // A tile baked with the other stripe (after a jump or built by ChatView)
-    // is rebuilt.
+    // A tile baked with the other stripe is rebuilt.
     if (hit != null && _tileParity[hit] == alternate) {
       cache![id] = hit;
       return hit;
@@ -2591,8 +2433,7 @@ class _HistoryViewState extends State<HistoryView>
     }
     final empty = _window.isEmpty && widget.emptyText != null && _loaded;
     Widget list = NotificationListener<ScrollMetricsNotification>(
-      // A viewport resize (keyboard) moves rows in or out of view without a
-      // scroll.
+      // A viewport resize (keyboard) moves rows without a scroll.
       onNotification: (_) {
         _scheduleGateSync();
         return false;
@@ -2612,8 +2453,7 @@ class _HistoryViewState extends State<HistoryView>
         clearsIsland: widget.clearsIsland,
         keyboardDismissBehavior: widget.keyboardDismissBehavior,
         slivers: [
-          // Sizes in layout, so the newest row clears the island in the
-          // frame it moves. A split pane without the island keeps a small gap.
+          // Sizes in layout so the newest row clears the island; split panes keep a small gap.
           SliverToBoxAdapter(
             child: widget.clearsIsland
                 ? IslandSpacer(page: page, chat: true)
@@ -2741,11 +2581,9 @@ class _HistoryViewState extends State<HistoryView>
   }
 }
 
-/// Why a VOD replay waits. [scrolled]: the reader scrolled up, and coming
-/// back to the bottom resumes. [held]: a jump elsewhere left the replay's
-/// rows, so resuming reloads them.
+/// Why a VOD replay waits: [scrolled] resumes coming back to the bottom, [held]
+/// reloads after a jump elsewhere left the replay's rows.
 enum _ReplayPause { none, scrolled, held }
 
-/// The replay's read-ahead past its queue. [done]: the source has nothing
-/// newer.
+/// The replay's read-ahead past its queue; [done] means the source has nothing newer.
 enum _ReadAhead { idle, reading, done }

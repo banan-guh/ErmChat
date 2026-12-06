@@ -1,7 +1,5 @@
-/// Chrome themes: where the header, the button row and their actions go.
-/// Each theme is a [ChromeThemeSpec]; consumers read the spec, never the
-/// theme itself. The presets are locked specs; custom themes are specs the
-/// user builds, stored and shared through [ChromeThemeSpec.encode].
+/// Chrome themes: where the header, button row and actions go. Each theme is
+/// a [ChromeThemeSpec]; presets are locked, custom themes user-built.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -25,7 +23,6 @@ enum HeaderStyle {
 
 /// A chrome button that a theme places in the header, the row, or the field.
 enum ChromeAction {
-  /// Join a channel.
   join('j'),
 
   /// The bell: mentions and whispers.
@@ -34,19 +31,17 @@ enum ChromeAction {
   /// Threads dashboard.
   threads('t'),
 
-  /// Settings.
   settings('s'),
 
   /// The ⋮ menu: upload, reload emotes, reconnect.
   overflow('o'),
 
-  /// Sent message history.
   history('h'),
 
   /// The view menu: fullscreen, input, stream, search.
   viewMenu('v'),
 
-  /// Clears the message field. The field builds it, not the chrome.
+  /// Clears the message field; the field builds it, not the chrome.
   clear('c');
 
   const ChromeAction(this.code);
@@ -55,7 +50,6 @@ enum ChromeAction {
   final String code;
 }
 
-/// Where send goes.
 /// How the field and its buttons sit at the bottom of the screen.
 enum ComposerStyle {
   /// A floating island with rounded corners.
@@ -95,9 +89,8 @@ enum ComposerPart {
   final String code;
 }
 
-/// A place a [ComposerPart] can sit: either side of the field, down the
-/// island's side (send only), or in the button row (the emote button takes
-/// its start, send its end).
+/// Where a [ComposerPart] can sit: either field side, the island side
+/// (send only), or the button row.
 enum PartPlace { fieldStart, fieldEnd, column, row }
 
 /// A button in the field row: a chrome action or a composer part.
@@ -189,8 +182,8 @@ class ChromeThemeSpec {
 
   final HeaderStyle header;
 
-  /// The strip's end, in order; for [HeaderStyle.bubbles], the action
-  /// pill. Join elsewhere drops the strip's trailing join tab.
+  /// The strip's end, in order (the action pill for bubbles). Join placed
+  /// elsewhere drops the strip's trailing join tab.
   final List<ChromeAction> stripActions;
 
   /// The app bar's actions, in order, for [HeaderStyle.appBar].
@@ -208,30 +201,25 @@ class ChromeThemeSpec {
   /// The field row's buttons after the text field, in order.
   final List<FieldItem> fieldEnd;
 
-  /// Where send sits while it is not in the field row: the side column or
-  /// the row's end.
+  /// Where send sits while not in the field row: side column or row end.
   final SendPlace sendAside;
 
-  /// The button row hides while typing, leaving the field row. Only an
-  /// [isIsland] or [islandFlush] layout can have it.
+  /// Button row hides while typing, leaving the field row. Island/flush only.
   final bool compact;
 
-  /// Send sits in the field only because [compact] put it there, so turning
-  /// compact off returns it to [sendAside]. Placing send clears it.
+  /// Send is in the field only because [compact] put it there; turning
+  /// compact off returns it to [sendAside], and placing send clears it.
   final bool sendPulled;
 
   final ComposerStyle composer;
 
-  /// A floating island composer.
   bool get isIsland => composer == ComposerStyle.island;
 
-  /// The island runs edge to edge under the nav bar, rounded only on top.
   bool get islandFlush => composer == ComposerStyle.flush;
 
   /// Most buttons the field row holds, both sides together.
   static const fieldCap = 3;
 
-  /// The field row's buttons, start then end.
   List<FieldItem> get fieldItems => [...fieldStart, ...fieldEnd];
 
   bool inField(FieldItem item) =>
@@ -247,22 +235,19 @@ class ChromeThemeSpec {
   /// Whether the emote button sits at the row's start instead of the field.
   bool get emoteInRow => !inField(FieldItem.emote);
 
-  /// The row's actions, start then end.
   List<ChromeAction> get rowActions => [...rowStart, ...rowEnd];
 
-  /// The actions in the field row.
   List<ChromeAction> get fieldActions => [
     for (final i in fieldItems)
       if (i.action != null) i.action!,
   ];
 
   /// Whether the island has a button row: it holds an action, or emote or
-  /// send left the field for it.
+  /// send left the field.
   bool get hasRow =>
       rowActions.isNotEmpty || send != SendPlace.field || emoteInRow;
 
-  /// Send ends the row instead of running down the island's side. The row
-  /// then stays up while typing.
+  /// Send ends the row instead of the island side; the row stays up typing.
   bool get sendInRow => send == SendPlace.row;
 
   bool places(ChromeAction action) =>
@@ -274,20 +259,18 @@ class ChromeThemeSpec {
   /// Settings heads the ⋮ menu whenever it isn't placed as a button.
   bool get settingsInMenu => !places(ChromeAction.settings);
 
-  /// Settings stays reachable: a button, or the ⋮ menu it heads.
+  /// Settings stays reachable: a button, or the menu it heads.
   bool get reachesSettings =>
       places(ChromeAction.settings) || places(ChromeAction.overflow);
 
-  /// Whether the theme keeps the app usable: settings are reachable and the
-  /// view menu (search, input, fullscreen) has a button or the ⋮ menu it can
-  /// fall back to.
+  /// Whether the theme keeps the app usable: settings reachable and the
+  /// view menu placed (or the overflow fallback).
   bool get isUsable =>
       reachesSettings &&
       (places(ChromeAction.viewMenu) || places(ChromeAction.overflow));
 
-  /// A copy that is [isUsable]: settings and a view path are restored on the
-  /// strip when the theme hid them, so it cannot lock the user out. It is
-  /// also [fitted].
+  /// A usable copy: hidden settings and view path restore onto the strip so
+  /// it cannot lock out. Also [fitted].
   ChromeThemeSpec normalized() {
     var spec = fitted();
     if (!spec.reachesSettings) {
@@ -304,11 +287,9 @@ class ChromeThemeSpec {
     return spec;
   }
 
-  /// A copy that obeys the field row's rules. It holds at most [fieldCap]
-  /// buttons, and an action cut from it lands at the row's end. Leaving the
-  /// island or edge to edge clears [compact]. Under [compact] send sits in
-  /// the field, since the row and the side column are gone while typing;
-  /// without it, send that compact pulled in goes back aside.
+  /// A copy obeying the field row rules: at most [fieldCap] buttons, cuts
+  /// land at the row end, leaving island/flush clears [compact]. Under
+  /// [compact] send sits in the field; without it pulled send goes aside.
   ChromeThemeSpec fitted() {
     final keepsCompact = compact && (isIsland || islandFlush);
     final start = [...fieldStart];
@@ -343,7 +324,6 @@ class ChromeThemeSpec {
     );
   }
 
-  /// The slots this header style shows.
   List<LayoutSlot> get slots => [
     LayoutSlot.strip,
     if (header == HeaderStyle.appBar) LayoutSlot.appBar,
@@ -365,7 +345,7 @@ class ChromeThemeSpec {
     ],
   };
 
-  /// Everything in [slot], in order. Only the field holds parts.
+  /// Everything in [slot], in order; only the field holds parts.
   List<FieldItem> itemsIn(LayoutSlot slot) => switch (slot) {
     LayoutSlot.fieldStart => fieldStart,
     LayoutSlot.fieldEnd => fieldEnd,
@@ -380,8 +360,7 @@ class ChromeThemeSpec {
     return null;
   }
 
-  /// Whether the field row can take [item]: it is in the field already or
-  /// the field has room.
+  /// Whether the field row can take [item]: already inside, or room.
   bool canPlaceField(FieldItem item) =>
       inField(item) || fieldItems.length < fieldCap;
 
@@ -389,7 +368,6 @@ class ChromeThemeSpec {
   bool canPlace(ChromeAction action, LayoutSlot slot) =>
       !slot.isField || canPlaceField(FieldItem.action(action));
 
-  /// Where [part] shows now.
   PartPlace placeOf(ComposerPart part) {
     final item = FieldItem.part(part);
     if (fieldStart.contains(item)) return PartPlace.fieldStart;
@@ -398,8 +376,7 @@ class ChromeThemeSpec {
     return send == SendPlace.row ? PartPlace.row : PartPlace.column;
   }
 
-  /// Whether [part] may be put at [place]. Under [compact] send stays in
-  /// the field, the only place that survives typing.
+  /// Whether [part] may go to [place]; under [compact] send stays in field.
   bool canPlacePart(ComposerPart part, PartPlace place) => switch (place) {
     PartPlace.fieldStart ||
     PartPlace.fieldEnd => canPlaceField(FieldItem.part(part)),
@@ -419,9 +396,8 @@ class ChromeThemeSpec {
     return out..insert(at.clamp(0, out.length), item);
   }
 
-  /// A copy with [action] moved to [slot] at [index] (the end by default),
-  /// or removed when [slot] is null. An action sits in one place. A full
-  /// field row refuses it.
+  /// A copy with [action] moved to [slot] at [index], or removed when null.
+  /// One place per action; a full field refuses it.
   ChromeThemeSpec place(ChromeAction action, LayoutSlot? slot, {int? index}) {
     if (slot != null && !canPlace(action, slot)) return this;
     final item = FieldItem.action(action);
@@ -452,8 +428,7 @@ class ChromeThemeSpec {
     );
   }
 
-  /// A copy with [part] at [place], at [index] on a field side. A place it
-  /// cannot take leaves the copy unchanged.
+  /// A copy with [part] at [place]; an untakeable place leaves it unchanged.
   ChromeThemeSpec placePart(ComposerPart part, PartPlace place, {int? index}) {
     if (!canPlacePart(part, place)) return this;
     final item = FieldItem.part(part);
@@ -475,8 +450,7 @@ class ChromeThemeSpec {
     );
   }
 
-  /// Why [action] cannot be removed, or null when it can. A layout that
-  /// already lacks a path blocks nothing about it.
+  /// Why [action] cannot be removed, or null when it can.
   LayoutBlock? removeBlock(ChromeAction action) {
     final after = place(action, null);
     if (reachesSettings && !after.reachesSettings) return LayoutBlock.settings;
@@ -484,8 +458,7 @@ class ChromeThemeSpec {
     return null;
   }
 
-  /// A copy in header style [style]. Leaving the app bar moves its actions
-  /// onto the strip so none are lost.
+  /// A copy in [style]; leaving the app bar folds its actions onto the strip.
   ChromeThemeSpec withHeader(HeaderStyle style) {
     if (style == header) return this;
     if (style == HeaderStyle.appBar) return copyWith(header: style);
@@ -528,13 +501,11 @@ class ChromeThemeSpec {
     composer: composer ?? this.composer,
   );
 
-  /// Longest [name] a theme keeps.
   static const maxNameLength = 32;
 
   static const _prefix = 'ermchat-theme:1';
 
-  /// A short single line for pasting. Every letter appears at most once, so
-  /// a theme stays well under a hundred characters plus its name.
+  /// A short single line for pasting; each letter appears at most once.
   String encode() {
     String actions(List<ChromeAction> a) => a.map((x) => x.code).join();
     String items(List<FieldItem> a) => a.map((x) => x.code).join();
@@ -560,12 +531,10 @@ class ChromeThemeSpec {
     ].join(';');
   }
 
-  /// Parses [encode]'s line, or null when it isn't one. Unknown letters are
-  /// skipped and a button placed twice keeps its first place, so a
-  /// hand-edited line still loads as something usable. A line with no `c=`
-  /// predates the field row: its emote and send places map onto the field,
-  /// and an island with a row, send not in it, gets [compact] (the layout it
-  /// always showed on a phone).
+  /// Parses [encode]'s line, or null when it isn't one. Unknown letters skip
+  /// and double-placed buttons keep first place, so hand edits still load. A
+  /// line with no `c=` predates the field row: emote and send map onto the
+  /// field, and an island with a row gets [compact].
   static ChromeThemeSpec? decode(String text) {
     final parts = text.trim().split(';');
     if (parts.isEmpty || parts.first != _prefix) return null;
@@ -651,8 +620,7 @@ class ChromeThemeSpec {
     ).fitted();
   }
 
-  /// A plain strip with settings and the view menu, emote and send in the
-  /// field: the start for a theme built from nothing.
+  /// Plain strip with settings and view menu; the start for a new theme.
   static const blank = ChromeThemeSpec(
     header: HeaderStyle.strip,
     stripActions: [ChromeAction.settings, ChromeAction.viewMenu],
@@ -704,8 +672,7 @@ enum ChromeTheme {
         ChromeAction.threads,
         ChromeAction.mentions,
       ],
-      // Send runs down the island's side, not in the field row. Compact
-      // would pull it into the field, so the preset leaves compact off.
+      // Send runs down the island side; compact stays off to keep it there.
       fieldEnd: [],
       sendAside: SendPlace.column,
     ),

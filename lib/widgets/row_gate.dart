@@ -1,12 +1,10 @@
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:flutter/widgets.dart';
 
-/// How far outside the viewport a row keeps its image embeds, so a short
-/// scroll back shows the same picture instead of fetching it again.
+/// How far outside the viewport a row keeps its image embeds, so scrolling back shows the same picture.
 const kRowRetainMargin = 1600.0;
 
-/// Chat row that pauses its emotes while it sits outside the viewport.
-/// Starts enabled so a row built offscreen still decodes its first frame.
+/// Chat row that pauses its emotes outside the viewport; starts enabled so offscreen-built rows decode a first frame.
 class RowGate extends StatefulWidget {
   const RowGate({super.key, required this.gates, required this.child});
 
@@ -21,8 +19,7 @@ class RowGateState extends State<RowGate> {
   /// Whether the row intersects the viewport. Drives emote playback.
   final ValueNotifier<bool> visible = ValueNotifier(true);
 
-  /// Whether the row sits within [kRowRetainMargin] of the viewport. Past it,
-  /// the row drops state it can rebuild, such as image embeds.
+  /// Whether the row sits within [kRowRetainMargin] of the viewport; past it, the row drops rebuildable state.
   final ValueNotifier<bool> retained = ValueNotifier(true);
 
   @override
@@ -60,8 +57,8 @@ class RowGateState extends State<RowGate> {
   );
 }
 
-/// The signals of the [RowGate] above a row, for a row part that follows its
-/// visibility. Changes do not rebuild the row: a listener reads the notifier.
+/// The signals of the [RowGate] above a row, for a part following its visibility;
+/// listeners read the notifier, never rebuilding the row.
 class RowVisibility extends InheritedWidget {
   const RowVisibility({
     super.key,
@@ -85,8 +82,8 @@ class RowVisibility extends InheritedWidget {
       !identical(oldWidget.retained, retained);
 }
 
-/// Updates each row's gate from [pos]: rows outside the viewport freeze their
-/// emotes, and rows past [kRowRetainMargin] can drop what they rebuild.
+/// Updates each row's gate from [pos]: rows outside the viewport freeze emotes, past
+/// [kRowRetainMargin] they drop rebuildables.
 void syncRowGates(Set<RowGateState> gates, ScrollPosition pos) {
   final viewport = pos.context.notificationContext?.findRenderObject();
   if (viewport is! RenderBox || !viewport.hasSize) return;

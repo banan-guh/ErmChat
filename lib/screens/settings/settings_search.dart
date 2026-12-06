@@ -9,7 +9,6 @@ import '../../l10n/l10n.dart';
 import '../../util/settings.dart';
 import '../../widgets/design_tokens.dart';
 
-/// Settings pages a search result can open.
 enum SettingsPageId {
   channels('Channels'),
   appearance('Appearance'),
@@ -33,7 +32,6 @@ enum SettingsPageId {
 }
 
 extension SettingsPageIdL10n on SettingsPageId {
-  /// [label] in the app language.
   String labelOf(AppLocalizations l) => switch (this) {
     SettingsPageId.channels => l.pageChannels,
     SettingsPageId.appearance => l.pageAppearance,
@@ -54,27 +52,21 @@ extension SettingsPageIdL10n on SettingsPageId {
   };
 }
 
-/// Whether [gate]'s platform has the setting's tile.
 bool gateOpen(SettingGate gate) => switch (gate) {
   SettingGate.none => true,
   SettingGate.android => !kIsWeb && Platform.isAndroid,
   SettingGate.notIos => !kIsWeb && !Platform.isIOS,
 };
 
-/// A row's title: the English word, which stays searchable in any language,
-/// and how to say it in the app's. No accessor means English only, for rows
-/// no user-facing page shows.
+/// English title, plus app-language title when a page shows it.
 typedef _Title = (String, String Function(AppLocalizations)?);
 
-/// Titles by row id.
 final Map<String, _Title> _titles = {
-  // ── Pages opened whole ──────────────────────────────────────────────
   'channels': ('Channels', (l) => l.settingChannels),
   'account': ('Account', (l) => l.settingAccount),
   'about': ('About', (l) => l.settingAbout),
   'language': ('Language', (l) => l.settingLanguage),
 
-  // ── Appearance ──────────────────────────────────────────────────────
   'theme': ('Theme', (l) => l.settingTheme),
   'accent_color': ('Accent color', (l) => l.settingAccentColor),
   'true_dark': ('True dark mode', (l) => l.settingTrueDark),
@@ -109,7 +101,6 @@ final Map<String, _Title> _titles = {
     (l) => l.settingReopenLastChannel,
   ),
 
-  // ── Appearance › Layout › Custom ────────────────────────────────────
   'custom_layout': ('Enable custom layout', (l) => l.settingCustomLayout),
   'tighter_composer': ('Tighter composer', (l) => l.settingTighterComposer),
   'horizontal_sheet_actions': (
@@ -118,7 +109,6 @@ final Map<String, _Title> _titles = {
   ),
   'compact_density': ('Compact density', (l) => l.settingCompactDensity),
 
-  // ── Chat ────────────────────────────────────────────────────────────
   'max_messages': ('Max messages per channel', (l) => l.settingMaxMessages),
   'shared_chat': ('Shared chat messages', (l) => l.settingSharedChat),
   'emote_sort_order': ('Emote order', (l) => l.settingEmoteSortOrder),
@@ -165,14 +155,12 @@ final Map<String, _Title> _titles = {
   ),
   'chat_proxy': ('Chat proxy', (l) => l.settingChatProxy),
 
-  // ── Chat › Inline embeds ────────────────────────────────────────────
   'show_giphy': ('Show Giphy inline', (l) => l.settingShowGiphy),
   'giphy_height': ('Giphy height', (l) => l.settingGiphyHeight),
   'show_images': ('Show images inline', (l) => l.settingShowImages),
   'image_height': ('Image height', (l) => l.settingImageHeight),
   'image_hosts': ('Image hosts', (l) => l.imageHosts),
 
-  // ── Highlights ──────────────────────────────────────────────────────
   'notifications': ('Notifications', (l) => l.settingNotifications),
   'whisper_push': ('Whisper notifications', (l) => l.settingWhisperPush),
   'mention_foreground': (
@@ -196,7 +184,6 @@ final Map<String, _Title> _titles = {
     (l) => l.settingHighlightStrength,
   ),
 
-  // ── Emotes ──────────────────────────────────────────────────────────
   'emote_fetching': ('Emote fetching', (l) => l.settingEmoteFetching),
   'auto_data_saver': ('Auto data saver mode', (l) => l.settingAutoDataSaver),
   'emote_cache': ('Emote image cache', (l) => l.settingEmoteCache),
@@ -211,7 +198,6 @@ final Map<String, _Title> _titles = {
   'unlisted_emotes': ('Unlisted 7TV emotes', (l) => l.settingUnlistedEmotes),
   'personal_emotes': ('Personal 7TV emotes', (l) => l.settingPersonalEmotes),
 
-  // ── Tools ───────────────────────────────────────────────────────────
   'tts': ('Text-to-speech', (l) => l.settingTts),
   'uploader': ('Image uploader', (l) => l.settingUploader),
   'analytics': ('Analytics', (l) => l.settingAnalytics),
@@ -221,7 +207,6 @@ final Map<String, _Title> _titles = {
   'service_status': ('Service status', (l) => l.serviceStatus),
   'pip': ('Picture-in-picture', (l) => l.settingPip),
 
-  // ── Tools › Text-to-speech ──────────────────────────────────────────
   'enable_tts': ('Enable TTS', (l) => l.settingEnableTts),
   'tts_engine': ('TTS engine', (l) => l.settingTtsEngine),
   'tts_queue_mode': ('Message queue mode', (l) => l.settingTtsQueueMode),
@@ -234,11 +219,9 @@ final Map<String, _Title> _titles = {
   'tts_ignore_emotes': ('Ignore emotes', (l) => l.settingTtsIgnoreEmotes),
   'tts_ignored_users': ('Ignored users', (l) => l.settingTtsIgnoredUsers),
 
-  // ── Tools › Image uploader ──────────────────────────────────────────
   'recent_uploads': ('Recent uploads', (l) => l.settingRecentUploads),
 };
 
-/// Section headers by their English name.
 final Map<String, String Function(AppLocalizations)> _sections = {
   'Animation': (l) => l.sectionAnimation,
   'App': (l) => l.sectionApp,
@@ -270,13 +253,11 @@ String _enTitleOf(String id) => _titles[id]?.$1 ?? id;
 String _titleOf(String id, AppLocalizations l) =>
     _titles[id]?.$2?.call(l) ?? _enTitleOf(id);
 
-/// [page]'s English label, then [section].
 String _enPathOf(String page, String? section) {
   final label = SettingsPageId.values.byName(page).label;
   return section == null ? label : '$label › $section';
 }
 
-/// [page]'s label in [l], then [section].
 String _pathOf(String page, String? section, AppLocalizations l) {
   final label = SettingsPageId.values.byName(page).labelOf(l);
   return section == null
@@ -284,23 +265,18 @@ String _pathOf(String page, String? section, AppLocalizations l) {
       : '$label › ${_sections[section]?.call(l) ?? section}';
 }
 
-/// Search and label access for a stored setting.
 extension SettingSearch on Setting<Object?> {
   /// [Setting.id]'s English title, still searchable in any language.
   String get enTitle => _enTitleOf(id);
 
-  /// [Setting.id]'s title in the app language.
   String titleOf(AppLocalizations l) => _titleOf(id, l);
 
-  /// Where it sits, in English.
   String get enPath => _enPathOf(page, section);
 
-  /// Where it sits, in the app language.
   String pathOf(AppLocalizations l) => _pathOf(page, section, l);
 }
 
-/// A searchable row with no stored value: it opens a page, a sheet or a
-/// section. Stored settings search through [Settings.all] instead.
+/// Row with no stored value; opens a page, sheet, or section.
 class SettingsRow {
   const SettingsRow(
     this.id,
@@ -313,10 +289,9 @@ class SettingsRow {
   final String id;
   final SettingsPageId page;
 
-  /// Section header on [page], for the result's location line.
+  /// Section header for the result's location line.
   final String? section;
 
-  /// Extra words people search by.
   final String keywords;
 
   /// False opens [page] itself with nothing to reveal.
@@ -330,7 +305,6 @@ class SettingsRow {
 
   String pathOf(AppLocalizations l) => _pathOf(page.name, section, l);
 
-  // ── Pages opened whole ──────────────────────────────────────────────
   static const channels = SettingsRow(
     'channels',
     SettingsPageId.channels,
@@ -356,7 +330,6 @@ class SettingsRow {
     anchored: false,
   );
 
-  // ── Rows that open a page or a sheet ────────────────────────────────
   static const editLayout = SettingsRow(
     'edit_layout',
     SettingsPageId.appearance,
@@ -369,8 +342,7 @@ class SettingsRow {
     keywords: 'giphy images gif',
   );
 
-  /// Image hosts list. Shares its id and title with the hidden
-  /// [Settings.imageEmbedHosts] entry; search finds this row, not that tile.
+  /// Shares id and title with hidden [Settings.imageEmbedHosts].
   static const imageHosts = SettingsRow(
     'image_hosts',
     SettingsPageId.inlineEmbeds,
@@ -427,7 +399,6 @@ class SettingsRow {
     SettingsPageId.uploader,
   );
 
-  // ── Highlight rules, stored together in Settings.pingRules ──────────
   static const highlightKeywords = SettingsRow(
     'keywords',
     SettingsPageId.highlights,
@@ -521,11 +492,9 @@ class SettingsRow {
   ];
 }
 
-/// Wraps a page opened from search with the row to reveal.
 class SettingsTarget extends StatefulWidget {
   const SettingsTarget({super.key, required this.id, required this.child});
 
-  /// The anchor id search asked for.
   final String id;
   final Widget child;
 
@@ -559,8 +528,7 @@ class _SettingsTargetState extends State<SettingsTarget> {
     if (_mounted[id] == anchor) _mounted.remove(id);
   }
 
-  // Lists only build rows near the viewport, so a far target has no anchor
-  // yet: page down until it mounts or the list ends.
+  // Far targets have no anchor yet; page down until one mounts.
   void _seek(Duration _) {
     if (!mounted || _found || ++_steps > 40) return;
     if (_mounted.isNotEmpty) {
@@ -585,17 +553,14 @@ class _SettingsTargetState extends State<SettingsTarget> {
 
 /// Marks a setting's row so search can scroll to it and pulse it.
 class SettingAnchor extends StatefulWidget {
-  /// Anchors a stored setting's row.
   SettingAnchor(Setting<Object?> setting, {Key? key, required this.child})
     : id = setting.id,
       super(key: key ?? ValueKey('setting:${setting.id}'));
 
-  /// Anchors a row that stores nothing, such as a page or a sheet opener.
   SettingAnchor.row(SettingsRow row, {Key? key, required this.child})
     : id = row.id,
       super(key: key ?? ValueKey('setting:${row.id}'));
 
-  /// The setting or row this marks.
   final String id;
   final Widget child;
 
@@ -644,7 +609,6 @@ class _SettingAnchorState extends State<SettingAnchor>
       animation: _pulse,
       child: widget.child,
       builder: (context, child) {
-        // Two soft pulses, then gone.
         final t = _pulse.value;
         final strength = t == 0 || t == 1
             ? 0.0
@@ -658,7 +622,6 @@ class _SettingAnchorState extends State<SettingAnchor>
   }
 }
 
-/// One search result: its two lines and where a tap opens it.
 typedef _Hit = ({
   String id,
   SettingsPageId page,
@@ -667,18 +630,12 @@ typedef _Hit = ({
   String path,
 });
 
-/// Settings search: a normal page with the field focused from the first
-/// frame, so the keyboard opens during the slide-in. (Flutter's showSearch
-/// fades for 300ms and only then focuses the field.)
-///
-/// Every typed word must match a row's title, location or extra keywords, so
-/// "dark" finds Theme and "ping" finds Highlights. Rows come from
-/// [Settings.all], the stored settings, plus [SettingsRow.all] for the ones
-/// that only open a page or a sheet.
+/// Search page focused from the first frame, unlike showSearch. Every word
+/// must match title, location, or keywords across [Settings.all] and
+/// [SettingsRow.all].
 class SettingsSearchPage extends StatefulWidget {
   const SettingsSearchPage({super.key, required this.openPage});
 
-  /// Builds a settings page; a result wraps it to reveal the row.
   final Widget Function(SettingsPageId page) openPage;
 
   @override

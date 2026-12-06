@@ -40,29 +40,22 @@ typedef EmotePickerBuilder =
       required EdgeInsets inset,
     });
 
-/// Below this box height the keyboard leaves too little room for the chrome,
-/// so the app bar and channel tabs collapse instantly (like DankChat) and the
-/// chat keeps enough room instead of overflowing. Tuned so portrait phones
-/// and roomy landscape tablets keep the bar.
+/// Below this box height the keyboard collapses the top chrome instantly so the
+/// chat keeps room. Tuned so portrait phones and roomy tablets keep the bar.
 const double kKeyboardChromeCollapseBelowHeight = 300.0;
 
-/// Collapse the top chrome when the keyboard eats so much vertical space
-/// that the chat would overflow.
+/// Collapses the top chrome when the keyboard would overflow the chat.
 bool collapseChromeForKeyboard({
   required double keyboardH,
   required double maxHeight,
 }) => keyboardH > 0 && maxHeight < kKeyboardChromeCollapseBelowHeight;
 
 /// Layout assembly for the chat screen: body stack plus composer.
-///
-/// Geometry rides the stock Scaffold resize, exactly like a bare Scaffold:
-/// a keyboard tick only relayouts, it never rebuilds the body. Keyboard
-/// decisions (chrome collapse, video hide, island) read the settled open
-/// height, so they flip once when a gesture starts or ends, never
-/// mid-animation. All content comes in as builders/widgets so this file
-/// holds geometry only, no chat logic.
+/// Geometry rides the stock Scaffold resize: a keyboard tick only relayouts,
+/// never rebuilds. Decisions read the settled open height so they flip once
+/// per gesture, never mid-animation. Content arrives as builders/widgets;
+/// this file holds geometry only, no chat logic.
 class ChatBody extends StatefulWidget {
-  /// Width of the island's side action column.
   static const double sideActionWidth = 56;
 
   const ChatBody({
@@ -106,83 +99,65 @@ class ChatBody extends StatefulWidget {
   final double emoteMaxFraction;
   final Widget? composer;
 
-  /// The chat page stack's key, so chrome anchored there follows the tabs
-  /// and stream instead of the app bar.
+  /// The chat page stack's key, so chrome there follows the tabs and stream, not the app bar.
   final GlobalKey? pagesKey;
 
-  /// Chrome below the composer: threads, bell, overflow and settings. Sits
-  /// inside the composer island and rides up with the keyboard (or is clipped
-  /// away under [keyboardHidesButtons]).
+  /// Chrome below the composer (threads, bell, overflow, settings); rides with the
+  /// keyboard, or clips away under [keyboardHidesButtons].
   final Widget? bottomBar;
 
-  /// A tall action down the island's right edge, beside the field and the
-  /// row (send, while the row stays up as you type). Fills its column.
+  /// A tall action down the island's right edge, beside field and row; fills its column.
   final Widget? sideAction;
 
-  /// The one action left when there is no island (the view menu, with the
-  /// input hidden and the menu placed in the row). Floats at the corner.
+  /// The one action left with no island (view menu); floats at the corner.
   final Widget? loneAction;
 
-  /// A line at the island's foot across its full width, under the row and
-  /// the side action (the channel status). Hides with the row.
+  /// A full-width line at the island's foot, under row and side action; hides with the row.
   final Widget? islandFooter;
 
   /// Status between the field and button row, above the busy line.
   final Widget? islandStatus;
 
-  /// The [islandFooter] height a given channel shows, so each chat page is
-  /// laid out for its own island before the switch lands.
+  /// The [islandFooter] height per channel, so each page lays out for its own island before the switch.
   final double Function(String channel)? islandFooterHeightFor;
 
-  /// Hides the button row while the keyboard is up instead of pushing it,
-  /// by clipping the island from below as the keyboard rises.
+  /// Hides the button row while the keyboard is up by clipping the island from below as it rises.
   final bool keyboardHidesButtons;
 
-  /// The island runs edge to edge and down under the nav bar, rounded only
-  /// on top, instead of floating a margin in. Takes no hidden row.
+  /// The island runs edge to edge under the nav bar, rounded only on top; takes no hidden row.
   final bool islandFlush;
 
-  /// The field sits edge to edge on the chat's own background, with no
-  /// island shell around it (ComposerStyle.classic).
+  /// The field sits edge to edge on the chat background, with no island shell (ComposerStyle.classic).
   final bool classic;
 
-  /// Rings the island with the stock loading motion while [isBusy] holds,
-  /// re-read whenever [busyListenable] fires. Null for no ring.
+  /// Rings the island with the loading motion while [isBusy]; re-read on [busyListenable]. Null for no ring.
   final Listenable? busyListenable;
   final bool Function()? isBusy;
 
-  /// The share of the upload or emote reload running, from 0 to 1, drawn on
-  /// the island or its busy line. Null while neither runs.
+  /// Upload or reload progress, 0 to 1, on the island or its busy line; null while neither runs.
   final ValueListenable<double?>? progress;
 
-  /// Fired once the keyboard settles closed, so the host can drop input
-  /// focus instead of leaving the field focused silently.
+  /// Fired once the keyboard settles closed, so the host can drop input focus.
   final VoidCallback? onKeyboardDismissed;
 
-  /// System PiP mode: render the body builder output only. Composer,
-  /// panels, picker, autocomplete, and notice stay out of the tree so the
-  /// OS window shows just the video (the activity is what shrinks).
+  /// System PiP mode: only the body builder output renders, so the OS window shows just the video.
   final bool isInPip;
 
-  /// Whether [bodyBuilder] reads maxHeight, keyboardH and composerH. When
-  /// false a keyboard gesture never rebuilds the body.
+  /// Whether [bodyBuilder] reads maxHeight, keyboardH and composerH; false means gestures never rebuild the body.
   final bool bodyReadsKeyboard;
 
-  /// Docks the composer under the chat pane (via [ComposerPaneSlot] in the
-  /// body) instead of across the full width, so a side-by-side stream keeps
-  /// the full height. Overlays anchored to the composer follow it.
+  /// Docks the composer under the chat pane, so a side-by-side stream keeps full
+  /// height; overlays follow it.
   final bool composerInPane;
 
-  /// Drops the status footer while the keyboard is up, so no channel carries
-  /// a splash-driven offset. Compact layouts use this.
+  /// Drops the status footer on keyboard, so no channel carries a splash-driven offset.
   final bool hideFooterOnKeyboard;
 
   /// Reply target card floated above the composer. Null when not replying.
   final Widget? replyHeader;
 
-  /// Inline notice bar floating over the chat, anchored above the composer.
-  /// In the body stack (not the Scaffold overlay), so it tracks keyboard
-  /// and composer height changes by layout instead of a frozen margin.
+  /// Notice bar floating over the chat above the composer; in the body stack so it
+  /// tracks keyboard and composer height by layout.
   final Widget? notice;
 
   @override
@@ -191,10 +166,8 @@ class ChatBody extends StatefulWidget {
 
 class _ChatBodyState extends State<ChatBody>
     with WidgetsBindingObserver, TickerProviderStateMixin {
-  // Bottom safe area, and how much of the island's footprint the lists
-  // clear (0 to 1). Both ease when the system bars or the island come and go
-  // (fullscreen, input toggle) instead of jumping; keyboard ticks still move
-  // them directly.
+  // Bottom safe area and island clearance (0 to 1); both ease with bars and island,
+  // keyboard ticks move them directly.
   late final _bottomPad = _Eased(this, _onEasedTick);
   late final _presence = _Eased(this, _onEasedTick);
   double? _lastViewPadBottom;
@@ -210,29 +183,24 @@ class _ChatBodyState extends State<ChatBody>
   // Stack box height with the keyboard closed, learned during layout.
   double? _fullBoxHeight;
 
-  // Whole ChatBody height with the keyboard closed, learned during layout.
-  // It is the same whether the composer docks or floats, so both layouts
-  // make the keyboard decisions from one geometry.
+  // Whole ChatBody height with the keyboard closed; docking and floating share it,
+  // so both layouts read one geometry.
   double? _closedBodyH;
 
-  // Settled composer content height, safe area excluded. Measured
-  // post-layout: reading inputBarKey.size during build throws every frame.
+  // Settled composer content height, safe area excluded; build-time size reads throw.
   double _composerH = 56.0;
 
-  /// Whether the edge-to-edge line last showed an upload rather than the
-  /// busy motion, so it fades out the way it showed.
+  /// Whether the edge-to-edge line last showed an upload, so it fades out the way it showed.
   bool _lineShowedUpload = false;
 
-  // Laid-out heights the island reports to its own layout: the field's
-  // animated slot, the footer, and the row under the field (written by the
-  // row clip, read by the keyboard gate).
+  // Island heights for its own layout: field slot, footer, row under the field
+  // (row clip writes, keyboard gate reads).
   final _flowH = _Slot();
   final _statusH = _Slot();
   final _footerH = _Slot();
   final _rowH = _Slot();
 
-  // Keyboard height by which the hidden row is gone (nav bar plus row), or
-  // zero when the row never hides.
+  // Keyboard height hiding the row (nav bar plus row); zero when it never hides.
   double _hideSpan = 0;
 
   // Cached chat body and the inputs it was built from.
@@ -240,54 +208,44 @@ class _ChatBodyState extends State<ChatBody>
   Object? _bodyInputs;
   final _bodyKey = GlobalKey();
 
-  // Keyboard overlap in dp. The Scaffold strips viewInsets from its body,
-  // so this reads the view directly on metrics changes; nothing above
-  // ChatBody has to rebuild per keyboard tick.
+  // Keyboard overlap in dp, read from the view directly (the Scaffold strips viewInsets);
+  // nothing above ChatBody rebuilds per keyboard tick.
   ui.FlutterView? _boundView;
   ui.FlutterView get _view => _boundView!;
   double _rawH = 0;
 
-  // True from the first keyboard tick until it settles closed. A system-bar
-  // change during a keyboard transition snaps the nav pad instead of easing:
-  // the Scaffold already moves the body with the keyboard, so an ease on top
-  // reads as a bounce.
+  // True from the first keyboard tick until it settles closed; a system-bar change
+  // mid-transition snaps the nav pad instead of easing (the Scaffold already moves the body).
   bool _keyboardEngaged = false;
 
-  // Stable identity: IslandMetrics compares footerFor by reference, so a
-  // closure built in build would republish metrics on every frame.
+  // Stable identity: metrics compare footerFor by reference, so build closures would republish every frame.
   // ignore: prefer_function_declarations_over_variables
   final double Function(String) _zeroFooter = (_) => 0.0;
 
-  // Keyboard height the decisions read: the learned open height from the
-  // first tick of an open, the real one once it settles, zero once closed.
+  // Keyboard height the decisions read: learned open height first, real once settled, zero when closed.
   double _liftH = 0;
 
   final _chromeKey = GlobalKey();
   final _composerKey = GlobalKey();
   double _learnedH = 0;
-  // A composer tap after the keyboard closes asks for it again before the
-  // IME's first tick lands, so the pending settle must not unfocus.
+  // A tap after close re-asks before the IME's first tick, so the pending settle must not unfocus.
   bool _retapped = false;
-  // What held focus as the keyboard began to close. A field focused since
-  // (search opened from a menu that took focus) asked for the keyboard, so
-  // that close is no dismiss.
+  // Focus holder at close start; a field focused since asked for the keyboard,
+  // so that close is no dismiss.
   FocusNode? _focusAtClose;
-  // Whether the last tick moved up. Only an opening settles at the real
-  // height; a close that stalls mid-way must not be learned.
+  // Whether the last tick moved up; only openings learn the real height.
   bool _opening = false;
   double _persistedH = 0;
   Timer? _settleTimer;
 
-  // Keeps a frame requested while the keyboard moves. Each inset tick lands
-  // inside Android's frame; a frame requested only then misses that vsync,
-  // so the composer would draw every other tick (30fps).
+  // Keeps a frame requested while the keyboard moves: each inset tick lands inside
+  // Android's frame, so requesting only then misses vsync.
   late final _keyboardPump = createTicker((_) {});
 
   /// The keyboard height in logical pixels.
   double _readRawH() => _view.viewInsets.bottom / _view.devicePixelRatio;
 
-  // Last learned open height, persisted so decisions start right even on a
-  // cold start. Re-learned every session, so a stale value self-corrects.
+  // Last learned open height, persisted for cold starts and re-learned every session.
   void _loadLearnedHeight() async {
     try {
       final prefs = await Prefs.load();
@@ -326,9 +284,8 @@ class _ChatBodyState extends State<ChatBody>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Seeds the keyboard height only when the view binds. Re-reading it on
-    // every dependency change would absorb keyboard ticks that
-    // didChangeMetrics must see, including the one that lands on closed.
+    // Seeds the keyboard height only when the view binds; re-reading would absorb
+    // ticks didChangeMetrics must see.
     final view = View.of(context);
     if (identical(view, _boundView)) return;
     _boundView = view;
@@ -353,11 +310,9 @@ class _ChatBodyState extends State<ChatBody>
   @override
   void didChangeMetrics() {
     final raw = _readRawH();
-    // Sub-pixel ticks are noise, except the one that crosses into or out of
-    // closed: IMEs ease out in tiny steps, so that crossing can be one.
+    // Sub-pixel ticks are noise, except crossings into/out of closed (IMEs ease in tiny steps).
     if ((raw - _rawH).abs() < 0.5 && (raw <= 0.5) == (_rawH <= 0.5)) return;
-    // The hidden row slides out over the keyboard's first [_hideSpan]; only
-    // those ticks rebuild, since the padding stops changing past the nav bar.
+    // The hidden row slides out over the first [_hideSpan]; only those ticks rebuild.
     if ((raw < _rawH ? raw : _rawH) < _hideSpan) setState(() {});
     final wasClosed = _rawH <= 0.5;
     if (raw < _rawH) {
@@ -374,19 +329,16 @@ class _ChatBodyState extends State<ChatBody>
       _retapped = false;
       if (_liftH != 0) setState(() => _liftH = 0);
     } else if (wasClosed) {
-      // Opening: commit the learned height at once so the decisions see the
-      // final geometry from the first tick.
+      // Opening commits the learned height at once, so decisions see final geometry from the first tick.
       final target = _learnedH > 0 ? _learnedH : raw;
       if ((_liftH - target).abs() > 0.5) setState(() => _liftH = target);
     }
-    // A landed close settles fast so the dismiss unfocus follows promptly;
-    // the short wait still lets an IME switch (a blip to zero) reopen first.
+    // A landed close settles fast for a prompt unfocus, still letting an IME blip reopen first.
     final settle = Duration(milliseconds: raw <= 0.5 ? 40 : 120);
     _settleTimer = Timer(settle, () {
       if (!mounted) return;
       _keyboardPump.stop();
-      // Unfocusing mid-animation races the IME and the next open overshoots,
-      // so it waits for the close to settle; a reopen cancels it.
+      // Unfocusing mid-animation races the IME, so it waits for the settle; a reopen cancels it.
       if (_rawH <= 0.5) {
         _keyboardEngaged = false;
         final before = _focusAtClose;
@@ -411,16 +363,15 @@ class _ChatBodyState extends State<ChatBody>
     });
   }
 
-  /// Room above the composer the keyboard decisions read: the settled open
-  /// room while the keyboard is up, [closed] otherwise.
+  /// Room above the composer for keyboard decisions: settled open room while up, [closed] otherwise.
   double _decisionHeight(double closed, double composerH) {
     final full = _closedBodyH;
     if (_liftH <= 0 || full == null) return closed;
     return full - _liftH - composerH;
   }
 
-  // Where the in-pane composer sits in the body stack: its side insets and
-  // its top's height above the stack bottom. Measured post-layout.
+  // In-pane composer box in the body stack: side insets and top height above the bottom;
+  // measured post-layout.
   EdgeInsets _paneInsets = EdgeInsets.zero;
 
   void _cachePaneInsets() {
@@ -448,9 +399,8 @@ class _ChatBodyState extends State<ChatBody>
     if (!mounted || widget.composer == null) return;
     final h = inputBarKey.currentContext?.size?.height;
     if (h == null) return;
-    // inputBarKey sits on the padded wrapper, so subtract its bottom inset to
-    // cache the content height alone. The safe area is re-added from live
-    // MediaQuery at build, so the list clearance cannot lag the keyboard.
+    // inputBarKey sits on the padded wrapper: cache content height alone, re-adding safe
+    // area live so clearance never lags the keyboard.
     final wrapper = inputBarKey.currentWidget;
     final padBottom = wrapper is Padding
         ? wrapper.padding.resolve(TextDirection.ltr).bottom
@@ -466,20 +416,16 @@ class _ChatBodyState extends State<ChatBody>
     final layout = _layoutFor(context);
     final size = MediaQuery.sizeOf(context);
     final composer = widget.composer;
-    // Cache the settled composer height after layout for keyboard-room
-    // math; converges after one extra frame on height changes.
+    // Cache the settled composer height after layout; converges one frame after changes.
     if (composer != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _cacheComposerH();
         _cachePaneInsets();
       });
     }
-    // Rebuilt only when its inputs change, so keyboard ticks (including the
-    // safe-area ticks that rebuild ChatBody) reuse the same instance and
-    // the body subtree skips rebuilding. The body reads the content height
-    // without the live safe area; the island clearance reaches its lists
-    // through IslandScope. A body that ignores the keyboard numbers
-    // gets constants, so a gesture leaves the cache intact.
+    // Rebuilt only when inputs change, so keyboard ticks reuse it and skip rebuilding.
+    // The body reads content height sans safe area; clearance reaches lists via IslandScope.
+    // Bodies ignoring keyboard numbers get constants, keeping the cache intact.
     final keyed = widget.bodyReadsKeyboard && !widget.isInPip;
     final inputs = (
       widget.bodyBuilder,
@@ -492,10 +438,8 @@ class _ChatBodyState extends State<ChatBody>
     if (inputs != _bodyInputs) {
       _bodyInputs = inputs;
       final (builder, hide, width, height, kb, bodyComposerH) = inputs;
-      // Its own context, so MediaQuery reads inside the body rebuild it
-      // directly instead of going stale behind this cache. The key carries
-      // that context across the PiP reparent: cached channel pages and rows
-      // hold it, and a remount would leave them on a dead one.
+      // Its own context, so MediaQuery reads inside the body stay fresh. The key carries
+      // it across the PiP reparent; a remount would strand cached pages on a dead one.
       _body = Builder(
         key: _bodyKey,
         builder: (context) => builder(
@@ -509,8 +453,7 @@ class _ChatBodyState extends State<ChatBody>
       );
     }
     final body = _body!;
-    // Overlays anchored above the island: its top, placed in layout, or the
-    // pane's measured composer box.
+    // Overlays anchor above the island: its laid-out top, or the pane's measured composer box.
     final anchor = layout.pane ? _paneInsets : EdgeInsets.zero;
     final anchorBottom = layout.pane ? _paneInsets.bottom : null;
     final sideGap = layout.pane ? 0.0 : kComposerIslandMargin;
@@ -522,8 +465,7 @@ class _ChatBodyState extends State<ChatBody>
       bottom: anchorBottom,
       child: widget.replyHeader ?? const SizedBox.shrink(),
     );
-    // Autocomplete dropdown - floats above chat, anchored just above the
-    // message input, 60% width like DankChat's popup.
+    // Autocomplete dropdown above the message input, 60% width like DankChat's popup.
     final anchorW = size.width - anchor.left - anchor.right;
     final autocomplete = _IslandPositioned(
       key: const ValueKey('autocomplete'),
@@ -538,8 +480,7 @@ class _ChatBodyState extends State<ChatBody>
         ),
       ),
     );
-    // Chat notice - floats over the chat, anchored just above the composer.
-    // Overlay, not column content, so showing it never resizes the chat.
+    // Chat notice over the chat above the composer; an overlay, so showing it never resizes chat.
     final notice = widget.notice == null
         ? null
         : _IslandPositioned(
@@ -550,11 +491,9 @@ class _ChatBodyState extends State<ChatBody>
             bottom: anchorBottom,
             child: widget.notice!,
           );
-    // The composer field. One shared inputBarKey keeps the FocusNode alive
-    // as the island moves between the docked and floating paths. The size
-    // notifier re-measures when inner listenables resize it without a
-    // ChatBody rebuild (status text, extra input lines). The slot reports the
-    // grow animation to the row clip on every frame of it.
+    // The composer field. One shared inputBarKey keeps the FocusNode alive across paths.
+    // The size notifier re-measures inner resizes without a ChatBody rebuild; the slot
+    // reports the grow animation to the row clip.
     final flowComposer = _Report(
       slot: _flowH,
       child: AnimatedSize(
@@ -581,14 +520,11 @@ class _ChatBodyState extends State<ChatBody>
               ),
       ),
     );
-    // One island: field and button row in one shell. Hidden mode shortens
-    // the shell from below as the keyboard rises, so its rim and corners
-    // reshape around what is left instead of being cut off.
-    // The variable status lines resize the island and report their combined
-    // height to its layout. They stay in the row so the keyboard retract
-    // clips them with the buttons from the island's real size.
-    // With the keyboard up it is left out of the page clearance below, so no
-    // channel carries a splash-driven offset.
+    // One island: field and button row in one shell; hidden mode shortens it from below
+    // as the keyboard rises, reshaping rim and corners instead of cutting off.
+    // Variable status lines resize the island and report their height to its layout;
+    // they stay in the row so the keyboard retract clips them with the buttons.
+    // With the keyboard up it leaves the page clearance, so no channel carries a splash offset.
     final hideFooter = _keyboardEngaged && widget.hideFooterOnKeyboard;
     final status = _Report(
       slot: _statusH,
@@ -598,8 +534,7 @@ class _ChatBodyState extends State<ChatBody>
       slot: _footerH,
       child: widget.islandFooter ?? const SizedBox.shrink(),
     );
-    // Classic layouts draw busy motion inside the field. Edge-to-edge keeps
-    // the separate line for uploads and channel loading.
+    // Classic draws busy motion inside the field; edge-to-edge keeps the separate line.
     final busyLine = layout.classic ? null : _busyLine(layout);
     final island = _outer(
       layout: layout,
@@ -622,12 +557,9 @@ class _ChatBodyState extends State<ChatBody>
                   ?widget.bottomBar,
                   footer,
                 ] else
-                  // The side action runs the island's full height, so its
-                  // ink reaches the rim. The column sets the height and the
-                  // action fills it, with no intrinsic pass (the field's
-                  // LayoutBuilder cannot answer one). The footer spans the
-                  // full width under it, so centered text centers on the
-                  // whole island.
+                  // The side action fills the island's full height so its ink reaches the rim
+                  // (no intrinsic pass: the field's LayoutBuilder cannot answer one); the footer
+                  // spans full width beneath it.
                   Stack(
                     children: [
                       Column(
@@ -678,9 +610,7 @@ class _ChatBodyState extends State<ChatBody>
             padding: islandPad,
             child: _ringed(layout: layout, island: island),
           );
-    // Floating island. Hidden mode keeps its bottom a margin over the
-    // keyboard while the row clip shortens it; otherwise it rides the
-    // keyboard.
+    // Floating island; hidden mode holds it a margin over the keyboard while the row clip shortens it.
     final floatingIsland = !layout.floating
         ? null
         : _IslandPositioned(
@@ -705,17 +635,15 @@ class _ChatBodyState extends State<ChatBody>
               child: Center(child: widget.loneAction),
             ),
           );
-    // Nothing to show: keep the safe area so the chat never runs under the
-    // nav bar.
+    // Nothing to show: keep the safe area so chat never runs under the nav bar.
     final emptyPad = (widget.isInPip || layout.pane || layout.showIsland)
         ? null
         : Padding(
             padding: EdgeInsets.only(bottom: layout.bottomPad),
             child: const SizedBox.shrink(),
           );
-    // No manual lift: the Scaffold shrank the body, so the composer sits
-    // above the keyboard at settled constraints with no second animator
-    // to cross the system motion. The key stays for post-layout measuring.
+    // No manual lift: the Scaffold shrank the body, so the composer sits above the
+    // keyboard with no second animator; the key stays for post-layout measuring.
     final column = Column(
       children: [
         Expanded(
@@ -727,18 +655,15 @@ class _ChatBodyState extends State<ChatBody>
                     key: _chromeKey,
                     child: ColoredBox(
                       color: Theme.of(context).scaffoldBackgroundColor,
-                      // Per keyboard tick only this builder reruns; every
-                      // child but the picker is a prebuilt instance.
+                      // Per keyboard tick only this builder reruns; every child but the picker is prebuilt.
                       child: LayoutBuilder(
                         builder: (context, constraints) {
                           final statusBarH = statusBarHeight(context);
                           if (_rawH <= 0.5) {
                             _fullBoxHeight = constraints.maxHeight;
                           }
-                          // The floating island sits inside this box, so the
-                          // sizing below measures the box as if the composer
-                          // were in flow (docked tall), then anchors the
-                          // picker above the island without moving its top.
+                          // The floating island sits inside this box, so sizing measures it as if in flow,
+                          // then anchors the picker above the island without moving its top.
                           final inFlowH = layout.floating
                               ? _metrics.height + layout.bottomPad
                               : layout.pane
@@ -748,11 +673,9 @@ class _ChatBodyState extends State<ChatBody>
                               (_fullBoxHeight ?? constraints.maxHeight) -
                               statusBarH -
                               inFlowH;
-                          // Full-box canvas for the sheet: the Positioned box may
-                          // run past the top of the shrunk Stack (clipped,
-                          // harmless) so the Draggable fractions keep measuring
-                          // against the full box and the sheet anchors to the
-                          // bottom, above the keyboard.
+                          // Full-box canvas for the sheet: the Positioned box may run past the shrunk
+                          // Stack's top (clipped, harmless) so fractions measure the full box and the sheet
+                          // anchors to the bottom above the keyboard.
                           final maxFitBoxH =
                               (constraints.maxHeight - statusBarH - inFlowH) /
                               widget.emoteMaxFraction;
@@ -764,27 +687,21 @@ class _ChatBodyState extends State<ChatBody>
                                     (layout.clearance - inFlowH) /
                                         widget.emoteMaxFraction
                               : fitH;
-                          // Tight, so the island lays out at the stack's own
-                          // width before the body does.
+                          // Tight, so the island lays out at the stack's width before the body does.
                           return SizedBox.fromSize(
                             size: constraints.biggest,
                             child: _IslandStack(
                               metrics: _metrics,
                               presence: layout.presence,
-                              // The classic field's label room is already
-                              // empty space above its outline, so it counts
-                              // toward the list's gap.
+                              // The classic field's label room already counts toward the list's gap.
                               trim: layout.classic ? MessageInput.labelRoom : 0,
-                              // Pages add their own channel's footer, so a
-                              // switch moves only the island. With the
-                              // keyboard up the footer is gone, so every
-                              // page predicts zero and none carries an offset.
+                              // Pages add their own channel's footer so a switch moves only the island;
+                              // with the keyboard up every page predicts zero.
                               footerFor: hideFooter
                                   ? _zeroFooter
                                   : widget.islandFooterHeightFor,
-                              // The footer is clipped away with the row, so
-                              // its laid-out height must not reach the page
-                              // clearance while the keyboard is up.
+                              // The footer clips away with the row, so its laid-out height must not reach
+                              // page clearance while the keyboard is up.
                               footer: hideFooter || widget.islandFooter == null
                                   ? null
                                   : _footerH,
@@ -821,8 +738,7 @@ class _ChatBodyState extends State<ChatBody>
                   ),
                 ),
         ),
-        // The bare safe-area spacer when there is no island to show. The
-        // island lives in the stack above so the chat scrolls underneath it.
+        // Bare safe-area spacer with no island; the island lives above so chat scrolls under it.
         ?emptyPad,
       ],
     );
@@ -838,18 +754,14 @@ class _ChatBodyState extends State<ChatBody>
     );
   }
 
-  /// Derives this frame's layout decisions once, and publishes the state the
-  /// metrics callbacks read back ([_hideSpan], [_lastFloating],
-  /// [_lastViewPadBottom]), so [build] only assembles.
+  /// Derives this frame's layout decisions once and publishes the state metrics
+  /// callbacks read back, so [build] only assembles.
   _Layout _layoutFor(BuildContext context) {
-    // Settled decisions read _liftH; the hidden clip reads the raw per-frame
-    // height so the row slides out under the rising keyboard.
+    // Settled decisions read _liftH; the hidden clip reads raw per-frame height to slide under the rising keyboard.
     final keyboardH = _liftH;
     final frameKb = _rawH;
-    // The keyboard shrinks padding but never viewPadding, so a viewPadding
-    // change means the system bars moved: ease that, follow the keyboard.
-    // While a keyboard transition is in flight, snap instead: the Scaffold
-    // is already moving the body, and easing the pad on top bounces.
+    // Only viewPadding changes mean system bars moved: ease those, follow the keyboard.
+    // While a keyboard transition flies, snap instead: the Scaffold already moves the body.
     final viewPadBottom = MediaQuery.viewPaddingOf(context).bottom;
     final barsMoved =
         !_keyboardEngaged &&
@@ -869,28 +781,20 @@ class _ChatBodyState extends State<ChatBody>
       keyboardH: keyboardH,
       maxHeight: decisionH,
     );
-    // The pane docks the composer inside the chat pane; the island covers the
-    // full-width paths.
+    // The pane docks the composer inside the chat pane; the island covers full-width paths.
     final pane = widget.composerInPane && composer != null && !widget.isInPip;
-    // The bottom bar owns the safe area when present, and the island pays it
-    // outside its shell, so the composer never pays it twice.
+    // The bottom bar owns the safe area when present and the island pays it outside its shell, so the composer never pays twice.
     final hasBar = widget.bottomBar != null && !widget.isInPip;
-    // Hidden-by-keyboard applies to the full-width island and the edge to
-    // edge bar.
+    // Hidden-by-keyboard applies to the full-width island and edge-to-edge bar.
     final classic = widget.classic && !pane && !widget.isInPip;
     final flush = (widget.islandFlush || classic) && !pane && !widget.isInPip;
     final hidden = widget.keyboardHidesButtons && !pane && !widget.isInPip;
     final showIsland = !widget.isInPip && !pane && (composer != null || hasBar);
-    // The island floats over the chat in every style, so rows scroll on
-    // behind it.
+    // The island floats over the chat in every style, so rows scroll behind it.
     final floating = showIsland;
-    // Hidden mode pins the island a margin above the nav bar (the padding
-    // shrinks under the keyboard, the nav bar does not) and the row clip
-    // hides the row from below as the keyboard rises past it, so the visible
-    // bottom edge rides the keyboard a margin above it. Once the row is gone
-    // the field rides too. Offsets are from the body's bottom, which the
-    // keyboard already lifts. The Scaffold subtracts the keyboard from the
-    // body's viewPadding too, so the nav bar height comes from the view.
+    // Hidden mode pins the island a margin above the nav bar while the row clip hides
+    // the row from below as the keyboard rises; then the field rides too. Offsets are
+    // from the body's bottom, and the nav bar height comes from the view.
     final view = View.of(context);
     final navPad = frameKb > 0.5
         ? view.viewPadding.bottom / view.devicePixelRatio
@@ -903,8 +807,7 @@ class _ChatBodyState extends State<ChatBody>
       bottomPad: bottomPad,
     );
     _hideSpan = hidden && floating ? navPad + _rowH.value : 0;
-    // Rows under the island ease out of or into its space when it comes and
-    // goes; composer growth and keyboard ticks move it directly.
+    // Rows under the island ease with its space; composer growth and keyboard ticks move directly.
     final floatingFlipped = _lastFloating != null && floating != _lastFloating;
     _lastFloating = floating;
     final presence = _presence.resolve(
@@ -923,8 +826,7 @@ class _ChatBodyState extends State<ChatBody>
       floating: floating,
       islandBottom: islandBottom,
       presence: presence,
-      // The last layout's footprint, for what sizes in build (the emote
-      // sheet); everything that lays out under the island reads it live.
+      // The last layout's footprint; build-time sizers and island children read it live.
       clearance: _metrics.top,
       rowKeyboard: hidden ? frameKb - navPad : 0.0,
       radius: _islandRadius(classic: classic, flush: flush),
@@ -941,15 +843,13 @@ class _ChatBodyState extends State<ChatBody>
   }) {
     if (flush) return 0.0;
     if (hidden) {
-      // A margin over the nav bar: the padding shrinks under the keyboard,
-      // the nav bar does not.
+      // A margin over the nav bar: padding shrinks under the keyboard, the nav bar does not.
       return kComposerIslandMargin + (navPad - frameKb).clamp(0.0, navPad);
     }
     return kComposerIslandMargin + bottomPad;
   }
 
-  /// Edge to edge, only the top corners round; classic is square; a floating
-  /// island rounds all four.
+  /// Edge to edge rounds only the top corners; classic is square, floating rounds all four.
   BorderRadius _islandRadius({required bool classic, required bool flush}) {
     const corner = Radius.circular(kComposerIslandRadius);
     if (classic) return BorderRadius.zero;
@@ -957,9 +857,8 @@ class _ChatBodyState extends State<ChatBody>
     return const BorderRadius.all(corner);
   }
 
-  /// The composer, keyed so the field moves intact between the docked and
-  /// floating island paths: a rebuilt EditableText closes the input
-  /// connection and iOS drops the keyboard.
+  /// The composer, keyed so the field moves intact between docked and floating paths
+  /// (a rebuild closes the input connection and iOS drops the keyboard).
   Widget _composerSlot(Widget? field) {
     if (field == null) return const SizedBox.shrink();
     return KeyedSubtree(
@@ -968,8 +867,7 @@ class _ChatBodyState extends State<ChatBody>
     );
   }
 
-  /// The focus glow paints the fill, one surface tone above the chat plane,
-  /// and this clear Material only clips and carries the ink.
+  /// Focus glow paints the fill one tone above the chat plane; this clear Material only clips and carries ink.
   Widget _islandShell({required _Layout layout, required Widget child}) {
     // Flush, the island pays the nav bar inside its own fill.
     final body = layout.flush
@@ -986,8 +884,7 @@ class _ChatBodyState extends State<ChatBody>
     );
   }
 
-  /// A floating island runs loading around its outline. Edge to edge, a
-  /// straight line between the field and the button row carries it instead.
+  /// A floating island runs loading around its outline; edge to edge uses a line between field and row.
   Widget _ringed({required _Layout layout, required Widget island}) {
     if (layout.flush || layout.classic) return island;
     final busyListenable = widget.busyListenable;
@@ -1001,8 +898,7 @@ class _ChatBodyState extends State<ChatBody>
             child: island,
           );
     if (progress == null) return busy;
-    // A run with a share traces the outline itself, so the busy motion steps
-    // aside while it holds a value and comes back once it settles.
+    // A run with a share traces the outline itself; busy motion steps aside until it settles.
     return ValueListenableBuilder<double?>(
       valueListenable: progress,
       builder: (context, value, _) => IslandProgressRing(
@@ -1012,12 +908,10 @@ class _ChatBodyState extends State<ChatBody>
     );
   }
 
-  /// Classic is just the outlined field on the chat's background, so the
-  /// field's own outline shows focus instead of a tinted shell.
+  /// Classic is the outlined field on the chat background; its own outline shows focus.
   Widget _outer({required _Layout layout, required Widget child}) {
     if (layout.classic) {
-      // The floated label needs its room above the outline, but the room is
-      // not part of the composer's surface: the chat shows behind it, so the
+      // The floated label's room is not composer surface: chat shows behind it, so the
       // last rows reach the outline and the label sits over them.
       return Stack(
         children: [
@@ -1036,9 +930,8 @@ class _ChatBodyState extends State<ChatBody>
     );
   }
 
-  /// Edge to edge, one line carries both: an upload's progress while it runs,
-  /// the busy motion otherwise. A floating island rings its outline instead;
-  /// classic keeps the line continuous and shades the field for progress.
+  /// Edge to edge, one line carries both: upload progress while running, busy motion
+  /// otherwise; floating rings its outline instead, classic shades the field.
   Widget? _busyLine(_Layout layout) {
     if (!layout.flush && !layout.classic) return null;
     final busyListenable = widget.busyListenable;
@@ -1053,8 +946,7 @@ class _ChatBodyState extends State<ChatBody>
     );
   }
 
-  /// What the busy line draws, re-read on every busy listenable tick so the
-  /// line and the ring agree.
+  /// What the busy line draws, re-read every busy tick so line and ring agree.
   Widget _busyLineBody(
     ValueListenable<double?>? lineUpload,
     bool Function()? isBusy,
@@ -1097,9 +989,8 @@ class _ChatBodyState extends State<ChatBody>
   }
 }
 
-/// One frame's layout decisions, derived once in [_ChatBodyState._layoutFor]
-/// from the widget, the keyboard height and the last laid-out metrics, so the
-/// assembly reads names instead of re-deriving geometry per widget.
+/// One frame's layout decisions, derived once so the assembly reads names
+/// instead of re-deriving geometry per widget.
 class _Layout {
   const _Layout({
     required this.keyboardH,
@@ -1161,8 +1052,8 @@ class _Layout {
   final BorderRadius radius;
 }
 
-/// A number that eases to a new target over 220ms instead of jumping, or
-/// snaps when told to. Read during build; [onTick] rebuilds while it runs.
+/// A number easing to a new target over 220ms, or snapping when told to; [onTick]
+/// rebuilds while it runs.
 class _Eased {
   _Eased(TickerProvider vsync, VoidCallback onTick)
     : _ctrl = AnimationController(vsync: vsync, duration: Motion.normal)
@@ -1173,8 +1064,7 @@ class _Eased {
   double _from = 0;
   double _to = 0;
 
-  /// The controller starts after the frame (it notifies on start, which
-  /// would rebuild mid-build), so the building frame still shows [_from].
+  /// The controller starts after the frame (starting notifies, which would rebuild mid-build).
   bool _startPending = false;
 
   double get value {
@@ -1229,8 +1119,7 @@ class ComposerPaneScope extends InheritedWidget {
       slot != oldWidget.slot;
 }
 
-/// Where a side chat pane shows the docked composer; empty otherwise. Only
-/// this widget rebuilds when the composer does, not the pane around it.
+/// Where a side pane shows the docked composer; only this rebuilds with it, not the pane.
 class ComposerPaneSlot extends StatelessWidget {
   const ComposerPaneSlot({super.key});
 
@@ -1240,8 +1129,7 @@ class ComposerPaneSlot extends StatelessWidget {
       const SizedBox.shrink();
 }
 
-/// A laid-out height one island part reports for another to read in the
-/// same layout.
+/// A laid-out height one island part reports for another in the same layout.
 class _Slot {
   double value = 0;
 }
@@ -1272,9 +1160,8 @@ class _RenderReport extends RenderProxyBox {
   }
 }
 
-/// Hides the island's row (everything under the field, [flow] tall) from
-/// below by [keyboard], up to the whole row, and writes the row's height to
-/// [row].
+/// Hides the island's row from below by [keyboard], up to the whole row, and writes
+/// its height to [row].
 class _RowClip extends SingleChildRenderObjectWidget {
   const _RowClip({
     required this.keyboard,
@@ -1355,14 +1242,12 @@ enum _IslandRole { island, reply, above }
 class _IslandStackParentData extends StackParentData {
   _IslandRole? role;
 
-  /// A fixed bottom for an overlay (the docked pane's), or null to sit on
-  /// the island's top.
+  /// A fixed bottom for an overlay, or null to sit on the island's top.
   double? anchor;
 }
 
-/// Places a child of [_IslandStack] by its [role]: the island at [bottom],
-/// the reply header and other overlays on the island's top unless [bottom]
-/// pins them.
+/// Places an [_IslandStack] child by [role]: the island at [bottom], overlays on
+/// its top unless [bottom] pins them.
 class _IslandPositioned extends ParentDataWidget<_IslandStackParentData> {
   const _IslandPositioned({
     super.key,
@@ -1400,9 +1285,8 @@ class _IslandPositioned extends ParentDataWidget<_IslandStackParentData> {
   Type get debugTypicalAncestorWidgetClass => _IslandStack;
 }
 
-/// The body stack. Its layout places the island and the reply header first,
-/// publishes the island's footprint to [metrics], and only then lays out the
-/// body, whose lists read it in their own layout.
+/// The body stack: lays out island and reply header first, publishes the footprint
+/// to [metrics], then lays out the body whose lists read it in their layout.
 class _IslandStack extends Stack {
   const _IslandStack({
     required this.metrics,
@@ -1416,8 +1300,7 @@ class _IslandStack extends Stack {
 
   final IslandMetrics metrics;
 
-  /// How much of the island's footprint the lists clear, eased as the
-  /// island comes and goes.
+  /// How much of the island's footprint the lists clear, eased as it comes and goes.
   final double presence;
   final double trim;
   final double Function(String channel)? footerFor;

@@ -8,7 +8,7 @@ import 'package:image/image.dart' as img;
 import '../util/log.dart';
 import '../util/prefs.dart';
 
-/// Image uploader config (default: kappa.lol, DankChat/Chatterino compatible).
+/// Image uploader config (kappa.lol default, DankChat/Chatterino compatible).
 class UploaderConfig {
   final String uploadUrl;
   final String formField;
@@ -109,8 +109,7 @@ class UploaderPreset {
   const UploaderPreset(this.id, this.config);
 }
 
-/// Hosts that fit the single-file multipart POST and the token patterns.
-/// The kappa-engine sites share one config, differing only by domain.
+/// Hosts fitting the single-file multipart POST; kappa-engine sites share one config.
 const uploaderPresets = <UploaderPreset>[
   UploaderPreset('kappa', UploaderConfig.defaultConfig),
   UploaderPreset(
@@ -225,8 +224,7 @@ class MediaUploader {
 
   MediaUploader({http.Client? client}) : _client = client ?? http.Client();
 
-  /// Closes the underlying HTTP client. The caller that built this uploader
-  /// owns teardown.
+  /// Closes the HTTP client; the builder owns teardown.
   void close() => _client.close();
 
   Future<UploaderConfig> loadConfig() async {
@@ -251,8 +249,7 @@ class MediaUploader {
   /// Largest file an upload takes.
   static const maxBytes = 50 * 1024 * 1024;
 
-  /// How long an upload may go without a byte leaving, or wait for its link
-  /// once sent. A slow connection keeps going; a dead one gives up.
+  /// Stall timeout: a slow connection keeps going, a dead one gives up.
   static const _stallTimeout = Duration(seconds: 30);
 
   /// Bytes handed to the connection per step, so progress moves smoothly.
@@ -261,8 +258,7 @@ class MediaUploader {
   /// Whether [file] uploads as a video, which keeps its metadata.
   static bool isVideo(File file) => _mimeTypeFor(file).startsWith('video/');
 
-  /// Uploads file via multipart/form-data; raw body when no pattern configured.
-  /// [onProgress] hears the share of the request sent, from 0 to 1.
+  /// Uploads file via multipart/form-data, or raw body without a pattern.
   Future<UploadResult> uploadMedia(
     File file, {
     void Function(double sent)? onProgress,
@@ -282,9 +278,8 @@ class MediaUploader {
     );
   }
 
-  /// Uploads [bytes] as [filename]. A connection that takes no bytes for
-  /// [_stallTimeout], or holds back the reply that long once all are sent,
-  /// fails with a [TimeoutException]; a slow one that keeps moving does not.
+  /// Uploads [bytes] as [filename]; a stalled connection fails with a
+  /// [TimeoutException], a slow moving one does not.
   Future<UploadResult> uploadBytes(
     Uint8List bytes, {
     required String filename,
@@ -350,7 +345,6 @@ class MediaUploader {
     );
   }
 
-  /// Substitutes `{path}` tokens in [pattern] from [json].
   String _extractLink(Map<String, dynamic> json, String pattern) {
     var result = pattern;
     final regex = RegExp(r'\{([^}]+)\}');
@@ -427,8 +421,7 @@ class MediaUploader {
         timestamp: timestamp ?? DateTime.now(),
       ),
     );
-    // Keep every entry: the delete link is the only way to remove the image,
-    // so trimming a row would orphan it on the host.
+    // Keep every entry: the delete link is the only way to remove the image.
     await _writeRecents(uploads);
   }
 
@@ -445,11 +438,9 @@ class MediaUploader {
   }
 }
 
-/// A multipart request that reports how much of itself has been sent. The
-/// client pulls each chunk only once the connection takes it, so the count
-/// follows the network. A watchdog aborts the request when nothing moves for
-/// [stall]: a paused body stream would stop a stream timeout's clock, so the
-/// timer runs on its own.
+/// A multipart request reporting its sent share. A watchdog aborts after
+/// [stall] with no movement; it runs on its own so a paused body stream
+/// cannot stop its clock.
 class _ProgressRequest extends http.MultipartRequest with http.Abortable {
   _ProgressRequest(super.method, super.url, this.stall, this.onProgress);
 
@@ -462,7 +453,6 @@ class _ProgressRequest extends http.MultipartRequest with http.Abortable {
   @override
   Future<void> get abortTrigger => _abort.future;
 
-  /// Restarts the countdown to aborting.
   void _kick() {
     _watchdog?.cancel();
     _watchdog = Timer(stall, () {
@@ -470,7 +460,6 @@ class _ProgressRequest extends http.MultipartRequest with http.Abortable {
     });
   }
 
-  /// Stops the watchdog once the reply is in.
   void finish() => _watchdog?.cancel();
 
   @override

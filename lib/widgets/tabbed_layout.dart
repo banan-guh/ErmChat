@@ -27,8 +27,7 @@ class _SnapPhysics extends PageScrollPhysics {
   SpringDescription get spring => _spring;
 }
 
-/// Page physics for a panel's `TabBarView`: the same fast settle the main
-/// channel pager uses when the setting is on.
+/// Page physics for a panel's `TabBarView`: the main pager settle when the setting is on.
 ScrollPhysics panelPagePhysics(bool fast) =>
     fast ? const _SnapPhysics() : const PageScrollPhysics();
 
@@ -93,9 +92,8 @@ class _SwipeScrollBehavior extends ScrollBehavior {
   }
 }
 
-/// The channels chrome tied to a page shows at the pager's fractional
-/// [page], each with its offset in page widths: both neighbors mid-swipe,
-/// else [selected] at rest.
+/// The channels chrome tied to a page shows at the pager's fractional [page], with offsets
+/// in page widths: both neighbors mid-swipe, else [selected] at rest.
 List<(String, double)> swipeShown(
   List<String> names,
   double? page,
@@ -125,9 +123,8 @@ class TabbedLayout extends StatefulWidget {
   /// Snappier page-settle spring. False = stock PageScrollPhysics.
   final bool fastSnap;
 
-  /// Keeps the pages beside the focused one built (and paused) so a manual
-  /// swipe never mounts a page mid-gesture. They grow to full height over a
-  /// few frames, spreading the layout cost. Off = only the visible page lives.
+  /// Keeps the pages beside the focused one built (and paused) so a manual swipe never
+  /// mounts a page mid-gesture; they grow to full height over a few frames. Off = only the visible page lives.
   final bool preloadAdjacentPages;
 
   /// Off hides tab strip (hidden-chrome / fullscreen mode).
@@ -136,37 +133,32 @@ class TabbedLayout extends StatefulWidget {
   /// Fullscreen: the system bars are hidden, so the cards take the top edge.
   final bool fullscreen;
 
-  /// The pager's fractional page while it moves, so chrome outside the pages
-  /// slides with them. Never written during build or layout: a position
-  /// reported mid-frame lands right after it.
+  /// The pager's fractional page while it moves, so outside chrome slides with it.
+  /// Mid-frame reports land right after the frame.
   final ValueNotifier<double?>? pageNotifier;
 
-  /// Cards over the top of the pages (pin, poll, prediction, hype train).
-  /// Gets the height left below its top, for keyboard-aware sizing.
+  /// Cards over the top of the pages (pin, poll, prediction, hype train); gets the height
+  /// below its top for keyboard-aware sizing.
   final Widget? pagesOverlay;
 
-  /// Key for the page stack, so callers can anchor floating chrome to the
-  /// pages instead of the screen.
+  /// Key for the page stack, so callers anchor floating chrome to the pages, not the screen.
   final GlobalKey? pagesKey;
 
   /// Gap around the [pagesOverlay] cards.
   static const double cardInset = kChromeMenuMargin / 2;
 
-  /// Trailing action tab after the channels (compact layout's join button).
-  /// It has no page: swipes never reach it and a tap runs [onAddTab]
-  /// without moving the selection.
+  /// Trailing action tab after the channels (compact layout's join button); no page, so
+  /// swipes never reach it and taps run [onAddTab].
   final Widget? addTab;
   final VoidCallback? onAddTab;
 
   /// Pinned after the scrolling tabs (compact layout's top bar actions).
   final Widget? stripTrailing;
 
-  /// Floats as a button in the pages' top-right corner while [fullscreen]
-  /// hides the strip: the view menu, the way back out.
+  /// Floats as a button in the pages' top-right corner while [fullscreen] hides the strip.
   final Widget? fullscreenMenu;
 
-  /// Splits the strip into floating pills, tabs then [stripTrailing], over
-  /// a clear strip.
+  /// Splits the strip into floating pills, tabs then [stripTrailing], over a clear strip.
   final bool stripBubbles;
 
   /// The strip's height with [stripBubbles]: the pills and their margins.
@@ -180,12 +172,11 @@ class TabbedLayout extends StatefulWidget {
   /// Slot between the tab strip and the pages (stream player dock).
   final Widget? belowTabBar;
 
-  /// Replaces the pager with one fixed view while the strip still selects.
-  /// Split chat keeps both panes mounted and swaps channels through the tabs.
+  /// Replaces the pager with one fixed view while the strip still selects; split chat
+  /// keeps both panes mounted and swaps channels through tabs.
   final Widget? singlePage;
 
-  /// Holds and drags a tab onto another to move it. A hold that never moves
-  /// does nothing.
+  /// Holds and drags a tab onto another to move it; a hold that never moves does nothing.
   final void Function(int oldIndex, int newIndex)? onReorderTabs;
 
   /// Rows for a held tab's channel menu. [close] dismisses it.
@@ -243,12 +234,11 @@ class TabbedLayoutState extends State<TabbedLayout>
   TabController? _tabController;
 
   int _tabLength = 0;
-  // Whether the controller was built with the trailing add tab slot.
   bool _hasAddTab = false;
   // Last reported index. Dedups settle commits.
   int _lastReportedIndex = 0;
-  // Drag-reorder state. A hold picks the tab up and opens its menu; moving
-  // closes the menu and lets the tab follow the finger.
+  // Drag-reorder state: a hold picks the tab up and opens its menu; moving closes it and
+  // the tab follows the finger.
   bool _tabDragMoved = false;
   Offset? _tabDragStartGlobal;
   int? _tabDragGap;
@@ -269,25 +259,21 @@ class TabbedLayoutState extends State<TabbedLayout>
   // One menu controller per tab; the held tab's controller opens its menu.
   List<MenuController> _tabMenuControllers = const [];
   int? _tabDragIndex;
-  // Focused page index. Pages outside it get TickerMode disabled, so
-  // background channels stop rebuilding and animating.
+  // Focused page index; pages outside it get TickerMode disabled, so background channels stop animating.
   int _activeIndex = 0;
   // True while the pager is moving; offscreen pages wait to grow then.
   final _moving = ValueNotifier<bool>(false);
   // In-flight jump target. Intermediate crossings are flyover (no focus/commit). Cleared on land or finger grab.
   int? _programmaticTarget;
-  // True while a finger holds the pager.
   bool _pointerDragging = false;
   // A prop-driven selection change that arrived mid-drag; applied on lift.
   int? _deferredProgrammaticIndex;
-  // True only inside the pre-jump of a long _goTo; swallows the transient
-  // scroll-end so the landing still owns the commit.
+  // True only inside the pre-jump of a long _goTo; swallows the transient scroll-end.
   bool _preJumping = false;
   // The pages stack's key, so floating chrome anchors to the pages.
   final _pagesKey = GlobalKey();
 
-  // DankChat's toolbar tracker: hide after 100dp of upward drag, show after
-  // 36dp down, and reset the accumulator when the drag reverses.
+  // DankChat's toolbar tracker: hides after 100dp up, shows after 36dp down; resets when the drag reverses.
   static const double _bubbleHideThreshold = 100;
   static const double _bubbleShowThreshold = 36;
   // The newest row is live chat, where the bubbles always stay up.
@@ -297,8 +283,7 @@ class TabbedLayoutState extends State<TabbedLayout>
   double _retractAccum = 0;
   final _stripRetracted = ValueNotifier<bool>(false);
   final _stripOverflow = ValueNotifier<bool>(false);
-  // The list whose history scroll hid the strip. A neighbor page or the other
-  // split pane also sits at newest, and must not bring the chrome back.
+  // The list whose history scroll hid the strip; a neighbor also at newest must not bring chrome back.
   BuildContext? _retractContext;
 
   // Width of the fade where tabs meet the pinned strip actions.
@@ -309,8 +294,7 @@ class TabbedLayoutState extends State<TabbedLayout>
   // End padding lets the last tab scroll clear of the arrow's fade.
   static const double _bubbleArrowSpacer = _bubbleArrowBackingWidth;
   static const _jumpDuration = Motion.slow;
-  // Longest span animated in one go. Longer jumps land within this distance
-  // first, so the flight only builds a few pages (as ViewPager2 does).
+  // Longest span animated in one go; longer jumps land within it first, so the flight builds few pages.
   static const _jumpSpan = 3;
 
   void _initControllers() {
@@ -355,25 +339,18 @@ class TabbedLayoutState extends State<TabbedLayout>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _goTo(idx);
-      // The page reaches idx via _goTo, but the scrollable tab strip only
-      // auto-scrolls to the selected tab on an index change/animation, and a
-      // controller swap sets initialIndex without firing that. When the page
-      // is already parked on idx (initialPage honored) _goTo early-returns and
-      // no scroll notification fires, so the new tab stays off-screen. Drive
-      // the strip directly so it always reveals the added channel.
+      // The strip only auto-scrolls on index change/animation, which a controller swap
+      // never fires; drive the strip directly so it always reveals the added channel.
       _tabController?.animateTo(idx);
     });
   }
 
-  // ---- One-way mirror: physical page -> tab strip visuals ------------------
 
-  // The strip's scroll position, and whether a finger scrolled it away from
-  // where the pager puts it.
+  // The strip's scroll position, and whether a finger scrolled it away from the pager's spot.
   ScrollPosition? _stripPosition;
   bool _stripDisplaced = false;
-  // Glides the strip from where the finger left it to where TabBar puts
-  // it. The target moves with the swipe, so each tick blends toward the
-  // latest one and the glide ends exactly on it.
+  // Glides the strip from the finger's spot to TabBar's; the moving target blends each
+  // tick to land exactly.
   late final _stripCatchUp = AnimationController(
     vsync: this,
     duration: Motion.normal,
@@ -430,8 +407,7 @@ class TabbedLayoutState extends State<TabbedLayout>
       return;
     }
     if (_stripCatchUp.isAnimating) {
-      // TabBar re-centres the strip on every offset tick: take that as
-      // the new target and put the strip back on the glide.
+      // TabBar re-centres the strip every offset tick: take that as the new target and glide back onto it.
       _syncStrip(ctrl, page);
       _glideTo = strip.pixels;
       _glideStrip();
@@ -441,13 +417,11 @@ class TabbedLayoutState extends State<TabbedLayout>
       _syncStrip(ctrl, page);
       return;
     }
-    // TabBar jumps a scrolled-away strip back to the tab on the first
-    // offset tick. Read where it lands, then glide there instead.
+    // TabBar jumps a scrolled-away strip back on the first offset tick; read where it lands, then glide there.
     final from = strip.pixels;
     _syncStrip(ctrl, page);
     final to = strip.pixels;
-    // A tick that moves nothing (the drag's first, at rest) leaves the
-    // strip displaced for the next.
+    // A tick that moves nothing leaves the strip displaced for the next.
     if ((to - from).abs() < 1) return;
     _stripDisplaced = false;
     _glideFrom = from;
@@ -466,7 +440,6 @@ class TabbedLayoutState extends State<TabbedLayout>
     ctrl.offset = clamped - nearest;
   }
 
-  // ---- The single funnel: physical page position ---------------------------
 
   bool _onPageNotification(ScrollNotification notification) {
     final metrics = notification.metrics;
@@ -493,9 +466,8 @@ class TabbedLayoutState extends State<TabbedLayout>
     _reportPage(page);
     _mirrorPageToStrip(page);
 
-    // Half-drag focus: follow nearest page, skip flyover of targeted jumps.
-    // A pointer-held swipe keeps focus through its ballistic tail; programmatic
-    // jumps have neither a drag nor a held pointer.
+    // Half-drag focus: follow nearest page, skip flyover of targeted jumps. A held swipe
+    // keeps focus through its tail; programmatic jumps have no drag.
     if (notification is ScrollUpdateNotification &&
         !_isProgrammaticJump &&
         !_preJumping &&
@@ -545,8 +517,7 @@ class TabbedLayoutState extends State<TabbedLayout>
 
   bool get _isProgrammaticJump => _programmaticTarget != null;
 
-  // The newest row is live chat, so the chrome returns however the list got
-  // there: a FAB jump, a fling, or a rebuilt window that emits no scroll.
+  // The newest row is live chat, so the chrome returns however the list got there.
   void _syncStripToNewest(ScrollMetrics metrics, BuildContext? context) {
     if (_stripRetracted.value &&
         _retractContext != null &&
@@ -568,9 +539,8 @@ class TabbedLayoutState extends State<TabbedLayout>
     return false;
   }
 
-  // A reversed chat list grows [pixels] as the reader moves up into history,
-  // so a positive drag delta means reading older rows. Ballistic and
-  // layout-driven updates carry no drag details and never move the strip.
+  // A reversed list grows [pixels] upward, so positive drag delta means older rows;
+  // ballistic and layout-driven updates never move the strip.
   void _updateStripRetraction(ScrollNotification notification) {
     if (!widget.stripBubbles || !widget.showTabBar) return;
     _syncStripToNewest(notification.metrics, notification.context);
@@ -580,8 +550,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     }
     final delta = notification.scrollDelta ?? 0;
     if (delta == 0) return;
-    // An overscroll on a list with nothing past the viewport is not reading
-    // history. A fitted chat stretches or bounces, it does not scroll.
+    // An overscroll with nothing past the viewport is not reading history; a fitted chat stretches.
     if (delta > 0 && notification.metrics.extentAfter <= 0) return;
     if ((_retractAccum > 0 && delta < 0) || (_retractAccum < 0 && delta > 0)) {
       _retractAccum = 0;
@@ -598,9 +567,8 @@ class TabbedLayoutState extends State<TabbedLayout>
     }
   }
 
-  // Content width of the bubble tab pill, so it stays a bubble instead of a
-  // full-width grey bar. The matching tabBuilder uses the same 14pt semibold
-  // label; each Tab adds 12pt of label padding on both sides.
+  // Bubble tab pill content width, so it stays a bubble; matches the 14pt semibold label
+  // plus 12pt padding per side.
   double _bubbleTabWidth(BuildContext context) {
     final style = DefaultTextStyle.of(
       context,
@@ -627,9 +595,8 @@ class TabbedLayoutState extends State<TabbedLayout>
   double? _pendingPage;
   bool _pageFlushQueued = false;
 
-  /// Publishes the pager's page to [TabbedLayout.pageNotifier]. A notification
-  /// can arrive from build or layout, where a write would mark listeners dirty,
-  /// so that frame's last page lands right after it. Nothing is dropped.
+  /// Publishes the pager's page to [TabbedLayout.pageNotifier]; writes from build or
+  /// layout land right after the frame, dropping nothing.
   void _reportPage(double page) {
     if (widget.pageNotifier == null) return;
     if (SchedulerBinding.instance.schedulerPhase !=
@@ -649,8 +616,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     });
   }
 
-  /// Marks [index] as the visible page. Defers out of the layout phase so a
-  /// scroll notification cannot setState mid-build.
+  /// Marks [index] as the visible page, deferring out of layout so scroll notifications cannot setState mid-build.
   void _setActiveIndex(int index) {
     // The latest request wins; a queued older one is dropped.
     _pendingActiveIndex = null;
@@ -667,7 +633,6 @@ class TabbedLayoutState extends State<TabbedLayout>
     setState(() => _activeIndex = index);
   }
 
-  // ---- Entry points that drive the pager -----------------------------------
 
   void _goTo(int index, {bool jump = false}) {
     if (index < 0 || index >= _tabLength) return;
@@ -717,8 +682,7 @@ class TabbedLayoutState extends State<TabbedLayout>
       }
       return;
     }
-    // Warp near the target first so the flight does not build and paint every
-    // page in between. The warp's scroll notification is swallowed above.
+    // Warp near the target first so the flight skips pages between; the warp's notification is swallowed above.
     final current = page?.round();
     if (current != null && (index - current).abs() > _jumpSpan) {
       _preJumping = true;
@@ -736,8 +700,7 @@ class TabbedLayoutState extends State<TabbedLayout>
       return;
     }
     widget.onTabTapped?.call(index);
-    // Tap is an explicit choice: commit the target now instead of on landing.
-    // The landing report dedups against _lastReportedIndex.
+    // Tap is an explicit choice: commit now instead of on landing; the landing dedups against _lastReportedIndex.
     if (index != _lastReportedIndex) {
       _lastReportedIndex = index;
       _setActiveIndex(index);
@@ -746,8 +709,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     _goTo(index);
   }
 
-  /// One channel tab. With [TabbedLayout.onReorderTabs], holding it picks it
-  /// up.
+  /// One channel tab; holding it picks it up with [TabbedLayout.onReorderTabs].
   Widget _buildTabItem(BuildContext context, int i) {
     final body = SizedBox(
       height: double.infinity,
@@ -862,8 +824,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     setState(() {});
     if (!moved) return;
     if (gap == null) return;
-    // The gap is before-tab in the current order; the callback wants the
-    // index after the moved tab is removed.
+    // The gap is before-tab in the current order; the callback wants the post-removal index.
     final to = gap > from ? gap - 1 : gap;
     if (to == from) return;
     Haptics.press();
@@ -1095,16 +1056,13 @@ class TabbedLayoutState extends State<TabbedLayout>
 
     final theme = Theme.of(context);
 
-    // The OS back-gesture strip is exactly as wide as the platform reports.
-    // Zero (iOS, three-button nav, desktop, web) leaves the edge to the pages.
+    // The OS back-gesture strip is exactly as wide as the platform reports; zero leaves the edge to the pages.
     final edgeInset = MediaQuery.systemGestureInsetsOf(context);
 
-    // The Row stays put with or without trailing actions, so a layout flip
-    // never remounts the TabBar.
+    // The Row stays put with or without trailing actions, so layout flips never remount the TabBar.
     final bubbles = widget.stripBubbles;
     Widget pill(Widget child, {Key? key, double horizontal = 6}) => bubbles
-        // The stadium ends curve in, so the tab indicator would run past them
-        // as a square otherwise.
+        // Stadium ends curve in, so the indicator would run past as a square.
         ? ClipPath(
             clipper: const ShapeBorderClipper(shape: StadiumBorder()),
             child: DecoratedBox(
@@ -1149,9 +1107,7 @@ class TabbedLayoutState extends State<TabbedLayout>
                               children: [
                                 SizedBox.expand(
                                   child:
-                                      // Fades tabs out where they scroll under the pinned actions
-                                      // instead of hard-cutting them. Always mounted (fully opaque
-                                      // without actions) so a layout flip never remounts the TabBar.
+                                      // Fades tabs under the pinned actions instead of hard-cutting; always mounted so flips never remount the TabBar.
                                       ShaderMask(
                                         blendMode: BlendMode.dstIn,
                                         shaderCallback: (rect) {
@@ -1224,8 +1180,7 @@ class TabbedLayoutState extends State<TabbedLayout>
                                             ),
                                           );
                                         },
-                                        // TabBar disables the behavior-built overscroll indicator
-                                        // for scrollable tabs, so install the stretch directly.
+                                        // TabBar disables the behavior-built overscroll indicator for scrollable tabs, so install stretch directly.
                                         child: StretchingOverscrollIndicator(
                                           axisDirection:
                                               Directionality.of(context) ==
@@ -1436,9 +1391,7 @@ class TabbedLayoutState extends State<TabbedLayout>
       ),
     );
 
-    // Bubbles float over the pages like the composer island. The pages keep
-    // their full height and their own top clearance, so rows scroll beneath
-    // the pills instead of sitting under a separate pane.
+    // Bubbles float over the pages like the composer island; pages keep full height so rows scroll beneath the pills.
     final overlayBubbles = bubbles && widget.belowTabBar == null;
     final cardsTop =
         (widget.fullscreen
@@ -1473,8 +1426,7 @@ class TabbedLayoutState extends State<TabbedLayout>
                       physics: widget.fastSnap
                           ? const _SnapPhysics()
                           : const PageScrollPhysics(),
-                      // Keep adjacent pages built so manual swipes stay smooth;
-                      // background pages pause through the disabled TickerMode.
+                      // Keep adjacent pages built for smooth swipes; background pages pause through disabled TickerMode.
                       allowImplicitScrolling: widget.preloadAdjacentPages,
                       itemCount: tabs.length,
                       itemBuilder: (context, i) => TickerMode(
@@ -1520,8 +1472,7 @@ class TabbedLayoutState extends State<TabbedLayout>
             left: 0,
             right: 0,
             bottom: 0,
-            // The cards' own scrolling stays inside: ancestors read page
-            // scrolls as channel swipes.
+            // The cards' own scrolling stays inside: ancestors read page scrolls as channel swipes.
             child: NotificationListener<ScrollNotification>(
               onNotification: (_) => true,
               child: Align(
@@ -1596,9 +1547,8 @@ class TabbedLayoutState extends State<TabbedLayout>
   }
 }
 
-// Claims horizontal drags in the OS back-gesture strip so the pager never
-// starts a channel swipe there. Translucent: taps and vertical scrolls fall
-// through, and the callbacks stay empty because winning the arena is enough.
+// Claims horizontal drags in the back-gesture strip so the pager never swipes there;
+// translucent, so taps and vertical scrolls fall through.
 class EdgeExclusionZone extends StatelessWidget {
   const EdgeExclusionZone({super.key});
 
@@ -1613,8 +1563,7 @@ class EdgeExclusionZone extends StatelessWidget {
   }
 }
 
-/// Grows an offscreen page from a small layout to full height over a few
-/// frames, so a neighbor mounts without laying out a whole screen at once.
+/// Grows an offscreen page from a small layout to full height over a few frames, so neighbors mount cheaply.
 class _PageWarmup extends StatefulWidget {
   const _PageWarmup({
     required this.warm,

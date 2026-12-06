@@ -131,7 +131,6 @@ class TwitchBadgeService {
     return _channelLogins[broadcasterId];
   }
 
-  /// Display name for [broadcasterId].
   String? resolveChannelDisplayName(String broadcasterId) {
     return _channelDisplayNames[broadcasterId];
   }

@@ -6,13 +6,11 @@ import '../util/constants.dart';
 import '../util/prefs.dart';
 import '../util/settings.dart';
 
-/// Hosts whose short links serve raw images without a file extension.
-/// Seeded from [kImageEmbedHosts] and editable in Inline embeds > Image hosts.
+/// Hosts whose short links serve raw images; see Inline embeds > Image hosts.
 class ImageEmbedHosts extends ChangeNotifier {
   static final ImageEmbedHosts instance = ImageEmbedHosts();
 
-  // Always unmodifiable and replaced on change, so [entries] hands it out
-  // without a copy.
+  // Always unmodifiable and replaced on change.
   List<String> _entries = const [];
   bool _loaded = false;
   int _revision = 0;
@@ -20,14 +18,11 @@ class ImageEmbedHosts extends ChangeNotifier {
   bool get loaded => _loaded;
   List<String> get entries => _entries;
 
-  /// [entries] once loaded, else the built-in defaults, so a render before
-  /// the first load still previews the usual hosts.
+  /// [entries] once loaded, else the built-in defaults.
   List<String> get resolvedEntries => _loaded ? _entries : kImageEmbedHosts;
 
-  /// Bumped on every change, so render caches can key on one int.
   int get revision => _revision;
 
-  /// Host only: drops a scheme, path, whitespace and leading/trailing dots.
   static String normalize(String raw) {
     var value = raw.trim().toLowerCase();
     final uri = Uri.tryParse(value);
@@ -46,7 +41,6 @@ class ImageEmbedHosts extends ChangeNotifier {
     await Prefs.load();
     final stored = Settings.imageEmbedHosts.value;
     if (stored == null) {
-      // First run: seed defaults.
       _entries = List.unmodifiable(kImageEmbedHosts);
       await _persist();
     } else {

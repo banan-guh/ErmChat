@@ -19,7 +19,6 @@ class NotificationService {
 
   Stream<String> get onNotificationTap => _tapController.stream;
 
-  /// The channel whose notification launched the app, once per launch.
   String? takePendingLaunchChannel() {
     final channel = _pendingLaunchChannel;
     _pendingLaunchChannel = null;
@@ -81,18 +80,15 @@ class NotificationService {
   // Fixed summary ID; individual IDs are epoch seconds (no collision).
   static const _summaryId = 1;
 
-  // Per-channel notification ids + ordered summary lines.
   final _idsByChannel = <String, List<int>>{};
   final _postedIds = <int>{};
   final _summaryOrder = <int>[];
   final _summaryLineById = <int, String>{};
 
-  // Only the last few lines ever render (InboxStyleInformation shows 5), so
-  // retain a bounded window instead of every mention of the session.
+  // Only the last few lines render; retain a bounded window.
   static const _maxSummaryLines = 50;
 
-  // Total mentions this session, kept separately so the summary count stays
-  // right after [_summaryOrder] is trimmed.
+  // Session total, kept apart so trimming [_summaryOrder] keeps the count.
   int _summaryTotal = 0;
 
   Future<void> showMentionNotification({
@@ -208,11 +204,9 @@ class NotificationService {
   static String _truncate(String message) =>
       message.length > 200 ? '${message.substring(0, 200)}...' : message;
 
-  /// Cancels mention notifications (all or per-channel).
   Future<void> clearMentionNotifications([String? channel]) async {
     if (channel == null) {
-      // Session ids disappear on process death, but delivered notifications
-      // do not. Every local notification belongs to this feature.
+      // Session ids die with the process, so cancelAll is safe: every local notification is ours.
       _idsByChannel.clear();
       _postedIds.clear();
       _summaryOrder.clear();

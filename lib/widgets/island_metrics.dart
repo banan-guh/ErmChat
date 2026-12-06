@@ -2,31 +2,24 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-/// Floating composer island: the field and the bottom buttons in one shell,
-/// inset from the screen edges. The radius matches the opaque island's.
+/// Floating composer island: field plus bottom buttons in one shell.
 const double kComposerIslandMargin = 8.0;
 const double kComposerIslandRadius = 16.0;
 
-// Air under the island's last row, so its icons sit as far from the bottom
-// rim as the field's icons do from the top rim.
+// Bottom air matching the field icons' top inset.
 const double kComposerIslandBottomInset = 6.0;
 
-// Visible gap between the newest row and the composer surface, in every
-// layout (floating island, docked pane, history).
+// Visible gap between newest row and composer surface, every layout.
 const double kComposerGap = 8.0;
 
-// Gap the list keeps above an in-flow composer. The pane adds the rest of
-// [kComposerGap] as the island's top margin.
+// Gap above an in-flow composer; the pane adds the rest of [kComposerGap].
 const double kOpaqueComposerGap = kComposerGap / 2;
 
-// The floating island's margin is already in the measured clearance, so the
-// list pays the whole gap.
+// Margin already measured in the clearance, so the list pays the whole gap.
 const double kFloatingComposerGap = kComposerGap;
 
-/// The floating island's footprint over the chat body, in every composer
-/// style. ChatBody's layout publishes it after laying out the island and
-/// before the body, and [IslandSpacer]/[IslandInset] read it in their own
-/// layout, so rows clear the island in the frame it changes.
+/// Floating island footprint over the chat body. Published in layout so rows
+/// clear it the same frame it changes.
 class IslandMetrics {
   double _top = 0;
   double _height = 0;
@@ -37,26 +30,21 @@ class IslandMetrics {
   final _readers = <RenderObject>{};
   bool _settlePending = false;
 
-  /// Runs after a frame that changed the metrics, for readers that size in
-  /// build (the emote sheet).
+  /// Runs after a frame that changed metrics, for build-time readers.
   VoidCallback? onSettled;
 
-  /// Whether an island floats over the body.
   bool get floating => _top > 0.5;
 
-  /// The island's top above the body's bottom, where overlays anchor.
+  /// Island top above the body bottom, where overlays anchor.
   double get top => _top;
 
-  /// The island's own height, as laid out.
   double get height => _height;
 
   /// Overlays above the island (the reply header) that lists clear too.
   double get extra => _extra;
 
-  /// How far a list clears the island, without [extra]. A channel page
-  /// passes its [page] channel and clears that channel's island, so it is
-  /// placed before a switch lands. Every other list clears the island on
-  /// screen, whatever channel its rows belong to.
+  /// How far a list clears the island, without [extra]. A channel page passes
+  /// its [page] channel; other lists clear the island on screen.
   double clearance({String? page}) {
     if (!floating) return 0;
     final onScreen = _top - _trim;
@@ -65,17 +53,15 @@ class IslandMetrics {
     return onScreen - _footer + footerFor(page);
   }
 
-  /// A chat list's bottom padding: the clearance plus a visual gap, or a
-  /// small fixed gap above a docked composer.
+  /// Chat list bottom padding: clearance plus visual gap, or fixed docked gap.
   double listGap({String? page}) =>
       (floating
           ? clearance(page: page) + kFloatingComposerGap
           : kOpaqueComposerGap) +
       _extra;
 
-  /// Called by ChatBody's layout only. [footer] is the combined status and
-  /// footer height, which [footerFor] predicts per channel; [trim] is empty
-  /// room above the island the lists may overlap.
+  /// Called by ChatBody's layout only. [footer] is the status plus footer
+  /// height; [trim] is empty room above the island the lists may overlap.
   void publish({
     required double top,
     required double height,
@@ -110,8 +96,7 @@ class IslandMetrics {
   }
 }
 
-/// Provides ChatBody's [IslandMetrics] to the lists and overlays that clear
-/// the floating island.
+/// Provides ChatBody's [IslandMetrics] to lists and overlays clearing it.
 class IslandScope extends InheritedWidget {
   const IslandScope({super.key, required this.metrics, required super.child});
 
@@ -125,8 +110,7 @@ class IslandScope extends InheritedWidget {
       metrics != oldWidget.metrics;
 }
 
-/// A render object that reads [IslandMetrics] in layout and lays out again
-/// when they change.
+/// Render object that reads [IslandMetrics] in layout and re-lays out on change.
 mixin _IslandReader on RenderObject {
   IslandMetrics? _metrics;
   String? _page;
@@ -159,10 +143,8 @@ mixin _IslandReader on RenderObject {
   }
 }
 
-/// Bottom padding that clears the floating island for a sheet list. Read in
-/// build, so a sheet list keeps a stable viewport while it scrolls. Only the
-/// island is cleared; chat overlays like the reply header sit above it and
-/// are not part of a mod sheet's layout.
+/// Bottom padding clearing the island for a sheet list. Read in build for a
+/// stable viewport; overlays above the island are not included.
 EdgeInsets islandListPadding(
   BuildContext context, [
   EdgeInsets base = EdgeInsets.zero,
@@ -172,17 +154,14 @@ EdgeInsets islandListPadding(
   return base.copyWith(bottom: base.bottom + metrics.clearance());
 }
 
-/// Empty space as tall as a list's clearance over the island, sized in
-/// layout. Lists put it at their bottom end so the last rows scroll clear of
-/// the island and on behind it. [page] is set on a channel's page (see
-/// [IslandMetrics.clearance]).
+/// Empty space as tall as a list's island clearance, sized in layout. [page]
+/// is set on a channel's page (see [IslandMetrics.clearance]).
 class IslandSpacer extends LeafRenderObjectWidget {
   const IslandSpacer({super.key, this.page, this.chat = false});
 
   final String? page;
 
-  /// A chat list keeps [IslandMetrics.listGap]. Other lists clear the island
-  /// and the overlays above it flush.
+  /// A chat list keeps [IslandMetrics.listGap]; other lists add [extra] flush.
   final bool chat;
 
   @override
@@ -230,8 +209,8 @@ class _RenderIslandSpacer extends RenderBox with _IslandReader {
   void performLayout() => size = computeDryLayout(constraints);
 }
 
-/// Pads [child] from below by the island clearance, in layout, so a button
-/// over a list rides above the island with its rows.
+/// Pads [child] from below by the island clearance, so a button over a list
+/// rides above the island with its rows.
 class IslandInset extends SingleChildRenderObjectWidget {
   const IslandInset({super.key, this.page, super.child});
 

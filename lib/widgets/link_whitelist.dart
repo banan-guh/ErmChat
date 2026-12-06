@@ -1,14 +1,11 @@
 import 'package:linkify/linkify.dart';
 
-/// Linkifier for whitelisted domains stock linkify misses (short labels
-/// like x.com) plus fractured/spaced links. Only matches
-/// whitespace-hugging dots/slashes for fractures.
+/// Links whitelisted domains stock linkify misses plus fractured/spaced links.
 class WhitelistLinkifier extends Linkifier {
   final Set<String> _tlds;
   final Set<String> _domains;
 
-  /// When false, spaced (fractured) runs are left alone; bare domains
-  /// still link. Wired to the split-links toggle.
+  /// When false, spaced (fractured) runs stay text; bare domains still link.
   final bool fractures;
 
   /// Rejoins fractured links for any host with a path, not just [whitelist].
@@ -27,12 +24,8 @@ class WhitelistLinkifier extends Linkifier {
            if (e.contains('.')) e.toLowerCase(),
        };
 
-  // Matches fractured (spaced) link runs. The lookahead scans across dots
-  // and slashes so a space after a separator still counts as fractured.
-  // The scan may end at the string end or sentence punctuation, so a domain
-  // closing the message still links. Dots allow hugging spaces; a bare slash
-  // needs a glued path so the next prose word is not eaten, while a spaced
-  // slash keeps fracture mode.
+  // Matches fractured link runs; dots allow hugging spaces, a bare slash
+  // needs a glued path while a spaced slash keeps fracture mode.
   static final _regex = RegExp(
     r'(?=(?:[A-Za-z0-9-./]|\s)*(?:\s|$|[,;:!?)]))'
     r'([A-Za-z0-9-]+(?:\s*\.\s*[A-Za-z0-9-._~%#+?=&]+)*'
@@ -40,17 +33,14 @@ class WhitelistLinkifier extends Linkifier {
     caseSensitive: false,
   );
 
-  // Collapses spaces around dots/slashes.
+  // Collapses spaces around dots/slashes. Word-dot-space is a sentence
+  // boundary, not a fracture, unless pathed.
   static final _spaceAround = RegExp(r'\s*([.\/])\s*');
-
-  // Word-dot-space is a sentence boundary, not a fracture, unless pathed.
   static final _sentenceDot = RegExp(r'\S\.\s');
   static final _hasSpace = RegExp(r'\s');
 
-  // Fractured host right after a scheme (https://example. com).
   static final _schemeSuffix = RegExp(r'https?://$', caseSensitive: false);
 
-  // True when the match runs straight into an email or scheme URL.
   static bool _gluedToLink(String text, int start) {
     if (start <= 0) return false;
     if (text[start - 1] == '@') return true;
@@ -95,7 +85,7 @@ class WhitelistLinkifier extends Linkifier {
     }
     var lastEnd = 0;
     for (final m in matches) {
-      // A closing sentence dot belongs to the prose, not the TLD.
+      // Closing sentence dots belong to the prose.
       var raw = m.group(1)!;
       var end = m.end;
       while (raw.endsWith('.')) {
@@ -115,7 +105,6 @@ class WhitelistLinkifier extends Linkifier {
         continue;
       }
 
-      // Rejoin: collapse spaces around every dot and slash.
       final normalized = raw.replaceAllMapped(
         _spaceAround,
         (mm) => mm.group(1)!,
@@ -128,14 +117,12 @@ class WhitelistLinkifier extends Linkifier {
           host.contains('.') &&
           (_tlds.contains(tld) ||
               _domains.any((d) => host == d || host.endsWith('.$d')));
-      // Joining any domain still needs a path: without one, prose around a
-      // sentence dot would turn into a link.
+      // Any-domain joins still need a path, or prose around sentence dots links.
       final joinAny =
           joinAll && normalized.contains('/') && _plausibleHost(normalized);
 
       if ((!isWhitelisted && !joinAny) ||
           (needsPath && !normalized.contains('/'))) {
-        // Not opted in: leave the text as-is.
         continue;
       }
       // Fold the scheme into the link when fractured after one.
@@ -193,19 +180,15 @@ bool _validHost(String url) {
   return true;
 }
 
-/// Links well-known single-char domains (x.com, t.co) stock linkify misses.
-///
-/// Own class on purpose: these are ordinary links, not spaced evasions, so
-/// this runs always with no toggle or whitelist entry.
+/// Links single-char domains (x.com, t.co) stock linkify misses. Ordinary
+/// links, not spaced evasions, so this runs always with no toggle.
 class SingleCharDomainLinkifier extends Linkifier {
   const SingleCharDomainLinkifier();
 
   static const domains = {'x.com', 't.co', 'q.com', 'z.com', 'a.co', 'x.org'};
 
-  // One label char + dot + TLD + glued path, with an optional scheme.
-  // Lookbehind keeps emails, longer labels, and subdomains whole for
-  // other linkifiers. Stock linkify misses single-char hosts even with
-  // a scheme, so scheme URLs are claimed here too.
+  // One label char plus dot, TLD, glued path, optional scheme. The lookbehind
+  // keeps emails and longer labels whole; scheme URLs are claimed here too.
   static final _regex = RegExp(
     r'(?<![A-Za-z0-9@:.])((?:https?://)?[A-Za-z0-9]\.[A-Za-z]{2,}(?:\/[^\s]*)?)',
     caseSensitive: false,
@@ -256,16 +239,14 @@ class SingleCharDomainLinkifier extends Linkifier {
   }
 }
 
-/// Links hosts whose TLD is longer than stock linkify's four-letter cap,
-/// like `.beauty` or `.technology`. A path or a scheme is required, so plain
-/// prose that happens to end in a dot word stays text.
+/// Links hosts with TLDs longer than stock linkify's four-letter cap. A path
+/// or scheme is required, so prose ending in a dot word stays text.
 class LongTldLinkifier extends Linkifier {
   const LongTldLinkifier();
 
   static final _regex = RegExp(
-    // The TLD must end the host: a following dot and label means this match
-    // stopped inside a longer host (www.youtube.com), which stock linkify
-    // handles whole.
+    // A following dot plus label means this stopped inside a longer host
+    // (www.youtube.com), which stock linkify handles whole.
     r'(?<![A-Za-z0-9@:./])((?:https?://)?(?:www\.)?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{5,}'
     r'(?![A-Za-z0-9])(?!\.[A-Za-z0-9])(?:/[^\s]*)?)',
     caseSensitive: false,
@@ -314,8 +295,7 @@ class LongTldLinkifier extends Linkifier {
   }
 }
 
-/// Email linkifier that leaves scheme URLs whole (https://user@host/ keeps
-/// working). Runs before UrlLinkifier, which would eat the host half.
+/// Email linkifier that leaves scheme URLs whole. Runs before UrlLinkifier.
 class SafeEmailLinkifier extends Linkifier {
   const SafeEmailLinkifier();
 
@@ -362,7 +342,6 @@ class SafeEmailLinkifier extends Linkifier {
     if (rest.isNotEmpty) _splitElement(rest, out);
   }
 
-  // Whitespace-delimited token holding the match.
   _TokenSpan _tokenAround(String text, int start, int end) {
     var s = start;
     while (s > 0 && !_whitespace.hasMatch(text[s - 1])) {

@@ -228,7 +228,6 @@ class IgnoreManager extends ChangeNotifier {
     return _users.any((e) => e.pattern.isNotEmpty && matchesPattern(e, login));
   }
 
-  /// True when any block keyword matches [text] (message dropped).
   bool isBlockedPhrase(String text) {
     if (_literalBlockPatterns.isEmpty && !_hasBlockKeywords) return false;
     final lower = text.toLowerCase();
@@ -253,7 +252,6 @@ class IgnoreManager extends ChangeNotifier {
           }
           continue;
         }
-        // Invalid regex falls back to literal matching below.
       }
       final haystack = rule.caseSensitive ? text : text.toLowerCase();
       final needle = rule.caseSensitive
@@ -295,11 +293,9 @@ class IgnoreManager extends ChangeNotifier {
   }
 }
 
-/// Rewrites text and realigns emote positions; overlapping emotes dropped.
-/// GIF ranges only shift (never dropped): the image stays valid whatever the
-/// covered text rewrites to, and the replacement hides underneath it.
-/// Starts from the text as sent ([TwitchMessage.sent]), so it reruns after
-/// the rules change. Returns whether the shown text changed.
+/// Rewrites text and realigns emote positions; overlapping emotes drop.
+/// GIF ranges only shift so the image stays valid. Starts from the sent
+/// text, so it reruns after the rules change.
 bool rewriteMessageKeywords(TwitchMessage msg, IgnoreManager manager) {
   final shown = msg.text;
   final gifs = msg.gifAttachments;
@@ -367,8 +363,7 @@ bool rewriteMessageKeywords(TwitchMessage msg, IgnoreManager manager) {
   return msg.text != shown;
 }
 
-/// Maps an original-coordinate index through sorted [edits]. Indices inside
-/// a replaced region snap to the end of its replacement; nothing is dropped.
+/// Maps an index through [edits]; inside a region snaps to its end.
 int _shiftIndex(int index, List<TextEdit> edits) {
   var result = index;
   for (final edit in edits) {

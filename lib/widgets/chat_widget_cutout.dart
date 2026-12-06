@@ -8,12 +8,10 @@ import 'chat_widget_metrics.dart';
 import 'design_tokens.dart';
 import 'seven_tv_paint_service.dart';
 
-/// Gap under the cards.
 const double _bottomGap = 6;
 
-/// Cutout for chat widget cards (pin, poll, prediction, hype train). Each
-/// card sizes to its content up to [maxHeight], then scrolls. Several cards
-/// share a pager whose height follows the swipe between them.
+/// Cutout for chat widget cards (pin, poll, prediction, hype train). Each sizes to
+/// content up to [maxHeight], then scrolls; several share a pager whose height follows the swipe.
 class ChatWidgetCutout extends StatefulWidget {
   const ChatWidgetCutout({
     super.key,
@@ -35,8 +33,7 @@ class ChatWidgetCutout extends StatefulWidget {
   /// Identity per page, parallel to [pages], keying [heights].
   final List<Object> ids;
 
-  /// Each card's natural height, kept by the caller so a rebuilt cutout
-  /// (restore, channel swipe) opens at the right size.
+  /// Each card's natural height, kept by the caller so a rebuilt cutout opens at the right size.
   final Map<Object, double> heights;
   final PageController controller;
   final VoidCallback onMinimize;
@@ -72,8 +69,7 @@ class _ChatWidgetCutoutState extends State<ChatWidgetCutout> {
     return c.page ?? c.initialPage.toDouble();
   }
 
-  // Blends the two visible pages' heights by swipe progress. A page not
-  // measured yet borrows its neighbor's height.
+  // Blends the two visible pages' heights by swipe progress; unmeasured pages borrow a neighbor's.
   double? _pagerHeight() {
     final page = _page;
     final i = page.floor();
@@ -121,8 +117,7 @@ class _ChatWidgetCutoutState extends State<ChatWidgetCutout> {
       animation: widget.controller,
       builder: (context, child) {
         final height = _pagerHeight();
-        // Keep the same box and opacity widgets while measuring, so the
-        // pager keeps its position when the height arrives.
+        // Keep the same box and opacity widgets while measuring, so the pager keeps position when height arrives.
         return SizedBox(
           height: height ?? _cap,
           child: Opacity(opacity: height == null ? 0 : 1, child: child),
@@ -179,8 +174,7 @@ class _ChatWidgetCutoutState extends State<ChatWidgetCutout> {
   }
 }
 
-/// Fades the bottom of a card cut off by its cap, so content running just
-/// past it reads as scrollable rather than as a card missing its padding.
+/// Fades the bottom of a capped card, so content past it reads as scrollable, not missing padding.
 Widget _fadeIfClipped(bool clipped, Widget child) {
   if (!clipped) return child;
   return ShaderMask(
@@ -222,8 +216,8 @@ class _RenderMeasureSize extends RenderProxyBox {
   }
 }
 
-/// The cards' opaque rounded backing in the chrome's tone, without an
-/// outline like the island. One InkWell owns the press for the whole area.
+/// The cards' opaque rounded backing in the chrome's tone, without the island's outline;
+/// one InkWell owns the whole press.
 Widget _cardSurface(
   BuildContext context, {
   required VoidCallback onTap,
@@ -241,9 +235,8 @@ Widget _cardSurface(
   );
 }
 
-/// The one press target for the expanded cards and the minimized bar. It
-/// stays mounted across the swap, so a tap's ripple carries through instead
-/// of dying with a replaced card.
+/// The one press target for expanded cards and the minimized bar; staying mounted keeps
+/// a tap's ripple across the swap.
 class ChatWidgetSurface extends StatelessWidget {
   const ChatWidgetSurface({
     super.key,
@@ -265,9 +258,8 @@ class ChatWidgetSurface extends StatelessWidget {
   );
 }
 
-/// Collapsed cutout: one row previewing the card that was showing (the
-/// pin's message, or [icon] and [label]) and a restore button. A tap
-/// anywhere restores.
+/// Collapsed cutout: one row previewing the showing card (pin message, or [icon] and [label])
+/// plus a restore button; any tap restores.
 class ChatWidgetMinimizedBar extends StatelessWidget {
   const ChatWidgetMinimizedBar({
     super.key,

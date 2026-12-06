@@ -24,9 +24,7 @@ import 'recent_messages.dart';
 import 'twitch_badge_service.dart';
 import 'user_store.dart';
 
-/// Owns the history backfill paths (boot, join, reconnect): the ignore filter,
-/// user learning, self rewrite, mention-only ping tint, and the kernel merge.
-/// Pipeline-layer logic only; the UI observes the kernel notifiers it bumps.
+/// History backfill (boot, join, reconnect): filters, user learning, merge.
 class ChatHistoryController {
   ChatHistoryController({
     required this.chat,
@@ -69,39 +67,29 @@ class ChatHistoryController {
   /// Null when no archive is wired (tests).
   final Archive? archive;
 
-  /// When [channel]'s current stream started, or null when it is offline
-  /// or unknown (logged out). Splits a gap into its offline and live parts.
+  /// When [channel]'s stream started; splits a gap into offline and live parts.
   final Future<DateTime?> Function(String channel)? liveSince;
 
-  /// Clock for where a failed fetch notes its gap.
+  /// Clock for stamping failed-fetch gaps.
   final DateTime Function() now;
 
   final ChatMessagePolicy _policy;
   final _refetchingChannels = <String>{};
-  // A reconnect during the first backfill runs as soon as that load settles.
+  // Reconnect during first backfill runs when that load settles.
   final _refetchPending = <String>{};
-  // A reconnect during an in-flight fetch must run again with the
-  // post-outage window, not be dropped as a duplicate.
+  // Reconnect during a fetch re-runs with the post-outage window.
   final _refetchQueued = <String>{};
 
-  /// Catalog version already restamped. Version bumps mark full data
-  /// changes; live 7TV deltas and config-only updates skip the bump, so
-  /// comparing here keeps those off the restamp path by construction.
+  /// Catalog version already restamped; deltas skip the bump so stay off restamp.
   int _restampedVersion = 0;
 
-  /// True while a manual emote reload runs: every catalog commit then heals
-  /// all rows, not just partial ones.
+  /// True during manual reload: every commit heals all rows.
   bool _healAll = false;
   void Function()? _removeReloadListener;
 
-  /// Merges robotty history into the channel buffer (newest-first). Single
-  /// owner for the history checklist: ignore and block filters, user learning,
-  /// mention-only ping tint, then the chat root verb which owns the mention
-  /// mirror and the channel's dedup, id-less fold, sort, gap note, truncate,
-  /// and thread index.
+  /// Merges robotty history newest-first via the root verb.
   void mergeHistory(String channel, List<TwitchMessage> history) {
-    // A channel removed while its history was in flight must not be
-    // resurrected by the root verb's ensure.
+    // Removed channel must not be resurrected by the root verb.
     if (!chat.contains(channel)) return;
     final sw = Stopwatch()..start();
     final prepared = _prepare(channel, history);
@@ -127,39 +115,30 @@ class ChatHistoryController {
         'buffer=${chat.channelFor(channel)?.messages.items.length}',
       );
     }
-    // Gap rows from robotty join the archive, trimmed ones too; restored
-    // rows were deduped out.
+    // Gap rows join the archive; later-bridged notes drop from it too.
     for (final msg in outcome.accepted) {
       archive?.writer.add(channel, msg);
     }
-    // Notes a later fetch bridged left the buffer, so drop them from the
-    // archive too or a cold start restores a gap that is no longer there.
+    // Bridged notes left the buffer, so drop them from the archive too.
     final removedIds = [for (final msg in outcome.removed) ?msg.messageId];
     if (removedIds.isNotEmpty) {
       unawaited(archive?.recordEdits(channel, removedIds, ArchiveEdit.remove));
     }
   }
 
-  /// Notes that messages before [at], when a failed fetch started, may be
-  /// missing, once per place, and archives the note like fetched rows.
+  /// Notes messages before [at] may be missing; archives the note too.
   void noteFetchFailed(String channel, DateTime at) {
     final note = chat.channelFor(channel)?.messages.noteHistoryGap(at);
     if (note != null) archive?.writer.add(channel, note);
   }
 
-  /// Forgets [channel]'s archive state once it leaves: the writer seals its
-  /// tail and drops its tables, which load again if the channel returns.
+  /// Forgets [channel]'s archive state on leave.
   void forgetChannel(String channel) => archive?.writer.forget(channel);
 
-  /// Gap from this far before the last seen message, so the fetch overlaps
-  /// it: robotty filters by receive time, a little after the send time.
+  /// Overlaps the last seen message; robotty filters by receive time.
   static const _gapOverlap = Duration(seconds: 5);
 
-  /// [newest], the newest-first fetch, or a fetch reaching back to the last
-  /// message held when [newest] falls short, dynamic fetch is on, and the
-  /// whole gap likely fits robotty's buffer. What stays missing gets the
-  /// kernel's gap note on merge. [full] fetches the whole provider buffer when
-  /// a late archive restore left no reliable anchor.
+  /// Fills the gap when [newest] falls short and it likely fits the buffer.
   Future<List<TwitchMessage>> fillGap(
     String channel,
     List<TwitchMessage> newest, {
@@ -182,9 +161,7 @@ class ChatHistoryController {
       for (final m in newest)
         if (!m.isSystem) m.timestamp,
     ];
-    // Nothing held, or the fetch already reaches it. A fetch well short of
-    // its limit means robotty holds nothing older, so a bigger one would not
-    // help; folded system lines keep a full page a little short.
+    // Short fetch means robotty holds nothing older; folded lines shorten pages.
     if (lastSeen == null ||
         chatRows.length < 2 ||
         newest.length < recentMessagesLimit() ~/ 2 ||
@@ -223,7 +200,7 @@ class ChatHistoryController {
         );
       }
       DataUsageStats.I.recordGapFetch(filled: filled);
-      // A second page that did not bridge cannot replace the first.
+      // Unbridged second page cannot replace the first.
       if (!filled) return newest;
       return [...gap, ...newest];
     } catch (e) {
@@ -232,9 +209,7 @@ class ChatHistoryController {
     }
   }
 
-  /// [channel]'s usual messages a second over the day before [until], from
-  /// the archive: rows over the minutes that had any, so time spent away
-  /// does not dilute it. Null without enough archived chat.
+  /// Usual messages per second over the day before [until]; null if too little data.
   Future<double?> _archiveRate(String channel, DateTime until) async {
     final reader = archive?.reader;
     if (reader == null) return null;
@@ -257,21 +232,16 @@ class ChatHistoryController {
     return rows / (counts.length * 60);
   }
 
-  /// Rows a cold start restores per channel: enough to fill a screen and
-  /// overlap robotty's fetch. The list reads anything older from the archive.
+  /// Rows a cold start restores per channel; the list reads older from archive.
   static const int restoreRows = 200;
 
-  /// Restores in flight, by channel (see [restoreOnce]).
+  /// Restores in flight, by channel.
   final _restores = <String, Future<void>>{};
 
-  /// The tail of the restore queue. One read at a time: the store has one
-  /// SQLite connection, so firing every saved channel at once queues them
-  /// behind the visible one and pushes a slow phone into seconds.
+  /// Serial restore queue: one SQLite connection, so reads run one at a time.
   Future<void> _restoreTail = Future<void>.value();
 
-  /// Restores [channel]'s newest archived rows once: a call while the read is
-  /// in flight joins it, so the visible channel can be restored ahead of the
-  /// rest without reading its rows twice.
+  /// Restores [channel]'s newest rows once; concurrent calls join the read.
   Future<void> restoreOnce(String channel) {
     final existing = _restores[channel];
     if (existing != null) return existing;
@@ -282,10 +252,7 @@ class ChatHistoryController {
     });
   }
 
-  /// Fills the channel buffer with its newest archived rows before the
-  /// network history lands, so a cold start shows chat from disk. Rows pass
-  /// the same filters as robotty history, and the later robotty merge dedups
-  /// them by id. Does nothing without an archive.
+  /// Fills the buffer from disk before network history lands.
   Future<void> restoreFromArchive(String channel) async {
     final reader = archive?.reader;
     if (reader == null) return;
@@ -319,8 +286,7 @@ class ChatHistoryController {
     }
   }
 
-  /// [history] with senders learned, mention tint applied and emotes
-  /// stamped. Rows the chat filter hides are kept.
+  /// [history] with senders learned, mention tint and emotes stamped.
   List<TwitchMessage> _prepare(String channel, List<TwitchMessage> history) {
     final prepared = <TwitchMessage>[];
     for (final msg in history) {
@@ -334,10 +300,9 @@ class ChatHistoryController {
     return prepared;
   }
 
-  /// Parses [msg]'s emotes once at merge time and stores them on the
-  /// message, so scrolling back renders what history arrived with.
+  /// Parses [msg]'s emotes once at merge so scrollback renders what arrived.
   void _stampEmoteResolution(TwitchMessage msg, String channel) {
-    // Archived rows keep the emotes they were stored with.
+    // Archived rows keep their stored emotes.
     if (msg.isSystem || (msg.emoteTokens != null && !msg.emotesPartial)) {
       return;
     }
@@ -346,9 +311,7 @@ class ChatHistoryController {
     msg.emotesPartial = !parsed.complete;
   }
 
-  /// Shared lookup: shared-chat rows resolve against the source channel.
-  /// [complete] reports whether that channel's catalogs had all landed and
-  /// the source login was known.
+  /// Shared-chat rows resolve against the source channel.
   ({List<EmoteToken>? tokens, bool complete}) _parseForChannel(
     TwitchMessage msg,
     String channel,
@@ -363,17 +326,14 @@ class ChatHistoryController {
         msg,
         lookupChannel: lookupChannel,
       ),
-      // An unresolved source parses against the local channel, which is not
-      // final: the row heals once the source login and its set land.
+      // Unresolved source parses locally and heals once its set lands.
       complete:
           (source == null || sourceLogin != null) &&
           emoteManager.catalogComplete(lookupChannel),
     );
   }
 
-  /// Restamps one channel after a catalog landed. Only rows baked before
-  /// their catalog was complete are candidates, live or history; the rest
-  /// stay frozen. Returns healed rows.
+  /// Restamps one channel after a catalog landed; only pre-catalog rows heal.
   int restampChannelEmotes(String channel) {
     final channelState = chat.channelFor(channel);
     if (channelState == null) return 0;
@@ -384,9 +344,8 @@ class ChatHistoryController {
         : channelState.restampPartialEmotes(resolve);
   }
 
-  /// Restamps every joined channel after a global catalog change. A change to
-  /// a channel that is not joined lands here too: its rows live mirrored in
-  /// the joined buffers. Returns healed rows.
+  /// Restamps every joined channel after a global change; an unjoined channel's
+  /// rows live mirrored in the joined buffers, so they restamp there.
   int restampAllChannels() {
     var healed = 0;
     for (final name in List.of(chat.names)) {
@@ -395,11 +354,7 @@ class ChatHistoryController {
     return healed;
   }
 
-  /// Heals history baked before its catalog arrived: a full channel commit
-  /// restamps that channel, a full global commit restamps all. Version
-  /// comparison skips live deltas and config-only updates, which never
-  /// bump, so rendered rows keep their freeze outside real data changes.
-  /// A live delta can also carry [EmoteChange.deadIds], which rows drop.
+  /// Heals rows baked before their catalog arrived; version skips deltas.
   void _onCatalogChanged(EmoteChange change) {
     final dead = change.deadIds;
     if (dead != null && dead.isNotEmpty) {
@@ -411,18 +366,14 @@ class ChatHistoryController {
     if (change.version == _restampedVersion) return;
     _restampedVersion = change.version;
     final channel = change.channel;
-    // A joined channel heals in place. A source channel that is not joined
-    // has its rows mirrored into joined buffers, so those partial rows heal
-    // even while the source page is offscreen. Healed rows are shared with
-    // the mirror, so it drops its cached tiles too.
+    // Unjoined source rows heal via their mirrors in joined buffers.
     final healed = channel == null || !chat.names.contains(channel)
         ? restampAllChannels()
         : restampChannelEmotes(channel);
     if (healed > 0) chat.touchAllMentions();
   }
 
-  /// A manual reload heals every row as each catalog lands, then once more
-  /// when it ends, so rows baked while a provider was failing catch up.
+  /// Manual reload heals every row as catalogs land and once more at the end.
   void _onEmoteReloading(bool reloading) {
     if (reloading) {
       _healAll = true;
@@ -432,8 +383,7 @@ class ChatHistoryController {
     _healAll = false;
   }
 
-  /// Gives the recent rows of [twitchIds] the personal emotes that landed
-  /// after their messages did.
+  /// Gives recent rows of [twitchIds] their late personal emotes.
   void _onPersonalSendersChanged(Set<String> twitchIds) {
     var healed = 0;
     for (final name in List.of(chat.names)) {
@@ -449,17 +399,14 @@ class ChatHistoryController {
     if (healed > 0) chat.touchAllMentions();
   }
 
-  /// Detaches the catalog listener. The provider owns teardown.
+  /// Detaches the catalog listener.
   void dispose() {
     emoteManager.store.removeListener(_onCatalogChanged);
     emoteManager.removePersonalSendersListener(_onPersonalSendersChanged);
     _removeReloadListener?.call();
   }
 
-  /// Retroactive mention scan, run once on login: evaluates ping rules against
-  /// rows already buffered and mirrors the hits. Shares the root's mention
-  /// predicate, so the scan, live ingest, and history backfill agree on what
-  /// counts. Does not count unread.
+  /// Retroactive mention scan on login; shares the root mention predicate.
   void scanForMentions() {
     if (session.login == null) return;
     final hits = <TwitchMessage>[];
@@ -479,17 +426,14 @@ class ChatHistoryController {
     }
   }
 
-  /// Refetches every joined channel after a reconnect. Row timestamps carry
-  /// Twitch's server clock, so the local reconnect time cannot tell whether a
-  /// channel already saw traffic; the merge dedups rows it already has.
+  /// Refetches every joined channel after reconnect; merge dedups known rows.
   void refetchAll() {
     for (final channel in List.of(chat.names)) {
       unawaited(refetchHistory(channel));
     }
   }
 
-  /// [channel]'s newest row that is not a system line, null when it holds
-  /// none. Rows arrive newest first.
+  /// Newest non-system row in [channel], null when none.
   DateTime? _newestAt(String channel) {
     for (final m in chat.channelFor(channel)?.messages.items ?? const []) {
       if (!m.isSystem) return m.timestamp;
@@ -497,8 +441,7 @@ class ChatHistoryController {
     return null;
   }
 
-  /// Runs a reconnect refetch that arrived while the first history load was
-  /// still in flight.
+  /// Runs a reconnect refetch deferred by the first load.
   void onHistoryLoaded(String channel) {
     if (_refetchPending.remove(channel)) unawaited(refetchHistory(channel));
   }
@@ -523,8 +466,7 @@ class ChatHistoryController {
       if (!chat.contains(channel)) return;
       final existing = chat.channelFor(channel)?.messages;
       if (existing == null || history.isEmpty) return;
-      // Messages recovered from history after a reconnect gap are marked as
-      // backfill so they render greyed out, distinct from live chat.
+      // Reconnect backfill renders greyed out, distinct from live chat.
       for (final msg in history) {
         msg.isBackfill = true;
       }

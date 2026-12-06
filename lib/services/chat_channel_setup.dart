@@ -29,9 +29,7 @@ import '../eventsub/decode/decoder.dart';
 import '../eventsub/topics.dart';
 import 'pubsub_service.dart';
 
-/// The channel-domain of the pipeline: joining channels and resolving their
-/// per-channel data (Helix user IDs, badges, emotes, 7TV sockets) plus the
-/// chat-status composition; also owns the emote-sets subscription.
+/// Channel domain: joins, per-channel data, status; owns emote-sets sub.
 class ChatChannelSetup {
   ChatChannelSetup({
     required this.twitchApi,
@@ -64,7 +62,7 @@ class ChatChannelSetup {
   final EventSubDecoder eventSubDecoder;
   final EventSubTopics eventSubTopics;
 
-  /// Null disables PubSub redemption banners for every channel.
+  /// Null disables PubSub redemption banners.
   final PubSubService? pubSub;
   final IrcService irc;
   final IrcReadService ircRead;
@@ -85,15 +83,14 @@ class ChatChannelSetup {
   onSystemMessage;
   final ValueNotifier<int> connectionStateNotifier;
 
-  /// Current-user lookup shared with the manager's connect path; the single
-  /// in-flight dedup lives there.
+  /// Current-user lookup shared with connect; dedup lives there.
   final Future<Map<String, dynamic>?> Function(TwitchAuth auth)
   ensureCurrentUser;
 
   final AppLocalizations Function() strings;
   final int Function() getMaxMessages;
 
-  /// Broadcast sightings and ends for the history archive.
+  /// Broadcast sightings and ends for the archive.
   final void Function(
     String channel,
     String id,
@@ -104,18 +101,16 @@ class ChatChannelSetup {
   onStreamSeen;
   final void Function(String id, DateTime endedAt)? onStreamEnded;
 
-  /// A channel's id is known and its PubSub topics are listening; runs on
-  /// every join and resubscribe.
+  /// Channel id known and PubSub listening; runs on join and resubscribe.
   final void Function(String channel)? onSubscribed;
 
-  /// Fires when a late Helix lookup fills an anonymous session, so the
-  /// manager re-runs connect and swaps justinfan sockets for authed ones.
+  /// Fires when late Helix lookup fills an anonymous session.
   final VoidCallback? onIdentityResolved;
 
   bool _disposed = false;
   final _httpClient = http.Client();
 
-  // Chat status splash: ROOMSTATE mode tags plus periodic Helix stream info.
+  // Chat status splash: ROOMSTATE tags plus Helix stream info.
   late final ChatStatusComposer _status = ChatStatusComposer(
     twitchApi: twitchApi,
     twitchAuth: twitchAuth,
@@ -127,20 +122,17 @@ class ChatChannelSetup {
     onStreamEnded: onStreamEnded,
   );
 
-  /// In-flight 7TV ID lookups by Twitch channel id. Concurrent joins for the
-  /// same channel share one GET instead of each firing their own.
+  /// In-flight 7TV ID lookups by Twitch id; concurrent joins share one GET.
   final _sevenTvIdInflight =
       <
         String,
         Future<({String userId, String emoteSetId, int connectionIndex})?>
       >{};
 
-  /// Whole resolve-plus-send by Twitch channel id. Concurrent joins for one
-  /// channel share it instead of each sending their own.
+  /// Whole resolve-plus-send by Twitch id; concurrent joins share it.
   final _sevenTvSubInflight = <String, Future<void>>{};
 
-  /// Bumped when a channel is forgotten. A join or 7TV resolve that began
-  /// under an older value is stale and stops before its next side effect.
+  /// Bumped on forget; older joins and resolves stop before side effects.
   final _leaveEpochs = <String, int>{};
 
   int _epochOf(String channel) => _leaveEpochs[channel] ?? 0;
@@ -148,28 +140,25 @@ class ChatChannelSetup {
   bool _isStale(String channel, int epoch) =>
       _disposed || _epochOf(channel) != epoch;
 
-  // Per-join counter so a resubscribe re-runs setup while a late ROOMSTATE
-  // finishes an older join only once.
+  // Per-join counter: resubscribe re-runs setup, late ROOMSTATE runs once.
   final _joinGenerations = <String, int>{};
 
-  // Highest join generation whose post-ID setup already ran.
+  // Highest generation whose post-ID setup already ran.
   final _postIdSetupGenerations = <String, int>{};
 
-  // Channels that JOINed but still need a broadcaster id before setup can run.
+  // JOINed channels still needing a broadcaster id.
   final _awaitingPostIdSetup = <String>{};
 
-  // Token whose late identity resolution already requested a reconnect.
+  // Token whose late identity resolution already asked for reconnect.
   String? _identityReconnectToken;
 
-  // Channels a join-failure notice was displayed for. A later ROOMSTATE
-  // confirmation clears the entry and announces the (late) success.
+  // Channels with a join-failure notice; ROOMSTATE clears on late success.
   final _joinFailureNotified = <String>{};
 
   void dispose() {
     _disposed = true;
     _status.dispose();
-    // Release any anonymous channel-user-ID waiters so their timeout timers
-    // don't outlive the manager (and don't trip widget-test teardown).
+    // Release anonymous room-id waiters so timers die with the manager.
     for (final waiters in _roomIdWaiters.values) {
       for (final waiter in waiters) {
         if (!waiter.isCompleted) waiter.complete(null);
@@ -182,26 +171,20 @@ class ChatChannelSetup {
     _httpClient.close();
   }
 
-  // ---- State queries -------------------------------------------------------
-
-  /// Whether a join-failure notice was already displayed for the channel
-  /// (Twitch's raw refusal NOTICE is suppressed as a duplicate then).
+  /// Whether a join-failure notice was shown; suppresses the raw NOTICE.
   bool isJoinFailureNotified(String channel) =>
       _joinFailureNotified.contains(channel);
 
-  /// Copy of the merged ROOMSTATE tags for a channel (slow, followers-only,
-  /// emote-only, subs-only, r9k). Powers the Mod View mode toggles.
   Map<String, String> roomStateTags(String channel) =>
       _status.roomStateTags(channel);
 
-  /// Fires when any channel's merged ROOMSTATE tags change.
+  /// Fires when merged ROOMSTATE tags change.
   Listenable get roomStateVersion => _status.roomStateVersion;
 
-  /// Failure state is per socket lifetime: the fresh socket runs its own fast
-  /// sweep, so it may legitimately fail (and re-announce) again.
+  /// Failure state is per socket lifetime, so a fresh socket may re-announce.
   void resetJoinFailureState() => _joinFailureNotified.clear();
 
-  /// Drops per-channel state (channel left) and unsubscribes 7TV.
+  /// Drops per-channel state and unsubscribes 7TV.
   void forgetChannel(String channel) {
     _leaveEpochs[channel] = _epochOf(channel) + 1;
     _awaitingPostIdSetup.remove(channel);
@@ -211,8 +194,7 @@ class ChatChannelSetup {
     eventSubDecoder.forgetChannel(channel);
     // A rejoin may fail and say so again.
     _joinFailureNotified.remove(channel);
-    // Parted channels must not keep server-side 7TV dispatches: lookups run
-    // before evictChannel and channelUserIds removal, so IDs are still here.
+    // Parted channels drop server-side dispatches; lookups run first so IDs remain.
     _unsubscribeSevenTv(channel);
   }
 
@@ -238,9 +220,7 @@ class ChatChannelSetup {
   bool _sevenTvEmotes = true;
   bool _sevenTvCosmetics = false;
 
-  /// Matches the 7TV socket to the settings. Emote sets and user updates
-  /// follow [emotes]; the channel feed (paints, badges, personal emotes)
-  /// stays while either is on, and the socket closes when both are off.
+  /// Matches the 7TV socket to settings; feed stays while either is on.
   void applySevenTvSettings({required bool emotes, required bool cosmetics}) {
     if (emotes == _sevenTvEmotes && cosmetics == _sevenTvCosmetics) return;
     _sevenTvEmotes = emotes;
@@ -258,23 +238,14 @@ class ChatChannelSetup {
     sevenTv.enabled = emotes || cosmetics;
   }
 
-  // ---- Status --------------------------------------------------------------
-
-  /// Seconds of the channel's current slow mode from the merged ROOMSTATE
-  /// tags; 0 when off (missing/empty/0 all mean off).
   int slowModeSeconds(String channel) => _status.slowModeSeconds(channel);
 
   void stopChatStatusTimer(String channel) => _status.stopFor(channel);
 
-  // ---- Subscriptions -------------------------------------------------------
-
   Future<void> subscribeChannel(String channelName) async {
     // Prototype channels never reach IRC, EventSub or Helix.
     if (FakeHistory.isFake(channelName)) return;
-    // Only the read socket JOINs: Twitch delivers chat on the socket that sent
-    // JOIN, and PRIVMSG sends fine without joining. Joining on the write socket
-    // too just wastes the 20/10s budget and (when the limiter was shared) raced
-    // the read socket for the single JOIN slot per channel.
+    // Only the read socket JOINs: PRIVMSG sends fine without joining.
     ircRead.join(channelName);
     final epoch = _epochOf(channelName);
     final generation = (_joinGenerations[channelName] ?? 0) + 1;
@@ -283,15 +254,12 @@ class ChatChannelSetup {
 
     try {
       final auth = twitchAuth;
-      // A resubscribe already has the channel id; only resolve it on the
-      // first join. ROOMSTATE's room-id carries it for free; logged in,
-      // Helix also works the join queue from its back (see _lookupJoinTail).
+      // Resubscribe has the id; first join resolves via ROOMSTATE or Helix.
       var channelUserId = chat.channelFor(channelName)?.info.broadcasterId;
       if (channelUserId == null || channelUserId.isEmpty) {
         final signedIn = auth.accessToken != null;
         if (signedIn) unawaited(Future.microtask(_lookupJoinTail));
-        // Joins go out at about 2/s, so a long join queue outlasts 10 s.
-        // Signed out there is no Helix fallback, so wait for the queue.
+        // Long queues outlast 10 s; signed out there is no Helix fallback.
         channelUserId = await _waitForRoomId(
           channelName,
           timeout: signedIn
@@ -299,7 +267,7 @@ class ChatChannelSetup {
               : const Duration(minutes: 2),
         );
         if (_isStale(channelName, epoch)) return;
-        // The JOIN never landed (socket down): ask Helix directly.
+        // JOIN never landed (socket down): ask Helix directly.
         if (channelUserId == null && signedIn) {
           channelUserId = await twitchApi.getUserId(auth, channelName);
           if (_isStale(channelName, epoch)) return;
@@ -312,9 +280,7 @@ class ChatChannelSetup {
     }
   }
 
-  /// Runs a joined channel's per-channel data setup once its broadcaster id
-  /// is known. The join generation keeps the normal path and a late ROOMSTATE
-  /// from running the same setup twice while a resubscribe still re-runs it.
+  /// Runs per-channel setup once the broadcaster id is known.
   Future<void> _setupChannelData(
     String channelName,
     String channelId,
@@ -328,7 +294,6 @@ class ChatChannelSetup {
 
     final auth = twitchAuth;
     chat.channelFor(channelName)?.info.setBroadcasterId(channelId);
-    // Unauthenticated redemptions and chat widgets for every viewer.
     // Never awaits: a dead edge degrades to the IRC highlight path.
     try {
       pubSub?.listen(channelName, channelId);
@@ -336,11 +301,9 @@ class ChatChannelSetup {
       logDebug('[ChatConn] pubsub listen failed for $channelName');
     }
     onSubscribed?.call(channelName);
-    // The first join fetches the account's own emotes; later joins
-    // attach the fetched ones to this channel.
+    // First join fetches own emotes; later joins attach them.
     unawaited(emoteManager.loadUserEmotes(auth, {channelName: channelId}));
-    // Map before any await below: a resubscribe completing in the gap
-    // would otherwise deliver events with no channel and drop them.
+    // Map before any await or resubscribe events drop for lack of channel.
     eventSubDecoder.setChannelMapping(channelId, channelName);
     _trackedLoad(
       channelName,
@@ -373,13 +336,12 @@ class ChatChannelSetup {
           '[ChatConn] getCurrentUser failed during setup for $channelName',
         );
       }
-      // A switch during the lookup must not overwrite the new identity.
+      // A switch during lookup must not overwrite the new identity.
       if (currentUser != null &&
           auth.accessToken == token &&
           !auth.isActiveExpired) {
         session.apply(currentUser['login'], userId: currentUser['id']);
-        // The connect-time lookup failed, so the sockets are still anonymous.
-        // Ask the manager to re-run connect with this resolved login.
+        // Sockets are still anonymous; ask the manager to reconnect authed.
         if (_identityReconnectToken != token) {
           _identityReconnectToken = token;
           onIdentityResolved?.call();
@@ -414,8 +376,7 @@ class ChatChannelSetup {
     return done;
   }
 
-  /// Re-runs the per-channel data loads (badges, emotes) that failed earlier,
-  /// updating the retryable failure state. Driven by the UI retry affordance.
+  /// Re-runs failed per-channel loads; driven by the UI retry affordance.
   void retryChannelData(String channel) {
     final userId = chat.channelFor(channel)?.info.broadcasterId;
     if (userId == null) return;
@@ -449,7 +410,7 @@ class ChatChannelSetup {
       emoteResolve,
     );
     _sevenTvSubInflight[twitchChannelId] = future;
-    // The copy must not report unhandled errors; awaiters use the original.
+    // Copy reports no unhandled errors.
     future
         .whenComplete(() => _sevenTvSubInflight.remove(twitchChannelId))
         .ignore();
@@ -463,7 +424,7 @@ class ChatChannelSetup {
     Future<void>? emoteResolve,
   ]) async {
     if (!_sevenTvEmotes) {
-      // The channel feed alone needs no 7TV ids.
+      // Channel feed alone needs no 7TV ids.
       if (_sevenTvCosmetics) {
         sevenTvClient!.subscribeTwitchChannel(twitchChannelId);
       }
@@ -474,8 +435,7 @@ class ChatChannelSetup {
     var cachedUserId = emoteManager.getSevenTvUserId(channelName);
     if ((cachedEmoteSetId == null || cachedUserId == null) &&
         emoteResolve != null) {
-      // resolveEmotes fetches the same 7TV user payload. Wait briefly for its
-      // ids instead of fetching the megabyte body a second time.
+      // resolveEmotes fetches the same payload; wait briefly instead of refetching.
       await emoteResolve.timeout(const Duration(seconds: 3), onTimeout: () {});
       if (_isStale(channelName, epoch)) return;
       cachedEmoteSetId = emoteManager.getSevenTvEmoteSetId(channelName);
@@ -489,7 +449,7 @@ class ChatChannelSetup {
       finalEmoteSetId = cachedEmoteSetId;
       finalUserId = cachedUserId;
     } else {
-      // Coalesce concurrent lookups for one channel into a single GET.
+      // Coalesce concurrent lookups into a single GET.
       final inflight = _sevenTvIdInflight[twitchChannelId];
       final Future<({String userId, String emoteSetId, int connectionIndex})?>
       lookup;
@@ -498,7 +458,7 @@ class ChatChannelSetup {
       } else {
         final future = _fetchSevenTvIds(channelName, twitchChannelId);
         _sevenTvIdInflight[twitchChannelId] = future;
-        // The copy must not report unhandled errors; awaiters use the original.
+        // Copy reports no unhandled errors.
         future
             .whenComplete(() => _sevenTvIdInflight.remove(twitchChannelId))
             .ignore();
@@ -519,8 +479,7 @@ class ChatChannelSetup {
       emoteManager.setSevenTvUserId(channelName, finalUserId);
     }
 
-    // A settings change during the awaits above unsubscribed what this run
-    // started with, so the flags are read again before subscribing.
+    // Settings may change during awaits; re-read flags before subscribing.
     final client = sevenTvClient!;
     if (_sevenTvEmotes) {
       client.subscribeEmoteSet(
@@ -545,8 +504,7 @@ class ChatChannelSetup {
         final res = await _httpClient.get(uri).timeout(httpTimeout);
         throwOnTransientHttpError(res.statusCode, uri);
         if (res.statusCode != 200) return null;
-        // The body carries the whole emote set, megabytes for a big channel:
-        // decode off the UI isolate.
+        // Big channels carry megabytes: decode off the UI isolate.
         final ids = await _decodeSevenTvIds(res.bodyBytes);
         if (ids.userId == null || ids.emoteSetId == null) return null;
         return (
@@ -561,9 +519,7 @@ class ChatChannelSetup {
     }
   }
 
-  /// Decodes the 7TV user payload off the UI isolate. Static so the isolate
-  /// message holds only the bytes: a closure built inside an instance
-  /// callback would carry this setup's whole object graph and fail to send.
+  /// Decodes the 7TV payload off the UI isolate. Static so the message holds only bytes.
   static Future<({String? userId, String? emoteSetId, int connectionIndex})>
   _decodeSevenTvIds(Uint8List bytes) => Isolate.run(() {
     final data = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
@@ -586,8 +542,7 @@ class ChatChannelSetup {
     );
   });
 
-  // The channel user ID from ROOMSTATE's room-id tag, sent right after
-  // JOIN. Waits (bounded) for the ROOMSTATE if it hasn't arrived yet.
+  // Channel user id from ROOMSTATE room-id; waits boundedly for it.
   final _roomIdWaiters = <String, List<Completer<String?>>>{};
 
   Future<String?> _waitForRoomId(
@@ -618,11 +573,7 @@ class ChatChannelSetup {
 
   bool _tailRunning = false;
 
-  /// Helix lookups for channels whose JOIN is not out yet, last to join
-  /// first, while IRC joins from the front; they meet in the middle, so no
-  /// channel is looked up twice. Channels the limiter has not queued (the
-  /// socket is down) join after the whole queue. Runs after the limiter's
-  /// first burst, which lands those channels' ROOMSTATE right away.
+  /// Helix lookups for not-yet-sent JOINs, last joined first; meets IRC joins mid-queue.
   Future<void> _lookupJoinTail() async {
     if (_tailRunning) return;
     _tailRunning = true;
@@ -650,16 +601,10 @@ class ChatChannelSetup {
     }
   }
 
-  // ---- IRC event handlers (routed by the manager) -------------------------
-
-  /// ROOMSTATE handler: confirms the channel joined, merges the partial mode
-  /// tags, completes anonymous room-id waiters and recomposes the status
-  /// splash. Returns true because a ROOMSTATE always confirms membership;
-  /// the caller records it to gate sends on joins.
+  /// ROOMSTATE handler: merges mode tags, completes id waiters. Always confirms membership.
   bool handleRoomState(IrcRoomStateEvent event) {
     if (_disposed) return false;
-    // A channel whose join previously failed just got in: its failure row
-    // goes, even when a socket reset already cleared the notified entry.
+    // Failed join just got in: drop its failure row.
     _joinFailureNotified.remove(event.channel);
     chat
         .channelFor(event.channel)
@@ -670,8 +615,7 @@ class ChatChannelSetup {
     if (roomId != null && roomId.isNotEmpty) {
       _completeRoomId(event.channel, roomId);
       final generation = _joinGenerations[event.channel];
-      // The id wait can time out before ROOMSTATE lands. Finish this join's
-      // setup here so a late id still wires the channel's data.
+      // Id wait may time out first; finish setup here so a late id still wires data.
       if (generation != null && _awaitingPostIdSetup.contains(event.channel)) {
         unawaited(
           _setupChannelData(
@@ -686,11 +630,10 @@ class ChatChannelSetup {
     return true;
   }
 
-  /// The id of [channel]'s join failure row, which its ROOMSTATE removes.
+  /// Id of [channel]'s join failure row, removed by its ROOMSTATE.
   static String _joinFailedId(String channel) => 'sys_join:$channel:failed';
 
-  /// Posts the one "couldn't join, retrying" line for a JOIN that went
-  /// unconfirmed past the timeout. A later ROOMSTATE removes it.
+  /// Posts one retrying line for a JOIN past timeout; ROOMSTATE removes it.
   void handleJoinTimedOut(String channel) {
     if (_disposed || !_joinFailureNotified.add(channel)) return;
     onSystemMessage(
@@ -700,25 +643,20 @@ class ChatChannelSetup {
     );
   }
 
-  /// JOIN-failure handler for the read socket, the sole JOINer:
-  /// suspended/deleted channels get an explicit refusal notice;
-  /// everything else surfaces after the fast rejoin sweep gave up. The base
-  /// connection keeps retrying either way, so the message says what happened
-  /// and that it keeps trying.
+  /// JOIN-failure handler for the read socket; connection keeps retrying.
   void handleJoinFailed(IrcJoinFailureEvent event) {
     if (_disposed) return;
-    // The earlier timeout notice already said this; do not repeat it.
+    // Timeout notice already said this; do not repeat it.
     if (event.reason == JoinFailureReason.noResponse &&
         _joinFailureNotified.contains(event.channel)) {
       return;
     }
     final text = switch (event.reason) {
-      // A definitive server signal: the channel really is unavailable.
+      // Definitive: the channel really is unavailable.
       JoinFailureReason.suspended => strings().joinFailedSuspended(
         event.channel,
       ),
-      // A missing JOIN echo is ambiguous (transient drop, not-yet-joined, or
-      // genuinely gone); never claim nonexistence, just report the failure.
+      // Missing echo is ambiguous; report failure without claiming absence.
       JoinFailureReason.noResponse => strings().joinFailedNoResponse(
         event.channel,
       ),

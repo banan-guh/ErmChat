@@ -11,13 +11,10 @@ import 'emote_providers/bttv_emotes.dart';
 import 'emote_providers/ffz_emotes.dart';
 import 'emote_providers/seven_tv_emotes.dart';
 
-/// Stagger before a fetch waits for a concurrency permit, so a burst of
-/// refreshes never hits the network at once.
+/// Stagger before a fetch waits for a permit.
 const defaultEmoteFetchStagger = Duration(milliseconds: 250);
 
-/// Provider emote lists produced by one global fetch, plus the providers that
-/// failed and the account Twitch catalogue unlock ids. A provider with an
-/// empty list is omitted so a commit keeps the retained list.
+/// Provider lists from one global fetch; empty lists are omitted so commits keep retained lists.
 class GlobalEmoteFetch {
   const GlobalEmoteFetch({
     this.byProvider = const {},
@@ -28,14 +25,11 @@ class GlobalEmoteFetch {
   final Map<EmoteType, List<Emote>> byProvider;
   final Set<EmoteType> failed;
 
-  /// Ids from the global unlockable Twitch catalogue (broadcaster_id=0). The
-  /// global commit applies them to store state; the fetch stays pure.
+  /// Unlockable catalogue ids (broadcaster_id=0).
   final Set<String> twitchCatalogUnlockIds;
 }
 
-/// Provider emote lists produced by one channel fetch, plus the 7TV identity
-/// and the providers that failed. A provider with an empty list is omitted so
-/// a commit keeps the retained list.
+/// Provider lists from one channel fetch; empty lists are omitted.
 class ChannelEmoteFetch {
   const ChannelEmoteFetch({
     this.byProvider = const {},
@@ -54,38 +48,26 @@ class ChannelEmoteFetch {
   final int? sevenTvConnectionIndex;
 }
 
-/// Owns every emote network fetch and the fetch policy for [EmoteManager].
-///
-/// It is a pure producer: fetch methods only return typed results and never
-/// mutate catalog or commit state. Mutable config the fetcher reads at call
-/// time arrives through callbacks so the manager keeps single ownership of it.
+/// Owns every emote network fetch and its policy for [EmoteManager].
+/// Pure producer: fetch methods return typed results and never mutate catalog state.
 class EmoteFetcher {
-  // Refresh TTLs: emote caches are only refetched once they're older than
-  // the TTL. Unmetered connections refresh every hour; cellular gets 24h so
-  // the rake uses less data.
+  // Refresh TTLs: hourly on unmetered, 24h on cellular.
   static const _wifiTtl = Duration(hours: 1);
   static const _mobileTtl = Duration(hours: 24);
   static const _infiniteTtl = Duration(days: 365000);
 
-  // Bounds in-flight channel fetches so a full refresh doesn't burst the
-  // network. Lists arrive gzipped (a 1000-emote 7TV set is about 260 KB), so
-  // four at a time stays light.
+  // Bounds in-flight channel fetches so a full refresh never bursts the network.
   static const _maxConcurrentFetches = 4;
   final _fetchGate = Semaphore(_maxConcurrentFetches);
 
-  // Twitch-only refreshes are small and drive what the reader sees first, so
-  // they do not queue behind 7TV set downloads. Background 7TV work gets its
-  // own lane too: a reconnect resync enqueues one full set per channel, which
-  // would otherwise occupy every main slot.
+  // Twitch-only refreshes skip the 7TV queue; background 7TV work has its own lane.
   final _twitchGate = Semaphore(1);
   final _sevenTvGate = Semaphore(2);
 
-  // Existence probes: tiny requests, bounded so a set-change storm cannot
-  // crowd out the fetches that fill the catalog.
+  // Existence probes are bounded so a set-change storm cannot crowd out fetches.
   final _probeGate = Semaphore(2);
 
-  // Set on teardown so work queued behind the stagger or the gate is dropped
-  // instead of retaining its closure until it runs.
+  // Drops queued work at teardown instead of retaining its closure.
   bool _disposed = false;
 
   late final EmoteFetchTier Function() _tier;
@@ -151,20 +133,13 @@ class EmoteFetcher {
     _fetchStagger = fetchStagger;
   }
 
-  /// Runs [action] behind the shared fetch gate after the configured stagger.
-  /// The stagger wait runs before acquiring a permit so sleeping fetches never
-  /// hold gate slots. Callers control the enqueue boundary when they batch
-  /// several producer calls under one permit. Work still queued at teardown
-  /// is dropped without running.
+  /// Runs [action] behind the shared gate after the stagger; queued work at teardown is dropped.
   Future<T> enqueue<T>(Future<T> Function() action) =>
       _enqueueOn(_fetchGate, action);
 
-  /// A Twitch-only refresh: small, and independent of 7TV downloads.
   Future<T> enqueueTwitch<T>(Future<T> Function() action) =>
       _enqueueOn(_twitchGate, action);
 
-  /// Background 7TV work. Its own lane keeps a resync from occupying every
-  /// main slot while a channel is opening.
   Future<T> enqueueSevenTv<T>(Future<T> Function() action) =>
       _enqueueOn(_sevenTvGate, action);
 
@@ -187,14 +162,11 @@ class EmoteFetcher {
     });
   }
 
-  /// Drops queued work and marks the fetcher unusable.
   void dispose() {
     _disposed = true;
   }
 
-  /// Fetches every enabled global provider list plus the catalogue unlock ids.
-  /// [onProvider] gets each provider's list as it lands, so the caller can
-  /// show it before the slowest provider answers.
+  /// Fetches every enabled global provider list plus catalogue unlock ids.
   Future<GlobalEmoteFetch> fetchAllGlobal({
     void Function(GlobalEmoteFetch landed)? onProvider,
     void Function()? onSettled,
@@ -213,8 +185,6 @@ class EmoteFetcher {
       );
     }
 
-    // Each entry only fetches its provider; [_providerCalls] adds the shared
-    // enable check and `landed` bookkeeping around it.
     final fetches = <(EmoteType, Future<List<Emote>> Function())>[
       (
         EmoteType.twitch,
@@ -240,8 +210,6 @@ class EmoteFetcher {
   }
 
   /// Fetches every enabled channel provider list plus the 7TV identity.
-  /// [onProvider] gets each provider's list as it lands, like
-  /// [fetchAllGlobal].
   Future<ChannelEmoteFetch> fetchAllChannel(
     String? broadcasterId, {
     String? channelName,
@@ -270,8 +238,7 @@ class EmoteFetcher {
       );
     }
 
-    // Each entry only fetches its provider; [_providerCalls] adds the shared
-    // enable check and `landed` bookkeeping around it.
+    // Each entry only fetches its provider.
     final fetches = <(EmoteType, Future<List<Emote>> Function())>[
       (
         EmoteType.twitch,
@@ -281,8 +248,7 @@ class EmoteFetcher {
             accessToken: _accessToken(),
             channelName: channelName,
           );
-          // Subs live in the channel's twitchSubs list, not the provider
-          // lists.
+          // Subs live in twitchSubs, not the provider lists.
           return fetched.where((e) => !isTwitchSub(e)).toList();
         },
       ),
@@ -314,7 +280,7 @@ class EmoteFetcher {
     );
   }
 
-  /// Produces a Twitch-only global refresh. Null on skip or failure.
+  /// Twitch-only global refresh. Null on skip or failure.
   Future<GlobalEmoteFetch?> refreshTwitchGlobal() async {
     if (!_isProviderEnabled(EmoteType.twitch)) return null;
     try {
@@ -330,8 +296,7 @@ class EmoteFetcher {
     }
   }
 
-  /// Produces a Twitch-only channel refresh. Null on skip or failure, so a
-  /// background refresh never counts as a reload failure.
+  /// Twitch-only channel refresh. Null on skip or failure.
   Future<ChannelEmoteFetch?> refreshTwitchChannel(
     String channel,
     String? broadcasterId,
@@ -354,7 +319,7 @@ class EmoteFetcher {
     }
   }
 
-  /// Produces the channel's current 7TV set for reconcile (medium/high).
+  /// Current 7TV set for reconcile (medium/high).
   Future<ChannelEmoteFetch?> reconcileSevenTv(
     String channel,
     String broadcasterId,
@@ -377,8 +342,7 @@ class EmoteFetcher {
     }
   }
 
-  /// Fetches one provider's global emote list. Returns an empty fetch on an
-  /// empty provider result so the commit retains the previous list.
+  /// One provider's global list; empty result retains the previous list.
   Future<GlobalEmoteFetch> fetchGlobalForProvider(EmoteType type) async {
     switch (type) {
       case EmoteType.twitch:
@@ -405,7 +369,6 @@ class EmoteFetcher {
     }
   }
 
-  /// Fetches one provider's channel emote list plus the 7TV identity.
   Future<ChannelEmoteFetch> fetchChannelForProvider(
     EmoteType type,
     String broadcasterId, {
@@ -418,7 +381,6 @@ class EmoteFetcher {
           accessToken: _accessToken(),
           channelName: channelName,
         );
-        // Subs live in the channel's twitchSubs list, not the provider lists.
         final nonSub = fetched.where((e) => !isTwitchSub(e)).toList();
         return ChannelEmoteFetch(
           byProvider: _providerMap(EmoteType.twitch, nonSub),
@@ -446,8 +408,7 @@ class EmoteFetcher {
     }
   }
 
-  /// Single-provider fetch map; an empty list yields an empty map so the commit
-  /// retains the previous list.
+  /// Single-provider map; empty lists retain the previous list.
   static Map<EmoteType, List<Emote>> _providerMap(
     EmoteType type,
     List<Emote> emotes,
@@ -466,14 +427,10 @@ class EmoteFetcher {
     }
   }
 
-  /// Fetches a 7TV emote set on the 7TV lane. The manager's foreign
-  /// personal-set fill uses this narrow entry rather than the raw gate.
   Future<List<Emote>> fetchSevenTvEmoteSet(String setId) =>
       _sevenTvGate.withPermit(() => _sevenTvEmoteSetFetcher(setId));
 
-  /// Whether 7TV still has [emoteId]: true, false when it 404s, null when the
-  /// answer is unknown. Bounded by its own gate, and never staggered: a
-  /// removal storm should settle quickly.
+  /// Whether 7TV still has [emoteId]: true/false, null when unknown.
   Future<bool?> probeSevenTvEmote(String emoteId) {
     if (_disposed || emoteId.isEmpty) return Future.value(null);
     return _probeGate.withPermit(() {
@@ -482,28 +439,20 @@ class EmoteFetcher {
     });
   }
 
-  /// Lists the 7TV sets owned by [twitchId] (viewer personal bootstrap).
   Future<List<String>> fetchSevenTvOwnedSetIds(String twitchId) =>
       _sevenTvOwnedSetIds(twitchId);
 
-  /// Fetches every Twitch emote the account can use, keyed by owner id.
   Future<Map<String, List<Emote>>> fetchUserEmotes(
     String userId, {
     String? accessToken,
   }) => _fetchUserEmotes(userId, accessToken: accessToken);
 
-  /// Resolves sub-emote owner ids to Twitch logins. Null on failure.
   Future<Map<String, String>?> resolveOwnerLogins(
     TwitchAuth auth,
     List<String> ids,
   ) => _resolveOwnerLogins(auth, ids);
 
-  /// Defaults plus the global unlockable catalogue (broadcaster_id=0).
-  /// The /global endpoint returns defaults only, so the picker and
-  /// autocomplete miss Prime/Turbo/2FA/Hype Train emotes without this.
-  /// Both fetches run in parallel with isolated errors: a defaults failure
-  /// never aborts the unlockable fetch. A defaults throw still surfaces
-  /// when nothing usable arrived, so fetch-failure reporting keeps working.
+  /// Defaults plus the unlockable catalogue (broadcaster_id=0).
   Future<({List<Emote> emotes, Set<String> unlockIds})>
   _fetchTwitchGlobal() async {
     List<Emote> defaults = const [];
@@ -542,8 +491,7 @@ class EmoteFetcher {
     }
     final keys = emoteOverlayKeys(unlockable);
     if (unlockable.isEmpty) return (emotes: defaults, unlockIds: keys.ids);
-    // Unlockable catalogue wins on code collision (limited-time rotations
-    // reuse names with new ids); dedup by id too.
+    // Unlockable wins on code collision; dedup by id too.
     final merged = <Emote>[
       for (final e in defaults)
         if (!overlayCollides(e, keys)) e,
@@ -559,12 +507,7 @@ class EmoteFetcher {
     );
   }
 
-  /// Builds the concurrent provider table for one fetch path: each entry of
-  /// [fetches] pairs a provider with its bare fetch, and every entry is
-  /// wrapped here with the shared enable check and [landed] bookkeeping. A
-  /// disabled provider and a provider that returns nothing both yield an empty
-  /// list without reporting, so a commit keeps the retained list. Map order
-  /// follows [fetches], and [_fetchConcurrent] starts calls in that order.
+  /// Builds the concurrent provider table for one fetch path.
   Map<EmoteType, Future<List<Emote>> Function()> _providerCalls(
     List<(EmoteType, Future<List<Emote>> Function())> fetches,
     void Function(EmoteType type, List<Emote> emotes) landed, {
@@ -586,8 +529,7 @@ class EmoteFetcher {
     return providers;
   }
 
-  /// Runs each provider, returning the types that threw. Per-provider errors
-  /// are isolated so one provider cannot abort the rest.
+  /// Runs each provider, returning the types that threw.
   Future<Set<EmoteType>> _fetchConcurrent(
     Map<EmoteType, Future<List<Emote>> Function()> providers, {
     required int maxConcurrent,

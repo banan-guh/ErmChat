@@ -25,8 +25,7 @@ import '../services/twitch_oauth.dart';
 import '../l10n/app_localizations.dart';
 import '../util/log.dart';
 
-/// Connection lifecycle: connect orchestration, socket status listeners,
-/// watchdog, reconnect, token expiry and identity resolution.
+/// Connect orchestration, watchdog, reconnect, token expiry, identity.
 class ChatLifecycle {
   ChatLifecycle({
     required this.irc,
@@ -76,7 +75,7 @@ class ChatLifecycle {
   final void Function() setupSubscriptions;
   final void Function() subscribeAll;
 
-  /// The account's mod role in a channel was just learned from USERSTATE.
+  /// Mod role in a channel just learned from USERSTATE.
   final void Function(String channel) onModeratorKnown;
   final void Function() clearSelfBadges;
   final void Function(
@@ -91,24 +90,16 @@ class ChatLifecycle {
   final VoidCallback? onReconnected;
 
   _WriteEdge _writeEdge = _WriteEdge.fresh;
-  // Guards the one-shot read-connect waiter below: connect() re-runs on
-  // every auth change, and each call must not stack another broadcast
-  // listener while the read socket stays down.
+  // One-shot read-connect waiter: connect() re-runs on auth change.
   bool _readConnectWaiterArmed = false;
-  // Credentials the IRC sockets were last told to use. Compared against the
-  // desired account on connect() so an account switch tears the sockets down
-  // (an already-connected socket otherwise skips the reconnect).
+  // Credentials last given to IRC sockets; a switch tears them down.
   String? _lastIrcUsername;
   String? _lastIrcToken;
   bool _isConnecting = false;
-  // Set when a connect() call is dropped by the re-entrancy guard above (e.g.
-  // a login landing while a startup connect is still in-flight). Drained at
-  // the end of the in-flight connect so the dropped credentials are honored.
+  // Set when the re-entrancy guard drops a connect(); drained at its end.
   bool _connectRetryRequested = false;
-  // The token already handled as expired, so both sockets and the validate
-  // call report one death once. A new token re-arms it. The last
-  // anonymous-vs-authed state makes the sockets actually tear down when
-  // expiry flips us from authed to anonymous mid-session.
+  // Token already reported expired; a new token re-arms it. Tracks
+  // anonymous-vs-authed so expiry tears sockets down mid-session.
   String? _expiredToken;
   bool _lastIrcAnonymous = true;
   String? _lastValidatedToken;
@@ -132,8 +123,7 @@ class ChatLifecycle {
   Future<Map<String, dynamic>?>? _currentUserFetch;
   String? _currentUserFetchToken;
 
-  /// Whether the read socket participates in readiness gating: yes for
-  /// authenticated sessions, no for anonymous read-only sessions.
+  /// Whether the read socket gates readiness: yes when authenticated.
   bool get readExpected => !_lastIrcAnonymous;
 
   void dispose() {
@@ -155,15 +145,13 @@ class ChatLifecycle {
   }
 
   Future<Map<String, dynamic>?> ensureCurrentUser(TwitchAuth auth) {
-    // Keyed by token: a lookup still running for the previous credential must
-    // not answer the account that replaced it.
+    // Keyed by token so a stale lookup cannot answer a replaced account.
     final tokenAtStart = auth.accessToken;
     final inflight = _currentUserFetch;
     if (inflight != null && _currentUserFetchToken == tokenAtStart) {
       return inflight;
     }
-    // Attribute the resolution to the credential it was made with, so a late
-    // result after an account switch is dropped along with its answer.
+    // Tied to its credential so a late result after a switch is dropped.
     final fetch = twitchApi.getCurrentUser(auth).then((user) {
       if (auth.accessToken != tokenAtStart || auth.isActiveExpired) return null;
       if (user != null) {
@@ -212,8 +200,7 @@ class ChatLifecycle {
     }
   }
 
-  /// Posts the per-channel "Connected" once, when the channel becomes fully
-  /// usable. Called from whichever JOIN confirmation completes readiness.
+  /// Posts per-channel Connected once the channel is usable.
   void _announceConnected(String channel) {
     if (!readiness.isChannelReady(channel)) return;
     if (readiness.acknowledgeConnected(channel)) {
@@ -221,11 +208,9 @@ class ChatLifecycle {
     }
   }
 
-  /// Listens to the sockets and EventSub for joins, room state, status and
-  /// auth failures. Each run replaces the previous listeners.
+  /// Listens to sockets and EventSub; each run replaces prior listeners.
   void _listenToTransports() {
-    // JOIN failures from the read socket are handled by the setup domain,
-    // which tracks the notified set that ingestion's NOTICE suppression reads.
+    // JOIN failures handled by setup; ingestion reads its notified set.
     _ircJoinFailedSub?.cancel();
     _ircJoinFailedSub = ircRead.onJoinFailed.listen((event) {
       if (_disposed) return;
@@ -235,8 +220,7 @@ class ChatLifecycle {
       }
     });
 
-    // A JOIN unconfirmed past the timeout stops the loading spinner and
-    // posts one notice; the transport keeps retrying.
+    // Unconfirmed JOIN stops the spinner with one notice; transport retries.
     _ircJoinTimedOutSub?.cancel();
     _ircJoinTimedOutSub = ircRead.onJoinTimedOut.listen((channel) {
       if (_disposed) return;
@@ -246,9 +230,8 @@ class ChatLifecycle {
       }
     });
 
-    // The read socket is the sole JOINer: its ROOMSTATE resolves room status
-    // (slow mode, followers-only, ...), confirms the JOIN, and drives
-    // readiness.
+    // Read socket is the sole JOINer: its ROOMSTATE confirms JOIN,
+    // resolves room status and drives readiness.
     _readRoomStateSub?.cancel();
     _readRoomStateSub = readDecoder.onRoomState.listen((event) {
       if (_disposed) return;
@@ -263,8 +246,7 @@ class ChatLifecycle {
       }
     });
 
-    // The read socket is the sole JOINer. Write-side ROOMSTATE remains
-    // accepted for tests that drive readiness through the write decoder.
+    // Write ROOMSTATE accepted for tests driving readiness via write decoder.
     _writeRoomStateSub?.cancel();
     _writeRoomStateSub = writeDecoder.onRoomState.listen((event) {
       if (_disposed) return;
@@ -278,15 +260,13 @@ class ChatLifecycle {
       }
     });
 
-    // Mod grants and removals apply live: USERSTATE carries the role on
-    // JOIN and after each own message (the write socket sees the latter),
-    // and EventSub revokes moderator subscriptions on unmod.
+    // USERSTATE carries mod role on JOIN and after own messages;
+    // EventSub revokes subscriptions on unmod.
     void onSelfModerator((String, bool) event) {
       if (_disposed) return;
       final known = eventSubTopics.isSelfModerator(event.$1);
       eventSubTopics.noteSelfModerator(event.$1, event.$2);
-      // The join-time pin snapshot waits for this role, which USERSTATE may
-      // report after the subscribe callback already ran.
+      // Pin snapshot waits for this role; USERSTATE may arrive late.
       if (event.$2 && !known) onModeratorKnown(event.$1);
     }
 
@@ -300,20 +280,14 @@ class ChatLifecycle {
       eventSubTopics.handleRevocation(subscription);
     });
 
-    // EventSub session lifecycle: subscriptions are session-scoped, so drop
-    // moderation-channel state when the session dies (IRC fallback resumes)
-    // and re-subscribe when a new session comes up (session_reconnect or
-    // keepalive reconnect) - otherwise moderation and the broadcaster
-    // widgets stay dead until the next IRC reconnect.
+    // EventSub subs are session-scoped: drop state when it dies and
+    // re-subscribe on a new session.
     statusSub?.cancel();
     statusSub = eventSub.onStatus.listen((status) {
       if (_disposed) return;
       if (status == EventSubStatus.disconnected ||
           status == EventSubStatus.connecting) {
-        // Connecting clears too: session_reconnect/keepalive paths replace
-        // the session inside connect() without emitting disconnected, so
-        // without this the stale active sets would skip every resubscribe
-        // on the new session (subs are session-scoped and die with it).
+        // Connecting clears too: reconnect paths swap sessions silently.
         eventSubTopics.clearSessionState();
       } else if (status == EventSubStatus.connected) {
         eventSubTopics.resubscribeEventSubChannels(chat.names);
@@ -332,17 +306,12 @@ class ChatLifecycle {
         // Edge-triggered: subscribeAll once per connect.
         if (_writeEdge != _WriteEdge.up) {
           final wasDown = _writeEdge == _WriteEdge.down;
-          // Chat arrives on the read socket, so its recovery refills the
-          // gap. The write edge only does it for an account swap, which
-          // replaces the read socket without reporting an outage.
+          // Write edge refills the gap only on an account swap.
           if (_writeEdge == _WriteEdge.swapped) onReconnected?.call();
           _writeEdge = _WriteEdge.up;
-          // Per-channel "Connected" waits for that channel's own JOIN
-          // confirmation (see the ROOMSTATE listener) - a socket being up
-          // says nothing about whether the channel can receive PRIVMSG.
+          // Connected waits for channel JOIN, not just socket up.
           subscribeAll();
-          // A write-only drop gets no read ROOMSTATE, so clear its stale
-          // "Disconnected" here for channels the read side still holds.
+          // Write-only drop gets no read ROOMSTATE; clear stale Disconnected.
           if (wasDown) {
             for (final channel in chat.names) {
               if (readiness.isChannelReady(channel) &&
@@ -357,9 +326,7 @@ class ChatLifecycle {
           (_writeEdge == _WriteEdge.fresh || _writeEdge == _WriteEdge.up)) {
         _writeEdge = _WriteEdge.down;
         readiness.resetForWriteDisconnect();
-        // Failure state is per socket lifetime: the fresh socket runs its
-        // own fast sweep, so it may legitimately fail (and re-announce)
-        // again.
+        // Failure state is per socket lifetime, so a fresh socket may re-announce.
         channelSetup.resetJoinFailureState();
         for (final channel in chat.names) {
           onConnStatus(channel, SystemLine.disconnected);
@@ -367,12 +334,8 @@ class ChatLifecycle {
       }
     });
 
-    // The read-only socket reconnects independently of the write socket. A
-    // read-socket outage alone (DNS failure, server move) would otherwise be
-    // invisible: chat freezes with no "Disconnected" (the write socket is
-    // still fine) and no recovery notice. Surface it as an explicit status.
-    // Its JOIN confirmations die with the socket, so the input gate must
-    // re-lock and the frame must rebuild.
+    // Read socket reconnects alone; surface its lone outage explicitly or
+    // chat freezes with no status. Its JOINs die with it, so re-lock input.
     ircReadStatusSub?.cancel();
     ircReadStatusSub = ircRead.onStatus.listen((status) {
       if (_disposed) return;
@@ -381,9 +344,7 @@ class ChatLifecycle {
       }
       if (status == IrcConnectionStatus.connected &&
           readiness.noteReadSocketRecovered()) {
-        // Chat arrives on this socket, so its outage is the gap to refill.
-        // The per-channel row waits for its JOIN confirmation, which
-        // _announceConnected resolves into a recovery row.
+        // Read socket owns chat, so its outage is the gap to refill.
         onReconnected?.call();
         connectionStateNotifier.value++;
       } else if (status == IrcConnectionStatus.disconnected &&
@@ -395,11 +356,7 @@ class ChatLifecycle {
       }
     });
 
-    // Arm the read requirement on its very first connect (not just
-    // recoveries), so the pipe gate covers this session from the start.
-    // Armed once: connect() re-runs on every auth change and must not
-    // stack another waiter while the read socket stays down. The
-    // controller closing on dispose completes with an error; ignore.
+    // Arm the read requirement on first connect; armed once, ignore dispose error.
     if (!readiness.readEverConnected && !_readConnectWaiterArmed) {
       _readConnectWaiterArmed = true;
       unawaited(
@@ -447,8 +404,7 @@ class ChatLifecycle {
       liveness.startWatchdog();
       sevenTvClient?.connect();
 
-      // Use the cached account if available so cold start skips the Helix
-      // user lookup entirely. An expired token stays anonymous until re-auth.
+      // Cached account skips the Helix lookup; expired stays anonymous.
       final expired = auth.isActiveExpired;
       if (session.login == null &&
           !expired &&
@@ -457,18 +413,11 @@ class ChatLifecycle {
         session.apply(auth.login, userId: auth.userId);
       }
 
-      // EventSub needs no credentials - connect it in parallel with the
-      // current-user lookup. Only IRC needs the login, so the sockets wait
-      // for the lookup but not for each other.
+      // EventSub needs no credentials: connects in parallel; only IRC waits.
       var hasToken = auth.accessToken != null && !expired;
 
-      // Validate the token on startup / credential change, off the critical
-      // path: the IRC sockets below must not wait an HTTPS round trip for
-      // this answer before joining. Only HTTP 401 counts as definitively
-      // dead; network errors leave the token alone so offline users aren't
-      // punished. A dead token flips to anonymous via _handleExpiredToken's
-      // listener chain (notifyListeners -> connect rerun) or the IRC
-      // login-failure NOTICE.
+      // Validates off the critical path so IRC joins without waiting for
+      // HTTPS. Only 401 counts as dead; network errors keep the token.
       final validatedToken = auth.accessToken;
       if (hasToken) {
         _tokenValidationTimer ??= Timer.periodic(_tokenValidationInterval, (_) {
@@ -489,17 +438,10 @@ class ChatLifecycle {
 
       final Future<void> eventSubFuture;
       if (hasToken) {
-        // Replacing an existing EventSub session (account switch / re-auth):
-        // its subscriptions are session-scoped and die with the socket, but
-        // connect() suppresses the disconnected status that normally drops
-        // this state. Clear it here so the new session's connected edge
-        // resubscribes every channel instead of skipping "already
-        // subscribed" ones.
+        // New EventSub session: subs died with the socket, so clear here
+        // to resubscribe every channel instead of skipping known ones.
         eventSubTopics.clearSessionState();
-        // Skip sets reset here too when the identity already differs: the
-        // post-lookup reset below runs after awaits, and a fast handshake
-        // would otherwise resubscribe against the old account's rejections.
-        // Best-effort (login may resolve below); the later reset re-checks.
+        // Reset skip sets when identity already differs; post-lookup reset re-checks.
         final preUsername = (session.login ?? auth.login)?.toLowerCase();
         if (_lastIrcUsername != preUsername ||
             _lastIrcToken != (auth.accessToken ?? 'anonymous')) {
@@ -507,10 +449,7 @@ class ChatLifecycle {
         }
         eventSubFuture = eventSub.connect();
       } else {
-        // Leaving authenticated mode: any live EventSub session belongs to
-        // the departed account and would keep delivering moderation/widget
-        // events. disconnect() emits status, which clears session-scoped
-        // state via the listener below.
+        // Leaving auth mode: live EventSub belongs to the departed account.
         if (eventSub.sessionId != null || eventSub.isConnected) {
           eventSub.disconnect();
         }
@@ -529,10 +468,7 @@ class ChatLifecycle {
           logDebug('[ChatConn] getCurrentUser failed');
         }
       }
-      // The active credential changed while identity was resolving (an account
-      // switch landed mid-connect). Abandon this pass so the stale result is
-      // never applied and the old account's credentials never ride the new
-      // token; the queued retry re-runs with the new account.
+      // Credential changed mid-connect; abandon the pass so stale results drop.
       if (auth.accessToken != validatedToken) return;
       if (auth.isActiveExpired) hasToken = false;
       if (currentUser != null && hasToken) {
@@ -540,11 +476,8 @@ class ChatLifecycle {
         unawaited(eventSubTopics.subscribeWhispers());
       }
 
-      // Account switch: an already-connected socket would skip the reconnect
-      // and stay on the previous account. Tear the sockets down when the
-      // desired account differs from what they were last told to use. Login
-      // alone distinguishes accounts (the token always follows it); anonymous
-      // mode is a distinct, stable state (null) so it doesn't flap.
+      // Account switch: tear down sockets still on the previous account.
+      // Login distinguishes accounts; null is stable anonymous.
       final desiredAnonymous = session.login == null || !hasToken;
       final desiredUsername = desiredAnonymous
           ? null
@@ -557,16 +490,10 @@ class ChatLifecycle {
           _lastIrcAnonymous != desiredAnonymous) {
         irc.disconnect(emitStatus: false);
         ircRead.disconnect(emitStatus: false);
-        // 403 skip sets are account-scoped: a non-mod account's rejection
-        // must not permanently disable moderation/widgets for a mod account
-        // on the same channel after a switch.
+        // Skip sets are account-scoped: rejection as non-mod must not stick.
         eventSubTopics.resetAccountScope();
         channelSetup.resetJoinFailureState();
-        // The suppressed disconnect skips the status-listener cleanup, so the
-        // switch drops per-session/per-account state here explicitly: old
-        // JOIN confirmations must not gate sends, self badges and slow-mode/
-        // timeout anchors belong to the old account, and duplicate-bypass
-        // wire text must not carry across accounts.
+        // Suppressed disconnect skips cleanup, so drop session state here.
         readiness.resetForAccountSwitch();
         clearSelfBadges();
         sender.clearAccountScope();
@@ -574,23 +501,14 @@ class ChatLifecycle {
         for (final name in chat.names) {
           chat.channelFor(name)?.clearHeldModeration();
         }
-        // The suppressed disconnect emits no status of its own, so bump
-        // explicitly: the composer reads this to disable input and show
-        // the connecting state at once.
+        // Suppressed disconnect emits no status, so bump for the composer.
         connectionStateNotifier.value++;
-        // Make the new socket take the full connect edge (history backfill,
-        // Helix re-subscriptions, Connected lines) even though no user-facing
-        // disconnected status was emitted for this deliberate swap. Only for
-        // an established prior session: a virgin cold start must keep its
-        // ordinary first-connect semantics (no backfill, no reconnect).
+        // New socket takes the full connect edge; cold start keeps first-connect semantics.
         if (_lastIrcToken != null) _writeEdge = _WriteEdge.swapped;
       }
 
       if (session.login != null && hasToken) {
-        // An authenticated session gets BOTH sockets; arming happens via
-        // _lastIrcAnonymous below (readExpected = !anonymous), so the
-        // handshake window counts as "read pending" instead of "read
-        // absent" - no premature Connected, no early input unlock.
+        // Authed session gets both sockets; handshake counts as read pending.
         try {
           await Future.wait([
             irc.connect(
@@ -609,9 +527,7 @@ class ChatLifecycle {
         _lastIrcToken = auth.accessToken;
         _lastIrcAnonymous = false;
       } else {
-        // Read-only anonymous mode: Twitch accepts a justinfan NICK without
-        // credentials, which still delivers chat (with the emotes tag) but
-        // can't send messages or call Helix.
+        // Anonymous justinfan NICK reads chat but cannot send or call Helix.
         try {
           await Future.wait([
             irc.connect(
@@ -635,11 +551,7 @@ class ChatLifecycle {
       await eventSubFuture;
     } finally {
       _isConnecting = false;
-      // A connect dropped by the re-entrancy guard (e.g. a login landing
-      // while a startup connect is still in-flight) is re-run now that the
-      // current connect finished, so the dropped credentials are honored
-      // instead of the app staying on the previous (or anonymous) account
-      // until a restart.
+      // Re-run a connect dropped by the guard so its credentials are honored.
       if (!_disposed && _connectRetryRequested) {
         _connectRetryRequested = false;
         unawaited(connect());
@@ -647,18 +559,14 @@ class ChatLifecycle {
     }
   }
 
-  /// Central handler for an expired/dead access token. Marks the active
-  /// account expired, broadcasts a message to every open channel, and
-  /// signals the snackbar. Later calls for the same token are no-ops, so
-  /// the anonymous fallback swap does not re-arm a second report.
+  /// Handles an expired token: marks it, notifies channels, signals UI. Once per token.
   void _handleExpiredToken() {
     final token = twitchAuth.accessToken;
     if (token == _expiredToken) return;
     _expiredToken = token;
     twitchAuth.markActiveExpired();
     session.apply(null);
-    // Logged-out identity keeps no queue, and the dead token's subs will
-    // not resolve it; IRC fallback resumes moderation echoes.
+    // Logged-out identity keeps no queue; IRC fallback resumes echoes.
     for (final name in chat.names) {
       chat.channelFor(name)?.clearHeldModeration();
     }
@@ -670,6 +578,5 @@ class ChatLifecycle {
   }
 }
 
-/// Where the write socket's connect edge stands. [swapped] is an account
-/// swap's deliberate drop: the next connect backfills history.
+/// Write socket connect edge; swapped is a deliberate account-swap drop.
 enum _WriteEdge { fresh, up, down, swapped }

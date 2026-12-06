@@ -15,12 +15,10 @@ import 'mod_view/dialogs.dart' show showModError;
 import 'painted_username_text.dart';
 import 'seven_tv_paint_service.dart';
 
-// Chat widget cards (hype train, pin, poll, prediction), drawn inside the
-// cutout in chat_widget_cutout.dart.
+// Chat widget cards (hype train, pin, poll, prediction), drawn inside the cutout.
 
-/// A card's top row, level with the trigger. [actions] sit just left of the
-/// collapse control, which the cutout draws; [right] is the card's own
-/// right padding, already clear.
+/// A card's top row, level with the trigger; [actions] sit left of the collapse control,
+/// [right] is the card's own right padding.
 Widget _cardHeader({
   required Widget child,
   List<Widget> actions = const [],
@@ -184,8 +182,7 @@ class _HypeTrainCardState extends State<HypeTrainCard> {
   }
 }
 
-/// The expanded pin's overflow menu: Unpin for mods, and hide it for this
-/// user only.
+/// The expanded pin's overflow menu: Unpin for mods, hide for this user only.
 class _PinMenu extends StatelessWidget {
   const _PinMenu({required this.onHide, this.onUnpin});
 
@@ -215,8 +212,7 @@ class _PinMenu extends StatelessWidget {
   );
 }
 
-/// "sender: message" with emotes and the sender's 7TV paint, shared by the
-/// pin card and the bar. Rebuilds when the sender's paint lands.
+/// "sender: message" with emotes and the sender's 7TV paint, shared by pin card and bar.
 class PinnedMessageText extends StatelessWidget {
   const PinnedMessageText({
     super.key,
@@ -292,8 +288,7 @@ class PinnedMessageText extends StatelessWidget {
   }
 }
 
-/// The channel's pinned chat message, in full: Twitch's muted "Pinned by"
-/// line over "sender: message".
+/// The channel's pinned message in full: Twitch's muted "Pinned by" over "sender: message".
 class PinnedMessageCard extends StatelessWidget {
   const PinnedMessageCard({
     super.key,
@@ -382,8 +377,7 @@ Widget _resultsHeader(BuildContext context, String label, String title) {
   );
 }
 
-/// One result: the option's share fills the row behind its title, with
-/// [trailing] stats and the percent on the right.
+/// One result: the option's share fills the row behind its title, with [trailing] stats and percent right.
 class _ResultBar extends StatelessWidget {
   const _ResultBar({
     required this.title,

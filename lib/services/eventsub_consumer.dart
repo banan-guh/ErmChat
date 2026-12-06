@@ -12,10 +12,8 @@ import '../util/mod_activity_format.dart' show formatModActivity;
 import '../util/settings.dart';
 import 'moderation_hub.dart';
 
-/// Applies typed EventSub events to the chat kernel: mod feed complements,
-/// warnings, the AutoMod queue, points, and widgets. The `channel.moderate`
-/// family is handled by [ModerationHub] so moderation facts have one ingest
-/// owner and one precedence decision.
+/// Applies typed EventSub events to the chat kernel, except `channel.moderate`,
+/// which [ModerationHub] owns so moderation facts have one ingest owner.
 class EventSubConsumer {
   EventSubConsumer({
     required this.chat,
@@ -45,8 +43,7 @@ class EventSubConsumer {
   bool _disposed = false;
   final _subscriptions = <StreamSubscription>[];
 
-  /// Subscribes the typed streams and returns the subscriptions.
-  /// Re-attaching cancels the previous subscriptions first.
+  /// Subscribes the typed streams; re-attaching cancels the previous first.
   List<StreamSubscription> attach(EventSubDecoder decoder) {
     for (final sub in _subscriptions) {
       sub.cancel();
@@ -92,9 +89,8 @@ class EventSubConsumer {
     _subscriptions.clear();
   }
 
-  // Mod-feed complements gated on the feed subscriptions: shield toggles,
-  // shoutouts, and warning lifecycle have no channel.moderate equivalent.
-  // warning.send is skipped while moderate covers it, to avoid doubles.
+  // Mod-feed complements with no channel.moderate equivalent; warning.send
+  // is skipped while moderate covers it.
   void _onShieldModeEvent(ShieldModeEvent event) {
     if (_disposed) return;
     if (!topics.isFeedActive(event.channel)) return;
@@ -182,9 +178,8 @@ class EventSubConsumer {
     );
   }
 
-  // Inbox complements gated on the inbox subscriptions: unban request
-  // create/resolve refresh the inbox tab. Creates get a chat line (no feed
-  // row: feed rows always carry a moderator); resolves get both.
+  // Unban request create/resolve refresh the inbox tab. Creates get a chat
+  // line only (feed rows always carry a moderator); resolves get both.
   void _onUnbanRequestEvent(UnbanRequestEvent event) {
     if (_disposed) return;
     if (!topics.isInboxActive(event.channel)) return;
@@ -194,8 +189,7 @@ class EventSubConsumer {
       onSystemMessage(event.channel, strings().requestedUnban(user));
       return;
     }
-    // channel.moderate reports approve/deny with the same data, so the resolve
-    // copy is skipped while it is active to avoid a duplicate row.
+    // The resolve copy is skipped while channel.moderate reports it.
     if (moderation.ownsChannel(event.channel)) return;
     final resolution =
         (event.resolutionText != null && event.resolutionText!.isNotEmpty)
@@ -222,8 +216,7 @@ class EventSubConsumer {
     );
   }
 
-  // Public AutoMod term updates refresh the terms tab. Skipped while
-  // channel.moderate covers the same change (it carries the same terms).
+  // Public term updates refresh the terms tab; skipped while channel.moderate covers them.
   void _onAutomodTermsEvent(AutomodTermsEvent event) {
     if (_disposed) return;
     if (!topics.isInboxActive(event.channel)) return;
@@ -244,7 +237,6 @@ class EventSubConsumer {
     onSystemMessage(event.channel, formatModActivity(entry, l: strings()));
   }
 
-  // AutoMod settings changes refresh the Setup tab and land in the feed.
   void _onAutomodSettingsEvent(AutomodSettingsEvent event) {
     if (_disposed) return;
     if (!topics.isTrustActive(event.channel)) return;
@@ -260,9 +252,8 @@ class EventSubConsumer {
     onSystemMessage(event.channel, formatModActivity(entry, l: strings()));
   }
 
-  // Suspicious-user sightings build the per-user flag context (card, Users
-  // tab). Message events are silent by design (volume, no actor); status
-  // updates get a feed row and a chat line.
+  // Suspicious-user sightings build the per-user flag context. Message
+  // events stay silent; status updates get a feed row and a chat line.
   void _onSuspiciousUserEvent(SuspiciousUserEvent event) {
     if (_disposed) return;
     if (!topics.isTrustActive(event.channel)) return;
@@ -304,10 +295,8 @@ class EventSubConsumer {
     );
   }
 
-  // Points complements gated on the points subscriptions. Reward edits
-  // refresh the reward list; redemption adds queue and updates resolve.
-  // Silent by design: redemptions are high-volume and reward edits carry
-  // no actor, so neither belongs in the chat or the mod feed.
+  // Points complements: reward edits refresh the list, redemptions queue.
+  // Silent by design: high volume, no actor.
   void _onPointRewardEvent(PointRewardEvent event) {
     if (_disposed) return;
     if (!topics.isPointsActive(event.channel)) return;
@@ -336,9 +325,8 @@ class EventSubConsumer {
     }
   }
 
-  // automod.message.hold/update v2 events: hold queues, any resolution
-  // (approved/denied/expired, here or by another mod) dequeues. Resolves
-  // apply ungated: the idempotent drop is always safe to honor.
+  // Hold queues; any resolution dequeues. Resolves apply ungated: the
+  // idempotent drop is always safe to honor.
   void _onAutomodHeld(AutomodHeldEvent event) {
     if (_disposed) return;
     if (event.status != 'held') {

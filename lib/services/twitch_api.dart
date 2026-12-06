@@ -112,7 +112,6 @@ class BannedUser {
   }
 }
 
-/// One unban request in a channel's inbox.
 class UnbanRequest {
   final String id;
   final String userLogin;

@@ -4,8 +4,7 @@ import '../l10n/l10n.dart';
 import '../models/twitch_message.dart';
 import 'design_tokens.dart';
 
-/// An AutoMod-held message in the chat list. Allow and Deny resolve it; the
-/// row leaves the list when the resolution lands.
+/// An AutoMod-held message; Allow and Deny resolve it, and the row leaves on resolution.
 class HeldMessageRow extends StatefulWidget {
   const HeldMessageRow({
     super.key,

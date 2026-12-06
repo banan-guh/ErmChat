@@ -20,14 +20,12 @@ class LinkWhitelist extends ChangeNotifier {
     'beauty',
   ];
 
-  // Always unmodifiable and replaced on change, so [entries] hands it out
-  // without a copy.
+  // Always unmodifiable and replaced on change.
   List<String> _entries = const [];
   bool _loaded = false;
   bool enabled = false;
 
-  /// Rejoins fractures for any host, not just [entries]. A path is still
-  /// required, so prose around a sentence dot stays text.
+  /// Rejoins fractures for any host; a path is still required.
   bool joinAll = false;
   int _revision = 0;
 
@@ -37,7 +35,6 @@ class LinkWhitelist extends ChangeNotifier {
   /// Bumped on every change, so render caches can key on one int.
   int get revision => _revision;
 
-  /// Normalizes entry: strips whitespace and leading/trailing dots.
   static String normalize(String raw) =>
       raw.trim().toLowerCase().replaceAll(RegExp(r'^\.+|\.+$'), '').trim();
 
@@ -48,7 +45,6 @@ class LinkWhitelist extends ChangeNotifier {
     await Prefs.load();
     final stored = Settings.linkWhitelist.value;
     if (stored == null) {
-      // First run: seed defaults.
       _entries = List.unmodifiable(_defaults);
       await _persist();
     } else {
@@ -97,7 +93,6 @@ class LinkWhitelist extends ChangeNotifier {
     _changed();
   }
 
-  /// Resets to default entries.
   void restoreDefaults() {
     _entries = List.unmodifiable(_defaults);
     unawaited(_persist());

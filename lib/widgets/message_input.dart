@@ -28,43 +28,33 @@ class MessageInput extends StatelessWidget {
   final String? hintText;
   final List<TextInputFormatter>? inputFormatters;
 
-  // Images a keyboard inserts (clipboard, stickers, GIFs).
   final ValueChanged<KeyboardInsertedContent>? onContentInserted;
 
   // Search mode: single-line field; prefix/suffix slots take over.
   final bool searchMode;
 
-  /// Forces the floated-label treatment. Search keeps a plain hint; block
-  /// terms matches the chat field so the island height cannot change.
+  /// Forces the floated-label treatment so the island height cannot change.
   final bool? floatHint;
 
-  // Inside the island shell the container draws the rim, so the field drops
-  // its own outline to avoid a double border.
+  // In the island shell the container draws the rim; no field outline.
   final bool borderless;
 
-  /// A running upload's share sent, from 0 to 1, shaded across the outlined
-  /// field from its start. Null while none runs.
+  /// Running upload share sent, 0 to 1. Null while none runs.
   final ValueListenable<double?>? fillProgress;
 
-  /// Indeterminate loading drawn inside the classic field while no
-  /// determinate [fillProgress] is active.
+  /// Indeterminate loading inside the classic field.
   final Listenable? busyListenable;
   final bool Function()? isBusy;
 
-  // slot replacements for search mode (close + filter buttons).
   final Widget? prefixOverride;
   final Widget? suffixOverride;
 
-  // The field row's buttons before and after the text field. Emote and send
-  // leave the field by leaving these lists, for the island's row or side
-  // column.
+  // Field-row buttons flanking the text field.
   final List<FieldItem> startItems;
   final List<FieldItem> endItems;
 
-  // Builds a chrome action's button, for the actions in the lists above.
   final Widget Function(ChromeAction action)? actionBuilder;
 
-  // The field shows but takes no focus, so no keyboard opens.
   final bool readOnly;
 
   const MessageInput({
@@ -105,26 +95,21 @@ class MessageInput extends StatelessWidget {
   /// Narrowest bar that still shows the emote button.
   static const double minWidthForEmoteMenu = 240;
 
-  /// Room above the outlined field for its label, which floats half out of
-  /// the outline when focused.
+  /// Room above the outlined field for its floated label.
   static const double labelRoom = 10;
 
   @override
   Widget build(BuildContext context) {
     final effectiveHint = hintText ?? context.l10n.typeMessageHint;
-    // An outline notches its label; the borderless chat field floats one
-    // like a filled field. Search and block terms keep a plain hint.
+    // A borderless field floats its label like a filled field.
     final floatLabel = floatHint ?? (!borderless || !searchMode);
-    // Compact trims the field height and padding. The emote and send
-    // buttons keep the full 48pt circle: their slot is only as tall as the
-    // field, and the circle spills into the padding around it.
+    // Compact trims field height; the 48pt buttons spill into the padding.
     final compact = resolveLayoutOverride(context, (o) => o.tightComposer);
     const iconBox = 48.0;
     final slotH = compact ? 40.0 : iconBox;
     final iconConstraints = BoxConstraints(minHeight: slotH);
     final gap = compact ? 2.0 : 4.0;
-    // A docked landscape bar beside a wide stream can be too narrow for the
-    // emote menu to fit a single row, so the button goes instead.
+    // A narrow docked bar drops the emote button.
     return LayoutBuilder(
       builder: (context, constraints) {
         final emoteFits = constraints.maxWidth >= minWidthForEmoteMenu;

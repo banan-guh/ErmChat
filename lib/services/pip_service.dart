@@ -4,17 +4,13 @@ import 'package:flutter/services.dart';
 
 import '../util/log.dart';
 
-/// Thin bridge over the `ermchat/pip` MethodChannel (Android system
-/// Picture-in-Picture, DankChat pattern: manifest flag + activity params, no
-/// plugin). Injectable for tests via [HomeScreen]'s service params: pass a
-/// fake that overrides [enterPip] / [setAutoEnter] / [updatePipActions].
+/// Bridge over the `ermchat/pip` MethodChannel (Android system PiP, no
+/// plugin). Injectable for tests: pass a fake overriding the methods below.
 class PipService {
   final MethodChannel _channel;
 
-  /// Fired by the host activity when the OS PiP window opens or closes.
-  /// Assigning installs the channel handler; clearing both callbacks
-  /// removes it. Lazy so the service constructs without a binary
-  /// messenger (unit tests).
+  /// Fired when the OS PiP window opens or closes; assigning installs the
+  /// channel handler, clearing both removes it.
   ValueChanged<bool>? get onPipChanged => _onPipChanged;
   ValueChanged<bool>? _onPipChanged;
   set onPipChanged(ValueChanged<bool>? value) {
@@ -22,8 +18,7 @@ class PipService {
     _syncHandler();
   }
 
-  /// Fired by the host activity when a PiP window action is tapped:
-  /// `play`, `pause`, or `audio`. The view consumes these against the player.
+  /// Fired when a PiP window action (play/pause/audio) is tapped.
   ValueChanged<String>? get onPipAction => _onPipAction;
   ValueChanged<String>? _onPipAction;
   set onPipAction(ValueChanged<String>? value) {
@@ -61,8 +56,7 @@ class PipService {
     }
   }
 
-  /// Manual entry for the player overlay button. Returns whether the host
-  /// accepted the request; the actual mode change arrives via [onPipChanged].
+  /// Manual entry; true when the host accepted, mode change via [onPipChanged].
   Future<bool> enterPip() async {
     try {
       return await _channel.invokeMethod<bool>('enterPip') ?? false;
@@ -72,8 +66,7 @@ class PipService {
     }
   }
 
-  /// Refreshes the PiP window's play/pause action icon to match playback.
-  /// No-op elsewhere.
+  /// Refreshes the PiP action icon to match playback; no-op elsewhere.
   Future<void> updatePipActions({required bool playing}) async {
     try {
       await _channel.invokeMethod('updateActions', {'playing': playing});

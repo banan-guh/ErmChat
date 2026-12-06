@@ -1,7 +1,6 @@
 import 'emote.dart';
 
-/// Dedup priority within one scope: lower wins. 7TV over BTTV over FFZ over
-/// Twitch, matching how overlapping codes are resolved across providers.
+/// Dedup priority within one scope: lower wins.
 const kEmoteProviderPriority = <EmoteType, int>{
   EmoteType.sevenTv: 0,
   EmoteType.bttv: 1,
@@ -9,8 +8,7 @@ const kEmoteProviderPriority = <EmoteType, int>{
   EmoteType.twitch: 3,
 };
 
-/// Derived, read-only view of a merged catalog: code->emote plus the same
-/// emotes sorted by code for suggestion lists.
+/// Read-only view of a merged catalog.
 class EmoteLookup {
   EmoteLookup({
     required this.byCode,
@@ -24,33 +22,21 @@ class EmoteLookup {
   final List<Emote> Function()? _lazySuggestions;
   List<Emote>? _builtSuggestions;
 
-  /// Sorted emotes for suggestion lists. A deferred builder runs on first read
-  /// so a cached lookup can skip the sorted copy while nothing asks for it.
+  /// Sorted emotes for suggestion lists.
   List<Emote> get suggestions =>
       _eagerSuggestions ??
       (_builtSuggestions ??= _lazySuggestions?.call() ?? const <Emote>[]);
 }
 
-/// Immutable per-scope provider emote lists. The global catalog holds every
-/// global provider list; a channel catalog holds every channel list plus the
-/// stored Twitch channel/subs list.
-///
-/// The lists live in one keyed collection ([_lists]) that the historical
-/// `twitchGlobal` … `sevenTvPersonal` accessors read, so no method needs a
-/// per-scope/per-provider branch. Loops walk [_slots], [_providerSlots] or
-/// [_scopeSlots] instead of the map: those constants are the only source of
-/// catalog order, so precedence never rides on map insertion order.
+/// Immutable per-scope provider emote lists. Loops walk [_slots] and
+/// [_providerSlots], never the map, so precedence never rides on map order.
 class EmoteCatalog {
-  /// Provider lists keyed by (scope, provider). Every slot is present.
   final Map<(EmoteScope, EmoteType), List<Emote>> _lists;
 
-  /// The stored Twitch channel/subs snapshot. It is persisted and merged like
-  /// a list, but it is not a (scope, provider) pair — channel/Twitch is already
-  /// the provider list — so it sits beside [_lists].
   final List<Emote> twitchSubs;
 
-  /// Global and channel slots in catalog order, which is also the order the
-  /// merge walks them in (Twitch first, so a later provider wins the code).
+  /// Global and channel slots in catalog order; Twitch first, so a later
+  /// provider wins a code.
   static const _providerSlots = <(EmoteScope, EmoteType)>[
     (EmoteScope.global, EmoteType.twitch),
     (EmoteScope.global, EmoteType.bttv),
@@ -62,19 +48,15 @@ class EmoteCatalog {
     (EmoteScope.channel, EmoteType.sevenTv),
   ];
 
-  /// Every slot in catalog order: the global lists, the channel lists, then
-  /// 7TV personal (the only personal list there is).
+  /// Every slot in catalog order.
   static const _slots = <(EmoteScope, EmoteType)>[
     ..._providerSlots,
     (EmoteScope.personal, EmoteType.sevenTv),
   ];
 
-  /// Provider slots of one scope, in catalog order.
   static Iterable<(EmoteScope, EmoteType)> _scopeSlots(EmoteScope scope) =>
       _providerSlots.where((slot) => slot.$1 == scope);
 
-  /// Freezes a freshly built slot map. Values are already unmodifiable lists;
-  /// the explicit map type gives the literal the element context it needs.
   static Map<(EmoteScope, EmoteType), List<Emote>> _frozen(
     Map<(EmoteScope, EmoteType), List<Emote>> lists,
   ) => Map.unmodifiable(lists);
@@ -111,8 +93,6 @@ class EmoteCatalog {
        }),
        twitchSubs = List.unmodifiable(twitchSubs);
 
-  /// Wraps lists that are already unmodifiable, so internal copies do not
-  /// re-wrap the lists they keep.
   const EmoteCatalog._(this._lists, this.twitchSubs);
 
   List<Emote> get twitchGlobal => _listOf(EmoteScope.global, EmoteType.twitch);
@@ -143,17 +123,11 @@ class EmoteCatalog {
 
   bool get isNotEmpty => !isEmpty;
 
-  /// The list stored for [scope]/[type], const-empty for the pairs no provider
-  /// exposes.
   List<Emote> _listOf(EmoteScope scope, EmoteType type) =>
       _lists[(scope, type)] ?? const [];
 
-  /// Global and channel lists of [type] in [scope]; personal only exists for
-  /// 7TV and is read through [sevenTvPersonal] directly.
   List<Emote> listFor(EmoteScope scope, EmoteType type) => _listOf(scope, type);
 
-  /// A copy with the [scope]/[type] list replaced. Pairs no provider exposes
-  /// (personal outside 7TV) leave every list unchanged.
   EmoteCatalog withList(EmoteScope scope, EmoteType type, List<Emote> emotes) =>
       EmoteCatalog._(
         _frozen({
@@ -189,9 +163,7 @@ class EmoteCatalog {
     sevenTvPersonal: sevenTvPersonal ?? this.sevenTvPersonal,
   );
 
-  /// Returns a catalog whose every list is this catalog's list when non-empty,
-  /// otherwise the matching list from [other]. Used to seed the in-memory
-  /// catalog from disk.
+  /// Returns a catalog seeded from [other] where this one is empty.
   EmoteCatalog fillMissing(EmoteCatalog other) {
     List<Emote> pick(EmoteScope scope, EmoteType type) {
       final own = _listOf(scope, type);
@@ -206,30 +178,23 @@ class EmoteCatalog {
     );
   }
 
-  /// Flat channel provider emotes (excludes the stored Twitch subs list), in
-  /// provider order.
   Iterable<Emote> channelProviderEmotes() => _emotesIn(EmoteScope.channel);
 
-  /// Every global list, in provider order.
   Iterable<Emote> globalProviderEmotes() => _emotesIn(EmoteScope.global);
 
-  /// Every provider list of [scope] concatenated, in provider order.
   Iterable<Emote> _emotesIn(EmoteScope scope) sync* {
     for (final (_, type) in _scopeSlots(scope)) {
       yield* _listOf(scope, type);
     }
   }
 
-  /// Persisted key of one provider list, e.g. `twitchGlobal` or
-  /// `sevenTvPersonal`: the provider name plus its scope, exactly the names the
-  /// per-list fields used to have.
+  /// Persisted key of one provider list.
   static String _jsonKey(EmoteScope scope, EmoteType type) => switch (scope) {
     EmoteScope.global => '${type.name}Global',
     EmoteScope.channel => '${type.name}Channel',
     EmoteScope.personal => '${type.name}Personal',
   };
 
-  /// Persisted key of the stored Twitch channel/subs snapshot.
   static const _subsKey = 'twitchSubs';
 
   Map<String, dynamic> toJsonMap() {
@@ -242,8 +207,6 @@ class EmoteCatalog {
     for (final (scope, type) in _providerSlots) {
       put(_jsonKey(scope, type), _listOf(scope, type));
     }
-    // The subs snapshot keeps the place it has always had, between the channel
-    // and the personal lists.
     put(_subsKey, twitchSubs);
     put(_jsonKey(EmoteScope.personal, EmoteType.sevenTv), sevenTvPersonal);
     return map;
@@ -262,8 +225,6 @@ class EmoteCatalog {
     return out;
   }
 
-  /// Rebuilds a catalog list-for-list from the persisted map shape. Unknown
-  /// keys are ignored and missing keys stay empty.
   static EmoteCatalog fromJsonMap(Object? raw) {
     if (raw is! Map<String, dynamic>) return EmoteCatalog();
     return EmoteCatalog._(
@@ -276,7 +237,6 @@ class EmoteCatalog {
   }
 }
 
-/// Ids and codes claimed by [emotes], used to test overlay collisions.
 ({Set<String> ids, Set<String> codes}) emoteOverlayKeys(
   Iterable<Emote> emotes,
 ) {
@@ -289,15 +249,12 @@ class EmoteCatalog {
   return (ids: ids, codes: codes);
 }
 
-/// Whether [emote]'s id or code is claimed by [keys].
 bool overlayCollides(
   Emote emote,
   ({Set<String> ids, Set<String> codes}) keys,
 ) => keys.ids.contains(emote.id) || keys.codes.contains(emote.code);
 
-/// Applies the account unlock overlay to a Twitch list: base entries whose id
-/// or code collides with an unlock are replaced by the unlock. Third-party
-/// entries pass through untouched.
+/// Applies the account unlock overlay to a Twitch list.
 List<Emote> applyAccountUnlocks(List<Emote> base, Iterable<Emote> unlocks) {
   if (unlocks.isEmpty) return base;
   final keys = emoteOverlayKeys(unlocks);
@@ -308,14 +265,8 @@ List<Emote> applyAccountUnlocks(List<Emote> base, Iterable<Emote> unlocks) {
   ];
 }
 
-/// Merges a global catalog, an optional channel catalog, viewer personal 7TV
-/// emotes, and the account unlock overlay into one read-only lookup.
-///
-/// Channel scope beats global; within a scope the provider priority in
-/// [kEmoteProviderPriority] wins. Personal 7TV emotes beat third-party channel
-/// and global codes; Twitch's own emotes keep theirs. Disabled providers,
-/// hidden unlisted 7TV emotes, and personal sets' unapproved emotes are
-/// dropped before the merge, so the next candidate for the code survives.
+/// Merges global, channel, personal 7TV and unlock overlay into one lookup.
+/// Channel beats global; within a scope [kEmoteProviderPriority] wins.
 EmoteLookup mergeEmoteLookup({
   required EmoteCatalog global,
   EmoteCatalog? channel,
@@ -358,8 +309,6 @@ EmoteLookup mergeEmoteLookup({
     }
   }
 
-  // Global lists in provider order; the Twitch list takes the account unlock
-  // overlay before it enters the merge.
   for (final (_, type) in EmoteCatalog._scopeSlots(EmoteScope.global)) {
     final emotes = global._listOf(EmoteScope.global, type);
     final source = type == EmoteType.twitch
@@ -370,8 +319,6 @@ EmoteLookup mergeEmoteLookup({
     }
   }
   if (channel != null) {
-    // Stored Twitch channel/subs precede the provider lists so a stored entry
-    // keeps its code on a same-provider tie.
     for (final e in channel.twitchSubs) {
       add(e);
     }
@@ -384,8 +331,6 @@ EmoteLookup mergeEmoteLookup({
   for (final e in personal) {
     if (hidden(e)) continue;
     final existing = best[e.code];
-    // Personal 7TV emotes beat channel/global third-party codes. Twitch's
-    // own emotes keep theirs, matching the 7TV clients.
     if (existing != null && existing.type == EmoteType.twitch) continue;
     best[e.code] = e;
     scopeOf[e.code] = e.scope.index;

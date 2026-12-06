@@ -7,8 +7,8 @@ import '../services/twitch_auth.dart';
 import '../util/log.dart';
 import 'transport/connection.dart';
 
-/// Owns the EventSub subscription lifecycle: the per-family active/skip sets,
-/// the seven subscribe paths, resubscribe, and the gate predicates.
+/// Owns EventSub subscription lifecycle: family sets, subscribe paths,
+/// resubscribe, and gate predicates.
 class EventSubTopics {
   EventSubTopics({
     required this.twitchApi,
@@ -24,37 +24,29 @@ class EventSubTopics {
 
   final DateTime Function() _now;
 
-  /// Delay between channels in a serialized resubscribe, so a reconnect
-  /// edge does not fire every channel's Helix batch at once.
+  /// Delay between channels in a serialized resubscribe.
   final Duration resubscribeStagger;
 
-  /// Default stagger between resubscribed channels.
   static const defaultResubscribeStagger = Duration(milliseconds: 75);
 
   /// Test seam for the pacing wait; production waits for real.
   final Future<void> Function(Duration) _delay;
 
-  /// How often a mod whose families Twitch keeps refusing retries them.
+  /// Retry interval for refused mod families.
   static const roleRetryInterval = Duration(minutes: 10);
 
-  /// Minimum gap between EventSub subscription creates. Real Helix calls
-  /// take longer than this, so the wait only bites when many channels
-  /// reconnect at once; it holds the burst under Twitch's 800/min quota.
+  /// Minimum gap between creates; holds bursts under the 800/min quota.
   static const minSubscribeGap = Duration(milliseconds: 100);
 
-  // Serializes concurrent subscription creates onto one cadence: every
-  // family path takes a slot here before each Helix create, so a channel
-  // join and a reconnect edge cannot stack their calls in the same second.
+  // Serializes concurrent creates onto one cadence.
   Future<void> _subscribeSlot = Future.value();
   DateTime? _lastSubscribeAt;
 
-  // Last role USERSTATE reported per channel, and when a refused family was
-  // last retried for it.
+  // Last reported mod role per channel and last refused-family retry.
   final _selfModerator = <String, bool>{};
   final _roleRetriedAt = <String, DateTime>{};
 
-  // Channels whose families a join or resubscribe has asked for, so a mod
-  // role reported after the join still subscribes the moderator ones.
+  // Channels with requested families, so a late mod role still subscribes.
   final _joined = <String>{};
 
   final TwitchApi twitchApi;
@@ -63,80 +55,52 @@ class EventSubTopics {
   final Chat chat;
   final EventSubService eventSub;
 
-  // Channels with an active channel.moderate v2 subscription. While present,
-  // moderation system messages come from EventSub (richer data) instead of
-  // IRC CLEARCHAT/CLEARMSG.
+  // Active channel.moderate v2; EventSub replaces IRC CLEARCHAT/CLEARMSG.
   final _moderationChannels = <String>{};
-  // Channels where the channel.moderate v2 subscription was rejected with a 403
-  // (not a moderator). Persists across EventSub session reconnects so we don't
-  // re-attempt (and re-log) the subscription on every reconnect for the current
-  // account.
+  // 403-refused moderation (not a mod); persists across session reconnects.
   final _moderationSkippedChannels = <String>{};
-  // Same pair for the AutoMod queue (automod.message.hold/update v2): the
-  // 403 skip persists per account, the active set dies with the session.
+  // AutoMod queue pair: 403 skip per account, active per session.
   final _automodChannels = <String>{};
   final _automodSkippedChannels = <String>{};
-  // Same pair for the mod feed (shield begin/end, shoutout create/receive,
-  // warning send/acknowledge): moderator-scoped complements to
-  // channel.moderate that carry genuinely new information.
+  // Mod feed pair (shield, shoutout, warning complements to moderate).
   final _feedChannels = <String>{};
   final _feedSkippedChannels = <String>{};
-  // Same pair for the inbox (unban request create/resolve, public AutoMod
-  // term updates): drives inbox/terms tab reloads.
+  // Inbox pair (unban requests, public term updates); drives inbox/terms tabs.
   final _inboxChannels = <String>{};
   final _inboxSkippedChannels = <String>{};
-  // Same pair for trust (AutoMod settings updates, suspicious user
-  // message/update): drives the Setup tab and the flagged-user context.
+  // Trust pair (settings updates, suspicious users); drives Setup tab.
   final _trustChannels = <String>{};
   final _trustSkippedChannels = <String>{};
-  // Same pair for points (custom reward add/update/remove, redemption
-  // add/update): drives the Channel tab queue. Broadcaster-only and isolated
-  // from the widget subs: a non-monetized channel fails these without
-  // affecting hype train/poll/prediction.
+  // Points pair (rewards, redemptions); broadcaster-only, isolated from widgets.
   final _pointsChannels = <String>{};
   final _pointsSkippedChannels = <String>{};
-  // Channels with an active hype train / poll / prediction widget subscription
-  // (broadcaster-only widgets row). Same lifecycle as
-  // _moderationChannels: cleared when the EventSub session dies.
+  // Widget subs (hype train, poll, prediction); cleared when session dies.
   final _widgetChannels = <String>{};
-  // Channels where the widget subscriptions were rejected with a 403 (not the
-  // broadcaster). Persists so we don't re-attempt doomed subscriptions.
+  // 403-refused widgets (not the broadcaster); never re-attempted.
   final _widgetSkippedChannels = <String>{};
-  // The account's user.whisper.message subscription: active dies with the
-  // session, refused (a token without the whisper scope) with the account.
+  // user.whisper.message: active dies with session, refused with account.
   bool _whispersActive = false;
   bool _whispersInflight = false;
   bool _whispersRefused = false;
 
-  /// Whether the EventSub channel.moderate v2 subscription is active for a
-  /// channel; while it is, IRC moderation echoes and room-mode NOTICEs are
-  /// suppressed in favor of the richer EventSub copies.
+  /// Active channel.moderate v2; EventSub replaces IRC moderation echoes.
   bool isModerationActive(String channel) =>
       _moderationChannels.contains(channel);
 
-  /// Whether the AutoMod queue subscriptions are active for a channel.
   bool isAutomodActive(String channel) => _automodChannels.contains(channel);
 
-  /// Whether the mod-feed subscriptions are active for a channel.
   bool isFeedActive(String channel) => _feedChannels.contains(channel);
 
-  /// Whether the inbox subscriptions are active for a channel.
   bool isInboxActive(String channel) => _inboxChannels.contains(channel);
 
-  /// Whether the trust subscriptions are active for a channel.
   bool isTrustActive(String channel) => _trustChannels.contains(channel);
 
-  /// Whether the points subscriptions are active for a channel.
   bool isPointsActive(String channel) => _pointsChannels.contains(channel);
 
-  /// Whether the broadcaster-only widget subscriptions are active for a
-  /// channel; while they are, EventSub hype train/poll/prediction events are
-  /// surfaced instead of being dropped as unsolicited.
+  /// Active broadcaster-only widgets; EventSub events surface while live.
   bool isWidgetActive(String channel) => _widgetChannels.contains(channel);
 
-  /// Whether any EventSub family holds a live subscription for a channel.
-  /// Coverage only, never an ingest gate: each event still needs its own
-  /// family's subscription to arrive at all.
+  /// Whether any family holds a live subscription. Coverage only, never a gate.
   bool isAnyActive(String channel) =>
       _moderationChannels.contains(channel) ||
       _automodChannels.contains(channel) ||
@@ -150,18 +114,15 @@ class EventSubTopics {
   bool isModerationDenied(String channel) =>
       _moderationSkippedChannels.contains(channel);
 
-  /// Whether the session user owns this channel. Broadcaster-only widgets
-  /// and the Channel tab gate on this, not on moderator status.
+  /// Session user owns this channel; gates widgets and Channel tab.
   bool isBroadcaster(String channel) =>
       session.userId != null &&
       session.userId == chat.channelFor(channel)?.info.broadcasterId;
 
-  /// Whether the channel's USERSTATE reports the user as a moderator there.
-  /// Independent of EventSub, so it survives a moderation subscription blip.
+  /// USERSTATE reports the user as moderator; survives subscription blips.
   bool isSelfModerator(String channel) => _selfModerator[channel] == true;
 
-  /// Session-scoped subscription state dies with the EventSub session; IRC
-  /// fallback resumes until [resubscribeEventSubChannels] runs again.
+  /// Session state dies with the session; IRC fallback resumes until resubscribe.
   void clearSessionState() {
     _moderationChannels.clear();
     _automodChannels.clear();
@@ -173,9 +134,7 @@ class EventSubTopics {
     _whispersActive = false;
   }
 
-  /// 403 skip sets are account-scoped: a non-mod account's rejection must not
-  /// permanently disable moderation/widgets for a mod account on the same
-  /// channel after a switch.
+  /// 403 skips are account-scoped; a switch must not leak another account's refusal.
   void resetAccountScope() {
     _moderationSkippedChannels.clear();
     _automodSkippedChannels.clear();
@@ -192,8 +151,7 @@ class EventSubTopics {
     _roleRetriedAt.clear();
   }
 
-  /// Drops per-channel subscription state (channel left). Skip sets survive:
-  /// they record the account's rejection, which a rejoin would hit again.
+  /// Drops per-channel state on leave; skip sets survive as account refusals.
   void forgetChannel(String channel) {
     _joined.remove(channel);
     _moderationChannels.remove(channel);
@@ -207,13 +165,8 @@ class EventSubTopics {
     _roleRetriedAt.remove(channel);
   }
 
-  /// Applies the user's role from a channel USERSTATE. The moderator
-  /// families wait for it, so a role reported after the join subscribes
-  /// them. Losing mod drops them; gaining it again retries families a 403
-  /// or drop skipped. A mod Twitch still refuses (a missing scope, a role
-  /// change Twitch has not caught up on) retries on later USERSTATEs, at
-  /// most every [roleRetryInterval], since one arrives after every own
-  /// message.
+  /// Applies the USERSTATE mod role; subscribes families, retries refused
+  /// ones at most every [roleRetryInterval].
   void noteSelfModerator(String channel, bool moderator) {
     final wasModerator = _selfModerator[channel] ?? false;
     _selfModerator[channel] = moderator;
@@ -254,8 +207,7 @@ class EventSubTopics {
     }
   }
 
-  /// Drops the moderator families for [channel] (unmodded or revoked) and
-  /// marks them skipped, so a later mod grant retries them.
+  /// Drops moderator families on unmod/revoke; a later grant retries them.
   void dropModerator(String channel) {
     var changed = false;
     for (final family in _moderatorFamilies) {
@@ -265,13 +217,12 @@ class EventSubTopics {
     if (changed) chat.channelFor(channel)?.moderation.noteSubscribed();
   }
 
-  /// Handles a revoked subscription from the EventSub socket.
+  /// Handles a revoked subscription.
   void handleRevocation(Map<String, dynamic> subscription) {
     final condition = subscription['condition'] as Map<String, dynamic>?;
     final moderatorId = condition?['moderator_user_id'];
     final broadcasterId = condition?['broadcaster_user_id'];
-    // Points and widgets carry no moderator: a revoked one only stops
-    // counting as live, so the next session's resubscribe tries again.
+    // Revoked points/widgets stop counting as live; next resubscribe retries.
     if (moderatorId == null) {
       if (broadcasterId == null || broadcasterId != session.userId) return;
       final type = subscription['type'];
@@ -302,17 +253,14 @@ class EventSubTopics {
     if (session.login == null || session.userId == null) return;
     _joined.add(channelName);
     unawaited(subscribeWhispers());
-    // Guard like resubscribeEventSubChannels; a run already in flight for the
-    // same family drops out inside _subscribeFamily.
+    // A run in flight for the same family drops out inside _subscribeFamily.
     for (final family in _families) {
       if (family.activeSet.contains(channelName)) continue;
       unawaited(_subscribeFamily(channelName, channelUserId, family));
     }
   }
 
-  /// One row per family: types, condition scope, success rule, and the sets
-  /// it touches. The rows keep each family's exact success rule and skip
-  /// behavior.
+  /// One row per family: types, success rule, and sets touched.
   late final _families = <_TopicFamily>[
     _TopicFamily(
       name: 'subscribeModeration',
@@ -404,9 +352,7 @@ class EventSubTopics {
     ),
   ];
 
-  /// Waits until [minSubscribeGap] has passed since the previous
-  /// subscription create. Concurrent families chain onto [_subscribeSlot],
-  /// so the gap holds no matter which path subscribed.
+  /// Waits for [minSubscribeGap] since the previous create.
   Future<void> _takeSubscribeSlot() {
     final next = _subscribeSlot.then((_) => _paceSubscribe());
     _subscribeSlot = next;
@@ -422,33 +368,27 @@ class EventSubTopics {
     _lastSubscribeAt = _now();
   }
 
-  /// Runs one family's subscriptions: moderator- or broadcaster-scoped Helix
-  /// calls, attempted at most once. A 403 on one type dooms the rest.
+  /// Runs one family's Helix calls, at most once; a 403 dooms the rest.
   Future<void> _subscribeFamily(
     String channelName,
     String channelUserId,
     _TopicFamily family,
   ) async {
-    // Reserved before any await: a join and a connected edge racing here
-    // must not both subscribe the same channel and family.
+    // Reserved before await; racing join and connect must not double-subscribe.
     if (!family.inflight.add(channelName)) return;
     var rerun = false;
     try {
       final auth = twitchAuth;
       if (!auth.isConfigured || session.userId == null) return;
       if (family.broadcasterOnly && session.userId != channelUserId) return;
-      // Moderator families wait for USERSTATE to report the role; the
-      // owner needs none. Probing every channel draws a 403 per family
-      // wherever the user is not a mod.
+      // Moderator families wait for the USERSTATE role; probing draws a 403 per family.
       if (!family.broadcasterOnly &&
           session.userId != channelUserId &&
           _selfModerator[channelName] != true) {
         return;
       }
       if (family.skipSet.contains(channelName)) return;
-      // Not a retry loop: the subscription is attempted at most once. The
-      // loop only bounds the wait (~3s) for the EventSub websocket session
-      // to appear; a session that never shows up just skips this channel.
+      // Bounds the wait (~3s) for the websocket session to appear.
       for (int attempt = 0; attempt < 3; attempt++) {
         final sessionId = eventSub.sessionId;
         if (sessionId == null) {
@@ -460,7 +400,7 @@ class EventSubTopics {
         var failed = false;
         final typeSkips = family.typeSkips[channelName] ?? const {};
         for (final (type, version) in family.types) {
-          // A 403 on one dooms the rest; skip the doomed calls.
+          // A 403 on one dooms the rest.
           if (family.skipSet.contains(channelName)) break;
           if (typeSkips.contains(type)) continue;
           await _takeSubscribeSlot();
@@ -484,9 +424,8 @@ class EventSubTopics {
             logDebug(
               '[ChatConn] $type refused for $channelName (${twitchApi.lastError ?? "403"})',
             );
-            // A first 403 reads as no role in this channel, which dooms the
-            // family. One after a success is that type alone (a missing
-            // scope), so its siblings keep working across reconnects.
+            // First 403 reads as no role and dooms the family; a later one
+            // is that type alone (missing scope).
             if (subscribed == 0) {
               family.skipSet.add(channelName);
               break;
@@ -503,8 +442,7 @@ class EventSubTopics {
           }
         }
         if (chat.channelFor(channelName) == null) return;
-        // The session changed mid-run and took these subscriptions with it;
-        // its resubscribe found this run in flight, so run again for it.
+        // Session changed mid-run; resubscribe reruns for it.
         if (eventSub.sessionId != sessionId) {
           rerun = true;
           return;
@@ -518,8 +456,7 @@ class EventSubTopics {
                 : subscribed > 0);
         if (complete) {
           family.activeSet.add(channelName);
-          // The Mod View snapshots mod state at build; wake it so the new
-          // rows appear without waiting for the next chat event.
+          // Wake Mod View so new rows appear without waiting for chat.
           if (family.notify) {
             chat.channelFor(channelName)?.moderation.noteSubscribed();
           }
@@ -536,16 +473,14 @@ class EventSubTopics {
     }
   }
 
-  /// Subscribes user.whisper.message for the session user, once per
-  /// EventSub session. Whispers need no channel, so every join and session
-  /// edge asks, and the first one with a user and a session wins.
+  /// Subscribes user.whisper.message once per session; first caller with user and session wins.
   Future<void> subscribeWhispers() async {
     final uid = session.userId;
     if (uid == null || _whispersActive || _whispersRefused) return;
     if (_whispersInflight || !twitchAuth.isConfigured) return;
     _whispersInflight = true;
     try {
-      // Bounds the wait for the websocket session, like _subscribeFamily.
+      // Bounds the wait for the websocket session.
       for (var attempt = 0; attempt < 3; attempt++) {
         final sessionId = eventSub.sessionId;
         if (sessionId == null) {
@@ -579,12 +514,8 @@ class EventSubTopics {
     }
   }
 
-  /// Re-creates the session-scoped EventSub subscriptions after a new session
-  /// comes up (session_reconnect / keepalive reconnect). Skip sets and the
-  /// already-subscribed sets are respected by the per-channel methods. Runs
-  /// channels and families serially on the shared pacing cadence, so a
-  /// many-channel reconnect cannot burst past the 800/min quota; overlapping
-  /// edges queue behind the run in flight instead of piling up.
+  /// Re-creates session subscriptions after a new session; serializes
+  /// channels on the pacing cadence so reconnects stay under quota.
   void resubscribeEventSubChannels(List<String> channels) {
     final uid = session.userId;
     if (uid == null) return;
@@ -599,8 +530,7 @@ class EventSubTopics {
     for (final channel in channels) {
       final channelUserId = chat.channelFor(channel)?.info.broadcasterId;
       if (channelUserId == null) continue;
-      // Stagger channels so a reconnect edge does not fire every
-      // channel's Helix batch at once; the per-create slot paces further.
+      // Stagger channels; the per-create slot paces further.
       if (first) {
         first = false;
       } else {
@@ -625,8 +555,7 @@ enum _TopicSuccess {
   any,
 }
 
-/// One row of the subscription table: the Helix types, the condition scope,
-/// the rule that activates the family, and the sets it touches.
+/// One subscription-table row: Helix types, success rule, sets touched.
 class _TopicFamily {
   _TopicFamily({
     required this.name,
@@ -639,22 +568,20 @@ class _TopicFamily {
     this.failFast = false,
   });
 
-  /// Log label for the catch line (subscribeModeration, ...).
+  /// Log label for the catch line.
   final String name;
   final List<(String, String)> types;
   final _TopicSuccess success;
   final Set<String> skipSet;
   final Set<String> activeSet;
 
-  /// Per channel, the types a 403 rejected after a sibling succeeded. Like
-  /// [skipSet] they last for the account.
+  /// Per channel, types a 403 rejected after a sibling succeeded.
   final Map<String, Set<String>> typeSkips = {};
 
-  /// Channels with a subscribe run in progress.
+  /// Channels with a subscribe run in flight.
   final Set<String> inflight = {};
 
-  /// True for points/widgets: broadcaster-only condition plus an upfront
-  /// broadcaster gate so other channels fire no Helix calls.
+  /// True for points/widgets: broadcaster-only gate, no Helix calls otherwise.
   final bool broadcasterOnly;
 
   /// Whether success wakes the Mod View. False for widgets.

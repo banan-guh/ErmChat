@@ -29,13 +29,11 @@ class BroadcastWidgets {
   /// Paints pin senders' names; null leaves them plain.
   final SevenTvPaintService? paints;
 
-  /// Chat color of a buffered message, which colors a pin's sender when the
-  /// pin itself carries none.
+  /// Chat color of a buffered message, coloring a pin's sender when the pin carries none.
   final String? Function(String channel, String messageId)? messageColor;
 
-  /// Re-reads a channel's pin from Helix. PubSub can miss an unpin, so a
-  /// shown pin asks for a fresh read until it is removed. Wired by the
-  /// pipeline after it builds, since the read needs the connection manager.
+  /// Re-reads a channel's pin from Helix; PubSub can miss an unpin, so a shown pin re-reads
+  /// until removed. Wired by the pipeline after build.
   void Function(String channel)? onPinRefresh;
 
   final String? Function() selectedChannel;
@@ -49,8 +47,8 @@ class BroadcastWidgets {
   // Lapses timed pins, which get no unpin event.
   final _pinExpiry = <String, Timer>{};
 
-  // Re-reads the selected channel's pin, which can outlive a missed PubSub
-  // unpin. Background channels keep their card but cost no Helix read.
+  // Re-reads the selected channel's pin, which can outlive a missed unpin; background channels
+  // keep cards but cost no read.
   final _pinRefresh = <String, Timer>{};
   final widgetsMinimized = <String, bool>{};
   // One card pager per channel: two channels' cards show mid-swipe.
@@ -87,9 +85,8 @@ class BroadcastWidgets {
     notifier.dispose();
   }
 
-  // Live polls, predictions and hype trains are a dev opt-in until their
-  // cards are verified against real streams; pins always show. End events
-  // apply regardless, so flipping the pref off lets a shown card finish.
+  // Live polls, predictions and hype trains are a dev opt-in until verified on real streams;
+  // pins always show. End events always apply.
   static bool get _liveWidgets => Settings.liveChatWidgets.value;
 
   void onHypeTrain(HypeTrainEvent event) {
@@ -161,8 +158,8 @@ class BroadcastWidgets {
     _clampPage(shown);
   }
 
-  /// Polls [channel]'s pin only while it is selected. A missed unpin on a
-  /// background channel stays hidden until that channel is viewed again.
+  /// Polls [channel]'s pin only while selected; a missed unpin on a background channel stays
+  /// hidden until viewed.
   void _armPinRefresh(String channel) {
     if (onPinRefresh == null || channel != selectedChannel()) return;
     _pinRefresh[channel]?.cancel();
@@ -181,8 +178,7 @@ class BroadcastWidgets {
     if (channel != null && pins.containsKey(channel)) _armPinRefresh(channel);
   }
 
-  /// Pins the user closed (message id to channel); a repeat push of the same
-  /// pin stays hidden.
+  /// Pins the user closed (message id to channel); a repeat push of the same pin stays hidden.
   final _dismissedPins = <String, String>{};
 
   /// Hides [channel]'s current pin on this device; a new pin still shows.
@@ -346,21 +342,17 @@ class BroadcastWidgets {
     if (hypeTrains.containsKey(channel)) _Card.hypeTrain,
   ];
 
-  /// The card showing when each channel's cutout was minimized; the bar
-  /// previews it and restore returns to it.
+  /// The card showing when each channel's cutout was minimized; the bar previews it and restore returns to it.
   final _focused = <String, _Card>{};
 
-  // Measured card heights per channel; outlive the cutout so a restore
-  // opens at size.
+  // Measured card heights per channel, outliving the cutout so a restore opens at size.
   final _cardHeights = <String, Map<Object, double>>{};
 
-  /// Channels whose cards the user restored while [buildOverlay] had folded
-  /// them for room; cleared once the room is back.
+  /// Channels whose cards the user restored while folded for room; cleared once room returns.
   final _keptOpen = <String>{};
 
-  /// [room] is the height left below the cards' top. Cards that would take
-  /// more than half of it (the keyboard is up) fold to the bar until the
-  /// user restores them; open, they never run past it.
+  /// [room] is the height left below the cards' top. Cards taking over half of it fold
+  /// to the bar until restored; open cards never run past [room].
   Widget? buildOverlay(
     String channel, {
     required double room,
@@ -452,8 +444,7 @@ class BroadcastWidgets {
     _Card.hypeTrain => Icons.train_outlined,
   };
 
-  /// The card on screen for the selected channel, before a change reorders
-  /// the pager.
+  /// The card on screen for the selected channel, before a change reorders the pager.
   _Card? _shownCard() {
     final channel = selectedChannel();
     if (channel == null) return null;

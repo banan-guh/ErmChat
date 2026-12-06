@@ -15,7 +15,6 @@ enum DataSource {
   emoteImages,
 }
 
-/// A time window for the usage rows.
 enum UsagePeriod { session, day, week, month, all }
 
 /// A count since install, and the part taken on mobile data.

@@ -24,7 +24,6 @@ class EmoteVisibility extends ChangeNotifier {
   /// Disabled providers as an immutable snapshot.
   Set<EmoteType> get disabledProviders => Set.unmodifiable(_disabled);
 
-  /// Whether unlisted 7TV emotes render.
   bool get allowUnlisted7tv => _allowUnlisted;
 
   /// Whether 7TV personal emotes render, the viewer's and other chatters'.

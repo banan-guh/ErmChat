@@ -1,8 +1,7 @@
-// FFZ and BTTV emote effects. FFZ effect values (filters, keyframes,
-// timings, sizing) are adapted from FrankerFaceZ src/modules/chat/emotes.js
-// and tokenizers.jsx, Copyright 2016 Dan Salvato LLC, Apache License 2.0
-// (see THIRD_PARTY_LICENSES). BTTV modifiers reproduce BTTV's documented
-// behavior with FFZ's motion tables; no BTTV code is included.
+// FFZ effect values adapted from FrankerFaceZ chat/emotes.js and
+// tokenizers.jsx, Copyright 2016 Dan Salvato LLC, Apache License 2.0
+// (see THIRD_PARTY_LICENSES). BTTV modifiers reproduce BTTV behavior
+// with FFZ motion tables; no BTTV code is included.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -14,9 +13,7 @@ import 'package:flutter/widgets.dart';
 import '../emotes/emote.dart';
 import 'emote_url_provider.dart';
 
-/// One clock for every animated effect. Ticks on the shared emote grid while
-/// anything listens and emotes animate, so any number of effects costs one
-/// wakeup per frame.
+/// One clock for all animated effects on the shared emote grid.
 class EmoteEffectClock extends ChangeNotifier {
   EmoteEffectClock({int Function()? nowUs}) : _nowUs = nowUs ?? _stopwatchUs {
     EmoteUrlProvider.playing.addListener(_arm);
@@ -30,11 +27,10 @@ class EmoteEffectClock extends ChangeNotifier {
   final int Function() _nowUs;
   Timer? _tick;
 
-  /// Parked while the app schedules no frames (backgrounded): a frame
-  /// callback re-arms the clock with the app, so no timer chain runs frozen.
+  /// Parked while backgrounded; a frame callback re-arms it.
   bool _parked = false;
 
-  /// Seconds on the effect timeline; every effect takes its phase from it.
+  /// Effect timeline seconds; each effect takes its phase from it.
   double get seconds => _nowUs() / 1e6;
 
   /// Whether any effect is subscribed, for the leak test.
@@ -59,8 +55,7 @@ class EmoteEffectClock extends ChangeNotifier {
   void _arm() {
     if (_tick != null || !hasListeners || !EmoteUrlProvider.animating) return;
     if (!SchedulerBinding.instance.framesEnabled) {
-      // Parked like the emote streaming loop: nothing decodes or ticks while
-      // the app is frozen; one frame callback re-arms on resume.
+      // Parked; re-arm on resume.
       if (_parked) return;
       _parked = true;
       SchedulerBinding.instance.scheduleFrameCallback((_) {
@@ -91,15 +86,12 @@ class EmoteEffectClock extends ChangeNotifier {
   }
 }
 
-/// Box size for an emote carrying [effects]: stretches widen it, and spins
-/// and quarter turns shrink wide emotes to fit their slot. [height] is the
-/// emote's normal height, the 28px reference for the pixel limits.
+/// Box size for an emote with [effects]. [height] is the 28px reference.
 Size emoteEffectSize(int effects, Size size, double height) {
   var w = size.width;
   var h = size.height;
   final unit = height / 28;
   if (effects & FfzEffect.growX != 0) w = math.min(w * 2, 128 * unit);
-  // BTTV wide is a fixed 112x28 box.
   if (effects & BttvEffect.wide != 0) {
     w = 4 * height;
     h = height;
@@ -120,12 +112,10 @@ Size emoteEffectSize(int effects, Size size, double height) {
   return Size(w, h);
 }
 
-/// Whether [effects] stretch the image to fill a wider box.
 bool emoteEffectStretches(int effects) =>
     effects & (FfzEffect.growX | BttvEffect.wide) != 0;
 
-/// Applies FFZ [effects] to [child]. [slide] effects need [child] to be two
-/// copies of the emote side by side, [width] each.
+/// Applies FFZ [effects]; [slide] needs two side-by-side copies [width] each.
 class EmoteEffectBox extends SingleChildRenderObjectWidget {
   const EmoteEffectBox({
     super.key,
@@ -160,8 +150,7 @@ class EmoteEffectBox extends SingleChildRenderObjectWidget {
   }
 }
 
-/// Paints its child through the effect's transform and color layers. A
-/// repaint boundary over a retained child, so a tick re-records two layers.
+/// Paints the child through the effect transform and color layers.
 class RenderEmoteEffect extends RenderProxyBox {
   RenderEmoteEffect({
     required int effects,
@@ -231,7 +220,6 @@ class RenderEmoteEffect extends RenderProxyBox {
   void paint(PaintingContext context, Offset offset) {
     final child = this.child;
     if (child == null) return;
-    // Animated effects follow the animate-emotes setting, like FFZ.
     final t = EmoteUrlProvider.gifsEnabled ? _clock.seconds : null;
     final transform = _plan.transform(t, size, _unit);
     final filters = _plan.filters(t);
@@ -252,7 +240,7 @@ class RenderEmoteEffect extends RenderProxyBox {
         }
         return;
       }
-      // The outermost layer runs last, so the list is pushed in reverse.
+      // Outermost layer runs last, so push in reverse.
       context.pushColorFilter(
         offset,
         ColorFilter.matrix(filters[filters.length - 1 - i]),
@@ -275,9 +263,8 @@ class RenderEmoteEffect extends RenderProxyBox {
 
 enum _Motion { none, appear, leave, inOut, rotate, shake, jam, bounce }
 
-/// What a flag set draws, resolved once: static flips, color steps, and the
-/// one transform animation that wins (later CSS animations on the same
-/// property override earlier ones).
+/// Resolved draw plan for a flag set: static flips, color steps, and the
+/// winning transform animation (later CSS animations override earlier ones).
 class EmoteEffectPlan {
   EmoteEffectPlan(this.effects)
     : _motion = _pickMotion(effects),
@@ -304,8 +291,7 @@ class EmoteEffectPlan {
     return _Motion.none;
   }
 
-  /// Transform at [t] seconds (null: animations off), or null for none.
-  /// BTTV's applies outside FFZ's.
+  /// Transform at [t] (null: animations off), or null for none.
   Matrix4? transform(double? t, Size size, double unit) {
     final ffz = _ffzTransform(t, size, unit);
     final bttv = _bttvTransform(size);
@@ -321,8 +307,7 @@ class EmoteEffectPlan {
     return m;
   }
 
-  // Each BTTV modifier sets the same CSS transform, so the one latest in its
-  // stylesheet wins instead of composing.
+  // Each BTTV modifier sets the same CSS transform; latest in stylesheet wins.
   Matrix4? _bttvTransform(Size size) {
     bool has(int bit) => effects & bit != 0;
     final Matrix4 m;
@@ -345,7 +330,6 @@ class EmoteEffectPlan {
 
   Matrix4? _ffzTransform(double? t, Size size, double unit) {
     final motion = t == null ? _Motion.none : _motion;
-    // Color-only and slide animations have no matrix; skip the allocation.
     if (motion == _Motion.none &&
         effects & (FfzEffect.flipX | FfzEffect.flipY) == 0) {
       return null;
@@ -368,8 +352,7 @@ class EmoteEffectPlan {
     final anim = motion == _Motion.none
         ? Matrix4.identity()
         : _motionAt(motion, t!, unit);
-    // FFZ composes "flips anim", except bounce which is "anim flips" around
-    // the bottom edge.
+    // FFZ composes flips then anim, except bounce around the bottom edge.
     final m = bounce ? (anim..multiply(flips)) : (flips..multiply(anim));
     final origin = bounce
         ? Offset(size.width / 2, size.height)
@@ -379,9 +362,7 @@ class EmoteEffectPlan {
       ..translateByDouble(-origin.dx, -origin.dy, 0, 1);
   }
 
-  /// Color matrices to apply in order at [t] seconds. Separate steps where
-  /// CSS clamps in between. Effects without color changes share one empty
-  /// list instead of allocating a new one per painted frame.
+  /// Color matrices in order at [t]. Effects without color share one list.
   List<List<double>> filters(double? t) {
     if (effects &
             (FfzEffect.hyperRed |
@@ -396,7 +377,7 @@ class EmoteEffectPlan {
       if (effects & FfzEffect.hyperRed != 0) ...[_hyperRedA, _hyperRedB],
       if (effects & FfzEffect.cursed != 0) _cursed,
       if (_rainbow && t != null) _hueRotate(360 * _phase(t, 2)),
-      // BTTV's party animation overrides its cursed filter while it runs.
+      // BTTV party overrides cursed while it runs.
       if (effects & BttvEffect.party != 0 && t != null) ...[
         _partySepia,
         _hueRotate(360 * _phase(t, 1.5)),
@@ -406,9 +387,7 @@ class EmoteEffectPlan {
     ];
   }
 
-  /// Horizontal shift of the doubled slide strip at [t], or null. A box
-  /// with no width or scale has no strip to slide: its period would be zero
-  /// and the shift NaN, which paints the emote's layer nowhere.
+  /// Horizontal shift of the doubled slide strip at [t], or null with no strip.
   double? slideShift(double t, Size size, double unit) {
     if (!_slide || size.width <= 0 || unit <= 0) return null;
     final speed = 0.5 * (size.width / (32 * unit));
@@ -454,8 +433,7 @@ class EmoteEffectPlan {
         ..scaleByDouble(f[1], f[2], 1, 1)
         ..translateByDouble(0, f[3] * unit, 0, 1);
 
-  /// Keyframe values at [p] under CSS `step-start`: each interval shows its
-  /// end frame from the moment it begins.
+  /// Keyframe values at [p] under CSS step-start.
   static List<double> _stepSample(List<List<double>> frames, double p) {
     final pct = p * 100;
     for (final f in frames) {
@@ -464,8 +442,7 @@ class EmoteEffectPlan {
     return frames.last.sublist(1);
   }
 
-  /// Linear interpolation of keyframe values at [p] (0..1). Frames are
-  /// [percent, ...values].
+  /// Linear keyframe interpolation at [p] (0..1).
   static List<double> _sample(List<List<double>> frames, double p) {
     final pct = p * 100;
     for (var i = 1; i < frames.length; i++) {
@@ -586,19 +563,18 @@ class EmoteEffectPlan {
     _mul(_brightness(0.7), _grayscale),
   );
 
-  /// HyperRed as shared matrices: constant across frames, so every painted
-  /// frame reuses them instead of rebuilding six matrices.
+  /// Shared HyperRed matrices; constant across frames.
   static final _hyperRedA = _mul(
     _contrast(3),
     _mul(_brightness(2.2), _mul(_sepia, _brightness(0.2))),
   );
   static final _hyperRedB = _saturate(8);
 
-  /// Constant party steps (the hue rotation varies with time).
+  /// Constant party steps; the hue rotation varies with time.
   static final _partySepia = _sepiaBy(0.5);
   static final _partySaturate = _saturate(2.5);
 
-  /// sepia(amount): a blend of identity toward [_sepia].
+  /// sepia(amount) blends identity toward [_sepia].
   static List<double> _sepiaBy(double a) => [
     for (var i = 0; i < 20; i++) _identity[i] * (1 - a) + _sepia[i] * a,
   ];
@@ -617,8 +593,7 @@ class EmoteEffectPlan {
     0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s,
   ]);
 
-  /// Hue rotations quantized to 5 degrees and shared: rainbow and party
-  /// allocate one 20-double matrix per painted frame otherwise.
+  /// Hue rotations quantized to 5 degrees and shared.
   static final _hueCache = <int, List<double>>{};
   static List<double> _hueRotate(double degrees) {
     final key = ((degrees % 360) / 5).round() % 72;

@@ -25,8 +25,7 @@ class PanelManager {
   OverlayPanel activePanel = OverlayPanel.closed;
   bool emoteSheetOpen = false;
 
-  /// True from the start of the emote sheet's close animation until it
-  /// lands, so a toggle in between reopens instead of closing again.
+  /// True from the start of the emote sheet's close animation until it lands, so a mid-close toggle reopens.
   bool emoteSheetClosing = false;
   int _emoteCloseGen = 0;
   TwitchMessage? _openThreadRoot;
@@ -72,8 +71,7 @@ class PanelManager {
     modSheetRatio.dispose();
   }
 
-  /// Lands the emote sheet closed: its flag off, the panel scale back to
-  /// rest, and the host rebuilt.
+  /// Lands the emote sheet closed: flag off, panel scale back to rest, host rebuilt.
   void _emoteSheetSettled() {
     emoteSheetOpen = false;
     panelScaleCtrl.value = 1.0;
@@ -120,8 +118,7 @@ class PanelManager {
       );
     }
     if (isMounted()) {
-      // A reopen racing the close animation wins: only clear when the panel
-      // and its thread root are still the ones that started closing.
+      // A reopen racing the close wins: only clear when the closing panel and thread root are unchanged.
       if (activePanel == panelToClose &&
           identical(openThreadRoot, rootToClose)) {
         activePanel = OverlayPanel.closed;
@@ -176,8 +173,7 @@ class PanelManager {
       },
       onVerticalDragUpdate: (details) {
         final cumulativeDelta = details.globalPosition.dy - panelDragStartY;
-        // Drag basis is the rendered sheet height, not screen math: the
-        // Scaffold strips viewInsets below it, so inset reads here lie.
+        // Drag basis is the rendered sheet height, not screen math: the Scaffold strips insets below it.
         final height = maxSize * sheetH;
         ratio.value = (panelDragStartRatio - cumulativeDelta / height).clamp(
           0.0,
@@ -229,17 +225,15 @@ class PanelManager {
     required BuildContext context,
   }) {
     final screen = MediaQuery.sizeOf(context);
-    // Full bleed: the handle strip fills in behind the status bar, so the
-    // header underneath never peeks out above the panel.
+    // Full bleed: the handle strip fills behind the status bar, so the header never peeks above the panel.
     final statusBarH = statusBarHeight(context);
     return Positioned(
       top: 0,
       bottom: 0,
       left: 0,
       right: 0,
-      // Offstage still lays out its child. A hidden panel gets a fixed size
-      // instead, so keyboard ticks that shrink the stack skip its layout
-      // rather than rebuilding it every frame.
+      // Offstage still lays out its child; a hidden panel takes a fixed size instead, so keyboard
+      // ticks skip its layout.
       child: Offstage(
         offstage: offstage,
         child: OverflowBox(
@@ -276,9 +270,8 @@ class PanelManager {
                             header: header,
                           ),
                         ),
-                        // The sheet slides down rather than shrinking; the
-                        // body pads off the hidden part, so lists rest and
-                        // end where the sheet is visible.
+                        // The sheet slides down rather than shrinking; the body pads off the hidden part, so lists
+                        // rest where it shows.
                         Expanded(
                           child: AnimatedBuilder(
                             animation: ratio,
@@ -432,8 +425,7 @@ class PanelManager {
   }
 }
 
-/// Overlay panel header: a leading close/back button inline with the
-/// panel's [tabs], which already name the panel, so there is no title row.
+/// Overlay panel header: a leading close/back button inline with the panel's naming [tabs], so no title row.
 Widget panelHeader({required Widget leading, required Widget tabs}) => Padding(
   padding: const EdgeInsets.only(left: 4),
   child: Row(

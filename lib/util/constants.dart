@@ -15,7 +15,6 @@ const kTwitchMessageMaxChars = 500;
 /// menu, sheet, and panel placeholders.
 const Color kEmotePlaceholderGray = Color(0x33808080);
 
-/// Corner radius for emote loading boxes.
 const double kEmotePlaceholderRadius = 3.0;
 
 /// Emote size multiple for Twitch's "Gigantify an Emote" reward row.
@@ -85,7 +84,6 @@ const kImageEmbedHosts = <String>[
   'olrite.lol',
 ];
 
-/// At most this many expandable previews render under one message.
 const kMaxImageEmbedsPerMessage = 4;
 
 const _kImageExtensions = <String>{'png', 'jpg', 'jpeg', 'gif', 'webp'};

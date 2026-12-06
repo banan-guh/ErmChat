@@ -8,31 +8,26 @@ import 'constants.dart';
 import 'layout_density.dart';
 import 'timestamp_formatter.dart';
 
-/// One persisted setting: its key, its default, and its own change signal.
-///
-/// [value] reads the store, so it is always current. Listeners hear only this
-/// setting, after [set] or after a bulk write announced through
-/// [Settings.refresh].
+/// One persisted setting: key, default, own change signal. [value] reads the
+/// store, so always current; listeners hear only this setting, after [set]
+/// or a bulk write announced through [Settings.refresh].
 class Pref<T> extends ChangeNotifier implements ValueListenable<T> {
   Pref(this.key, this.fallback, {this.exported = true});
 
   final String key;
   final T fallback;
 
-  /// Whether a settings export carries it.
   final bool exported;
 
   static SharedPreferences? _store;
 
-  /// The value listeners last heard, to tell a bulk write that changed this
-  /// setting from one that did not.
+  /// Value listeners last heard, spotting bulk writes that changed it.
   Object? _heard;
 
   @override
   T get value => decode(_store?.get(key));
 
-  /// The typed value for what the store holds; anything unusable reads as
-  /// [fallback].
+  /// Typed value for the stored raw; unusable reads as [fallback].
   @protected
   T decode(Object? raw) => raw is T ? raw : fallback;
 
@@ -40,12 +35,10 @@ class Pref<T> extends ChangeNotifier implements ValueListenable<T> {
   @protected
   Object? encode(T value) => value;
 
-  /// The storable form of an imported [raw], or null when it has the wrong
-  /// type.
+  /// Storable form of an imported [raw]; null when the type is wrong.
   Object? importable(Object? raw) => raw is T ? raw : null;
 
-  /// Writes [value]. Listeners hear it at once, since the store caches the
-  /// write before persisting it.
+  /// Write [value]; listeners hear at once since the store caches first.
   Future<void> set(T value) async {
     assert(
       Settings.all.any((s) => identical(s, this)),
@@ -79,8 +72,7 @@ class Pref<T> extends ChangeNotifier implements ValueListenable<T> {
 /// Where a setting's tile exists; search offers only its own platform's.
 enum SettingGate { none, android, notIos }
 
-/// A stored setting: its [Pref] plus the tile that shows it, so the storage,
-/// the label, the search entry and the jump target are one declaration.
+/// A stored setting plus its tile: storage, label, search, jump in one.
 class Setting<T> extends Pref<T> {
   Setting(
     super.key,
@@ -104,11 +96,9 @@ class Setting<T> extends Pref<T> {
   /// Section header on [page], for the search result's location line.
   final String? section;
 
-  /// Extra words people search by.
   final String keywords;
 
-  /// Aggregate pages that show this setting's own tile too, as
-  /// `SettingsPageId.name`; search opens [page], its home.
+  /// Aggregate pages showing this tile too; search opens [page], its home.
   final Set<String> mirrors;
 
   /// Platform gate matching the tile's own.
@@ -290,15 +280,13 @@ abstract final class Settings {
     return store;
   }
 
-  /// Notifies the settings whose value changed since listeners last heard.
-  /// Runs after writes that bypass [Pref.set] (imports, raw store writes).
+  /// Notify settings changed since listeners last heard; after bypass writes.
   static void refresh() {
     for (final p in all) {
       p._announce();
     }
   }
 
-  // ── App / theme ─────────────────────────────────────────────────────
   // `id`, `page`, `section` and `keywords` describe the tile that shows the
   // setting: the id keys its search entry, `page` is where search opens and
   // `section` is the header its result points at. A setting no tile reveals,
@@ -349,7 +337,6 @@ abstract final class Settings {
     keywords: 'colour',
   );
 
-  // ── Chat behavior ───────────────────────────────────────────────────
   static final maxMessagesPerChannel = IntSetting(
     'max_messages_per_channel',
     kMaxMessagesPerChannelDefault,
@@ -399,8 +386,7 @@ abstract final class Settings {
     keywords: 'archive storage size megabytes mb limit delete',
   );
 
-  /// History sizes its fetch to the gap since the last message seen,
-  /// instead of loading [recentMessagesLimit].
+  /// Size history fetch to the gap since last seen, not [recentMessagesLimit].
   static final historyDynamicFetch = IntFlagSetting(
     'history_gap_fill',
     true,
@@ -410,8 +396,7 @@ abstract final class Settings {
     mirrors: {'data'},
   );
 
-  /// Messages the first history fetch loads: the default page under dynamic
-  /// fetch, which tops up the gap itself, else the manual count.
+  /// First-fetch page: the default under dynamic fetch, else the manual count.
   static int get historyFetchLimit =>
       dynamicFetchOn ? kRecentMessagesLimitDefault : recentMessagesLimit.value;
 
@@ -505,8 +490,7 @@ abstract final class Settings {
     keywords: 'send menu repeat swipe gesture speed interval rate limit ms',
   );
 
-  /// Gap between spam sends in ms for a plain account; 0 paces
-  /// automatically under Twitch's limits.
+  /// Spam gap in ms for plain accounts; 0 paces under Twitch limits.
   static final spamIntervalMs = IntSetting(
     'spam_interval_ms',
     0,
@@ -614,7 +598,6 @@ abstract final class Settings {
     keywords: "what's new changelog version",
   );
 
-  // ── Emote playback ──────────────────────────────────────────────────
   static final animateGifs = Setting(
     'animate_gifs',
     true,
@@ -670,7 +653,6 @@ abstract final class Settings {
     mirrors: {'battery'},
   );
 
-  // ── Customization ───────────────────────────────────────────────────
   static final chatFontSize = DoubleSetting(
     'chat_font_size',
     14,
@@ -714,9 +696,8 @@ abstract final class Settings {
     keywords: 'divider',
   );
 
-  /// Folds copies of the same message into one row on channel pages.
-  /// Fold repeated messages, from off through a per-minute rate threshold to
-  /// always. 0 is off, 20 is always, and 1..19 map to 100..10 msgs/min.
+  /// Fold copies of the same message into one row. 0 off, 20 always,
+  /// 1..19 map to 100..10 msgs/min.
   static final compactRepeats = DoubleSetting(
     'compact_repeats',
     0,
@@ -815,7 +796,6 @@ abstract final class Settings {
     anchored: false,
   );
 
-  // ── Inline embeds ───────────────────────────────────────────────────
   static final giphyInlineEnabled = Setting(
     kGiphyInlineEnabledPrefKey,
     kGiphyInlineEnabledDefault,
@@ -865,7 +845,6 @@ abstract final class Settings {
     anchored: false,
   );
 
-  // ── Emotes ──────────────────────────────────────────────────────────
   static final emoteFetchTier = IntSetting(
     'emote_fetch_tier',
     EmoteFetchTier.high.index,
@@ -918,7 +897,6 @@ abstract final class Settings {
     keywords: 'seventv subscriber',
   );
 
-  // ── TTS ─────────────────────────────────────────────────────────────
   static final ttsEnabled = Setting(
     'tts_enabled',
     false,
@@ -962,7 +940,6 @@ abstract final class Settings {
     page: 'tts',
   );
 
-  // ── Stream, history backend, local stores ───────────────────────────
   static final streamPipEnabled = Setting(
     'stream_pip_enabled',
     false,
@@ -1035,7 +1012,6 @@ abstract final class Settings {
     anchored: false,
   );
 
-  // ── Chat proxy (ermchat-server) ─────────────────────────────────────
   // Never exported: the proxy receives the OAuth token, so an imported file
   // must never point it somewhere else.
   static final proxyEnabled = Setting(
@@ -1056,7 +1032,6 @@ abstract final class Settings {
     exported: false,
   );
 
-  // ── Developer ───────────────────────────────────────────────────────
   static final testChatWidgets = Setting(
     'test_chat_widgets',
     false,
@@ -1114,8 +1089,7 @@ abstract final class Settings {
     exported: false,
   );
 
-  /// Mod menu entries stay available on channels the account owns or
-  /// moderates, without waiting for EventSub moderation.
+  /// Mod menu entries stay available on owned/moderated channels, sans EventSub.
   static final devForceModTools = Setting(
     'dev_force_mod_tools',
     false,

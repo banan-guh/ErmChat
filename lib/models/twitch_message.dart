@@ -90,7 +90,6 @@ class TwitchMessage {
   /// Set by the ping engine when rules matched; null = unhighlighted.
   HighlightState? highlight;
 
-  /// Whether the message is highlighted.
   bool get isHighlighted => highlight != null;
 
   String? userId;

@@ -39,23 +39,19 @@ class ChatMessageTile extends StatefulWidget {
   })
   buildMessageSpans;
 
-  /// Whether [buildMessageSpans] returned the shared cached list, so the tile
-  /// does not own (or dispose) it.
+  /// Whether [buildMessageSpans] returned the shared cached list, so the tile neither owns nor disposes it.
   final bool Function(TwitchMessage msg, List<InlineSpan> spans) bodyIsCached;
   final List<InlineSpan> Function(TwitchMessage msg, double textScale)?
   systemBodyBuilder;
 
-  /// Given the tile's own context, which stays alive after a cached tile is
-  /// remounted under a new page.
+  /// Given the tile's own context, which survives a cached tile remount under a new page.
   final void Function(BuildContext context, String login, String? userId)?
   onTapUser;
 
-  /// Double tap on the name zone, given the tile's own context. Null keeps
-  /// single taps instant.
+  /// Double tap on the name zone, given the tile's own context; null keeps single taps instant.
   final void Function(BuildContext context)? onDoubleTapUser;
 
-  /// Long press on the name zone, given the tile's own context. Null leaves
-  /// the row's long press to the menu.
+  /// Long press on the name zone, given the tile's own context; null leaves the row's long press to the menu.
   final void Function(BuildContext context)? onLongPressUser;
 
   /// Given the tile's own context, for the same reason as [onTapUser].
@@ -92,8 +88,7 @@ class ChatMessageTile extends StatefulWidget {
   /// Preview max height at textScale 1.0. Loads only when expanded.
   final double imageHeight;
 
-  /// Whitelist entries for image-link detection. Same input the span path
-  /// uses, so icons and the preview column agree on fractured links.
+  /// Whitelist entries for image-link detection; the span path uses the same input, so icons and previews agree.
   final List<String>? linkWhitelist;
 
   /// Hosts that serve raw images without an extension.
@@ -148,26 +143,21 @@ class ChatMessageTile extends StatefulWidget {
 class _ChatMessageTileState extends State<ChatMessageTile> {
   DateTime? _lastTap;
 
-  // The name zone is hit-tested on the row, not a span recognizer, so it can
-  // reach past the glyphs: everything left of the name (timestamp, badges),
-  // the name, and a margin around it. The paragraph is looked up only on a
-  // tap, through the context of the Builder around it.
+  // The name zone is hit-tested on the row, not a span recognizer, so it reaches past
+  // the glyphs; the paragraph is looked up only on a tap, through the Builder context.
   BuildContext? _paragraphContext;
-  // Plain-text offset where the name (and its separator) ends; null for
-  // system rows, which have no name.
+  // Plain-text offset where the name ends; null for system rows, which have no name.
   int? _nameEnd;
-  // Holds a name tap for the double-tap window when double tap is wired.
-  // Shared by every tile: a tap on another name replaces the pending one,
-  // so two quick taps on different names open one panel, not two.
+  // Holds a name tap for the double-tap window; shared by every tile, so two taps on
+  // different names open one panel, not two.
   static Timer? _nameTapTimer;
   static _ChatMessageTileState? _nameTapTile;
 
   static const _nameSlopX = 12.0;
   static const _nameSlopY = 6.0;
 
-  /// Fresh link/email span lists built for this tile only. Cached span lists
-  /// are shared across tiles and hold no recognizers, so only tracked lists
-  /// are disposed here (on replace and on tile dispose).
+  /// Fresh link/email span lists built for this tile only. Cached span lists are shared
+  /// and hold no recognizers, so only tracked lists are disposed here.
   List<InlineSpan>? _ownedBodySpans;
 
   void _disposeSpans(List<InlineSpan>? spans) {
@@ -214,17 +204,15 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     );
   }
 
-  /// Expanded image previews by message and URL, newest last. Outside the
-  /// tile, so a row rebuilt by new chat keeps its preview open. Capped,
-  /// never persisted. A row that leaves the viewport drops its own entries.
+  /// Expanded image previews by message and URL, newest last; outside the tile so rebuilt
+  /// rows keep previews open. Capped, never persisted; rows leaving the viewport drop entries.
   static final _expandedEmbeds = <String>{};
   static const _maxExpandedEmbeds = 200;
 
   String _embedKey(String url) =>
       '${widget.message.messageId ?? identityHashCode(widget.message)}\n$url';
 
-  /// Image links this row offered on its last build, so a row parked outside
-  /// the viewport knows which embeds to drop.
+  /// Image links this row offered on its last build, so off-viewport rows know which embeds to drop.
   List<String> _embedUrls = const [];
 
   /// The gate's visibility signals, when the tile sits in a list.
@@ -258,12 +246,10 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     return zone.contains(paragraph.globalToLocal(globalPosition));
   }
 
-  /// Set when a tap landed on the name, so the row's `onTap` that follows the
-  /// same gesture is skipped.
+  /// Set when a tap landed on the name, so the row's `onTap` from the same gesture is skipped.
   bool _nameTapped = false;
 
-  /// Where the current pointer went down. A long press has no position of
-  /// its own, so this is what the name zone is checked against.
+  /// Where the current pointer went down; long presses have no position, so the name zone checks against this.
   Offset? _lastPointerDown;
 
   void _handleTapUp(TapUpDetails details) {
@@ -300,8 +286,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     }
   }
 
-  /// The sender's paint notifier while paints are on. The tile rebuilds when
-  /// a paint lands late, so unpainted names stay plain TextSpans.
+  /// The sender's paint notifier while paints are on; the tile rebuilds when a paint lands late.
   ValueNotifier<SevenTvPaint?>? _paintNotifier;
 
   @override
@@ -342,8 +327,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     setState(() {});
   }
 
-  /// The sender's resolved paint, or null when paints are off or it has
-  /// nothing to draw. A paint with no layers still casts its shadows.
+  /// The sender's resolved paint, or null when paints are off or bare; a paint with no layers still casts shadows.
   SevenTvPaint? _currentPaint() {
     final notifier = _paintNotifier;
     if (notifier == null) return null;
@@ -366,15 +350,13 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     });
   }
 
-  /// Drops this row's open embeds once it is far enough outside the viewport,
-  /// so their bytes and decoded pixels do not stay alive behind the screen.
+  /// Drops this row's open embeds once far enough outside the viewport, so their bytes do not stay alive behind the screen.
   void _onRowRetention() {
     if (_rowRetained?.value ?? true) return;
     _dropEmbeds();
   }
 
-  /// Drops this row's open embeds. [notify] is false from dispose, where a
-  /// rebuild cannot run and `setState` would assert on a defunct element.
+  /// Drops this row's open embeds; [notify] is false from dispose, where setState would assert.
   void _dropEmbeds({bool notify = true}) {
     var dropped = false;
     for (final url in _embedUrls) {
@@ -384,10 +366,8 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     if (dropped && notify && mounted) setState(() {});
   }
 
-  /// One collapsed-by-default preview. Built only when expanded, so no
-  /// bytes load until the user taps the icon next to the link. Direct load
-  /// on purpose: arbitrary hosts cannot go through the emote disk cap, and
-  /// GIFs here animate regardless of the animate_gifs freeze.
+  /// One collapsed-by-default preview, built only when expanded. Direct load on purpose:
+  /// arbitrary hosts skip the emote disk cap, and GIFs here animate despite the freeze.
   Widget _embedPreview(String url, double s) {
     return Padding(
       padding: const EdgeInsets.only(left: 8, right: 8, top: 2, bottom: 4),
@@ -410,8 +390,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     _paintNotifier = null;
     _rowRetained?.removeListener(_onRowRetention);
     _rowRetained = null;
-    // Disposed while the gate still reported the row visible means a rebuild,
-    // which keeps its preview open. Offscreen, it drops its embeds.
+    // Disposed while still visible means a rebuild, which keeps its preview; offscreen drops embeds.
     if (!(_rowVisible?.value ?? true)) _dropEmbeds(notify: false);
     _rowVisible = null;
     _disposeSpans(_ownedBodySpans);
@@ -466,9 +445,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
       decoration: TextDecoration.none,
     );
 
-    // Timestamp as one span: padded to the format's longest output plus a
-    // trailing gap, so usernames start at the same pixel and the timestamp
-    // never crowds them. Avoids a nested Text and its own paragraph.
+    // Timestamp as one padded span plus a gap, so usernames align and timestamps never crowd.
     final tsSpan = ts.isEmpty
         ? null
         : TextSpan(
@@ -476,9 +453,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
             style: tsStyle,
           );
 
-    // Hit-testing side effect: publishes where the name ends in the row's
-    // plain text, for [_hitsName]. Called before the row is built, so a tap
-    // that lands during the same frame reads this frame's zone.
+    // Hit-testing side effect: publishes where the name ends for [_hitsName]; same-frame taps read this frame's zone.
     _publishNameEnd(nameEnd, tsSpan);
 
     Widget child = Padding(
@@ -514,8 +489,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
         children: [widget.replyIndicator!, child],
       );
     }
-    // Fades the reply header with its row, so the tap ripple underneath shows
-    // at one strength across both.
+    // Fades the reply header with its row, so the ripple shows at one strength across both.
     if (fade < 1) child = fadeOver(child, rowColor, fade);
 
     if (widget.lineSeparator) {
@@ -575,15 +549,13 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
       }
     }
 
-    // Transparency skips the canvas Material's implicit animations; the
-    // ColoredBox paints the row and ripples still draw above it.
+    // Transparency skips the canvas Material's implicit animations; the ColoredBox paints while ripples draw above.
     child = ColoredBox(
       color: rowColor,
       child: Material(type: MaterialType.transparency, child: child),
     );
 
-    // Semantics are only built when a screen reader is active: the per-row
-    // node is pure cost otherwise, and the label is still there when needed.
+    // Semantics only build when a screen reader is active; the per-row node is pure cost otherwise.
     if (SemanticsBinding.instance.semanticsEnabled) {
       child = Semantics(
         label: semanticsLabel,
@@ -595,10 +567,8 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     return child;
   }
 
-  /// A system row's body: the host's system builder (or plain text at the same
-  /// size and weight), plus a PubSub redemption header's reward image, cost and
-  /// bolder text. System rows have no name zone, so the offset is null, and
-  /// they never carry the deleted flag.
+  /// A system row's body: the host's system builder (or plain text), plus a PubSub
+  /// redemption header (image, cost, bolder text). No name zone, so the offset is null.
   (List<InlineSpan>, String, int?, bool) _systemBody(
     BuildContext context,
     double s,
@@ -618,8 +588,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
             ),
           ];
     _trackBodySpans(base, false);
-    // PubSub redemption headers: the reward image, then the cost, like
-    // DankChat. A missing or broken image falls back to a points glyph.
+    // PubSub redemption headers: reward image then cost, like DankChat; a broken image falls back to a glyph.
     final redemptionImage = msg.redemptionImageUrl;
     final points = msg.redemptionPoints;
     final size = 18.0 * s;
@@ -669,10 +638,8 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     return (children, label, null, false);
   }
 
-  /// A chat row's body: the source-channel prefix (mentions), badges, the
-  /// username span (painted, solid or plain) and the message spans, plus the
-  /// image links the embed column may open. Also returns the plain-text offset
-  /// where the name ends, for [_hitsName].
+  /// A chat row's body: channel prefix, badges, username and message spans, plus image
+  /// links for the embed column. Also returns the name-end offset for [_hitsName].
   (List<InlineSpan>, String, int?, bool, List<String>) _chatBody(
     ThemeData theme,
     double s,
@@ -709,8 +676,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
       final paint = _currentPaint();
       final solid = paint?.solidColor;
       final painted = paint != null && solid == null;
-      // The suffix rides the name span, so the colon takes the paint. The
-      // name color shows through unfilled fill pixels.
+      // The suffix rides the name span, so the colon takes the paint; the name shows through unfilled pixels.
       final baseColor = usernameColor ?? theme.colorScheme.onSurface;
       final nameColor = solid == null
           ? usernameColor
@@ -751,8 +717,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
         imageHosts: widget.imageHosts,
       );
     }
-    // Only rows with an image link take the tile-bound tap, which skips
-    // the shared span cache; every other row stays cached.
+    // Only rows with an image link take the tile-bound tap, skipping the shared span cache.
     final bodySpans = widget.buildMessageSpans(
       msg,
       widget.channel,
@@ -789,19 +754,16 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     return (children, label, nameEnd, msg.deleted, embedUrls);
   }
 
-  /// Publishes the plain-text offset where the name (and its separator) ends,
-  /// which [_hitsName] uses to map a tap to the name zone. The timestamp span
-  /// comes first in the row's paragraph, so its padded length shifts the
-  /// offset. Null for system rows, which have no name.
+  /// Publishes the plain-text offset where the name ends, for [_hitsName]; the leading
+  /// timestamp span shifts it. Null for system rows, which have no name.
   void _publishNameEnd(int? nameEnd, InlineSpan? tsSpan) {
     _nameEnd = nameEnd == null
         ? null
         : nameEnd + (tsSpan?.toPlainText().length ?? 0);
   }
 
-  /// One tint per row, never a blend of several: a highlight rule's color,
-  /// else an announcement's accent, else the first-message green. A checkered
-  /// alternate row then gets its stripe. Ripples draw above it.
+  /// One tint per row, never a blend: highlight rule, announcement accent, or first-message
+  /// green. A checkered alternate then gets its stripe. Ripples draw above it.
   Color _rowColor(ThemeData theme) {
     final msg = widget.message;
     var rowColor = widget.surface;
@@ -839,9 +801,8 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     return rowColor;
   }
 
-  /// The row's opacity: deleted rows fade, backfill stays lighter so catch-up
-  /// messages stay distinct, and shared-chat fade mode dims foreign messages on
-  /// top of either.
+  /// The row's opacity: deleted rows fade, backfill stays lighter, and shared-chat fade dims
+  /// foreign messages on top.
   double _rowFade(bool deleted) {
     final msg = widget.message;
     var fade = 1.0;
@@ -861,10 +822,8 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
   }
 }
 
-/// Fades [child] toward the opaque [background] beneath it. Over an opaque
-/// backdrop this matches `Opacity(opacity: opacity)` pixel for pixel, but
-/// draws one rect instead of an offscreen layer per frame (text blocks the
-/// engine's opacity peephole).
+/// Fades [child] toward the opaque [background] beneath it: one rect instead of an
+/// offscreen layer per frame (text blocks the engine's opacity peephole).
 Widget fadeOver(Widget child, Color background, double opacity) {
   return DecoratedBox(
     position: DecorationPosition.foreground,

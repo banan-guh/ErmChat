@@ -30,8 +30,7 @@ class ChatView extends StatefulWidget {
   /// PageStorage slot for the reading position. Defaults to [channel]'s page.
   final String? storageId;
 
-  /// Whether this list is [channel]'s page, which clears [channel]'s island
-  /// rather than the one on screen.
+  /// Whether this is [channel]'s page, clearing its island not the one on screen.
   final bool channelPage;
   final List<TwitchMessage> messages;
 
@@ -73,8 +72,7 @@ class ChatView extends StatefulWidget {
   /// Clearance above the oldest row, below a floating header.
   final double topPadding;
 
-  /// Whether this list clears the floating composer island. A split pane
-  /// that does not sit over the island turns it off.
+  /// Whether this list clears the floating composer island; split panes off it turn this off.
   final bool clearsIsland;
 
   /// Off in the mentions tab so deleted rows stay readable.
@@ -83,13 +81,11 @@ class ChatView extends StatefulWidget {
   /// Prefixes rows with their source channel (mentions inbox).
   final bool showChannel;
 
-  /// True keeps the list alive when it scrolls out of a pager. Channel pages
-  /// pass false so background channels unmount; their scroll offset is
-  /// restored through PageStorage.
+  /// True keeps the list alive when it scrolls out of a pager; channel pages pass false
+  /// so background channels unmount, restoring offset through PageStorage.
   final bool keepAlive;
 
-  /// Holds the reading position when rows arrive while scrolled up. Off for
-  /// filtered views (search) where head changes are not arrivals.
+  /// Holds the reading position when rows arrive while scrolled up; off for filtered views (search).
   final bool keepPosition;
 
   /// Hero tag for the scroll-down FAB. Defaults to [channel]-keyed.
@@ -104,8 +100,8 @@ class ChatView extends StatefulWidget {
   final SevenTvPaintService? paintService;
   final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
 
-  /// Emote catalog version. Each bump clears the baked tokens of partial rows
-  /// so their next build parses against the fuller catalog. Null skips it.
+  /// Emote catalog version; each bump clears baked tokens of partial rows so they parse
+  /// against the fuller catalog. Null skips it.
   final ValueListenable<int>? emotesVersion;
 
   /// Link whitelist for system-message parser. Null = use messageBuilder's.
@@ -168,25 +164,19 @@ class ChatView extends StatefulWidget {
   State<ChatView> createState() => _ChatViewState();
 }
 
-/// Reading position held while the reader is scrolled away from the newest row.
-///
-/// The view fills in [resolve]; the physics calls it during layout, after the
-/// sliver has laid out its children, so the correction lands in the same frame
-/// as the content change.
+/// Reading position held while scrolled away from the newest row; the physics calls
+/// [resolve] during layout, so the correction lands in the same frame as the content change.
 class _ChatHold {
   bool paused = false;
 
   /// True from a content build until the correction layout consumes it.
   bool pending = false;
 
-  /// Key of the row the reader is anchored on.
   String? anchorId;
 
-  /// The anchor's content-space layout offset at the last settled layout.
-  /// Dropped when rows change while the reader is not holding.
+  /// The anchor's content-space layout offset at the last settled layout; dropped when rows change off-hold.
   double anchorOffset = 0;
 
-  /// The message list the current build is rendering.
   List<TwitchMessage>? msgs;
 
   /// New pixels that keep the anchor on screen, or null to leave it alone.
@@ -204,21 +194,18 @@ class _ChatViewState extends State<ChatView>
   int _lastMsgLen = -1;
   Map<String, int> _idToIndex = {};
 
-  /// The end rows of the last index build, held by identity so detecting a
-  /// shifted buffer costs no key strings.
+  /// The end rows of the last index build, held by identity so a shifted buffer costs no key strings.
   TwitchMessage? _endsFirst;
   TwitchMessage? _endsLast;
 
-  // The sliver's materialized row-index range at the last build start, plus
-  // the range the current build is filling. [_findChildIndex] gates a move on
-  // the materialized range, falling back to the built range before any layout.
+  // The sliver's materialized range at the last build start, plus the range being filled;
+  // [_findChildIndex] gates moves on the former, falling back to the latter pre-layout.
   int? _prevBuiltMin;
   int? _prevBuiltMax;
   int? _builtMin;
   int? _builtMax;
 
-  // Rows the current build renders, and the slots [_findChildIndex] already
-  // handed out this rebuild, so two elements never move into one slot.
+  // Rows the current build renders, and slots already handed out, so two elements never share one.
   List<TwitchMessage> _listMsgs = const [];
   final Set<int> _claimedSlots = {};
 
@@ -226,27 +213,22 @@ class _ChatViewState extends State<ChatView>
   final Set<RowGateState> _gates = {};
   bool _gateSyncScheduled = false;
 
-  // Metrics seen by the last gate sync; a repeat notification for the same
-  // layout skips the second pass.
+  // Metrics of the last gate sync; a repeat for the same layout skips the second pass.
   double? _lastGateExtentBefore;
   double? _lastGateExtentInside;
   double? _lastGateExtentAfter;
   AxisDirection? _lastGateAxis;
 
-  // Hold state shared with the physics; the physics corrects during layout so
-  // a prepended row never shows in the wrong place, not even for one frame.
+  // Hold state shared with the physics; the physics corrects during layout so a prepended row never flashes misplaced.
   final _ChatHold _hold = _ChatHold();
   bool _refreshScheduled = false;
 
-  // Pointer-down of a possible tap on the chat, for tap-to-dismiss.
 
-  // Follow intent, separate from the raw offset. A far jump can leave a
-  // transient offset for a frame while the sliver rebuilds; only a user drag
-  // or wheel leaves follow, so those transients cannot re-arm the hold.
+  // Follow intent, separate from raw offset: only a user drag or wheel leaves follow,
+  // so far-jump transients never re-arm the hold.
   bool _follow = true;
 
-  // True while a wheel or trackpad scroll event is being applied. Its scroll
-  // carries no drag details, so this marks it as the reader's own.
+  // True while a wheel or trackpad scroll applies; it carries no drag details.
   bool _pointerScroll = false;
 
   void _onPointerSignal(PointerSignalEvent event) {
@@ -262,8 +244,7 @@ class _ChatViewState extends State<ChatView>
   // Bumped by a far jump to the newest row to mount a fresh list.
   int _listGen = 0;
 
-  /// The channel whose island this list clears ahead of a switch: its own,
-  /// on a channel page. See [IslandMetrics.clearance].
+  /// The channel whose island this list clears ahead of a switch ([IslandMetrics.clearance]).
   String? get _islandPage => widget.channelPage ? widget.channel : null;
 
   @override
@@ -271,8 +252,7 @@ class _ChatViewState extends State<ChatView>
     super.initState();
     _hold.resolve = _resolveCorrection;
     widget.emotesVersion?.addListener(_onEmotesVersion);
-    // A pane can mount scrolled up with its offset restored. Adopt the pane's
-    // last at-bottom state so the first arrival does not snap to the newest row.
+    // A pane can mount scrolled up; adopt its last at-bottom state so the first arrival does not snap newest.
     _follow = widget.atBottomNotifier.value;
   }
 
@@ -306,10 +286,8 @@ class _ChatViewState extends State<ChatView>
     }
   }
 
-  /// Token healing is the kernel's: catalog commits run the restamp verbs,
-  /// which bump the message version (rebuilding this list through its
-  /// message listenable) and emit per-row mutations (dropping healed tiles).
-  /// This only rebuilds for the healed tokens, never mutating rows here.
+  /// Token healing is the kernel's: catalog commits run the restamp verbs, rebuilding this
+  /// list and dropping healed tiles. This only rebuilds, never mutating rows here.
   void _onEmotesVersion() {
     setState(() {});
   }
@@ -320,12 +298,10 @@ class _ChatViewState extends State<ChatView>
     final surface = Theme.of(context).scaffoldBackgroundColor;
     final s = widget.chatFontScale * _cachedSystemScale;
     return NotificationListener<ScrollMetricsNotification>(
-      // A viewport resize (keyboard) moves rows in or out of view without a
-      // scroll or a build. This arrives post-frame, after layout, so it syncs
-      // now: a deferred sync could wait for a frame that never comes.
+      // A viewport resize (keyboard) moves rows without a scroll or build; it arrives post-frame,
+      // so sync now: a deferred sync could wait for a frame that never comes.
       onNotification: (notification) {
-        // A scheduled post-frame sync already covers this layout; a repeat
-        // notification for the same metrics is a no-op.
+        // A scheduled post-frame sync already covers this layout; a repeat for the same metrics is a no-op.
         final m = notification.metrics;
         if (m.extentBefore != _lastGateExtentBefore ||
             m.extentInside != _lastGateExtentInside ||
@@ -382,8 +358,7 @@ class _ChatViewState extends State<ChatView>
           ? IslandSpacer(page: _islandPage, chat: !empty)
           : const SizedBox(height: kComposerGap),
     );
-    // Reversed: the last sliver is the top of the list, under the floating
-    // bubbles. Only the oldest row needs to clear them.
+    // Reversed: the last sliver tops the list under the floating bubbles; only the oldest row clears them.
     final top = SliverToBoxAdapter(child: SizedBox(height: widget.topPadding));
     if (!empty) {
       final cache = widget.tileCache?.putIfAbsent(
@@ -393,8 +368,7 @@ class _ChatViewState extends State<ChatView>
       _refreshIndexMap(msgs, cache);
       _listMsgs = msgs;
       final list = _shell(
-        // PageStorage key restores the offset after the channel page
-        // unmounts off screen; kept-alive lists need no key.
+        // PageStorage key restores the offset after the channel page unmounts; kept-alive lists need no key.
         key: widget.keepAlive
             ? ValueKey<String>(widget.channel)
             : PageStorageKey<String>(
@@ -434,8 +408,7 @@ class _ChatViewState extends State<ChatView>
       );
       return KeyedSubtree(key: ValueKey<int>(_listGen), child: list);
     }
-    // Distinct key from the content list: swapping the item set under one key
-    // lets the sliver graft a stale row onto the empty state.
+    // Distinct key from the content list, so swapping item sets cannot graft a stale row onto empty state.
     final emptyMsg = TwitchMessage(
       login: '',
       text: widget.emptyText ?? context.l10n.noMessagesYet,
@@ -466,9 +439,8 @@ class _ChatViewState extends State<ChatView>
     );
   }
 
-  /// The shared scroll surface for both the row list and the empty state: the
-  /// same controller, physics, scroll reporting and FAB chrome, differing only
-  /// in the scroll view's key, its slivers and its semantics count.
+  /// The shared scroll surface for row list and empty state: same controller, physics,
+  /// reporting and FAB chrome; only key, slivers and semantics count differ.
   ChatListShell _shell({
     required List<Widget> slivers,
     required Key key,
@@ -492,17 +464,15 @@ class _ChatViewState extends State<ChatView>
     );
   }
 
-  /// Jumps to the newest row. Follow is claimed before the jump so a transient
-  /// offset from the far move cannot re-arm the hold, and re-asserted after so
-  /// the list actually settles on the newest row.
+  /// Jumps to the newest row. Follow is claimed before the jump so a transient offset cannot
+  /// re-arm the hold, and re-asserted after so the list settles on the newest row.
   void _jumpToBottom() {
     _follow = true;
     _followSnapTries = 0;
     final pos = _position;
     if (pos != null && pos.hasPixels) {
       if (pos.pixels > pos.viewportDimension * 4) {
-        // jumpTo lays out every row between here and the newest in one
-        // frame (thousands from the top). A fresh list starts at the newest.
+        // jumpTo lays out every row between here and the newest in one frame, so a fresh list starts at the newest.
         final storage = pos.context.storageContext;
         PageStorage.maybeOf(storage)?.writeState(storage, 0.0);
         setState(() => _listGen++);
@@ -515,9 +485,8 @@ class _ChatViewState extends State<ChatView>
     _scheduleFollowSnap();
   }
 
-  /// Rebuilds the live-id to index map used to evict tiles that left the
-  /// buffer before the least recently used ones. The map is reused across
-  /// arrivals so a shifting buffer allocates no fresh map or end-key strings.
+  /// Rebuilds the live-id to index map for evicting rows that left the buffer; reused
+  /// across arrivals so a shifting buffer allocates nothing fresh.
   void _refreshIndexMap(List<TwitchMessage> msgs, Map<String?, Widget>? cache) {
     if (msgs.isEmpty) {
       _lastMsgLen = 0;
@@ -536,8 +505,7 @@ class _ChatViewState extends State<ChatView>
     _endsLast = msgs.last;
     final idToIndex = _idToIndex..clear();
     if (cache != null) {
-      // Stop once every cached row has been located, without materializing
-      // the cached id set on every message.
+      // Stop once every cached row is located, without materializing the cached id set per message.
       final cached = cache.length;
       for (var i = 0; i < msgs.length && idToIndex.length < cached; i++) {
         final id = msgs[i].messageId;
@@ -549,10 +517,8 @@ class _ChatViewState extends State<ChatView>
     _idToIndex = idToIndex;
   }
 
-  /// Opens a build frame: the sliver's materialized range from the previous
-  /// layout becomes the reference for [_findChildIndex], which runs before this
-  /// frame's rows are built. Before any layout there is no sliver, so the range
-  /// the last build filled stands in.
+  /// Opens a build frame: the sliver's materialized range from the previous layout anchors
+  /// [_findChildIndex]; pre-layout, the last build's range stands in.
   void _beginBuiltRange() {
     _claimedSlots.clear();
     final sliver = _findSliver();
@@ -568,8 +534,7 @@ class _ChatViewState extends State<ChatView>
     _builtMax = null;
   }
 
-  /// Lowest and highest child index the sliver holds from the last layout:
-  /// the only slots a moved row can adopt without a null offset.
+  /// Lowest and highest child index the sliver holds from the last layout: the only slots a moved row can adopt.
   (int, int)? _materializedRange(RenderSliverMultiBoxAdaptor sliver) {
     int? min;
     int? max;
@@ -592,14 +557,10 @@ class _ChatViewState extends State<ChatView>
     if (_builtMax == null || index > _builtMax!) _builtMax = index;
   }
 
-  /// Maps a row's key to its index so the sliver can move the row instead of
-  /// rebuilding it. A move is only allowed into a slot that existed in the last
-  /// layout: the sliver restores the moved row's offset from that slot's
-  /// previous occupant, and a slot with no occupant leaves the offset null,
-  /// which crashes hit testing (flutter#153922). Each slot is claimed once and
-  /// must hold the keyed row: two elements sent to one slot orphan a render
-  /// child, which shows as a blank row and a stuck scroll. Returning null
-  /// rebuilds that one row in place instead.
+  /// Maps a row's key to its index so the sliver can move the row instead of rebuilding
+  /// it. Moves only land in slots from the last layout: a slot with no occupant leaves a
+  /// null offset, which crashes hit testing (flutter#153922). Each slot is claimed once;
+  /// null rebuilds that one row in place.
   int? _findChildIndex(Key key) {
     if (key is! ValueKey<String>) return null;
     final index = _idToIndex[key.value];
@@ -625,8 +586,7 @@ class _ChatViewState extends State<ChatView>
     });
   }
 
-  /// Freezes emotes in rows that sit in the cache extent: laid out beyond the
-  /// viewport but never painted, so their animation is pure waste.
+  /// Freezes emotes in rows laid out beyond the viewport but never painted, where animation is pure waste.
   void _syncRowGates() {
     final pos = _position;
     final viewport = pos?.context.notificationContext?.findRenderObject();
@@ -638,8 +598,8 @@ class _ChatViewState extends State<ChatView>
     syncRowGates(_gates, pos);
   }
 
-  /// Applies the scroll state for a user or ballistic update and mirrors it to
-  /// [atBottomNotifier]. Only a user drag clears [_follow].
+  /// Applies the scroll state for a user or ballistic update, mirroring to [atBottomNotifier];
+  /// only a user drag clears [_follow].
   void _applyScrollState(ScrollMetrics metrics) {
     final atBottom = metrics.pixels <= _followEps;
     if (atBottom && !widget.atBottomNotifier.value) {
@@ -659,9 +619,8 @@ class _ChatViewState extends State<ChatView>
     }
   }
 
-  /// Re-asserts the bottom while following. A far jump can leave a transient
-  /// offset for a frame while the sliver rebuilds, and without the snap the
-  /// hold would read that offset as a pause and never resume following.
+  /// Re-asserts the bottom while following; a far jump's transient offset would otherwise
+  /// read as a pause and never resume.
   void _scheduleFollowSnap() {
     if (_followSnapScheduled) return;
     _followSnapScheduled = true;
@@ -679,12 +638,9 @@ class _ChatViewState extends State<ChatView>
       ? widget.scrollController.position
       : null;
 
-  /// Flags a content build so the physics can hold the reader's row this frame.
-  ///
-  /// The anchor was captured at the last settled layout. The physics re-reads
-  /// its offset once the new rows are laid out and shifts the scroll by the
-  /// difference, so any number of inserts, evicts or middle deletes in one
-  /// frame is handled without counting them.
+  /// Flags a content build so the physics can hold the reader's row: it re-reads the
+  /// anchor's offset once new rows lay out and shifts the scroll, handling any number
+  /// of inserts, evicts or middle deletes without counting them.
   void _syncHold(List<TwitchMessage> msgs) {
     _hold.msgs = msgs;
     final pos = _position;
@@ -695,8 +651,7 @@ class _ChatViewState extends State<ChatView>
       return;
     }
     if (_follow) {
-      // Following: a far jump or a sliver rebuild can leave a transient
-      // offset. Snap back instead of treating it as a pause.
+      // Following: a far jump or sliver rebuild can leave a transient offset; snap back instead.
       if (pos.pixels > _followEps) _scheduleFollowSnap();
       _hold.paused = false;
       _hold.pending = false;
@@ -712,15 +667,13 @@ class _ChatViewState extends State<ChatView>
     }
     if (widget.keepPosition && _hold.anchorId != null) {
       _hold.pending = true;
-      // Equal-height churn leaves the extents unchanged, so force the viewport
-      // to evaluate the physics even when min/max did not move.
+      // Equal-height churn leaves extents unchanged, so force the physics to evaluate even when min/max did not move.
       pos.correctBy(0);
     }
     if (widget.keepPosition) _scheduleAnchorRefresh();
   }
 
-  /// Physics hook: the pixels that keep the anchor at its captured position,
-  /// or null when there is nothing to hold.
+  /// Physics hook: the pixels that keep the anchor at its captured position, or null with nothing to hold.
   double? _resolveCorrection(ScrollMetrics newPosition) {
     if (!_hold.paused || !_hold.pending || _hold.anchorId == null) return null;
     _hold.pending = false;
@@ -780,8 +733,7 @@ class _ChatViewState extends State<ChatView>
     return found;
   }
 
-  /// Captures the reader's anchor once the frame settles, so the next content
-  /// change has a stable id and offset to hold.
+  /// Captures the reader's anchor once the frame settles, so the next content change has a stable hold.
   void _scheduleAnchorRefresh() {
     if (_refreshScheduled) return;
     _refreshScheduled = true;
@@ -840,14 +792,12 @@ class _ChatViewState extends State<ChatView>
     final msg = msgs[i];
 
     // DankChat-style: parity assigned once per message via global counter, cached.
-    // Cache holds the undimmed tile; dim wraps per build so queries never
-    // poison it.
+    // Cache holds the undimmed tile; dim wraps per build so queries never poison it.
     final cached = cache?[msg.messageId];
     if (cached != null) {
       final id = msg.messageId;
       if (id != null && cache != null) {
-        // Touch on use: keep the window centered on what is on screen so
-        // eviction drops rows that were scrolled away from, not visible ones.
+        // Touch on use: keep the window on screen so eviction drops scrolled-away rows, not visible ones.
         cache.remove(id);
         cache[id] = cached;
       }
@@ -878,16 +828,13 @@ class _ChatViewState extends State<ChatView>
       flashRequest: widget.flashRequest,
     ).tile(context, msg, alternate: parity, scale: s, surface: surface);
 
-    // Key by messageId for rematch on index shifts; cached tiles short-circuit.
-    // Account and locale system rows rebuild instead.
+    // Key by messageId for rematch on index shifts; account and locale system rows rebuild instead.
     if (cache != null &&
         msg.messageId != null &&
         !Messages.rowNeedsRebuild(msg)) {
       cache[msg.messageId!] = tile;
-      // Mark the freshly cached row as live for this frame. The eviction check
-      // below reads the buffer snapshot taken before this frame, which does not
-      // know about the row just inserted; without this it would look stale and
-      // be evicted immediately.
+      // Mark the freshly cached row live for this frame; the eviction check reads a pre-frame
+      // snapshot that lacks it, or it would look stale and be evicted at once.
       idToIndex[msg.messageId!] = i;
       if (cache.length > ChatView._maxCachedTiles) {
         // Evict a row that left the buffer first, then the least recently used.
@@ -916,9 +863,8 @@ class _ChatViewState extends State<ChatView>
   Key _messageKey(TwitchMessage msg) =>
       ValueKey<String>(msg.messageId ?? _anonKey(msg));
 
-  // Stable row identity for end markers and the hold anchor, so a capped
-  // buffer with steady length still refreshes its eviction index when the
-  // oldest or newest row turns over.
+  // Stable row identity for end markers and the hold anchor, so a steady capped buffer
+  // still refreshes its eviction index as ends turn over.
   String _rowKey(TwitchMessage msg) {
     final id = msg.messageId;
     return id != null ? 'msg-$id' : _anonKey(msg);

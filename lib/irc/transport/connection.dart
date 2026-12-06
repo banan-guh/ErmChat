@@ -14,74 +14,51 @@ import '../../util/socket_loop.dart';
 import '../message.dart';
 import 'events.dart';
 
-/// A single Twitch IRC connection. One instance per socket (write + read);
-/// both share this class and differ only in [role].
-///
-/// The whole lifecycle, initial connect and every reconnect, is one
-/// [SocketLoop] run. [connect] starts it; a failure backs off (1s/2s/4s/8s
-/// capped, retrying forever) and retries inside that run. A new
-/// [connect]/[forceReconnect]/[disconnect] replaces or ends the run, so
-/// exactly one can open a socket at a time.
+/// One Twitch IRC connection per socket; both share this class, differing in [role].
+/// Initial connect and every reconnect run as one [SocketLoop] with capped
+/// backoff; exactly one loop runs at a time and a new connect replaces it.
 abstract class IrcConnection {
   static const _wsUrl = 'wss://irc-ws.chat.twitch.tv:443';
-  // DankChat-style backoff: delays are 1s, 2s, 4s, then capped at 8s,
-  // retrying forever (no give-up). The cap is the max attempt used for the
-  // delay calculation.
+  // DankChat-style backoff: 1s, 2s, 4s, capped at 8s, retrying forever.
   static const _maxReconnectDelayAttempts = 4;
-  // Twitch IRC keepalive: PING every ~60s. Answering the server's own PINGs
-  // is the only strict requirement; the client-side PING keeps the TCP path
-  // warm (mobile NATs drop idle connections silently) and detects a dead
-  // socket within ~90s instead of the OS's 5-10 minute blind spot.
+  // Keepalive PING every ~60s; keeps NAT paths warm and detects dead
+  // sockets within ~90s instead of the OS 5-10 minute blind spot.
   static const _pingInterval = Duration(seconds: 60);
   static const _pongTimeout = Duration(seconds: 5);
-  // How long a keepalive PING may go unanswered before we declare the
-  // connection dead and reconnect.
+  // Unanswered keepalive PING budget before reconnect.
   static const _keepalivePongTimeout = Duration(seconds: 30);
-  // Upper bound on the connect handshake. Without it a reconnect over a dead
-  // network can hang forever while the loop waits on an attempt.
+  // Connect handshake bound; a dead network must not hang the loop.
   static const _connectTimeout = Duration(seconds: 10);
-  // JOIN pacing: Twitch throttles connections that fire JOINs too fast, so
-  // every JOIN goes through a token bucket. The bucket is shared between
-  // sockets when the app wires them to one [JoinRateLimiter] (see HomeScreen);
-  // standalone instances fall back to a private bucket. Each channel is a
-  // single read-socket JOIN.
+  // JOINs go through a token bucket, shared across sockets when wired
+  // together, private otherwise.
   static const _joinPumpInterval = Duration(seconds: 3);
-  // ROOMSTATE echoes a processed JOIN; a channel that hasn't confirmed within
-  // this window is re-sent (up to a few rounds, then we stop nagging).
+  // ROOMSTATE confirms a JOIN; unconfirmed channels are re-sent a few rounds.
   static const _joinConfirmInterval = Duration(seconds: 10);
   static const _joinSweepMaxRounds = 4;
-  // A JOIN still unconfirmed this long after its first send is reported once
-  // through [onJoinTimedOut]; the sweep and slow retry keep going regardless.
+  // Unconfirmed JOINs report once via [onJoinTimedOut]; sweep and retry continue.
   static const _joinTimeout = Duration(seconds: 10);
 
   final ConnectivityService? connectivityService;
   final IrcSocketRole role;
 
-  /// Proxy URL override for the read socket. Null keeps the direct Twitch
-  /// connection. The write socket never sets this.
+  /// Proxy URL override for the read socket; write socket never sets it.
   final String? wsUrlOverride;
 
-  /// Whether the current connect goes through [wsUrlOverride]. The proxy
-  /// rejects anonymous nicks, so anonymous connects stay direct.
+  /// Current connect goes through [wsUrlOverride]; proxy rejects anonymous nicks.
   bool _viaProxy = false;
 
-  /// Whether this run asked for the proxy. When the proxy can't be reached
-  /// the run dials Twitch instead, and goes back to the proxy on the first
-  /// reconnect after [_proxyRetryAt].
+  /// Run wants the proxy; falls back to Twitch when unreachable, retried after [_proxyRetryAt].
   bool _proxyWanted = false;
   int _proxyFailures = 0;
   DateTime? _proxyRetryAt;
   static const _proxyFailuresBeforeFallback = 2;
   static const _proxyRetryAfter = Duration(minutes: 10);
 
-  /// Shared JOIN pacing. When the app wires both sockets to one limiter,
-  /// their combined JOIN rate stays inside Twitch's command budget; a null
-  /// injection falls back to a private bucket with identical semantics.
+  /// Shared JOIN pacing; null injection falls back to a private bucket.
   final JoinRateLimiter? _injectedJoinBudget;
   JoinRateLimiter? _joinBudgetInstance;
 
-  /// True while the lazily-created private bucket exists: it must be torn
-  /// down with this connection so its pump timer cannot leak.
+  /// True while the private bucket exists; torn down with this connection.
   bool get _joinBudgetIsPrivate => _injectedJoinBudget == null;
 
   JoinRateLimiter get _joinBudget =>
@@ -109,32 +86,22 @@ abstract class IrcConnection {
   bool _disposed = false;
   bool _awaitingPong = false;
   bool _fatalAuth = false;
-  // In-flight liveness probes (checkAlive), keyed by the PING token each one
-  // sends; a PONG is only accepted for the exact token it echoes.
+  // Liveness probes keyed by PING token; PONG matches its exact token.
   final _pingAwaiters = <String, Completer<bool>>{};
   int _pingSeq = 0;
   final _channels = <String>{};
-  // Channels whose JOIN was sent but not yet confirmed: Twitch may silently
-  // drop JOINs fired in a burst right after connect, so anything the server
-  // hasn't echoed back as ROOMSTATE gets re-sent by the sweep.
+  // JOIN sent but unconfirmed; burst JOINs may drop, so the sweep re-sends.
   final _joinPending = <String>{};
-  // Channels the server confirmed via ROOMSTATE for this socket.
+  // Server confirmed via ROOMSTATE for this socket.
   final _joinConfirmed = <String>{};
-  // One timer per channel from its first JOIN on this socket, cancelled by the
-  // confirmation, part, or teardown. Channels that already timed out do not
-  // restart it, so retries never re-report.
+  // One timer per channel from first JOIN; timed-out channels never re-arm.
   final _joinTimeoutTimers = <String, Timer>{};
   final _joinTimedOut = <String>{};
   Timer? _joinSweepTimer;
   int _joinSweepRound = 0;
-  // Channels the server explicitly refused (msg_channel_suspended). Excluded
-  // from every sweep/retry for this socket's lifetime: re-JOINing would only
-  // repeat the failure notice.
+  // Server refused (msg_channel_suspended); excluded from sweeps/retries.
   final _joinFailed = <String>{};
-  // Slow retry loop after the fast sweep gave up: keeps trying the unconfirmed
-  // JOINs at a low rate for a bounded window, then goes silent. A nonexistent
-  // channel never confirms, so this only bounds the probing; the socket dying
-  // tears it down anyway and the fresh socket restarts the fast sweep.
+  // Slow retry after the fast sweep gives up; bounded window, then silent.
   Timer? _joinRetryTimer;
   static const _joinRetryInterval = Duration(seconds: 60);
   static const _joinRetryMaxAttempts = 5;
@@ -143,8 +110,7 @@ abstract class IrcConnection {
   StreamSubscription<dynamic>? _streamSub;
   Timer? _pingTimer;
   Timer? _pongTimer;
-  // Completes when the serving socket dies; awaited by _attempt so the loop
-  // knows the attempt is over.
+  // Completes when the serving socket dies; _attempt awaits the attempt end.
   Completer<_DeathReason>? _socketDeath;
 
   final _statusController = StreamController<IrcConnectionStatus>.broadcast(
@@ -167,33 +133,26 @@ abstract class IrcConnection {
     sync: true,
   );
 
-  /// Emits channels whose JOIN permanently failed for this socket: an explicit
-  /// [JoinFailureReason.suspended] notice, or [JoinFailureReason.noResponse]
-  /// after the fast sweep exhausted its rounds. Emitted once per channel per
-  /// socket lifetime; a later ROOMSTATE confirmation supersedes it.
+  /// JOIN permanently failed: suspended notice or no ROOMSTATE after the sweep.
   Stream<IrcJoinFailureEvent> get onJoinFailed => _joinFailedController.stream;
 
   final _joinTimedOutController = StreamController<String>.broadcast(
     sync: true,
   );
 
-  /// Emits a channel whose first JOIN went unconfirmed for [_joinTimeout],
-  /// once per channel per socket lifetime. Retries continue; a later
-  /// ROOMSTATE confirms the channel as usual.
+  /// First JOIN went unconfirmed for [_joinTimeout]; retries continue.
   Stream<String> get onJoinTimedOut => _joinTimedOutController.stream;
 
   final _ircMessageController = StreamController<IrcMessage>.broadcast(
     sync: true,
   );
 
-  /// Raw frames the transport does not consume itself. The decode layer
-  /// subscribes and lifts typed events out of them.
+  /// Raw frames the transport skips; the decode layer lifts typed events.
   Stream<IrcMessage> get onIrcMessage => _ircMessageController.stream;
 
   final _authFailedController = StreamController<void>.broadcast();
 
-  /// Emits when Twitch rejects the login (dead token). A connection outcome,
-  /// so it stays on the transport alongside [signalFatalAuthFailure].
+  /// Twitch rejected the login; a connection outcome, kept on the transport.
   Stream<void> get onAuthFailed => _authFailedController.stream;
 
   String get debugPrefix;
@@ -204,25 +163,17 @@ abstract class IrcConnection {
     JoinRateLimiter? joinBudget,
     this.wsUrlOverride,
   }) : _injectedJoinBudget = joinBudget {
-    // Register eagerly: units must know about BOTH sockets from birth, so a
-    // write-side dispatch that wins the handshake race leaves the unit
-    // resident holding the read role in its original slot (instead of
-    // completing immediately and pushing the read join to the back of the
-    // queue when the read socket's handshake lands later).
+    // Register both sockets from birth, so a handshake race keeps the read role in place.
     _injectedJoinBudget?.registerHandler(role, sendJoinNowBatch);
   }
 
-  /// Emits a status event, no-oping after [dispose] so a racing connect or
-  /// reconnect can never throw on the closed controller.
+  /// Emits a status event, no-oping after [dispose] for racing connects.
   void _emitStatus(IrcConnectionStatus status) {
     if (_disposed) return;
     _statusController.add(status);
   }
 
-  /// Starts the connection loop. Returns a future that completes once the
-  /// first attempt has settled (connected or failed); the loop keeps running
-  /// in the background, backing off and retrying until an explicit
-  /// [disconnect]/[dispose] (or a new [connect]) supersedes it.
+  /// Starts the loop; completes once the first attempt settles, then retries in backoff.
   Future<void> connect({
     required String username,
     required String accessToken,
@@ -235,9 +186,8 @@ abstract class IrcConnection {
         (this.username != nextUsername || token != accessToken);
     if (isConnected) {
       if (!credentialsChanged) return Future.value();
-      // The live socket is authenticated as the previous account. Drop it
-      // first, otherwise the early return would let the bookkeeping claim the
-      // new credentials while the old socket stays up.
+      // Drop the stale live socket first, or bookkeeping would claim the new
+      // credentials while the old socket stays up.
       _loop.stop();
       _disconnect();
       _signalDeath(_DeathReason.closed);
@@ -263,9 +213,7 @@ abstract class IrcConnection {
     try {
       newChannel = await openChannel();
       await run.ready(newChannel);
-      // Only claim the socket once the handshake completed; isConnected
-      // must stay false while the connection is still being established,
-      // otherwise the type bar hint flashes "connected" during the attempt.
+      // Claim the socket only after the handshake; isConnected stays false until then.
       channel = newChannel;
       run.opened();
 
@@ -285,9 +233,7 @@ abstract class IrcConnection {
           _signalDeath(_DeathReason.closed);
         },
       );
-      // A dead write half can stay invisible on the inbound stream: NAT
-      // rebinds and idle evictions black-hole sends without a FIN. Watch
-      // sink.done so the socket is not reported healthy while writes vanish.
+      // A dead write half hides from the inbound stream; watch sink.done too.
       unawaited(
         channel!.sink.done.then(
           (_) {
@@ -305,13 +251,8 @@ abstract class IrcConnection {
       sendLine('PASS oauth:$token');
       sendLine('NICK $username');
       JankLog.note('$debugPrefix connected');
-      // Route the re-JOINs through the limiter: a burst of JOINs right
-      // after connect is exactly what Twitch drops. The ROOMSTATE sweep
-      // re-sends anything the server never confirmed.
-      // A fresh socket genuinely needs every channel re-joined (its confirm
-      // set was cleared on disconnect): force past completion-memory so a
-      // bounce cannot skip re-joins, while live-socket duplicate joins
-      // stay suppressed.
+      // Re-JOINs go through the limiter; bursts are what Twitch drops.
+      // Fresh sockets force past completion-memory so bounces re-join.
       for (final channelName in _channels) {
         _queueJoin(channelName, force: true);
       }
@@ -321,14 +262,11 @@ abstract class IrcConnection {
       _proxyFailures = 0;
       _startPingTimer();
 
-      // Serve until the socket dies (error, close, server RECONNECT, PONG
-      // timeout or an explicit disconnect).
+      // Serve until the socket dies.
       final deathReason = await death.future;
-      // A disconnect or restart already tore this socket down, and the
-      // next run may own `channel` by now.
+      // A restart already tore this socket down; the next run may own it.
       if (!run.live) return SocketEnd.dropped;
-      // Clear the socket before the status event so listeners that rebuild
-      // on it (e.g. the type bar hint) don't briefly show "connected".
+      // Clear the socket before the status so rebuilds never flash connected.
       _disconnect();
       _emitStatus(IrcConnectionStatus.disconnected);
       return switch (deathReason) {
@@ -338,9 +276,7 @@ abstract class IrcConnection {
       };
     } catch (e) {
       logDebug('$debugPrefix connect error: $e');
-      // A failed attempt must not leave a socket behind: otherwise
-      // isConnected stays true and every reconnect bails out here. A
-      // timed-out handshake also gets its socket closed so it can't leak.
+      // A failed attempt must not leave a socket behind, or reconnects bail out.
       newChannel?.sink.close();
       if (!run.live) return SocketEnd.dropped;
       final wasServing = channel != null;
@@ -376,14 +312,10 @@ abstract class IrcConnection {
   Future<WebSocketChannel> openChannel() async =>
       WebSocketChannel.connect(socketUri);
 
-  /// Where the next connect dials: the proxy or Twitch.
   @visibleForTesting
   Uri get socketUri => Uri.parse(_viaProxy ? wsUrlOverride! : _wsUrl);
 
-  // Twitch IRC keepalive (DankChat-style): PING every ~60s with jitter to
-  // stagger the read/write sockets. Each PING arms a dedicated PONG timer; if
-  // the PONG doesn't arrive within _keepalivePongTimeout (or the next tick
-  // still sees it pending), the connection is considered dead and we reconnect.
+  // DankChat-style keepalive: PING every ~60s with jitter; missing PONG reconnects.
   void _startPingTimer() {
     _pingTimer?.cancel();
     final jitter = Duration(milliseconds: Random().nextInt(251));
@@ -404,9 +336,7 @@ abstract class IrcConnection {
 
   void _handlePongTimeout() {
     logDebug('$debugPrefix PONG timeout - reconnecting');
-    // Clear the socket before the status event so listeners that rebuild on it
-    // (e.g. the type bar hint) don't briefly show "connected". The serving
-    // loop wakes via _signalDeath and emits the status after the teardown.
+    // Clear the socket before the status; the serving loop emits after teardown.
     _disconnect();
     _signalDeath(_DeathReason.error);
   }
@@ -421,9 +351,7 @@ abstract class IrcConnection {
     channel?.sink.close();
     channel = null;
     _awaitingPong = false;
-    // Queued JOIN units stay put: their dispatch will fail while this socket
-    // is down (and drop), and the reconnect path re-queues every channel
-    // after the handshake.
+    // Queued units stay put; the reconnect path re-queues after the handshake.
     _stopJoinSweep();
     _stopJoinRetry();
     _joinPending.clear();
@@ -434,9 +362,7 @@ abstract class IrcConnection {
     _joinSweepRound = 0;
   }
 
-  /// Tears down the socket and stops the loop. Used on account switch so the
-  /// next [connect] can attach the new account instead of being skipped by
-  /// the already-connected check.
+  /// Tears down the socket and stops the loop; lets account switch attach the new account.
   void disconnect({bool emitStatus = true}) {
     if (_disposed || !_loop.running) return;
     _loop.stop();
@@ -455,9 +381,7 @@ abstract class IrcConnection {
   void forceReconnect() {
     if (channel != null) {
       logDebug('$debugPrefix force reconnect (unhealthy socket)');
-      // End the run first so its attempt returns without touching the next
-      // one, then clear the zombie socket before the status event so
-      // rebuilding listeners see a real disconnect, not a stale one.
+      // End the run first, then clear the zombie socket before the status.
       _loop.stop();
       _disconnect();
       _signalDeath(_DeathReason.closed);
@@ -465,9 +389,7 @@ abstract class IrcConnection {
       unawaited(_loop.start());
       return;
     }
-    // Socket already down: a manual reconnect must still start a connection
-    // instead of silently no-op'ing. Keep the stored route too: connect()
-    // would send an anonymous nick to the proxy that rejects it.
+    // Socket down: a manual reconnect still starts a connection; keep the stored route.
     final name = username;
     if (name == null) return;
     unawaited(
@@ -484,16 +406,11 @@ abstract class IrcConnection {
     }
   }
 
-  /// Pings the server and waits for a PONG to confirm the socket is truly
-  /// alive. A socket can exist while being dead (e.g. frozen by the OS while
-  /// backgrounded); used on app resume before trusting `isConnected`.
+  /// Pings and waits for PONG; a socket can look alive while dead (frozen OS).
   Future<bool> checkAlive({Duration timeout = _pongTimeout}) async {
     final probe = channel;
     if (probe == null) return false;
-    // Token the probe so a PONG can only satisfy the probe it answers. A
-    // stale PONG from an earlier keepalive (buffered while the app was frozen
-    // in the background) has a different trailing token and can't false-
-    // positive a dead socket into "alive".
+    // Token the probe; stale PONGs from a frozen app cannot false-positive it.
     final token = 'alive-check-${_pingSeq++}';
     final completer = Completer<bool>();
     _pingAwaiters[token] = completer;
@@ -503,16 +420,14 @@ abstract class IrcConnection {
         timeout,
         onTimeout: () => false,
       );
-      // The probe only speaks for the socket it was sent on: a reconnect can
-      // replace that socket while its PONG is still outstanding.
+      // The probe only speaks for its own socket; reconnects may replace it.
       return alive || !identical(channel, probe);
     } finally {
       _pingAwaiters.remove(token);
     }
   }
 
-  /// Extracts the trailing of a PONG line, i.e. the text Twitch echoes back
-  /// from our client PING (e.g. `PING :alive-check-3` -> `PONG :alive-check-3`).
+  /// Trailing of a PONG line, echoing our PING text.
   String? _pongToken(String line) {
     final idx = line.lastIndexOf(' :');
     if (idx == -1) return null;
@@ -545,8 +460,7 @@ abstract class IrcConnection {
         _awaitingPong = false;
         _pongTimer?.cancel();
         _pongTimer = null;
-        // Twitch echoes a client PING's text as the PONG trailing. Only a
-        // PONG that echoes an in-flight probe's token satisfies that probe.
+        // Only a PONG echoing an in-flight probe token satisfies it.
         final token = _pongToken(line);
         if (token != null) {
           final waiter = _pingAwaiters.remove(token);
@@ -565,8 +479,7 @@ abstract class IrcConnection {
         return;
       }
 
-      // ROOMSTATE is the server's acknowledgement that a JOIN was processed;
-      // the sweep uses it to tell dropped JOINs from confirmed memberships.
+      // ROOMSTATE confirms a JOIN; the sweep separates dropped from confirmed.
       if (cmd == 'ROOMSTATE' && msg.params.isNotEmpty) {
         final channel = msg.params.last.replaceFirst('#', '');
         if (_channels.contains(channel)) {
@@ -577,13 +490,8 @@ abstract class IrcConnection {
         }
       }
 
-      // A JOIN aimed at a suspended/deleted channel is answered with an
-      // explicit NOTICE (msg-id=msg_channel_suspended) and never a ROOMSTATE.
-      // Remember the refusal so sweeps and retries stop re-JOINing (each
-      // retry would only repeat the notice) and surface it exactly once.
-      // A dead login is a connection outcome: flag it here so the loop stops
-      // instead of retrying a token Twitch will never accept. Neither frame
-      // is decoded further; everything else flows to the raw stream.
+      // Suspended channels answer NOTICE and never ROOMSTATE; stop re-JOINing them.
+      // Dead logins stop the loop instead of retrying a rejected token.
       if (cmd == 'NOTICE') {
         if (msg.tags['msg-id'] == 'msg_channel_suspended' &&
             msg.params.isNotEmpty &&
@@ -600,8 +508,7 @@ abstract class IrcConnection {
             msg.trailing!.contains('Login authentication failed')) {
           if (!_disposed) _authFailedController.add(null);
           signalFatalAuthFailure();
-          // Without a serving socket there is nothing to kill; keep the
-          // batch going like the old per-socket dispatch did.
+          // No serving socket; keep the batch going.
           if (_fatalAuth) return;
           continue;
         }
@@ -609,8 +516,7 @@ abstract class IrcConnection {
 
       if (!_disposed) _ircMessageController.add(msg);
 
-      // If a fatal auth failure was flagged during this batch, stop
-      // processing any remaining lines.
+      // A fatal auth failure stops the rest of the batch.
       if (_fatalAuth) return;
     }
   }
@@ -618,8 +524,7 @@ abstract class IrcConnection {
   @visibleForTesting
   void handleLine(String raw) => _handleLine(raw);
 
-  /// Flags a dead login: the serving socket dies as auth-failed and the loop
-  /// stops retrying. No-op without a serving socket.
+  /// Flags a dead login; the socket dies as auth-failed and the loop stops.
   @protected
   void signalFatalAuthFailure() {
     if (_fatalAuth || _socketDeath == null) return;
@@ -641,10 +546,9 @@ abstract class IrcConnection {
     _queueJoin(channel);
   }
 
-  /// Channels whose JOIN still waits on the rate limiter, next first.
+  /// Queued JOINs, next first.
   List<String> get queuedJoins => _joinBudget.queued(role);
 
-  /// Whether this socket has sent [channel]'s JOIN.
   bool joinSent(String channel) =>
       _joinPending.contains(channel) || _joinConfirmed.contains(channel);
 
@@ -665,19 +569,14 @@ abstract class IrcConnection {
     }
   }
 
-  /// Queues this socket's JOIN for [channel] behind the shared rate limiter.
-  /// No-ops while this socket is down (the connect path re-queues every
-  /// [_channels] entry after the handshake), so dead-socket dispatch attempts
-  /// don't spam the pump. The rejoin sweep/retry pass [force]: they run while
-  /// the socket is live and exist because a JOIN was lost.
+  /// Queues this socket's JOIN behind the shared limiter; no-op while down.
   void _queueJoin(String channel, {bool force = false}) {
     if (!force && this.channel == null) return;
     _joinBudget.registerHandler(role, sendJoinNowBatch);
     _joinBudget.enqueue(channel, role, force: force);
   }
 
-  /// Sends one batched JOIN line immediately. Called by the limiter's pump;
-  /// returns false when the socket is down so the entries stay queued.
+  /// Sends one batched JOIN now; false keeps entries queued while down.
   @visibleForTesting
   bool sendJoinNowBatch(List<String> channels) {
     if (channel == null) return false;
@@ -716,8 +615,7 @@ abstract class IrcConnection {
     _joinTimeoutTimers.clear();
   }
 
-  /// Watches for JOINs the server never confirmed (no ROOMSTATE echoed back).
-  /// Runs a few rounds of re-queueing unconfirmed channels, then stops.
+  /// Re-queues unconfirmed JOINs for a few rounds, then stops.
   void _startJoinSweep() {
     _joinSweepRound = 0;
     _joinSweepTimer?.cancel();
@@ -732,9 +630,7 @@ abstract class IrcConnection {
         .where((c) => !_joinConfirmed.contains(c) && !_joinFailed.contains(c))
         .toList();
     if (_joinSweepRound > _joinSweepMaxRounds) {
-      // Fast sweep gave up: surface every channel that still never confirmed,
-      // then keep trying them on the slow retry loop (still routed through
-      // the rate-limited queue) for a bounded window before going silent.
+      // Sweep gave up; surface the never-confirmed channels for slow retry.
       _stopJoinSweep();
       for (final ch in unconfirmed) {
         logDebug('[$debugPrefix] join never confirmed: $ch');
@@ -752,12 +648,7 @@ abstract class IrcConnection {
     }
   }
 
-  /// Probes channels the fast sweep gave up on, once per [_joinRetryInterval],
-  /// up to [_joinRetryMaxAttempts] attempts before going silent. Sends via
-  /// [_queueJoin], so retries share the same rate limiter as every other
-  /// JOIN. Stops early once each channel confirms, fails explicitly, or is
-  /// parted; the socket going down tears the loop down with everything else
-  /// and the fresh socket restarts the fast sweep.
+  /// Slow-probes sweep leftovers via [_queueJoin]; stops on confirm, fail, or part.
   void _startJoinRetry(List<String> channels) {
     if (channels.isEmpty) return;
     final pending = Set<String>.of(channels);
@@ -778,8 +669,7 @@ abstract class IrcConnection {
       if (channel == null) return;
       _joinRetryAttempt++;
       if (_joinRetryAttempt > _joinRetryMaxAttempts) {
-        // Capped out: stop probing a channel that never answers. A fresh
-        // socket (reconnect) restarts the whole cycle anyway.
+        // Capped out; a fresh socket restarts the cycle anyway.
         logDebug(
           '[$debugPrefix] join retry gave up after '
           '$_joinRetryMaxAttempts attempts: $pending',
@@ -814,8 +704,7 @@ abstract class IrcConnection {
   void dispose() {
     _disposed = true;
     _loop.dispose();
-    // A privately-owned bucket dies with the connection; a shared one stays
-    // (its owner clears this socket's role via dropRole below).
+    // Private buckets die here; shared ones drop this role instead.
     if (_joinBudgetIsPrivate) {
       _joinBudgetInstance?.clear();
     } else {

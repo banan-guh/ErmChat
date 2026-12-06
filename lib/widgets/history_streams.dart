@@ -6,10 +6,9 @@ import '../l10n/l10n.dart';
 import '../util/history_timeline.dart';
 import 'design_tokens.dart';
 
-/// Every archived stream of a channel, newest first, with its thumbnail,
-/// title, date and length. A tap opens the stream's VOD, or its chat start
-/// when there is no video left. [focus] opens the page scrolled to that
-/// stream, highlighted.
+/// Every archived stream of a channel, newest first, with thumbnail, title, date and
+/// length. A tap opens the VOD, or its chat start with no video. [focus] opens scrolled
+/// to that stream, highlighted.
 class HistoryStreamsPage extends StatefulWidget {
   const HistoryStreamsPage({
     super.key,
@@ -19,11 +18,9 @@ class HistoryStreamsPage extends StatefulWidget {
     this.focus,
   });
 
-  /// Newest first.
   final List<HistoryStream> streams;
 
-  /// Thumbnail URLs by stream id, or null when there is no way to look them
-  /// up. A stream past its video's expiry has none.
+  /// Thumbnail URLs by stream id, or null with no lookup; a stream past its video's expiry has none.
   final Future<Map<String, String>>? thumbnails;
 
   final ValueChanged<HistoryStream> onOpen;
@@ -35,8 +32,7 @@ class HistoryStreamsPage extends StatefulWidget {
 }
 
 class _HistoryStreamsPageState extends State<HistoryStreamsPage> {
-  /// A row's height when its title fits one line, to start near [focus]
-  /// before its row is built.
+  /// A row's height when its title fits one line, to start near [focus] before its row is built.
   static const _rowH = 88.0;
 
   late final int _focusAt = widget.focus == null

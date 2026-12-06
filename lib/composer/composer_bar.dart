@@ -16,20 +16,16 @@ import 'composer_controller.dart';
 import '../l10n/l10n.dart';
 import '../widgets/design_tokens.dart';
 
-// Single key for measuring the composer (snackbar margin, video sizing).
-// Shared by the pill and the in-flow wrapper: keeping it on both lets the
-// composer subtree reparent (preserving its FocusNode) when the composer
-// hands off to the opaque in-flow path. The two are mutually exclusive in
-// ChatBody, so the key is never mounted twice.
+// Measures the composer (snackbar margin, video sizing). Shared by the pill
+// and the in-flow wrapper so the subtree reparents with its FocusNode;
+// mutually exclusive in ChatBody, so never mounted twice.
 final inputBarKey = GlobalKey();
 
 // Fallback when the channel is gone; never bumps.
 final _emptyVersion = ValueNotifier<int>(0);
 
-// Message input plus connection status row. Bottom padding comes from
-// ChatBody, which owns the layout's single inset subscription. The chrome
-// shell draws the surface, so the bar stays
-// transparent and the field drops its own outline.
+// Message input plus connection status row. ChatBody owns bottom padding and
+// the chrome shell draws the surface, so the bar stays transparent.
 class ComposerBar extends StatelessWidget {
   const ComposerBar({
     super.key,
@@ -60,54 +56,45 @@ class ComposerBar extends StatelessWidget {
   final SearchPanels search;
   final ModPanels mod;
 
-  /// Uploads images the keyboard inserts into the chat field.
+  /// Images the keyboard inserts into the chat field.
   final MediaUploadController? uploads;
 
-  /// The share of the upload or emote reload running, for the classic
-  /// field's shade.
+  /// Share of the running upload or emote reload, shading the classic field.
   final ValueListenable<double?>? progress;
 
-  /// Classic fields draw the indeterminate loading animation inside the
-  /// input instead of using a separate busy strip.
+  /// Classic fields animate loading inside the input, not in a busy strip.
   final Listenable? busyListenable;
   final bool Function()? isBusy;
 
-  /// The island's button row shows, so room modes may ride it
-  /// ([ComposerModeRow]) instead of the status.
+  /// Room modes may ride the island button row instead of the status.
   final bool modeRow;
 
-  /// The row hides while typing, so the field is the whole composer. Its
-  /// hint then stays in the line instead of floating a label.
+  /// The row hides while typing, leaving the field as the whole composer.
   final bool hideRowTyping;
 
-  /// Panel tab drag crossings. The morph tracks 50% through this alone,
-  /// without a full HomeScreen rebuild per crossing (main chat's focus
-  /// path skips setState the same way); settle still marks dirty.
+  /// Panel tab drag crossings; avoids a HomeScreen rebuild per crossing.
   final Listenable dragTick;
 
-  /// The emote button sits in the island's button row ([ComposerRowButton])
-  /// instead of the field.
+  /// The emote button sits in the island's button row, not the field.
   final bool emoteInRow;
 
   /// Send sits in the island's row or side column instead of the field.
   final bool sendOutside;
 
-  /// The field row's buttons before and after the text field, and how to
-  /// build a chrome action among them.
+  /// Field row buttons before and after the text field, plus how to build
+  /// a chrome action among them.
   final List<FieldItem> startItems;
   final List<FieldItem> endItems;
   final Widget Function(ChromeAction action)? actionBuilder;
 
-  /// Stand-ins for the field row's sides, for the layout editor's chips and
-  /// drop targets.
+  /// Stand-ins for the field row sides, for the layout editor.
   final Widget? startSlot;
   final Widget? endSlot;
 
   /// Keeps the field from taking focus, for the layout editor.
   final bool readOnly;
 
-  /// The plain outlined field of [ComposerStyle.classic], with no island
-  /// around it.
+  /// Plain outlined field ([ComposerStyle.classic]), with no island.
   final bool classic;
 
   @override
@@ -115,15 +102,13 @@ class ComposerBar extends StatelessWidget {
     final content = ListenableBuilder(
       listenable: _enabledInputs(controller, mod, dragTick),
       builder: (context, _) {
-        // Landscape moves the channel status into the hint; portrait keeps
-        // it in the row under the input.
+        // Landscape moves the channel status into the hint.
         final landscape =
             MediaQuery.orientationOf(context) == Orientation.landscape;
-        // Search borrows the input box: same field, own controllers.
-        // Reads the live channel per event so tab flips never leak.
+        // Search borrows the input box with its own controllers, reading the
+        // live channel per event so tab flips never leak.
         final searchBorrowed = search.open && search.selectedChannel() != null;
-        // Terms borrows the input box while its tab is open; every
-        // other mod tab keeps the greyed-out chat box below.
+        // Terms borrows the input box while its tab is open.
         final termsBorrowed = !searchBorrowed && mod.termsInputActive;
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -156,21 +141,18 @@ class ComposerBar extends StatelessWidget {
                 onSubmitted: (_) => mod.submitTerms(),
                 enabled: true,
                 hintText: context.l10n.blockTermHint,
-                // The row hides while typing, so the terms field matches the
-                // chat field's plain hint instead of a floating label.
+                // Matches the chat field's plain hint while the row hides.
                 floatHint: hideRowTyping && !classic ? false : true,
                 searchMode: true,
                 borderless: !classic,
-                // Add moves out with send, and the field needs no icon
-                // standing in for an emote button that left.
+                // Add moves out with send; no stand-in for a moved emote button.
                 prefixOverride: emoteInRow ? null : mod.termsPrefixSlot(),
                 suffixOverride: sendOutside ? null : mod.termsSubmitSlot(),
                 startItems: const [],
                 endItems: const [],
               )
             else
-              // The hint carries the channel status, so it follows the
-              // selected channel and its status updates.
+              // Hint carries the channel status, following selection and updates.
               _ChannelListener(
                 controller: controller,
                 selectedTabIndex: selectedTabIndex,
@@ -198,16 +180,13 @@ class ComposerBar extends StatelessWidget {
                         ),
                   ),
                   inputFormatters: [controller.autocompleteRevert],
-                  // The row hides while typing, so the hint stays in the line
-                  // and the text centers on the icons instead of a label
-                  // floating above it.
+                  // Keeps the hint in the line while the row hides.
                   floatHint: hideRowTyping && !classic ? false : null,
                   onContentInserted: uploads == null
                       ? null
                       : (content) => uploads!.uploadInserted(context, content),
                   borderless: !classic,
-                  // The classic field has no island to trace, so an upload
-                  // or a full emote reload shades the field itself.
+                  // No island to trace, so uploads and reloads shade the field.
                   fillProgress: classic ? progress : null,
                   busyListenable: classic ? busyListenable : null,
                   isBusy: classic ? isBusy : null,
@@ -235,17 +214,15 @@ Listenable _enabledInputs(
 ) => Listenable.merge([
   controller.cooldownLabel,
   controller.chatConn.connectionStateNotifier,
-  // Auth switches must re-render immediately (anon to user and back), not
-  // wait for the next connection-state bump.
+  // Auth switches must re-render at once, not on the next connection bump.
   controller.twitchAuth,
   mod.termsAdding,
   dragTick,
 ]);
 
-/// The chat field's emote button in the island's row, or its send button
-/// down the island's side, for layouts where the row stays up while typing.
-/// Greys out with the field. While search or block terms borrow the field,
-/// the emote button steps aside and the side column holds their action.
+/// Emote button in the island row, or send down its side, for layouts where
+/// the row stays up while typing. Greys with the field; steps aside for
+/// search or block terms while they borrow the field.
 class ComposerRowButton extends StatelessWidget {
   const ComposerRowButton.emote({
     super.key,
@@ -280,8 +257,7 @@ class ComposerRowButton extends StatelessWidget {
       final searchBorrowed = search.open && search.selectedChannel() != null;
       final termsBorrowed = !searchBorrowed && mod.termsInputActive;
       if (searchBorrowed || termsBorrowed) {
-        // The side column holds whatever owns the field: search's filter
-        // or block terms' add, in place of send.
+        // Side column holds the field owner's action, in place of send.
         if (!send) return const SizedBox.shrink();
         return Center(
           child: searchBorrowed ? search.filterButton() : mod.termsSubmitSlot(),
@@ -299,8 +275,7 @@ class ComposerRowButton extends StatelessWidget {
           onPressed: controller.toggleEmoteMenu,
         );
       }
-      // Send fills its column down the island's side: the whole strip is
-      // the target, the icon centered in it.
+      // Send fills its side column; the whole strip is the target.
       final enabled = controller.enabled;
       return Material(
         type: MaterialType.transparency,
@@ -311,12 +286,10 @@ class ComposerRowButton extends StatelessWidget {
           onSpamStop: controller.stopSpam,
           child: InkWell(
             onTap: enabled ? controller.send : null,
-            // The strip is far larger than a button, so its ink runs at about
-            // half the stock strength.
+            // Strip dwarfs a button, so ink runs at about half strength.
             splashColor: scheme.onSurface.withValues(alpha: 0.06),
             highlightColor: scheme.onSurface.withValues(alpha: 0.04),
-            // Room modes reaching under the column push the icon up beside
-            // the field's first line.
+            // Modes under the column push the icon up beside the first line.
             child: Align(
               alignment: controller.modesUnderSend.value
                   ? Alignment.topCenter
@@ -340,9 +313,8 @@ class ComposerRowButton extends StatelessWidget {
   );
 }
 
-/// Room modes in the button row's free middle, when the row has room for
-/// all of them; otherwise they stay on the status line. Measures the gap
-/// for [modesFitRow] either way.
+/// Room modes in the button row's free middle when they fit, else the
+/// status line. Measures the gap for [modesFitRow] either way.
 class ComposerModeRow extends StatelessWidget {
   const ComposerModeRow({
     super.key,
@@ -356,8 +328,7 @@ class ComposerModeRow extends StatelessWidget {
     this.sendRoom = 0,
   });
 
-  /// Width past the gap's end the modes may take when they need it: the
-  /// send column's part beside the row, whose icon then moves up.
+  /// Overflow width past the gap the modes may take; send icon moves up.
   final double sendRoom;
 
   final ComposerController controller;
@@ -366,12 +337,10 @@ class ComposerModeRow extends StatelessWidget {
   final ModPanels mod;
   final Listenable dragTick;
 
-  /// The channel pager's fractional page while it moves; each channel's
-  /// modes slide with its page.
+  /// Channel pager's fractional page while moving; modes slide with it.
   final ValueListenable<double?> swipePage;
 
-  /// The modes sit at the gap's start, beside the emote button, instead of
-  /// centered: for rows whose actions sit right, where the gap is wide.
+  /// Modes sit at the gap start for rows whose actions sit right.
   final bool alignStart;
 
   @override
@@ -434,9 +403,8 @@ class ComposerModeRow extends StatelessWidget {
                     ),
                   );
                   if (!wide) return line;
-                  // Paints on under the send column, which stays on top and
-                  // keeps every tap. The row's height is unbounded, so the
-                  // box takes the line's height instead of the biggest.
+                  // Paints under the send column, which keeps every tap; takes
+                  // the line height since the row height is unbounded.
                   return OverflowBox(
                     fit: OverflowBoxFit.deferToChild,
                     alignment: AlignmentDirectional.centerStart,
@@ -462,11 +430,9 @@ class ComposerModeRow extends StatelessWidget {
   }
 }
 
-/// Padding the mode text keeps from the row's buttons on each side.
 const double _modeRowPad = 8;
 
-/// Whether [channel]'s room modes fit the button row's measured gap, so
-/// they ride there instead of the status line.
+/// Whether [channel]'s room modes fit the button row gap.
 bool modesFitRow(
   BuildContext context,
   ComposerController controller,
@@ -496,9 +462,8 @@ double? _modesWidth(
   return width + 2 * _modeRowPad;
 }
 
-/// Rebuilds [builder] when the selected channel or its info changes. The
-/// channel can change without a parent rebuild (the swipe path skips
-/// setState), so the notifiers bind to whatever channel is current.
+/// Rebuilds [builder] when the selected channel or its info changes; binds
+/// the current channel's notifiers since swipes skip setState.
 class _ChannelListener extends StatelessWidget {
   const _ChannelListener({
     required this.controller,
@@ -530,8 +495,7 @@ class _ChannelListener extends StatelessWidget {
   );
 }
 
-/// Channel status and failed-emote retry lines. ChatBody places them in the
-/// island's status slot, footer, or both.
+/// Channel status and failed-emote retry lines for the island slots.
 class ComposerStatusRow extends StatelessWidget {
   const ComposerStatusRow({
     super.key,
@@ -555,8 +519,7 @@ class ComposerStatusRow extends StatelessWidget {
   /// See [ComposerBar.modeRow].
   final bool modeRow;
 
-  /// See [ComposerBar.classic]: the line sits left under the outlined field
-  /// and eases in over a longer beat.
+  /// See [ComposerBar.classic]; the line sits left and eases in slower.
   final bool classic;
 
   /// Hides the stream status when a theme floats it elsewhere.
@@ -585,13 +548,11 @@ class ComposerStatusRow extends StatelessWidget {
   );
 }
 
-/// Whether the status row steps aside: search borrows the field. Block terms
-/// keeps it so the island height does not jump between chat and terms.
+/// Hidden while search borrows the field; terms keeps it so island height holds.
 bool composerStatusHidden(SearchPanels search) =>
     search.open && search.selectedChannel() != null;
 
-/// The status line's text style. Explicit (not inherited), so its height can
-/// be measured away from the island.
+/// Status line text style; explicit so height measures away from the island.
 TextStyle _statusStyle(BuildContext context, {Color? color}) {
   final theme = Theme.of(context);
   return (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
@@ -600,10 +561,8 @@ TextStyle _statusStyle(BuildContext context, {Color? color}) {
   );
 }
 
-/// Height the status row takes for [channel], or zero when [hidden] (see
-/// [composerStatusHidden]). Each chat page adds its own channel's, so a page
-/// is already placed for the island it is about to show, and only the
-/// island moves on a switch. The row renders at this same height.
+/// Status row height for [channel], or zero when [hidden]. Each page reserves
+/// its channel's height so only the island moves on a switch.
 double composerStatusHeight(
   BuildContext context,
   ComposerController controller,
@@ -625,9 +584,8 @@ double composerStatusHeight(
   return _statusRowHeight(lines, _statusLineHeight(context));
 }
 
-/// What the status row shows for [channel]: its status line (portrait only;
-/// landscape moves it into the field's hint), whether the retry link for
-/// failed emotes shows, and whether the join-retry link shows.
+/// What the status row shows for [channel]: portrait status line plus the
+/// failed-emote and join-retry flags.
 ({String status, bool failed, bool joinFailed}) _statusLines(
   BuildContext context,
   ComposerController controller,
@@ -672,9 +630,8 @@ double _statusRowHeight(
       _statusFoot;
 }
 
-/// The status line's text: while the pipe is down it names the connection
-/// state (tappable to retry) instead of the stream, so a drop stays visible
-/// in portrait even once the user starts typing.
+/// Status line text; names the connection state while the pipe is down so a
+/// drop stays visible in portrait.
 String _footerStatus(
   BuildContext context,
   ComposerController controller,
@@ -696,12 +653,10 @@ String _footerStatus(
       : info.status;
 }
 
-/// Extra room under the status lines, so the last one clears the island's
-/// rounded edge.
+/// Room under the status lines clearing the island's rounded edge.
 const double _statusFoot = 4;
 
-/// The channel status (see [_statusLines]) and a retry link when a channel's
-/// emotes failed to load.
+/// Channel status plus the failed-emote retry link.
 class _StatusRow extends StatelessWidget {
   const _StatusRow({
     required this.controller,
@@ -747,8 +702,7 @@ class _StatusRow extends StatelessWidget {
     );
     final lineH = _statusLineHeight(context);
     final offline = controller.chatConn.connectPhase != ChatPhase.online;
-    // Sized by the same numbers [composerStatusHeight] predicts, so a page
-    // placed for this island matches it exactly.
+    // Sized by the same numbers [composerStatusHeight] predicts.
     return SizedBox(
       height: _statusRowHeight(lines, lineH),
       child: Column(
@@ -767,8 +721,7 @@ class _StatusRow extends StatelessWidget {
                   bottom: 4,
                 ),
                 child: offline
-                    // A dropped pipe keeps its state here, tappable to
-                    // retry, instead of going quiet once typing starts.
+                    // Dropped pipe keeps its state here, tappable to retry.
                     ? InkWell(
                         onTap: controller.chatConn.forceReconnect,
                         child: Text(
@@ -817,8 +770,7 @@ class _StatusRow extends StatelessWidget {
               child: Padding(
                 padding: EdgeInsets.only(left: classic ? 20 : 0, bottom: 4),
                 child: InkWell(
-                  // The base connection keeps retrying on its own; this
-                  // re-runs the join now instead of waiting for its sweep.
+                  // Re-runs the join now instead of waiting for the sweep.
                   onTap: () =>
                       unawaited(controller.chatConn.subscribeChannel(channel)),
                   child: Text(
@@ -838,9 +790,8 @@ class _StatusRow extends StatelessWidget {
   }
 }
 
-/// Each channel's [build] at its page offset ([swipeShown]), clipped, so
-/// chrome tied to a channel slides with its page mid-swipe. Keyed by
-/// channel, so a line keeps its state when a swipe starts.
+/// Each channel's [build] at its page offset, clipped so chrome slides with
+/// its page mid-swipe. Keyed by channel to keep state when a swipe starts.
 Widget _swipeSlide(
   List<(String, double)> shown,
   Widget Function(String channel) build,
