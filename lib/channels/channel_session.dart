@@ -145,7 +145,7 @@ class ChannelSession extends ChangeNotifier {
       if (chat.contains(name)) continue;
       chat.ensure(name);
     }
-    final last = Settings.lastChannel.value;
+    final last = prefs.lastChannel;
     setSelectedChannel(
       Settings.reopenLastChannel.value && last != null && chat.contains(last)
           ? last

@@ -154,7 +154,7 @@ Future<void> _warmHistory() async {
     final channels = prefs.channels;
     if (channels.isEmpty) return;
     // The same channel ChannelSession.loadChannels selects for its backfill.
-    final last = Settings.lastChannel.value;
+    final last = prefs.lastChannel;
     final launch =
         Settings.reopenLastChannel.value &&
             last != null &&

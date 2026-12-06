@@ -19,7 +19,7 @@ class SelectedChannelNotifier extends Notifier<String?> {
 
   void set(String? value) {
     state = value;
-    if (value != null) unawaited(Settings.lastChannel.set(value));
+    if (value != null) unawaited(Prefs.loaded?.setLastChannel(value));
   }
 }
 

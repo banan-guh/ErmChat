@@ -763,15 +763,6 @@ abstract final class Settings {
     keywords: 'open reopen startup launch remember tab',
   );
 
-  /// The channel last on screen, which a launch reopens.
-  static final lastChannel = Setting<String?>(
-    'last_channel',
-    null,
-    id: 'last_channel',
-    page: 'channels',
-    anchored: false,
-    exported: false,
-  );
   static final layoutDensity = EnumSetting(
     'layout_density',
     LayoutDensity.auto,
@@ -1184,7 +1175,6 @@ abstract final class Settings {
     messageTapBehavior,
     fastChannelSnap,
     reopenLastChannel,
-    lastChannel,
     layoutDensity,
     customLayoutEnabled,
     overrideTightComposer,

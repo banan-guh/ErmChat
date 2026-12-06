@@ -71,6 +71,14 @@ class Prefs {
   Future<void> setChannels(List<String> value) =>
       _p.setStringList(_kChannels, value);
 
+  static const _kLastChannel = 'last_channel';
+
+  /// Channel last on screen, which a launch reopens.
+  String? get lastChannel => _p.getString(_kLastChannel);
+
+  Future<void> setLastChannel(String value) =>
+      _p.setString(_kLastChannel, value);
+
   // ── Chat behavior ───────────────────────────────────────────────────
   static const _kMentionPush = 'mention_push';
   static const _kNotificationsPausedUntil = 'notifications_paused_until';
