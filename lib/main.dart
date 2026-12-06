@@ -25,6 +25,7 @@ import 'services/twitch_auth.dart';
 import 'eventsub/transport/connection.dart';
 import 'irc/transport/read.dart';
 import 'irc/transport/write.dart';
+import 'services/archive.dart';
 import 'services/recent_messages.dart';
 import 'services/twitch_badge_service.dart';
 import 'theme_colors.dart';
@@ -140,13 +141,16 @@ Future<void> _applyMemoryBudget(ImageCache imageCache) async {
   }
 }
 
-/// Pre-warms the launch channel's history during boot, concurrent with storage
-/// and first frame. Other saved channels warm nothing: their backfill fetches
-/// on its own, so a cold start does not issue a fetch per saved channel before
-/// the first frame.
+/// Pre-warms the archive store and the launch channel's history during boot,
+/// concurrent with the first frame and the account load. Other saved channels
+/// warm nothing: their backfill fetches on its own.
 Future<void> _warmHistory() async {
   try {
     final prefs = await Prefs.load();
+    // The store open is the slow half of the first history paint. Start it
+    // now so it overlaps the first frame and account load; the archive
+    // provider adopts the open instead of opening again.
+    if (Settings.archiveEnabled.value) Archive.warmDefault();
     final channels = prefs.channels;
     if (channels.isEmpty) return;
     // The same channel ChannelSession.loadChannels selects for its backfill.

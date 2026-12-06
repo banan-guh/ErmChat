@@ -32,8 +32,19 @@ class Archive {
   /// threads persist through it.
   final Future<ArchiveStore?> store;
 
+  /// The store open started at boot, handed to the first [inAppSupport].
+  static Future<ArchiveStore?>? _warmStore;
+
+  /// Starts the default store open so it overlaps startup. The first
+  /// [inAppSupport] adopts the result instead of opening again.
+  static void warmDefault() => _warmStore ??= _openDefault();
+
   /// Opens `archive.db` in the app support directory.
-  factory Archive.inAppSupport() => Archive(_openDefault());
+  factory Archive.inAppSupport() {
+    final warm = _warmStore;
+    _warmStore = null;
+    return Archive(warm ?? _openDefault());
+  }
 
   final ArchiveWriter writer;
   late final ArchiveReader reader;
