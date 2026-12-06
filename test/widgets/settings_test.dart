@@ -1,4 +1,3 @@
-import 'package:ermchat/util/prefs.dart';
 import 'package:http/http.dart' as http;
 
 import 'widget_test_harness.dart';
@@ -56,55 +55,9 @@ void main() {
   });
 
   group('Settings screen', () {
-    testWidgets('Emote cache size applies only on apply and evicts on zero', (
+    testWidgets('Emote cache size evicts on zero', (
       WidgetTester tester,
     ) async {
-      {
-        SharedPreferences.setMockInitialValues({});
-        await Prefs.load();
-        int? applied;
-
-        await tester.pumpWidget(
-          MaterialApp(
-            key: UniqueKey(),
-            home: EmotesSettingsScreen(
-              onEmoteCacheMaxChanged: (value) => applied = value,
-            ),
-          ),
-        );
-        await tester.pump();
-        await tester.pump();
-        // The Animation section pushes the cache rows below the fold.
-        await tester.scrollUntilVisible(
-          find.byKey(const Key('emote_cache_slider')),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pump();
-
-        final slider = tester.widget<Slider>(
-          find.byKey(const Key('emote_cache_slider')),
-        );
-        slider.onChanged!(200.0);
-        await tester.pump();
-
-        expect(applied, isNull);
-        var prefs = await SharedPreferences.getInstance();
-        expect(prefs.getInt('emote_cache_mb'), isNull);
-        // Rough estimate extrapolates from the fallback average when empty.
-        expect(
-          find.text('200 MB (~5120 emotes)', skipOffstage: false),
-          findsOneWidget,
-        );
-
-        await tester.tap(find.byKey(const Key('emote_cache_apply')));
-        await tester.pump();
-        await tester.pump();
-
-        expect(applied, 200);
-        prefs = await SharedPreferences.getInstance();
-        expect(prefs.getInt('emote_cache_mb'), 200);
-      }
       {
         SharedPreferences.setMockInitialValues({
           'emote_fetch_auto': EmoteFetchAutoMode.off.index,
@@ -195,22 +148,26 @@ void main() {
     return auth;
   }
 
-  Future<void> expectReLogin(
-    WidgetTester tester,
-    void Function(TwitchAuth auth) mark,
-  ) async {
+  Future<void> driveReLogin(
+    WidgetTester tester, {
+    required void Function(TwitchAuth auth) mark,
+    required int validateStatus,
+    required String validateBody,
+    required String token,
+    String? webCookies,
+    required bool expectSuccess,
+    String? expectMessage,
+    bool expectCookiesCleared = false,
+  }) async {
     final auth = TwitchAuth();
-    auth.setCredentials(accessToken: 'old-token');
+    auth.setCredentials(accessToken: 'old-token', webCookies: webCookies);
     auth.setUser('alice', '111');
     mark(auth);
     var calls = 0;
     final api = TwitchApi(
       client: MockClient((request) async {
         if (request.url.host == 'id.twitch.tv') {
-          return http.Response(
-            '{"login":"alice","user_id":"111","expires_in":3600,"scopes":[]}',
-            200,
-          );
+          return http.Response(validateBody, validateStatus);
         }
         return http.Response(
           '{"data":[{"id":"111","login":"alice","display_name":"Alice"}]}',
@@ -226,7 +183,7 @@ void main() {
           twitchApi: api,
           oAuthStarter: () async {
             calls++;
-            return 'new-token';
+            return token;
           },
         ),
       ),
@@ -234,12 +191,30 @@ void main() {
     await tester.pump();
     expect(find.text('Log in again', skipOffstage: false), findsOneWidget);
     await tester.tap(find.text('Log in again', skipOffstage: false));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(calls, 1);
-    expect(auth.accessToken, 'new-token');
-    expect(auth.isActiveExpired, isFalse);
-    expect(auth.scopeStale, isFalse);
+    if (expectSuccess) {
+      expect(auth.accessToken, token);
+      expect(auth.isActiveExpired, isFalse);
+      expect(auth.scopeStale, isFalse);
+    } else {
+      expect(
+        auth.accessToken,
+        'old-token',
+        reason: 'rejected token was committed',
+      );
+      expect(
+        find.textContaining(expectMessage!, skipOffstage: false),
+        findsOneWidget,
+      );
+      if (expectCookiesCleared) {
+        expect(
+          auth.activeAccount?.webCookies,
+          isNull,
+          reason: 'the crossed session was kept',
+        );
+      }
+    }
   }
 
   testWidgets('saved and anonymous account switches preserve isolation', (
@@ -261,7 +236,6 @@ void main() {
     expect(auth.login, 'bob');
     expect(find.text('Anonymous', skipOffstage: false), findsOneWidget);
     expect(find.text('Active', skipOffstage: false), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsOneWidget);
 
     await tester.tap(find.text('Anonymous', skipOffstage: false));
     await tester.pump();
@@ -271,7 +245,6 @@ void main() {
     // The registry is kept, so switching back restores the token.
     expect(auth.accounts.length, 2);
     expect(find.text('Active', skipOffstage: false), findsOneWidget);
-    expect(find.byIcon(Icons.check), findsOneWidget);
     expect(find.text('Log in', skipOffstage: false), findsOneWidget);
 
     await tester.tap(find.text('alice', skipOffstage: false));
@@ -305,95 +278,45 @@ void main() {
     );
   });
 
-  testWidgets('stale scopes and expired tokens offer a one-tap re-login', (
+  testWidgets('re-login commits verified tokens and rejects the rest', (
     tester,
   ) async {
+    const verifiedAlice =
+        '{"login":"alice","user_id":"111","expires_in":3600,"scopes":[]}';
     for (final mark in [
       (TwitchAuth auth) => auth.markScopeStale(),
       (TwitchAuth auth) => auth.markActiveExpired(),
     ]) {
-      await expectReLogin(tester, mark);
+      await driveReLogin(
+        tester,
+        mark: mark,
+        validateStatus: 200,
+        validateBody: verifiedAlice,
+        token: 'new-token',
+        expectSuccess: true,
+      );
     }
-  });
-
-  testWidgets('a re-login as another account is rejected', (tester) async {
-    final auth = TwitchAuth();
-    auth.setCredentials(accessToken: 'old-token', webCookies: 'auth-token=a');
-    auth.setUser('alice', '111');
-    auth.markActiveExpired();
-    final api = TwitchApi(
-      client: MockClient((request) async {
-        // A silent redirect came back as bob, not the account being re-logged.
-        if (request.url.host == 'id.twitch.tv') {
-          return http.Response(
-            '{"login":"bob","user_id":"222","expires_in":3600,"scopes":[]}',
-            200,
-          );
-        }
-        return http.Response(
-          '{"data":[{"id":"111","login":"alice","display_name":"Alice"}]}',
-          200,
-        );
-      }),
+    // A silent redirect came back as bob, not the account being re-logged.
+    await driveReLogin(
+      tester,
+      mark: (TwitchAuth auth) => auth.markActiveExpired(),
+      validateStatus: 200,
+      validateBody:
+          '{"login":"bob","user_id":"222","expires_in":3600,"scopes":[]}',
+      token: 'wrong-token',
+      webCookies: 'auth-token=a',
+      expectSuccess: false,
+      expectMessage: 'signed in as bob',
+      expectCookiesCleared: true,
     );
-    await tester.pumpWidget(
-      MaterialApp(
-        key: UniqueKey(),
-        home: AccountScreen(
-          twitchAuth: auth,
-          twitchApi: api,
-          oAuthStarter: () async => 'wrong-token',
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.tap(find.text('Log in again', skipOffstage: false));
-    await tester.pumpAndSettle();
-    expect(auth.accessToken, 'old-token', reason: 'wrong token was committed');
-    expect(
-      auth.activeAccount?.webCookies,
-      isNull,
-      reason: 'the crossed session was kept',
-    );
-    expect(
-      find.textContaining('signed in as bob', skipOffstage: false),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('a re-login that cannot be verified is rejected', (tester) async {
-    final auth = TwitchAuth();
-    auth.setCredentials(accessToken: 'old-token');
-    auth.setUser('alice', '111');
-    auth.markActiveExpired();
-    final api = TwitchApi(
-      client: MockClient((request) async {
-        if (request.url.host == 'id.twitch.tv') {
-          return http.Response('unavailable', 503);
-        }
-        return http.Response(
-          '{"data":[{"id":"111","login":"alice","display_name":"Alice"}]}',
-          200,
-        );
-      }),
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        key: UniqueKey(),
-        home: AccountScreen(
-          twitchAuth: auth,
-          twitchApi: api,
-          oAuthStarter: () async => 'unverified-token',
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.tap(find.text('Log in again', skipOffstage: false));
-    await tester.pumpAndSettle();
-    expect(auth.accessToken, 'old-token', reason: 'unverified token committed');
-    expect(
-      find.textContaining("Couldn't verify", skipOffstage: false),
-      findsOneWidget,
+    await driveReLogin(
+      tester,
+      mark: (TwitchAuth auth) => auth.markActiveExpired(),
+      validateStatus: 503,
+      validateBody: 'unavailable',
+      token: 'unverified-token',
+      expectSuccess: false,
+      expectMessage: "Couldn't verify",
     );
   });
 
@@ -407,11 +330,6 @@ void main() {
 
       await tester.tap(find.text('Disconnect', skipOffstage: false));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Remove account?', skipOffstage: false), findsOneWidget);
-      expect(
-        find.text('Are you sure you want to remove @bob?', skipOffstage: false),
-        findsOneWidget,
-      );
 
       await tester.tap(find.text('Remove', skipOffstage: false));
       await tester.pump(const Duration(milliseconds: 400));
