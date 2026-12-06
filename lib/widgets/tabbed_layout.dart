@@ -345,7 +345,6 @@ class TabbedLayoutState extends State<TabbedLayout>
     });
   }
 
-
   // The strip's scroll position, and whether a finger scrolled it away from the pager's spot.
   ScrollPosition? _stripPosition;
   bool _stripDisplaced = false;
@@ -439,7 +438,6 @@ class TabbedLayoutState extends State<TabbedLayout>
     // Sign matches TabBarView's own sync: offset = page - index.
     ctrl.offset = clamped - nearest;
   }
-
 
   bool _onPageNotification(ScrollNotification notification) {
     final metrics = notification.metrics;
@@ -632,7 +630,6 @@ class TabbedLayoutState extends State<TabbedLayout>
     }
     setState(() => _activeIndex = index);
   }
-
 
   void _goTo(int index, {bool jump = false}) {
     if (index < 0 || index >= _tabLength) return;

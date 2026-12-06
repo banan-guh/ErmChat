@@ -25,6 +25,7 @@ import 'twitch_badge_service.dart';
 import 'user_store.dart';
 
 /// History backfill (boot, join, reconnect): filters, user learning, merge.
+/// Pipeline-layer only; it bumps kernel notifiers, the UI observes them.
 class ChatHistoryController {
   ChatHistoryController({
     required this.chat,

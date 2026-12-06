@@ -10,6 +10,7 @@ import 'emote_fetcher.dart';
 
 /// One typed catalog change emitted by [EmoteStore].
 /// Null [channel] is global; null [deltaCodes] on a channel change is a full refetch.
+/// [deadIds] are emotes 7TV confirmed gone; rows and archive reads skip them.
 class EmoteChange {
   const EmoteChange({
     required this.version,
@@ -115,6 +116,8 @@ class EmoteStore {
     );
   }
 
+  /// Drops [ids] from every 7TV list and the pool; rows and archive reads
+  /// then skip them.
   void markDead(Iterable<String> ids) {
     if (_disposed) return;
     final dead = {

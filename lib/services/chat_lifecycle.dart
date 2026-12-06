@@ -494,6 +494,9 @@ class ChatLifecycle {
         eventSubTopics.resetAccountScope();
         channelSetup.resetJoinFailureState();
         // Suppressed disconnect skips cleanup, so drop session state here.
+        // JOIN confirmations must not gate sends, badges and slow-mode
+        // anchors belong to the old account, and bypass text must not cross
+        // accounts.
         readiness.resetForAccountSwitch();
         clearSelfBadges();
         sender.clearAccountScope();

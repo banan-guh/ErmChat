@@ -867,7 +867,7 @@ class Messages {
     }
     final exemptions = buildExemptions?.call() ?? TruncateExemptions.empty;
 
-  /// Fast path: no reply rows or exemptions keeps the newest [maxMessages].
+    /// Fast path: no reply rows or exemptions keeps the newest [maxMessages].
     if (exemptions.savedRootIds.isEmpty &&
         exemptions.pinnedMessageIds.isEmpty &&
         !_hasThreadRows()) {

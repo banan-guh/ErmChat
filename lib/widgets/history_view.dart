@@ -639,7 +639,6 @@ class _HistoryViewState extends State<HistoryView>
         });
   }
 
-
   /// Reader position at unmount: the row at the viewport's bottom edge and its
   /// offset. Resting on the newest row saves nothing.
   void _saveReading() {
@@ -667,7 +666,6 @@ class _HistoryViewState extends State<HistoryView>
   }
 
   String get _storageId => widget.storageId ?? 'history:${widget.channel}';
-
 
   /// Mirrors the newest-row-in-view state to [HistoryView.atBottomNotifier].
   void _setAtBottom(bool value) {
@@ -1070,7 +1068,6 @@ class _HistoryViewState extends State<HistoryView>
     });
   }
 
-
   void _scheduleGateSync() {
     if (_gateSyncScheduled) return;
     _gateSyncScheduled = true;
@@ -1138,7 +1135,6 @@ class _HistoryViewState extends State<HistoryView>
 
   ScrollPosition? get _pos =>
       _controller.hasClients ? _controller.position : null;
-
 
   /// Replaces the window with rows around [time] (newest when null), boundary
   /// at the first row at or after [time] ([fraction] up from the bottom),
@@ -1455,7 +1451,6 @@ class _HistoryViewState extends State<HistoryView>
     final t = widget.source.now().subtract(Duration(days: days));
     _jumpTo(t, fraction: 0.5);
   }
-
 
   /// Ends the window in the live buffer inside setState; counts as newest even without one.
   void _attachLive() {
@@ -1785,7 +1780,6 @@ class _HistoryViewState extends State<HistoryView>
     return false;
   }
 
-
   /// Restarts the idle tick; reached through [_maintain], and a read in flight keeps it off.
   void _armIdle() {
     _idleTimer?.cancel();
@@ -2092,7 +2086,6 @@ class _HistoryViewState extends State<HistoryView>
     _scheduleMaintain();
   }
 
-
   /// Builds the rail the days open from; a missing or bucket-old rail rebuilds.
   Future<void> _buildRail() async {
     if (!mounted || _railBuilding) return;
@@ -2160,7 +2153,6 @@ class _HistoryViewState extends State<HistoryView>
 
   /// A time picked in the days, centered.
   void _onPick(DateTime time) => _jumpTo(time, fraction: 0.5);
-
 
   String _itemKey(_Item item) =>
       item.marker?.key ?? HistoryWindow.keyOf(_window[item.pos]);

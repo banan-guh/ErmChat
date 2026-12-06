@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
-
 import '../emotes/emote.dart';
 import '../emotes/emote_catalog.dart';
 import '../models/emote_fetch_tier.dart';

@@ -223,7 +223,6 @@ class _ChatViewState extends State<ChatView>
   final _ChatHold _hold = _ChatHold();
   bool _refreshScheduled = false;
 
-
   // Follow intent, separate from raw offset: only a user drag or wheel leaves follow,
   // so far-jump transients never re-arm the hold.
   bool _follow = true;
