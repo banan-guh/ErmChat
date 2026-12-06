@@ -39,9 +39,9 @@ class EmotePicker {
     return null;
   }
 
-  /// Most preferred scale URL for chat ignoring the tier, or null. Used where
-  /// no tier is available (usage on send) and as the canonical usage key, so
-  /// views and sends score the same URL regardless of the fetch tier.
+  /// Most preferred scale URL for chat ignoring the tier, or null. Used for
+  /// usage on send, where no tier is available. Displayed views score the
+  /// tier's download target, so the score lands on the file on disk.
   static String? chatPreferredUrl(Emote emote) {
     for (final scale in preferences[EmoteSurface.chat]!) {
       final url = emote.urlFor(scale);

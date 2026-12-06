@@ -117,24 +117,35 @@ class EmoteImages {
   static String? _scaleUrl(Emote emote, EmoteScale scale) =>
       emote.urlFor(scale);
 
-  /// Synchronous [resolve] when every scale's cache state is already memoized,
-  /// so a warm emote paints on the first frame. Null defers to [resolve].
+  /// Synchronous [resolve] when enough scales are memoized, so a warm emote
+  /// paints on the first frame. Null defers to [resolve].
   ({String url, String? placeholder})? resolveSync(
     Emote emote,
     EmoteSurface surface,
   ) {
-    final available = <String, bool>{};
-    for (final url in emote.scales.values) {
+    final pref = EmotePicker.preferences[surface]!;
+    final firstUrl = _scaleUrl(emote, pref.first);
+    if (firstUrl != null) {
+      final first = _probe.cached(firstUrl);
+      if (first == null) return null;
+      // [resolve] returns a cached first scale alone, without probing lower
+      // ones, so this answer is exact.
+      if (first) return (url: firstUrl, placeholder: null);
+    }
+    // The first scale is absent or uncached. Find the best cached scale in
+    // preference order; an unknown higher scale could still win, so defer.
+    String? bestCached;
+    for (final scale in pref.skip(1)) {
+      final url = _scaleUrl(emote, scale);
+      if (url == null) continue;
       final cached = _probe.cached(url);
       if (cached == null) return null;
-      available[url] = cached;
+      if (cached) {
+        bestCached = url;
+        break;
+      }
     }
-    return EmotePicker.resolve(
-      emote,
-      surface,
-      _tier,
-      (u) => available[u] ?? false,
-    );
+    return EmotePicker.resolve(emote, surface, _tier, (u) => u == bestCached);
   }
 
   // ── Cap config ──────────────────────────────────────────────────────

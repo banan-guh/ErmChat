@@ -698,10 +698,11 @@ class EmoteManager implements EmoteLookupSource {
   Future<void> markEmotesUsed(Iterable<Emote> emotes) =>
       _usage.markEmotesUsed(emotes);
 
-  /// Records emote display for cache eviction scoring.
+  /// Records emote display for cache eviction scoring. The URL is the one
+  /// the current tier downloads, so the score lands on the file on disk.
   void markEmoteViewed(Emote emote) {
     if (tier == EmoteFetchTier.nothing) return;
-    final url = EmotePicker.chatPreferredUrl(emote);
+    final url = EmotePicker.downloadTarget(emote, EmoteSurface.chat, tier);
     if (url != null) _usage.touch(url);
   }
 

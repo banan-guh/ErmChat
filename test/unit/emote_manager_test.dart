@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ermchat/models/emote_fetch_tier.dart';
 import 'package:ermchat/emotes/emote.dart';
 import 'package:ermchat/emotes/emote_catalog.dart';
+import 'package:ermchat/emotes/emote_picker.dart';
 import 'package:ermchat/services/emote_manager.dart';
 import 'package:ermchat/services/emote_store.dart';
 import 'package:ermchat/services/emote_fetcher.dart';
@@ -2914,6 +2915,70 @@ void main() {
         reason: 'continuous touches postponed the flush indefinitely',
       );
     });
+
+    test('a low-tier view scores the file that tier downloads', () async {
+      SharedPreferences.setMockInitialValues({});
+      final clock = DateTime(2026, 1, 1, 12);
+      final manager = await makeManager(
+        clock: () => clock,
+        tier: EmoteFetchTier.low,
+      );
+      final emote = Emote(
+        id: 'low',
+        code: 'LOW',
+        scales: {
+          EmoteScale.small: 'https://example.com/small.png',
+          EmoteScale.medium: 'https://example.com/medium.png',
+        },
+        meta: const BttvMeta(),
+      );
+      manager.markEmoteViewed(emote);
+      await manager.flushUsageForTesting();
+
+      final usage = await storedUsage();
+      expect(usage, contains('https://example.com/small.png'));
+      expect(
+        usage,
+        isNot(contains('https://example.com/medium.png')),
+        reason: 'the medium file is not downloaded at low tier',
+      );
+    });
+
+    test(
+      'a warm first scale keeps resolveSync warm past the memo ttl',
+      () async {
+        var now = DateTime(2026, 1, 1, 12);
+        final images = EmoteImages(now: () => now);
+        addTearDown(images.dispose);
+        const medium = 'https://example.com/medium.png';
+        const large = 'https://example.com/large.png';
+        const small = 'https://example.com/small.png';
+        final emote = Emote(
+          id: 'sync',
+          code: 'SYNC',
+          scales: {
+            EmoteScale.small: small,
+            EmoteScale.medium: medium,
+            EmoteScale.large: large,
+          },
+          meta: const BttvMeta(),
+        );
+        for (final url in [medium, large, small]) {
+          await images.probe.probe(url, (_) async => url == medium);
+        }
+        expect(images.resolveSync(emote, EmoteSurface.chat)?.url, medium);
+
+        // The fast path refreshes only the preferred scale; the rest expire.
+        now = now.add(const Duration(minutes: 31));
+        await images.probe.probe(medium, (_) async => true);
+
+        expect(
+          images.resolveSync(emote, EmoteSurface.chat)?.url,
+          medium,
+          reason: 'a warm preferred scale answers without the other probes',
+        );
+      },
+    );
   });
 
   group('nothing fetch tier guards', () {
