@@ -3033,6 +3033,54 @@ void main() {
       );
     });
   });
+
+  testWidgets('a display setting rebuilds rows already on screen', (
+    tester,
+  ) async {
+    addTearDown(() => Settings.showTimestamps.set(true));
+    final fakeIrcRead = FakeIrcReadService();
+    await tester.pumpWidget(
+      TwitchChatApp(
+        key: UniqueKey(),
+        eventSubService: FakeEventSubService(),
+        ircService: FakeIrcService(),
+        ircReadService: fakeIrcRead,
+        recentMessagesService: FakeRecentMessagesService(),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Add channels'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'xqc');
+    await tester.tap(find.text('Add', skipOffstage: false));
+    await tester.pump();
+
+    fakeIrcRead.emitMessage(
+      TwitchMessage(
+        login: 'xqc',
+        text: 'hello chat',
+        channel: 'xqc',
+        messageId: 'display-1',
+      ),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    ChatMessageTile tile() => tester.widget<ChatMessageTile>(
+      find.byWidgetPredicate(
+        (w) => w is ChatMessageTile && w.message.text == 'hello chat',
+      ),
+    );
+    expect(tile().showTimestamp, isTrue);
+
+    Settings.showTimestamps.set(false);
+    await tester.pump();
+    expect(
+      tile().showTimestamp,
+      isFalse,
+      reason: 'the cached row was not rebuilt for the new setting',
+    );
+  });
 }
 
 /// Records outgoing chat lines; the base write socket drops them unconnected.

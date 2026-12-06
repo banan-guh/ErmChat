@@ -1832,12 +1832,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void _applyAnimateGifs() =>
       EmoteUrlProvider.applyGifsEnabled(Settings.animateGifs.value);
 
-  /// Re-pushes display settings into the span memo. Span-affecting prefs
-  /// join the span key itself (gif/image prefs, animation, modifiers, badge
-  /// and link revisions, scale), so cached spans heal lazily on their next
-  /// build and the tile caches stay. No clear, touch, or rebuild here.
+  /// Re-pushes display settings into the span memo, then drops the tile
+  /// caches and rebuilds the pages. Cached rows are returned without a
+  /// build, so they would keep timestamps, stripes, fades and fonts from
+  /// before the change.
   void _onSpanSettings() {
     _syncMessageBuilder();
+    _retile();
   }
 
   void _onShellSettings() {
