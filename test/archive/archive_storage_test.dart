@@ -1836,7 +1836,7 @@ void main() {
     await store.close();
   });
 
-  test('restart pruning keeps a quiet live stream open', () async {
+  test('restart caps a quiet stream at 48 hours', () async {
     final path = _newPath();
     var now = DateTime.utc(2026, 10, 1, 12);
     final started = DateTime.utc(2026, 10, 1, 9);
@@ -1862,8 +1862,8 @@ void main() {
     expect(streams, hasLength(1));
     expect(
       streams.single.endedTs,
-      isNull,
-      reason: 'restart pruning must not invent an end from quiet chat',
+      started.add(const Duration(hours: 48)).millisecondsSinceEpoch,
+      reason: 'twitch ends a broadcast at 48 hours',
     );
     await store.close();
   });
@@ -1962,6 +1962,73 @@ void main() {
       streams.single.endedTs,
       (startMinute + 61) * 60000,
       reason: 'the last archived minute bounds the end',
+    );
+  });
+
+  test('a stream end never passes the twitch 48 hour cap', () async {
+    final store = await _open(_newPath(), now: () => _t0);
+    final start = DateTime.utc(2026, 10, 1, 9);
+    await store.putStream(
+      channel: _channel,
+      id: 'long',
+      startedTs: start.millisecondsSinceEpoch,
+    );
+    await store.endStream(
+      'long',
+      start.add(const Duration(hours: 60)).millisecondsSinceEpoch,
+    );
+    expect(
+      (await store.streams(_channel, 0)).single.endedTs,
+      start.add(const Duration(hours: 48)).millisecondsSinceEpoch,
+    );
+    await store.close();
+  });
+
+  test('open caps a stale latest stream at 48 hours', () async {
+    final path = _newPath();
+    final start = DateTime.utc(2026, 10, 1, 9);
+    var store = await _open(path, now: () => _t0);
+    await store.putStream(
+      channel: _channel,
+      id: 'long',
+      startedTs: start.millisecondsSinceEpoch,
+    );
+    await store.close();
+
+    store = await _open(path, now: () => start.add(const Duration(days: 3)));
+    final stream = (await store.streams(_channel, 0)).single;
+    await store.close();
+    expect(
+      stream.endedTs,
+      start.add(const Duration(hours: 48)).millisecondsSinceEpoch,
+      reason: 'twitch ends a broadcast at 48 hours',
+    );
+  });
+
+  test('open caps an ended stream written past 48 hours', () async {
+    final path = _newPath();
+    final start = DateTime.utc(2026, 10, 1, 9);
+    var store = await _open(path, now: () => _t0);
+    await store.putStream(
+      channel: _channel,
+      id: 'long',
+      startedTs: start.millisecondsSinceEpoch,
+    );
+    await store.close();
+
+    final db = await databaseFactoryFfi.openDatabase(path);
+    await db.rawUpdate('UPDATE streams SET ended_at = ? WHERE stream_id = ?', [
+      start.add(const Duration(hours: 60)).millisecondsSinceEpoch,
+      'long',
+    ]);
+    await db.close();
+
+    store = await _open(path, now: () => _t0);
+    final stream = (await store.streams(_channel, 0)).single;
+    await store.close();
+    expect(
+      stream.endedTs,
+      start.add(const Duration(hours: 48)).millisecondsSinceEpoch,
     );
   });
 

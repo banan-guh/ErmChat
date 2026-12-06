@@ -117,6 +117,9 @@ class ArchiveStore {
   /// its last archived minute bounds the end.
   static const Duration _streamGap = Duration(hours: 6);
 
+  /// Twitch ends a broadcast at 48 hours, so no stream runs longer.
+  static const Duration maxStream = Duration(hours: 48);
+
   final Database _db;
   final DateTime Function() _now;
   final Map<String, Future<_ChannelTables>> _tables = {};
@@ -220,7 +223,7 @@ class ArchiveStore {
       }
       final healedStreams = await store._healStreams();
       if (healedStreams > 0) {
-        logDebug('[Archive] closed $healedStreams stale streams');
+        logDebug('[Archive] repaired $healedStreams streams');
       }
       if (store._indexedVersion != schemaVersion) {
         await store._backfillIndexes();
@@ -1501,10 +1504,12 @@ class ArchiveStore {
     return true;
   }
 
-  /// Sets the end of the broadcast [id] (epoch ms).
+  /// Sets the end of the broadcast [id] (epoch ms), capped at Twitch's 48
+  /// hour limit.
   Future<void> endStream(String id, int endedTs) => _db.rawUpdate(
-    'UPDATE streams SET ended_at = ? WHERE stream_id = ?',
-    [endedTs, id],
+    'UPDATE streams SET ended_at = MIN(?, started_at + ?) '
+    'WHERE stream_id = ?',
+    [endedTs, maxStream.inMilliseconds, id],
   );
 
   /// Closes an open stream at the last archived chat minute before a long
@@ -1515,13 +1520,19 @@ class ArchiveStore {
   /// missed end write heals on the next launch.
   Future<int> _healStreams() async {
     final now = _now().millisecondsSinceEpoch;
+    // Twitch ends a broadcast at 48 hours. Clamp any stored end that runs
+    // past that, including rows written by older builds.
+    var healed = await _db.rawUpdate(
+      'UPDATE streams SET ended_at = started_at + ? '
+      'WHERE ended_at > started_at + ?',
+      [maxStream.inMilliseconds, maxStream.inMilliseconds],
+    );
     final rows = await _db.rawQuery(
       'SELECT s.stream_id, s.channel, s.started_at, '
       '(SELECT MIN(n.started_at) FROM streams n '
       ' WHERE n.channel = s.channel AND n.started_at > s.started_at) '
       'AS next_start FROM streams s WHERE s.ended_at IS NULL',
     );
-    var healed = 0;
     for (final row in rows) {
       final channel = row['channel'];
       final started = row['started_at']! as int;
@@ -1529,6 +1540,7 @@ class ArchiveStore {
       final upper = next ?? now;
       if (upper <= started) continue;
       final first = started ~/ 60000;
+      final cap = started + maxStream.inMilliseconds;
       if (next == null) {
         // The latest stream may still be live: one indexed max, no scan.
         final last =
@@ -1538,12 +1550,22 @@ class ArchiveStore {
                   [channel, first, upper ~/ 60000],
                 )).first['last']
                 as int?;
-        if (last == null) continue;
-        if (now - (last + 1) * 60000 < _streamGap.inMilliseconds) continue;
+        if (last == null) {
+          if (now < cap) continue;
+          await _db.rawUpdate(
+            'UPDATE streams SET ended_at = ? '
+            'WHERE stream_id = ? AND ended_at IS NULL',
+            [cap, row['stream_id']],
+          );
+          healed++;
+          continue;
+        }
+        final quiet = now - (last + 1) * 60000 >= _streamGap.inMilliseconds;
+        if (!quiet && now < cap) continue;
         await _db.rawUpdate(
           'UPDATE streams SET ended_at = ? '
           'WHERE stream_id = ? AND ended_at IS NULL',
-          [min((last + 1) * 60000, upper), row['stream_id']],
+          [min((last + 1) * 60000, cap), row['stream_id']],
         );
         healed++;
         continue;
@@ -1570,7 +1592,7 @@ class ArchiveStore {
       await _db.rawUpdate(
         'UPDATE streams SET ended_at = ? '
         'WHERE stream_id = ? AND ended_at IS NULL',
-        [min((last + 1) * 60000, next), row['stream_id']],
+        [min(min((last + 1) * 60000, next), cap), row['stream_id']],
       );
       healed++;
     }
