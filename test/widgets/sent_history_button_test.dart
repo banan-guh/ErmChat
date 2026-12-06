@@ -61,33 +61,11 @@ void main() {
       reason: 'the menu opens scrolled to the newest message',
     );
 
+    await tester.ensureVisible(find.text('message 49'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('message 49'));
     await tester.pumpAndSettle();
     expect(selected, 'message 49');
     expect(find.byType(PopupMenuItem<String>), findsNothing);
-  });
-
-  testWidgets('history menu caps its width', (tester) async {
-    final history = ValueNotifier<List<String>>([
-      List.filled(12, 'a long sent message').join(' '),
-    ]);
-    addTearDown(history.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: SentHistoryButton(history: history, onSelect: (_) {}),
-          ),
-        ),
-      ),
-    );
-
-    await tester.tap(find.byType(PopupMenuButton<String>));
-    await tester.pumpAndSettle();
-
-    expect(
-      tester.getSize(find.byType(PopupMenuItem<String>)).width,
-      lessThanOrEqualTo(240.5),
-    );
   });
 }

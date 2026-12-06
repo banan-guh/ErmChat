@@ -16,89 +16,88 @@ import 'package:http/testing.dart';
 
 void main() {
   testWidgets('a backed-off badge url builds no image', (tester) async {
-    const url = 'https://cdn.test/dead.webp';
-    final builder = MessageBuilder(
-      emoteSource: EmoteManager(),
-      badgeService: TwitchBadgeService(),
-      thirdPartyBadgeService: ThirdPartyBadgeService(),
-      onShowEmoteSheet: (_) {},
-    );
-    BadgeLoadBackoff.instance.record(url, permanent: true);
+    const messageUrl = 'https://cdn.test/dead.webp';
+    const cardUrl = 'https://cdn.test/dead-card.webp';
+    BadgeLoadBackoff.instance.record(messageUrl, permanent: true);
+    BadgeLoadBackoff.instance.record(cardUrl, permanent: true);
     addTearDown(BadgeLoadBackoff.instance.clear);
 
-    Widget row(String id) => Text.rich(
-      TextSpan(
-        children: builder.buildBadgeSpans(
-          'test',
-          TwitchMessage(
-            login: 'user',
-            text: id,
-            messageId: id,
-            badges: const [
-              MessageBadge(
-                setId: 'subscriber',
-                versionId: '1',
-                drawn: BadgeVersion(imageUrl: url),
+    for (final surface in ['message', 'card']) {
+      if (surface == 'message') {
+        final builder = MessageBuilder(
+          emoteSource: EmoteManager(),
+          badgeService: TwitchBadgeService(),
+          thirdPartyBadgeService: ThirdPartyBadgeService(),
+          onShowEmoteSheet: (_) {},
+        );
+        Widget row(String id) => Text.rich(
+          TextSpan(
+            children: builder.buildBadgeSpans(
+              'test',
+              TwitchMessage(
+                login: 'user',
+                text: id,
+                messageId: id,
+                badges: const [
+                  MessageBadge(
+                    setId: 'subscriber',
+                    versionId: '1',
+                    drawn: BadgeVersion(imageUrl: messageUrl),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(home: Column(children: [row('a'), row('b')])),
-    );
-
-    expect(
-      find.byType(CachedNetworkImage),
-      findsNothing,
-      reason: 'a URL the backoff holds off must not be requested again',
-    );
-  });
-
-  testWidgets('a backed-off user card badge builds no image', (tester) async {
-    const url = 'https://cdn.test/dead-card.webp';
-    BadgeLoadBackoff.instance.record(url, permanent: true);
-    addTearDown(BadgeLoadBackoff.instance.clear);
-
-    final api = TwitchApi(
-      client: MockClient(
-        (_) async => http.Response(
-          '{"data": [{"id": "123", "login": "testuser", '
-          '"display_name": "TestUser", '
-          '"created_at": "2020-01-01T00:00:00Z", '
-          '"profile_image_url": "https://example.com/img.png"}]}',
-          200,
-        ),
-      ),
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: UserProfileSheet(
-            username: 'testuser',
-            userId: '123',
-            displayName: 'TestUser',
-            twitchApi: api,
-            twitchAuth: TwitchAuth()..accessToken = 'test-token',
-            messageController: TextEditingController(),
-            focusNode: FocusNode(),
-            onClose: () {},
-            cardBadges: const [CardBadge(url: url, label: 'Subscriber')],
+        );
+        await tester.pumpWidget(
+          MaterialApp(home: Column(children: [row('a'), row('b')])),
+        );
+        expect(
+          find.byType(CachedNetworkImage),
+          findsNothing,
+          reason: 'a $surface backoff must not be requested again',
+        );
+      } else {
+        final api = TwitchApi(
+          client: MockClient(
+            (_) async => http.Response(
+              '{"data": [{"id": "123", "login": "testuser", '
+              '"display_name": "TestUser", '
+              '"created_at": "2020-01-01T00:00:00Z", '
+              '"profile_image_url": "https://example.com/img.png"}]}',
+              200,
+            ),
           ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is CachedNetworkImage && widget.imageUrl == url,
-      ),
-      findsNothing,
-      reason: 'the user card must honour the badge backoff too',
-    );
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: UserProfileSheet(
+                username: 'testuser',
+                userId: '123',
+                displayName: 'TestUser',
+                twitchApi: api,
+                twitchAuth: TwitchAuth()..accessToken = 'test-token',
+                messageController: TextEditingController(),
+                focusNode: FocusNode(),
+                onClose: () {},
+                cardBadges: const [
+                  CardBadge(url: cardUrl, label: 'Subscriber'),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is CachedNetworkImage && widget.imageUrl == cardUrl,
+          ),
+          findsNothing,
+          reason: 'a $surface backoff must not be requested again',
+        );
+      }
+    }
   });
 }

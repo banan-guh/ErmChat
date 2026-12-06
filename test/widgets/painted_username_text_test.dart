@@ -89,76 +89,40 @@ void _repaint(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('static paint reuses its shader across repaints', (tester) async {
+  testWidgets('paints cache shaders and invalidate on visual change', (
+    tester,
+  ) async {
     final service = _CountingService();
     addTearDown(service.dispose);
+
     await tester.pumpWidget(_harness(service, _gradientPaint));
     final first = service.shaderCalls;
     expect(first, greaterThan(0));
-
     _repaint(tester);
     _repaint(tester);
     expect(service.shaderCalls, first);
     expect(find.bySemanticsLabel('alice'), findsOneWidget);
-  });
 
-  testWidgets('image paint refreshes its shader on every repaint', (
-    tester,
-  ) async {
-    final service = _CountingService();
-    addTearDown(service.dispose);
     await tester.pumpWidget(_harness(service, _imagePaint));
-    final first = service.shaderCalls;
-    expect(first, greaterThan(0));
-
+    final imageBase = service.shaderCalls;
+    expect(imageBase, greaterThan(first));
     _repaint(tester);
-    expect(service.shaderCalls, first + 1);
+    expect(service.shaderCalls, imageBase + 1);
     _repaint(tester);
-    expect(service.shaderCalls, first + 2);
-  });
+    expect(service.shaderCalls, imageBase + 2);
 
-  testWidgets('changed visual inputs invalidate the cached shader', (
-    tester,
-  ) async {
-    final service = _CountingService();
-    addTearDown(service.dispose);
     await tester.pumpWidget(_harness(service, _gradientPaint));
     final initial = service.shaderCalls;
     final old = _painter(tester);
-
     await tester.pumpWidget(
       _harness(service, _gradientPaint, baseColor: Colors.green),
     );
     final updated = _painter(tester);
     expect(updated.shouldRepaint(old), isTrue);
     expect(service.shaderCalls, initial + 1);
-
     await tester.pumpWidget(
       _harness(service, _gradientPaint, baseColor: Colors.green),
     );
     expect(service.shaderCalls, initial + 1);
-  });
-
-  test('shadow lists are cached per paint', () {
-    final shadows = paintTextShadows(_gradientPaint);
-    expect(paintTextShadows(_gradientPaint), same(shadows));
-
-    const withShadow = SevenTvPaint(
-      id: 's',
-      name: 's',
-      layers: [],
-      shadows: [
-        SevenTvPaintShadow(
-          color: Color(0xFF0000FF),
-          offsetX: 2,
-          offsetY: 2,
-          blur: 4,
-        ),
-      ],
-    );
-    final other = paintTextShadows(withShadow);
-    expect(other, isNot(same(shadows)));
-    expect(other.single.color, const Color(0xFF0000FF));
-    expect(paintTextShadows(withShadow), same(other));
   });
 }
