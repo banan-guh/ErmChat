@@ -89,16 +89,10 @@ class _AccountScreenState extends State<AccountScreen> {
     super.dispose();
   }
 
-  /// [adding] signs in another account. With the active account's session
-  /// saved, the jar empties so the user signs in fresh and Twitch skips its
-  /// authorize page for an approved app; without one to put back, Twitch's
-  /// forced authorize page offers "Not you?" instead. A re-login keeps the
-  /// jar, so the signed-in account is one tap, and [forceVerify] keeps the
-  /// "Not you?" choice available.
-  Future<void> _startOAuth({
-    bool adding = false,
-    bool forceVerify = false,
-  }) async {
+  /// [adding] signs in another account, so the jar starts empty. A re-login
+  /// keeps the active account's live session, or seeds its saved one when the
+  /// jar is empty, so Twitch redirects straight back with a fresh token.
+  Future<void> _startOAuth({bool adding = false}) async {
     setState(() {
       _authState = _AuthState.waiting;
       _authError = null;
@@ -115,30 +109,70 @@ class _AccountScreenState extends State<AccountScreen> {
       context,
       onCookies: (c) => cookies = c,
     );
-    final saved = widget.twitchAuth.activeAccount?.webCookies;
     if (Settings.useBrowserOAuth.value) {
-      _startBrowserOAuth(forceVerify: adding || forceVerify);
+      _startBrowserOAuth(forceVerify: adding);
       return;
     }
     final starter = widget.oAuthStarter;
-    final fresh = adding && saved != null && starter == null;
-    if (fresh) await TwitchLoginPage.clearSession();
+    final target = adding ? null : widget.twitchAuth.activeAccount;
+    final saved = target?.webCookies;
+    // Captured before an add clears the jar, so cancelling puts the active
+    // account's session back instead of leaving the player signed out.
+    final restore = adding && starter == null
+        ? await _captureActiveSession()
+        : null;
+    var live = false;
+    if (starter == null) {
+      try {
+        if (adding || target == null) {
+          // A new account, or a first login with no target: start empty so
+          // the user picks the account instead of inheriting the jar.
+          await TwitchLoginPage.clearSession();
+        } else {
+          // Leave a live jar alone, it is fresher than the snapshot. Seed the
+          // saved session only when the jar is empty.
+          live = await TwitchLoginPage.captureSession() != null;
+          if (!live) {
+            if (saved != null) {
+              await TwitchLoginPage.useSession(saved);
+            } else {
+              await TwitchLoginPage.clearSession();
+            }
+          }
+        }
+      } catch (e) {
+        logDebug('[Account] web session prepare failed: $e');
+      }
+    }
     final token = starter != null
         ? await starter()
         : await TwitchOAuth.startFlow(
             present: present,
-            forceVerify: (adding && !fresh) || forceVerify,
+            // A live or saved session redirects straight back, so a re-login
+            // needs no page. Without one the page is required anyway.
+            forceVerify: !live && saved == null,
             l: l,
           );
     final signedIn = token != null && token.isNotEmpty;
-    // A login that went nowhere hands the jar back to the active account.
-    if (fresh && !signedIn) await TwitchLoginPage.useSession(saved);
+    // A cancelled or failed add hands the jar back to the active account.
+    if (adding && !signedIn && starter == null) {
+      try {
+        if (restore != null) {
+          await TwitchLoginPage.useSession(restore);
+        } else {
+          await TwitchLoginPage.clearSession();
+        }
+      } catch (e) {
+        logDebug('[Account] web session restore failed: $e');
+      }
+    }
 
     await _finishNativeOAuth(
       token,
       cookies: cookies,
       // TwitchOAuth's own flow treats a closed login as a cancel, not an error.
       cancelledIsCancel: starter == null,
+      target: target?.login,
     );
   }
 
@@ -149,10 +183,22 @@ class _AccountScreenState extends State<AccountScreen> {
     String? token, {
     required String? cookies,
     required bool cancelledIsCancel,
+    required String? target,
   }) async {
     if (!mounted) return;
 
     if (token != null && token.isNotEmpty) {
+      // A silent redirect returns whichever account the jar holds. Check it
+      // before committing, so a stale or crossed session never signs in as
+      // someone else.
+      if (target != null) {
+        final actual = await _tokenLogin(token);
+        if (!mounted) return;
+        if (actual != null && actual.toLowerCase() != target.toLowerCase()) {
+          await _rejectWrongAccount(target, actual);
+          return;
+        }
+      }
       widget.twitchAuth.setCredentials(accessToken: token, webCookies: cookies);
       widget.onWebSessionChanged?.call();
       setState(() => _authState = _AuthState.success);
@@ -174,6 +220,50 @@ class _AccountScreenState extends State<AccountScreen> {
       _authState = _AuthState.error;
       _authError = TwitchOAuth.lastError ?? context.l10n.loginFailed;
     });
+  }
+
+  /// The token's own login, or null when validate cannot tell (offline).
+  Future<String?> _tokenLogin(String token) async {
+    final v = await _twitchApi.validateToken(widget.twitchAuth, token: token);
+    final login = v?.login.trim() ?? '';
+    return login.isEmpty ? null : login;
+  }
+
+  /// Drops a saved session that proved to belong to another account, so the
+  /// retry asks for credentials instead of restoring it again.
+  Future<void> _rejectWrongAccount(String expected, String actual) async {
+    await widget.twitchAuth.clearWebCookies(expected);
+    try {
+      await TwitchLoginPage.clearSession();
+    } catch (e) {
+      logDebug('[Account] web session clear failed: $e');
+    }
+    if (!mounted) return;
+    setState(() {
+      _authState = _AuthState.error;
+      _authError = context.l10n.loginWrongAccount(actual, expected);
+    });
+  }
+
+  /// Saves the active account's live jar over its snapshot. Returns the
+  /// session to put back after a cancelled add, or the saved one when the jar
+  /// is empty.
+  Future<String?> _captureActiveSession() async {
+    final active = widget.twitchAuth.activeAccount;
+    if (active == null) return null;
+    try {
+      final live = await TwitchLoginPage.captureSession().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => null,
+      );
+      if (live != null) {
+        await widget.twitchAuth.setWebCookies(active.login, live);
+        return live;
+      }
+    } catch (e) {
+      logDebug('[Account] web session capture failed: $e');
+    }
+    return active.webCookies;
   }
 
   void _startBrowserOAuth({bool forceVerify = false}) {
@@ -354,6 +444,9 @@ class _AccountScreenState extends State<AccountScreen> {
   // is in progress.
   Future<void> _switchAccount(Future<void> Function() switchOp) async {
     final left = widget.twitchAuth.activeAccount?.login;
+    // Keep the leaving account's session current, so switching back restores
+    // the live one instead of the snapshot taken at login.
+    if (left != null) await _captureActiveSession();
     try {
       await switchOp();
     } catch (_) {
@@ -602,10 +695,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   return OutlinedButton.icon(
                     // Stale scopes and expired tokens re-login the active
                     // account.
-                    onPressed: () => _startOAuth(
-                      adding: !needsLogin,
-                      forceVerify: needsLogin,
-                    ),
+                    onPressed: () => _startOAuth(adding: !needsLogin),
                     icon: Icon(needsLogin ? Icons.login : Icons.person_add),
                     label: Text(
                       needsLogin

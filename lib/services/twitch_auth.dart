@@ -35,13 +35,14 @@ class TwitchAccount {
     String? profileImageUrl,
     bool? expired,
     String? webCookies,
+    bool clearWebCookies = false,
   }) => TwitchAccount(
     login: login ?? this.login,
     userId: userId ?? this.userId,
     accessToken: accessToken ?? this.accessToken,
     profileImageUrl: profileImageUrl ?? this.profileImageUrl,
     expired: expired ?? this.expired,
-    webCookies: webCookies ?? this.webCookies,
+    webCookies: clearWebCookies ? null : webCookies ?? this.webCookies,
   );
 
   Map<String, dynamic> toJson() => {
@@ -320,6 +321,27 @@ class TwitchAuth extends ChangeNotifier {
       _writeKey(_kActiveLogin, login);
       notifyListeners();
     }
+  }
+
+  /// Replaces [login]'s saved web session with the live jar, so switching
+  /// away keeps the current session instead of the one captured at login.
+  /// Silent: the identity did not change.
+  Future<void> setWebCookies(String login, String cookies) async {
+    final account = _byLogin(login);
+    if (account == null || account.webCookies == cookies) return;
+    accounts[accounts.indexOf(account)] = account.copyWith(webCookies: cookies);
+    await _saveAccounts();
+  }
+
+  /// Drops [login]'s saved web session once a login proved it belongs to
+  /// another account. The next re-login starts without it.
+  Future<void> clearWebCookies(String login) async {
+    final account = _byLogin(login);
+    if (account == null || account.webCookies == null) return;
+    accounts[accounts.indexOf(account)] = account.copyWith(
+      clearWebCookies: true,
+    );
+    await _saveAccounts();
   }
 
   /// Marks the active grant stale (predates requiredScopes). The verdict

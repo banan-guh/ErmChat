@@ -1578,20 +1578,21 @@ class TwitchApi {
     };
   }
 
-  /// Validates the token. Returns login/userId/expiresIn/scopes on success.
-  /// Null on failure; check [lastErrorStatus] -- only 401 is definitive.
-  /// Skips the Authorization header without a token instead of sending a
-  /// bare `Bearer `, which Twitch rejects as malformed.
+  /// Validates [token], or the active token when null. Returns
+  /// login/userId/expiresIn/scopes on success. Null on failure; check
+  /// [lastErrorStatus] -- only 401 is definitive. Skips the Authorization
+  /// header without a token instead of sending a bare `Bearer `, which
+  /// Twitch rejects as malformed.
   Future<({String login, String userId, int expiresIn, List<String> scopes})?>
-  validateToken(TwitchAuth auth) async {
+  validateToken(TwitchAuth auth, {String? token}) async {
     _clearError();
-    final token = auth.accessToken;
+    final bearer = token ?? auth.accessToken;
     final uri = Uri.parse('https://id.twitch.tv/oauth2/validate');
     try {
       final res = await _client
           .get(
             uri,
-            headers: {if (token != null) 'Authorization': 'Bearer $token'},
+            headers: {if (bearer != null) 'Authorization': 'Bearer $bearer'},
           )
           .timeout(httpTimeout);
       if (res.statusCode != 200) {

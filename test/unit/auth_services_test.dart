@@ -1426,6 +1426,33 @@ void main() {
       expect(auth.activeAccount?.webCookies, 'auth-token=b');
     });
 
+    test('switching away saves the live session', () async {
+      final auth = TwitchAuth();
+      await auth.load();
+      auth.setCredentials(accessToken: 'tok', webCookies: 'auth-token=a');
+      auth.setUser('testuser', '123');
+      await auth.setWebCookies('testuser', 'auth-token=b');
+      final restored = TwitchAuth();
+      await restored.load();
+      expect(
+        restored.activeAccount?.webCookies,
+        'auth-token=b',
+        reason: 'a switch must not bring back the login-time snapshot',
+      );
+    });
+
+    test('a login as another account drops the saved session', () async {
+      final auth = TwitchAuth();
+      await auth.load();
+      auth.setCredentials(accessToken: 'tok', webCookies: 'auth-token=a');
+      auth.setUser('testuser', '123');
+      await auth.clearWebCookies('testuser');
+      expect(auth.activeAccount?.webCookies, isNull);
+      final restored = TwitchAuth();
+      await restored.load();
+      expect(restored.activeAccount?.webCookies, isNull);
+    });
+
     test('markActiveExpired flags the account until new credentials', () async {
       final named = TwitchAuth();
       await named.load();

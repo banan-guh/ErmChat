@@ -68,6 +68,40 @@ class TwitchLoginPage extends StatefulWidget {
   /// Empties the WebView jar so the next login signs in fresh.
   static Future<void> clearSession() => WebViewCookieManager().clearCookies();
 
+  /// The shared jar's twitch.tv cookies, or null when it holds none. Read
+  /// before a switch to keep the leaving account's session current.
+  static Future<String?> captureSession() async {
+    final pairs = await _readJar();
+    return pairs.isEmpty ? null : _join(pairs);
+  }
+
+  static Future<Map<String, String>> _readJar() async {
+    final manager = WebViewCookieManager();
+    final pairs = <String, String>{};
+    for (final host in const [
+      'www.twitch.tv',
+      'id.twitch.tv',
+      'passport.twitch.tv',
+      'player.twitch.tv',
+    ]) {
+      try {
+        final cookies = await manager.getCookies(
+          domain: Uri.parse('https://$host'),
+        );
+        for (final cookie in cookies) {
+          if (cookie.name.isEmpty) continue;
+          pairs.putIfAbsent(cookie.name, () => cookie.value);
+        }
+      } catch (e) {
+        logDebug('[Login] cookie read failed for $host: $e');
+      }
+    }
+    return pairs;
+  }
+
+  static String _join(Map<String, String> pairs) =>
+      pairs.entries.map((e) => '${e.key}=${e.value}').join('; ');
+
   @override
   State<TwitchLoginPage> createState() => _TwitchLoginPageState();
 }
@@ -124,32 +158,13 @@ class _TwitchLoginPageState extends State<TwitchLoginPage> {
   }
 
   Future<String?> _readSessionCookies() async {
-    final manager = WebViewCookieManager();
-    final pairs = <String, String>{};
-    for (final host in const [
-      'www.twitch.tv',
-      'id.twitch.tv',
-      'passport.twitch.tv',
-      'player.twitch.tv',
-    ]) {
-      try {
-        final cookies = await manager.getCookies(
-          domain: Uri.parse('https://$host'),
-        );
-        for (final cookie in cookies) {
-          if (cookie.name.isEmpty) continue;
-          pairs.putIfAbsent(cookie.name, () => cookie.value);
-        }
-      } catch (e) {
-        logDebug('[Login] cookie read failed for $host: $e');
-      }
-    }
+    final pairs = await TwitchLoginPage._readJar();
     if (pairs.isEmpty) return _readPageCookies();
     AppLog.I.record('Login', 'session cookies: ${pairs.keys.join(', ')}');
     if (!pairs.containsKey('auth-token')) {
       AppLog.I.record('Login', 'session saved without auth-token');
     }
-    return pairs.entries.map((e) => '${e.key}=${e.value}').join('; ');
+    return TwitchLoginPage._join(pairs);
   }
 
   // Fallback for a platform that cannot list its own cookie jar.

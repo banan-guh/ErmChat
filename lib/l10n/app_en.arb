@@ -2061,6 +2061,17 @@
   "loginAlreadyOpen": "A Twitch login is already open. Finish or close it first.",
   "loginOpenFailed": "Couldn't open the Twitch login. Try again.",
   "loginMismatch": "That login didn't match this attempt. Try logging in again.",
+  "loginWrongAccount": "That signed in as {actual}, not {expected}. Try again.",
+  "@loginWrongAccount": {
+    "placeholders": {
+      "actual": {
+        "type": "String"
+      },
+      "expected": {
+        "type": "String"
+      }
+    }
+  },
   "loginNoToken": "Twitch didn't send a login. Try again.",
   "loginDeclined": "You declined access on Twitch.",
   "loginGenericFailed": "Twitch couldn't log you in. Try again.",

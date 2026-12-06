@@ -429,6 +429,51 @@ void main() {
     }
   });
 
+  testWidgets('a re-login as another account is rejected', (tester) async {
+    final auth = TwitchAuth();
+    auth.setCredentials(accessToken: 'old-token', webCookies: 'auth-token=a');
+    auth.setUser('alice', '111');
+    auth.markActiveExpired();
+    final api = TwitchApi(
+      client: MockClient((request) async {
+        // A silent redirect came back as bob, not the account being re-logged.
+        if (request.url.host == 'id.twitch.tv') {
+          return http.Response(
+            '{"login":"bob","user_id":"222","expires_in":3600,"scopes":[]}',
+            200,
+          );
+        }
+        return http.Response(
+          '{"data":[{"id":"111","login":"alice","display_name":"Alice"}]}',
+          200,
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: AccountScreen(
+          twitchAuth: auth,
+          twitchApi: api,
+          oAuthStarter: () async => 'wrong-token',
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Log in again', skipOffstage: false));
+    await tester.pumpAndSettle();
+    expect(auth.accessToken, 'old-token', reason: 'wrong token was committed');
+    expect(
+      auth.activeAccount?.webCookies,
+      isNull,
+      reason: 'the crossed session was kept',
+    );
+    expect(
+      find.textContaining('signed in as bob', skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Disconnect asks for confirmation and falls back to login', (
     WidgetTester tester,
   ) async {
