@@ -17,6 +17,13 @@ TwitchMessage _msg(int i) => TwitchMessage(
   userId: 'u$i',
 );
 
+MessageBuilder _builder(EmoteManager em) => MessageBuilder(
+  emoteSource: em,
+  badgeService: TwitchBadgeService(),
+  thirdPartyBadgeService: ThirdPartyBadgeService(),
+  onShowEmoteSheet: (_) {},
+);
+
 void main() {
   testWidgets('tile cache reuses rows and keeps the newest past the cap', (
     tester,
@@ -27,12 +34,7 @@ void main() {
 
     for (final churn in [false, true]) {
       final em = EmoteManager();
-      final builder = MessageBuilder(
-        emoteSource: em,
-        badgeService: TwitchBadgeService(),
-        thirdPartyBadgeService: ThirdPartyBadgeService(),
-        onShowEmoteSheet: (_) {},
-      );
+      final builder = _builder(em);
       final messages = <TwitchMessage>[for (var i = 20; i > 0; i--) _msg(i)];
       final messageNotifier = ValueNotifier(0);
       final atBottom = ValueNotifier(true);
@@ -64,7 +66,6 @@ void main() {
 
       final cache = tileCache['test'];
       expect(cache, isNotNull, reason: 'main chat must populate the cache');
-      expect(cache, isNotEmpty);
       final first = cache!['msg-20'];
       expect(first, isNotNull, reason: 'newest row should be cached');
 
@@ -120,12 +121,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     final em = EmoteManager();
-    final builder = MessageBuilder(
-      emoteSource: em,
-      badgeService: TwitchBadgeService(),
-      thirdPartyBadgeService: ThirdPartyBadgeService(),
-      onShowEmoteSheet: (_) {},
-    );
+    final builder = _builder(em);
     final messages = [for (var i = 60; i > 0; i--) _msg(i)];
     final messageNotifier = ValueNotifier(0);
     final atBottom = ValueNotifier(true);
@@ -182,12 +178,7 @@ void main() {
   testWidgets('cached tiles keep a live tap context', (tester) async {
     final em = EmoteManager();
     addTearDown(em.dispose);
-    final builder = MessageBuilder(
-      emoteSource: em,
-      badgeService: TwitchBadgeService(),
-      thirdPartyBadgeService: ThirdPartyBadgeService(),
-      onShowEmoteSheet: (_) {},
-    );
+    final builder = _builder(em);
     final taps = <String>[];
     void check(BuildContext ctx, String what) {
       expect(ctx.mounted, isTrue, reason: '$what ran on a dead context');

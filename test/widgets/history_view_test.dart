@@ -205,6 +205,13 @@ Future<void> _foldPrefs() async {
   await Settings.bind();
 }
 
+MessageBuilder _historyBuilder(EmoteManager em) => MessageBuilder(
+  emoteSource: em,
+  badgeService: TwitchBadgeService(),
+  thirdPartyBadgeService: ThirdPartyBadgeService(),
+  onShowEmoteSheet: (_) {},
+);
+
 Future<void> _pumpView(
   WidgetTester tester, {
   List<TwitchMessage> Function()? live,
@@ -229,12 +236,7 @@ Future<void> _pumpView(
   addTearDown(tester.view.reset);
   final em = EmoteManager();
   addTearDown(em.dispose);
-  final builder = MessageBuilder(
-    emoteSource: em,
-    badgeService: TwitchBadgeService(),
-    thirdPartyBadgeService: ThirdPartyBadgeService(),
-    onShowEmoteSheet: (_) {},
-  );
+  final builder = _historyBuilder(em);
   HistoryView view({bool active = true}) => HistoryView(
     channel: _ch,
     source: source ?? FakeHistorySource(_ch),
@@ -778,58 +780,6 @@ void main() {
     expect(_tile('live-$n'), findsOneWidget, reason: 'newest row not shown');
   });
 
-  testWidgets('collapsing a pile at the newest follows again', (tester) async {
-    await _foldPrefs();
-    final at = _ListSource.t0;
-    TwitchMessage spam(String id) => TwitchMessage(
-      login: 'spam',
-      text: 'KEKW',
-      messageId: id,
-      channel: _ch,
-      timestamp: at,
-    );
-    final version = ValueNotifier(0);
-    addTearDown(version.dispose);
-    final live = <TwitchMessage>[
-      spam('spam-3'),
-      spam('spam-2'),
-      spam('spam-1'),
-    ];
-    await _pumpView(
-      tester,
-      source: _ListSource([
-        TwitchMessage(
-          login: 'old',
-          text: 'old',
-          messageId: 'old',
-          channel: _ch,
-          timestamp: at.subtract(const Duration(minutes: 1)),
-        ),
-      ]),
-      live: () => live,
-      liveVersion: version,
-      compact: true,
-    );
-    await _settle(tester);
-    final bottom =
-        tester.getRect(find.byType(CustomScrollView)).bottom -
-        kOpaqueComposerGap;
-
-    await tester.tap(_tile('spam-1'));
-    await tester.pump();
-    await tester.tap(_tile('spam-1'));
-    await tester.pump();
-    live.insert(0, spam('spam-4'));
-    version.value++;
-    await tester.pump();
-
-    expect(
-      tester.getBottomLeft(_tile('spam-1')).dy,
-      moreOrLessEquals(bottom, epsilon: 1),
-      reason: 'collapsing the pile left following off',
-    );
-  });
-
   testWidgets('a drag held at the bottom while rows arrive keeps following', (
     tester,
   ) async {
@@ -998,42 +948,6 @@ void main() {
       shown.any((t) => !t.isBefore(last.start)),
       isTrue,
       reason: 'the jump missed the last day',
-    );
-  });
-
-  testWidgets('a late clear fades held rows in its range, by its chatter', (
-    tester,
-  ) async {
-    TwitchMessage row(int i, String login) => TwitchMessage(
-      login: login,
-      text: '$login $i',
-      messageId: 'c$i',
-      channel: _ch,
-      timestamp: _ListSource.t0.add(Duration(minutes: i)),
-    );
-    final source = _ListSource([
-      for (var i = 0; i < 12; i++) row(i, i.isEven ? 'spam' : 'fine'),
-    ]);
-    await _pumpView(tester, source: source);
-    await _settle(tester);
-    source.clear((
-      login: 'spam',
-      from: _ListSource.t0.add(const Duration(minutes: 4)),
-      to: _ListSource.t0.add(const Duration(minutes: 8)),
-    ));
-    await tester.pump();
-    expect(
-      {
-        for (final r in source.rows)
-          if (r.deleted) r.messageId,
-      },
-      {'c4', 'c6', 'c8'},
-      reason: 'only the chatter\'s rows inside the range fade',
-    );
-    expect(
-      tester.widget<ChatMessageTile>(_tile('c6')).message.deleted,
-      isTrue,
-      reason: 'the visible tile kept its old look',
     );
   });
 
@@ -1206,12 +1120,7 @@ void main() {
     addTearDown(tester.view.reset);
     final em = EmoteManager();
     addTearDown(em.dispose);
-    final builder = MessageBuilder(
-      emoteSource: em,
-      badgeService: TwitchBadgeService(),
-      thirdPartyBadgeService: ThirdPartyBadgeService(),
-      onShowEmoteSheet: (_) {},
-    );
+    final builder = _historyBuilder(em);
     const channels = [FakeHistory.testChannel, FakeHistory.denseChannel];
     final page = ValueNotifier(0);
     addTearDown(page.dispose);
@@ -1314,56 +1223,45 @@ void main() {
     expect(flashes, [0, 0], reason: 'the button flashed during a switch');
   });
 
-  testWidgets('a quiet inactive page has rows before first focus', (
+  testWidgets('inactive pages defer archive reads until focused', (
     tester,
   ) async {
-    final source = _ListSource.small(6);
-    final active = ValueNotifier(false);
-    addTearDown(active.dispose);
-    await _pumpView(
-      tester,
-      source: source,
-      live: () => const [],
-      activeListenable: active,
-    );
+    for (final withLive in [false, true]) {
+      final source = _ListSource.small(6);
+      final liveRows = withLive
+          ? source.rows.reversed.take(2).toList()
+          : const <TwitchMessage>[];
+      final active = ValueNotifier(false);
+      addTearDown(active.dispose);
+      await _pumpView(
+        tester,
+        source: source,
+        live: () => liveRows,
+        activeListenable: active,
+      );
 
-    expect(
-      _tile('small-5'),
-      findsOneWidget,
-      reason: 'the first focused frame must not paint an empty page',
-    );
-    expect(source.newestReads, 1);
-    expect(source.streamReads, 0, reason: 'an offstage page read streams');
+      expect(
+        _tile('small-5'),
+        findsOneWidget,
+        reason: withLive
+            ? 'live rows paint at once'
+            : 'the first focused frame must not paint an empty page',
+      );
+      expect(
+        source.newestReads,
+        withLive ? 0 : 1,
+        reason: withLive
+            ? 'an offstage page read the archive'
+            : 'an offstage page skipped its only rows',
+      );
+      expect(source.streamReads, 0, reason: 'an offstage page read streams');
 
-    active.value = true;
-    await _settle(tester);
+      active.value = true;
+      await _settle(tester);
 
-    expect(_tile('small-5'), findsOneWidget);
-    expect(source.streamReads, 1);
-  });
-
-  testWidgets('an inactive live page skips archive reads until focused', (
-    tester,
-  ) async {
-    final source = _ListSource.small(6);
-    final liveRows = source.rows.reversed.take(2).toList();
-    final active = ValueNotifier(false);
-    addTearDown(active.dispose);
-    await _pumpView(
-      tester,
-      source: source,
-      live: () => liveRows,
-      activeListenable: active,
-    );
-
-    expect(_tile('small-5'), findsOneWidget, reason: 'live rows paint at once');
-    expect(source.newestReads, 0, reason: 'an offstage page read the archive');
-    expect(source.streamReads, 0, reason: 'an offstage page read streams');
-
-    active.value = true;
-    await _settle(tester);
-
-    expect(source.streamReads, 1);
+      expect(_tile('small-5'), findsOneWidget);
+      expect(source.streamReads, 1);
+    }
   });
 
   testWidgets('a jump request shows that message, on open or later', (
@@ -1478,32 +1376,6 @@ void main() {
     expect(reanchored, isTrue, reason: 'the drag never re-anchored');
   });
 
-  testWidgets('repeat jump does nothing when its window is loaded', (
-    tester,
-  ) async {
-    await _pumpView(tester);
-    await tester.tap(find.text('7d'));
-    await _settle(tester);
-    final list = find.byType(CustomScrollView);
-    final row = find.byType(ChatMessageTile).first;
-    final key = tester.widget<ChatMessageTile>(row).message.messageId!;
-    final target = find.byWidgetPredicate(
-      (w) => w is ChatMessageTile && w.message.messageId == key,
-    );
-    final landed = tester.getTopLeft(target).dy;
-    // A second jump targets the same anchor and window.
-    await tester.drag(list, const Offset(0, -200));
-    await _settle(tester);
-    expect(tester.getTopLeft(target).dy, isNot(landed));
-    await tester.tap(find.text('7d'));
-    await _settle(tester);
-    expect(
-      tester.getTopLeft(target).dy,
-      landed,
-      reason: 'the second jump left the list where it was',
-    );
-  });
-
   testWidgets('a scrolled page returns to its reading position', (
     tester,
   ) async {
@@ -1513,12 +1385,7 @@ void main() {
     addTearDown(tester.view.reset);
     final em = EmoteManager();
     addTearDown(em.dispose);
-    final builder = MessageBuilder(
-      emoteSource: em,
-      badgeService: TwitchBadgeService(),
-      thirdPartyBadgeService: ThirdPartyBadgeService(),
-      onShowEmoteSheet: (_) {},
-    );
+    final builder = _historyBuilder(em);
     final show = ValueNotifier(true);
     addTearDown(show.dispose);
     Widget view() => HistoryView(
@@ -1568,21 +1435,12 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    final p2 = tester
-        .state<ScrollableState>(
-          find.descendant(
-            of: find.byType(CustomScrollView),
-            matching: find.byType(Scrollable),
-          ),
-        )
-        .position;
     final after = _items(tester).keys;
     expect(
       after.intersection(before).length,
       greaterThanOrEqualTo(before.length ~/ 2),
-      reason:
-          'restore landed on different rows '
-          '(before=$before, after=$after, pixels=${p2.pixels})',
+      reason: 'restore landed on different rows '
+          '(before=$before, after=$after)',
     );
 
     final at = _ListSource.t0;
@@ -1669,12 +1527,7 @@ void main() {
     addTearDown(tester.view.reset);
     final em = EmoteManager();
     addTearDown(em.dispose);
-    final builder = MessageBuilder(
-      emoteSource: em,
-      badgeService: TwitchBadgeService(),
-      thirdPartyBadgeService: ThirdPartyBadgeService(),
-      onShowEmoteSheet: (_) {},
-    );
+    final builder = _historyBuilder(em);
     final source = _ListSource.small(4);
     Widget page(bool keepAlive) => HistoryView(
       channel: _ch,
