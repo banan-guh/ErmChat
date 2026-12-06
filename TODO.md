@@ -3,6 +3,7 @@
 
 ## High Priority
 
+- [ ] **Refresh store screenshots** - fastlane listing shots are stale; regenerate with real chat captures.
 - [ ] **Check for wasteful / unreadable code** - for other people who want to read the codebase.
 - [+] **Third-party badges** - BTTV donor, FFZ mod/VIP/user, 7TV badges. Fetch + render next to twitch badges.
 - [+] **Emote visibility toggles** - per-provider switches in emotes settings; gates fetching + all rendering (chat, autocomplete, sheet).
