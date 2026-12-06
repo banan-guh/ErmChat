@@ -50,7 +50,7 @@
 
 **Compact layout:** For small screens: collapse padding and headers to squeeze a bit more real estate for chat.
 
-**Mod view:** AutoMod queue, unban requests, blocked terms, warnings, suspicious users and a mod activity feed. Broadcasters also get Channel Points redemptions, polls, predictions, raids and markers.
+**Mod view:** AutoMod queue, unban requests, blocked terms, warnings and suspicious users. Broadcasters also get Channel Points redemptions, polls, predictions, raids and markers.
 
 **Liquid glass:** (opt-in, experimental, it's quite heavy so beware).
 
