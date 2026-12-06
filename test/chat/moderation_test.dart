@@ -126,7 +126,7 @@ void main() {
       expect(mod.banFor('perm'), isNotNull);
     });
 
-    test('suspicious sightings upsert, query, and remove', () {
+    test('suspicious sightings upsert, query, remove, and cap', () {
       final chat = Chat();
       addTearDown(chat.dispose);
       final mod = _mod(chat);
@@ -148,6 +148,28 @@ void main() {
       expect(mod.removeSuspicious('SPAMMER'), isTrue);
       expect(mod.suspiciousFor('spammer'), isNull);
       expect(mod.removeSuspicious('spammer'), isFalse);
+
+      for (var i = 0; i < Moderation.maxSuspiciousPerChannel + 5; i++) {
+        mod.noteSuspicious(
+          SuspiciousInfo(
+            at: t0,
+            channel: 'test',
+            login: 'u$i',
+            status: 'monitored',
+          ),
+        );
+      }
+      expect(
+        mod.suspicious,
+        hasLength(Moderation.maxSuspiciousPerChannel),
+        reason: 'caps at the oldest',
+      );
+      expect(mod.suspiciousFor('u0'), isNull, reason: 'caps at the oldest');
+      expect(
+        mod.suspiciousFor('u204'),
+        isNotNull,
+        reason: 'caps at the oldest',
+      );
     });
   });
 
@@ -184,29 +206,6 @@ void main() {
       expect(mod.banFor('spammer'), isNull);
       expect(mod.suspiciousFor('spammer'), isNull);
       expect(mod.modActivityVersion.value, version + 1);
-    });
-  });
-
-  group('suspicious sightings', () {
-    final t0 = DateTime(2026, 1, 1);
-
-    test('caps at the oldest', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      final mod = _mod(chat);
-      for (var i = 0; i < Moderation.maxSuspiciousPerChannel + 5; i++) {
-        mod.noteSuspicious(
-          SuspiciousInfo(
-            at: t0,
-            channel: 'test',
-            login: 'u$i',
-            status: 'monitored',
-          ),
-        );
-      }
-      expect(mod.suspicious, hasLength(Moderation.maxSuspiciousPerChannel));
-      expect(mod.suspiciousFor('u0'), isNull);
-      expect(mod.suspiciousFor('u204'), isNotNull);
     });
   });
 }

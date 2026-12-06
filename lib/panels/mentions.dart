@@ -94,7 +94,6 @@ class MentionsPanels {
   final ValueListenable<int>? emotesVersion;
 
   final whispers = <TwitchMessage>[];
-  int unreadWhispers = 0;
   String? whisperTarget;
   final mentionsAtBottom = ValueNotifier(true);
   final mentionsMsgCount = ValueNotifier(0);
@@ -121,17 +120,17 @@ class MentionsPanels {
   }
 
   // Account switch: whispers and the mentions feed belong to the old account.
+  // The bell count already went to zero with the chat clear above.
   void clearForAccountSwitch() {
     whispers.clear();
-    unreadWhispers = 0;
     whisperTarget = null;
     whispersMsgCount.value++;
     mentionsMsgCount.value++;
   }
 
-  // Bell tap: all unread counts go to zero.
+  // Bell tap: all unread counts go to zero with the chat clear above; the
+  // badge still refreshes.
   void clearUnreadWhispers() {
-    unreadWhispers = 0;
     chat.touchMentions();
   }
 
@@ -184,7 +183,6 @@ class MentionsPanels {
     }
     whispersMsgCount.value++;
     if (!isWhispersTabActive) {
-      unreadWhispers++;
       chat.noteWhisper();
     } else {
       chat.touchMentions();
@@ -231,9 +229,8 @@ class MentionsPanels {
   }
 
   void _onMentionsFocus(int index) {
-    if (index == 1 && unreadWhispers > 0) {
-      chat.markWhispersSeen(unreadWhispers);
-      unreadWhispers = 0;
+    if (index == 1 && chat.whisperUnread > 0) {
+      chat.markWhispersSeen(chat.whisperUnread);
     }
     // Live crossings rebuild through notifiers alone (badge, composer);
     // settle keeps the full rebuild for tab-tap parity.
@@ -253,8 +250,7 @@ class MentionsPanels {
       composer.focus();
     }
     mentionsTab().animateTo(1);
-    chat.markWhispersSeen(unreadWhispers);
-    unreadWhispers = 0;
+    chat.markWhispersSeen(chat.whisperUnread);
   }
 
   /// The mentions menu's jump, absent for rows with no channel to open.

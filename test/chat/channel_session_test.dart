@@ -436,79 +436,95 @@ void main() {
       });
     });
 
-    test('a stalled archive restore does not hold the rows', () async {
-      final booted = boot({
-        'channels': ['one'],
-        'reopen_last_channel': true,
-        'last_channel': 'one',
-        'archive_enabled': true,
-      }, archiveGrace: const Duration(milliseconds: 20));
-      await booted.session.loadRecentMessagesConfig();
-      await booted.session.loadChannels();
-      expect(booted.history.started, ['one']);
-
-      // The restore gate stays open; the network answered empty.
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-      expect(
-        booted.session.chat.channelFor('one')!.info.historyLoaded,
-        isTrue,
-        reason: 'a stuck archive open must not hold the backfill',
-      );
-
-      booted.history.gates['one']!.complete();
-      await pumpEventQueue();
-    });
-
-    test('a late archive restore still fills the network gap', () async {
-      final lastSeen = DateTime.utc(2026, 10, 19, 12);
-      TwitchMessage row(int second) => TwitchMessage(
-        login: 'alice',
-        text: 's$second',
-        messageId: 'r$second',
-        channel: 'one',
-        timestamp: lastSeen.add(Duration(seconds: second)),
-      );
-      final recent = _RowsRecent(
-        [for (var s = 200; s < 300; s++) row(s)],
-        [row(100), row(0)],
-      );
-      final booted = boot(
-        {
+    test('a stalled archive restore does not hold the rows', () {
+      fakeAsync((async) {
+        final booted = boot({
           'channels': ['one'],
           'reopen_last_channel': true,
           'last_channel': 'one',
           'archive_enabled': true,
-          'history_gap_fill': 1,
-        },
-        archiveGrace: const Duration(milliseconds: 20),
-        recent: recent,
-        restoreRows: {
-          'one': [row(0)],
-        },
-      );
-      await booted.session.loadRecentMessagesConfig();
-      await booted.session.loadChannels();
-      await Future<void>.delayed(const Duration(milliseconds: 80));
-      expect(
-        booted.session.chat.channelFor('one')!.info.historyLoaded,
-        isTrue,
-        reason: 'network rows show before the slow restore',
-      );
-      expect(recent.limits, [100]);
-      booted.history.gates['one']!.complete();
-      await pumpEventQueue();
+        }, archiveGrace: const Duration(milliseconds: 20));
+        unawaited(
+          booted.session.loadRecentMessagesConfig().then(
+            (_) => booted.session.loadChannels(),
+          ),
+        );
+        async.flushMicrotasks();
+        expect(booted.history.started, ['one']);
 
-      expect(
-        booted.session.chat.channelFor('one')!.messages.byId('r0'),
-        isNotNull,
-        reason: 'the held restore finished',
-      );
-      expect(recent.limits, [100, 800]);
-      expect(
-        booted.session.chat.channelFor('one')!.messages.byId('r100'),
-        isNotNull,
-        reason: 'the late restore must not skip gap recovery',
-      );
+        // The restore gate stays open; the network answered empty.
+        async.elapse(const Duration(milliseconds: 80));
+        async.flushMicrotasks();
+        expect(
+          booted.session.chat.channelFor('one')!.info.historyLoaded,
+          isTrue,
+          reason: 'a stuck archive open must not hold the backfill',
+        );
+
+        booted.history.gates['one']!.complete();
+        async.flushMicrotasks();
+        booted.session.dispose();
+      });
+    });
+
+    test('a late archive restore still fills the network gap', () {
+      fakeAsync((async) {
+        final lastSeen = DateTime.utc(2026, 10, 19, 12);
+        TwitchMessage row(int second) => TwitchMessage(
+          login: 'alice',
+          text: 's$second',
+          messageId: 'r$second',
+          channel: 'one',
+          timestamp: lastSeen.add(Duration(seconds: second)),
+        );
+        final recent = _RowsRecent(
+          [for (var s = 200; s < 300; s++) row(s)],
+          [row(100), row(0)],
+        );
+        final booted = boot(
+          {
+            'channels': ['one'],
+            'reopen_last_channel': true,
+            'last_channel': 'one',
+            'archive_enabled': true,
+            'history_gap_fill': 1,
+          },
+          archiveGrace: const Duration(milliseconds: 20),
+          recent: recent,
+          restoreRows: {
+            'one': [row(0)],
+          },
+        );
+        unawaited(
+          booted.session.loadRecentMessagesConfig().then(
+            (_) => booted.session.loadChannels(),
+          ),
+        );
+        async.flushMicrotasks();
+        async.elapse(const Duration(milliseconds: 80));
+        async.flushMicrotasks();
+        expect(
+          booted.session.chat.channelFor('one')!.info.historyLoaded,
+          isTrue,
+          reason: 'network rows show before the slow restore',
+        );
+        expect(recent.limits, [100]);
+        booted.history.gates['one']!.complete();
+        async.flushMicrotasks();
+
+        expect(
+          booted.session.chat.channelFor('one')!.messages.byId('r0'),
+          isNotNull,
+          reason: 'the held restore finished',
+        );
+        expect(recent.limits, [100, 800]);
+        expect(
+          booted.session.chat.channelFor('one')!.messages.byId('r100'),
+          isNotNull,
+          reason: 'the late restore must not skip gap recovery',
+        );
+        booted.session.dispose();
+      });
     });
 
     test('lazy mode joins and restores a channel on first show', () async {
@@ -596,47 +612,36 @@ void main() {
       return chat;
     }
 
-    test('a provider fallback posts one channel history notice', () async {
-      SharedPreferences.setMockInitialValues({});
-      final chat = mergeChat();
-      addTearDown(chat.dispose);
-      final recent = _EmptyRecent();
-      final session = _channelSession(chat, recent: recent);
-      addTearDown(session.dispose);
-      await session.loadRecentMessagesConfig();
-
-      recent.fallbackNotices.emit((channel: 'test', provider: 'Zneix'));
-
-      expect(
-        sysRows(
-          chat,
+    test('a provider fallback or recovery posts one channel notice', () async {
+      for (final (kind, text) in [
+        (
+          'fallback',
           'Chat history is switching to Zneix. There may be gaps in message history.',
         ),
-        1,
-      );
-    });
-
-    test('a provider recovery posts one channel history notice', () async {
-      SharedPreferences.setMockInitialValues({});
-      final chat = mergeChat();
-      addTearDown(chat.dispose);
-      final recent = _EmptyRecent();
-      final session = _channelSession(chat, recent: recent);
-      addTearDown(session.dispose);
-      await session.loadRecentMessagesConfig();
-
-      recent.recoveryNotices.emit((
-        channel: 'test',
-        provider: 'history.example.com',
-      ));
-
-      expect(
-        sysRows(
-          chat,
+        (
+          'recovery',
           'history.example.com is recovering, so some messages may be missing.',
         ),
-        1,
-      );
+      ]) {
+        SharedPreferences.setMockInitialValues({});
+        final chat = mergeChat();
+        addTearDown(chat.dispose);
+        final recent = _EmptyRecent();
+        final session = _channelSession(chat, recent: recent);
+        addTearDown(session.dispose);
+        await session.loadRecentMessagesConfig();
+
+        if (kind == 'fallback') {
+          recent.fallbackNotices.emit((channel: 'test', provider: 'Zneix'));
+        } else {
+          recent.recoveryNotices.emit((
+            channel: 'test',
+            provider: 'history.example.com',
+          ));
+        }
+
+        expect(sysRows(chat, text), 1, reason: kind);
+      }
     });
 
     test('refetch and live overlaps fold into one row', () {

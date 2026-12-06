@@ -95,6 +95,21 @@ class Messages {
   // Every buffered row carrying an id, for O(1) dedup and lookup.
   final Map<String, TwitchMessage> _byId = {};
 
+  // Ids of rows deleted in place (CLEARMSG/CLEARCHAT). A history backfill
+  // arriving after the delete must not resurrect them. Bounded LRU: past
+  // [maxTombstones] the oldest tombstone goes.
+  static const maxTombstones = 1000;
+  final Map<String, bool> _tombstones = {};
+
+  void _noteTombstone(String? id) {
+    if (id == null) return;
+    _tombstones.remove(id);
+    _tombstones[id] = true;
+    if (_tombstones.length > maxTombstones) {
+      _tombstones.remove(_tombstones.keys.first);
+    }
+  }
+
   // Buffer cap from the latest mutation, so [chatRows] never shows more than
   // it between trims. Zero until the first capped call.
   int _cap = 0;
@@ -308,7 +323,9 @@ class Messages {
       }
       final isNew =
           id == null ||
-          (!existingIds.contains(id) && !insertedIds.contains(id));
+          (!_tombstones.containsKey(id) &&
+              !existingIds.contains(id) &&
+              !insertedIds.contains(id));
       if (isNew) {
         if (id != null) {
           insertedIds.add(id);
@@ -420,7 +437,8 @@ class Messages {
       }
       if (kept.length == tokens.length) return false;
       msg.emoteTokens = kept;
-      msg.emotesPartial = false;
+      // A row still waiting on its catalog stays partial so the later commit
+      // heals it; a complete row stays complete.
       return true;
     });
   }
@@ -428,7 +446,9 @@ class Messages {
   /// Re-resolves the newest [window] rows sent by [userIds] after their
   /// personal emotes landed: the set often arrives just after the message
   /// that announced it (chatterino7 re-parses the sender's last message the
-  /// same way). Adds emotes only, like [restampPartialEmotes].
+  /// same way). Adds emotes only, like [restampPartialEmotes]. The sender
+  /// overlay never wins a shared code (base wins in the mixer), so this path
+  /// can only add emotes, never swap an id; [_addsEmotes] is the right guard.
   int restampSenderEmotes(
     Set<String> userIds,
     List<EmoteToken>? Function(TwitchMessage msg) resolve, {
@@ -843,6 +863,7 @@ class Messages {
     if (!touched) return false;
     _bump();
     for (final id in touchedIds) {
+      _noteTombstone(id);
       mutations.emit(id);
     }
     return true;
@@ -855,6 +876,7 @@ class Messages {
     if (msg == null || msg.isSystem || msg.deleted) return false;
     msg.deleted = true;
     msg.deletedAt = now();
+    _noteTombstone(messageId);
     _noteMutation(messageId);
     return true;
   }
@@ -866,17 +888,20 @@ class Messages {
       if (m.isSystem || m.deleted) continue;
       m.deleted = true;
       m.deletedAt = at;
+      _noteTombstone(m.messageId);
     }
     _bump();
     mutations.emitAll();
   }
 
-  /// Replaces the text of the row with [messageId]. Returns whether one
-  /// changed.
+  /// Replaces the text of the row with [messageId]. Tokens baked for the old
+  /// text no longer match, so they are cleared; analytics and tiles reparse
+  /// on next read. Returns whether one changed.
   bool updateText(String messageId, String text) {
     final m = _byId[messageId];
     if (m == null) return false;
     m.text = text;
+    m.emoteTokens = null;
     _noteMutation(messageId);
     return true;
   }
@@ -1140,6 +1165,7 @@ class Messages {
     mutations.dispose();
     _items.clear();
     _byId.clear();
+    _tombstones.clear();
   }
 }
 

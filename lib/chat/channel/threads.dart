@@ -155,9 +155,10 @@ class Threads {
         }
         if (root.text != msg.text && msg.text.isNotEmpty) {
           root.text = msg.text;
-          // Tokens baked for the old text no longer match its spans.
+          // Tokens baked for the old text no longer match its spans. Leave
+          // partial so the next catalog commit reparses them.
           root.emoteTokens = null;
-          root.emotesPartial = false;
+          root.emotesPartial = true;
           changed = true;
         }
         return changed;

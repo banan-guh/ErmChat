@@ -18,6 +18,7 @@ class ReceiveResult {
     required this.mentioned,
     required this.countMention,
     this.unreadFlipped = false,
+    this.evictedMentions = 0,
   });
 
   final bool inserted;
@@ -30,6 +31,11 @@ class ReceiveResult {
 
   /// Whether this row turned the channel's unread dot on.
   final bool unreadFlipped;
+
+  /// Counted mentions this ingest's eviction already dropped from the
+  /// channel count. The root moves its total by the same, so the two
+  /// cannot drift apart while the buffer trims under load.
+  final int evictedMentions;
 }
 
 /// One joined channel: composition root for its single-concern owners.
@@ -49,9 +55,11 @@ class Channel {
   final String name;
 
   /// Read these freely. Mutate only through the [Channel] verbs ([receive],
-  /// [receiveHistory], [truncate], [removeMessages]); row-scoped moderation
-  /// edits may use the narrow `Messages` verbs. Mutating a child from outside
-  /// skips the dedup, decay, index, and unread steps those verbs guarantee.
+  /// [receiveHistory], [truncate], [removeMessages], [markDeleted],
+  /// [markUserDeleted], [markAllDeleted]); row-scoped moderation edits use
+  /// these, not the narrow `Messages` verbs, so unread reconciliation runs.
+  /// Mutating a child from outside skips the dedup, decay, index, and unread
+  /// steps those verbs guarantee.
   final Messages messages;
   final Threads threads;
   final Unread unread;
@@ -66,6 +74,7 @@ class Channel {
     required bool isSelected,
     required String? ownLogin,
     bool hidden = false,
+    bool Function(TwitchMessage)? hides,
   }) {
     final change = messages.add(
       msg,
@@ -86,10 +95,11 @@ class Channel {
     final mention = msg.highlight?.hasMention ?? false;
     // Own and hidden rows count for nothing.
     if (own || hidden) {
-      return const ReceiveResult(
+      return ReceiveResult(
         inserted: true,
         mentioned: false,
         countMention: false,
+        evictedMentions: change.evicted.isEmpty ? 0 : _reconcileUnread(hides),
       );
     }
     final flipped = unread.note(
@@ -103,6 +113,57 @@ class Channel {
       mentioned: mention,
       countMention: mention && !msg.isHistory && !isSelected,
       unreadFlipped: flipped,
+      evictedMentions: change.evicted.isEmpty ? 0 : _reconcileUnread(hides),
+    );
+  }
+
+  /// A live batch with uniform flags. Loops [receive] so the single-row laws
+  /// stay in one place; the root mirrors and counts once afterwards.
+  ({
+    List<TwitchMessage> inserted,
+    List<TwitchMessage> mentioned,
+    int counted,
+    bool unreadFlipped,
+    int evictedMentions,
+  })
+  receiveAll(
+    List<TwitchMessage> msgs, {
+    required int maxMessages,
+    required bool isSelected,
+    required String? ownLogin,
+    bool hidden = false,
+    bool Function(TwitchMessage)? hides,
+  }) {
+    final inserted = <TwitchMessage>[];
+    final mentioned = <TwitchMessage>[];
+    var counted = 0;
+    var flipped = false;
+    var evicted = 0;
+    for (final msg in msgs) {
+      final result = receive(
+        msg,
+        maxMessages: maxMessages,
+        isSelected: isSelected,
+        ownLogin: ownLogin,
+        hidden: hidden,
+        hides: hides,
+      );
+      if (!result.inserted) continue;
+      inserted.add(msg);
+      if (result.mentioned) mentioned.add(msg);
+      if (result.countMention) {
+        counted++;
+      } else if (result.unreadFlipped) {
+        flipped = true;
+      }
+      evicted += result.evictedMentions;
+    }
+    return (
+      inserted: inserted,
+      mentioned: mentioned,
+      counted: counted,
+      unreadFlipped: flipped,
+      evictedMentions: evicted,
     );
   }
 
@@ -115,11 +176,13 @@ class Channel {
 
   /// History/backfill batch. No unread or mention counting. Touches activity
   /// and lifts the connect line in the same step, so callers never write
-  /// channel children directly.
-  MergeOutcome receiveHistory(
+  /// channel children directly. Trims drop counted mentions from the
+  /// channel count and report them, so the root can move its total.
+  ({MergeOutcome outcome, int droppedMentions}) receiveHistory(
     List<TwitchMessage> prepared, {
     required Iterable<TwitchMessage> rawHistory,
     required int maxMessages,
+    bool Function(TwitchMessage)? hides,
   }) {
     final outcome = messages.mergeHistory(
       prepared,
@@ -135,7 +198,8 @@ class Channel {
       info.touch();
       moveConnectedToTop();
     }
-    return outcome;
+    final dropped = outcome.evicted.isEmpty ? 0 : _reconcileUnread(hides);
+    return (outcome: outcome, droppedMentions: dropped);
   }
 
   bool moveConnectedToTop() => messages.moveConnectedToTop();
@@ -202,24 +266,80 @@ class Channel {
   void clearHeldModeration() => moderation.clearHeld();
 
   /// Removes every row matching [test] plus its thread index entries in one
-  /// step. Returns the removed rows. Blocked-message sweeps use this so a
+  /// step. Returns the removed rows and the counted mentions the sweep
+  /// dropped from the channel count. Blocked-message sweeps use this so a
   /// caller cannot forget the decay.
-  List<TwitchMessage> removeMessages(bool Function(TwitchMessage) test) {
+  ({List<TwitchMessage> removed, int droppedMentions}) removeMessages(
+    bool Function(TwitchMessage) test, {
+    bool Function(TwitchMessage)? hides,
+  }) {
     final removed = messages.items.where(test).toList();
-    if (removed.isEmpty) return const [];
+    if (removed.isEmpty) return (removed: const [], droppedMentions: 0);
     messages.removeWhere(test);
     threads.decay(removed);
-    return removed;
+    return (removed: removed, droppedMentions: _reconcileUnread(hides));
   }
 
   /// Standalone prune outside ingest (settings cap change, join progress).
-  /// Truncates plus decays in one step; bumps when rows fell off.
-  void truncate(int maxMessages) {
+  /// Truncates plus decays in one step; bumps when rows fell off. Counted
+  /// mentions trimmed away drop from the channel count; the returned count
+  /// lets the root move its total by the same.
+  int truncate(int maxMessages, [bool Function(TwitchMessage)? hides]) {
     final evicted = messages.truncate(maxMessages, () => threads.exemptions);
-    if (evicted.isEmpty) return;
+    if (evicted.isEmpty) return 0;
     threads.decay(evicted);
     messages.version.value++;
+    return _reconcileUnread(hides);
   }
+
+  /// Marks the non-system row with [messageId] deleted. Counted mentions
+  /// deleted away drop from the channel count; the returned count lets the
+  /// root move its total by the same.
+  ({bool marked, int droppedMentions}) markDeleted(
+    String messageId, {
+    bool Function(TwitchMessage)? hides,
+  }) {
+    final marked = messages.markDeleted(messageId);
+    if (!marked) return (marked: false, droppedMentions: 0);
+    return (marked: true, droppedMentions: _reconcileUnread(hides));
+  }
+
+  /// Marks every non-system row from [login] deleted, with the same unread
+  /// reconciliation as [markDeleted].
+  ({bool changed, int droppedMentions}) markUserDeleted(
+    String login, {
+    bool Function(TwitchMessage)? hides,
+  }) {
+    final changed = messages.markUserDeleted(login);
+    if (!changed) return (changed: false, droppedMentions: 0);
+    return (changed: true, droppedMentions: _reconcileUnread(hides));
+  }
+
+  /// Marks every non-system message deleted, with the same unread
+  /// reconciliation as [markDeleted]. The channel count falls to zero.
+  int markAllDeleted({bool Function(TwitchMessage)? hides}) {
+    messages.markAllDeleted();
+    return _reconcileUnread(hides);
+  }
+
+  /// Lowers the channel mention count to what the buffer still shows. The
+  /// predicate is the caller-owned hide rule (the root passes its filter);
+  /// a deleted row counts for nothing. Returns the dropped count so the
+  /// root can move its total by the same.
+  int _reconcileUnread(bool Function(TwitchMessage)? hides) {
+    final before = unread.mentionCount;
+    if (before == 0) return 0;
+    final hide = hides ?? _showAll;
+    var remaining = 0;
+    for (final m in messages.items) {
+      if (m.isSystem || m.isHistory || m.deleted) continue;
+      if (!(m.highlight?.hasMention ?? false)) continue;
+      if (!hide(m)) remaining++;
+    }
+    return unread.dropMentions(remaining);
+  }
+
+  static bool _showAll(TwitchMessage _) => false;
 
   /// Inserts a system row and prunes the buffer in one step. Returns false
   /// without pruning when [Messages.addSystem] folded the row away.

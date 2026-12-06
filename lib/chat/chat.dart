@@ -33,9 +33,14 @@ class Chat {
   final filter = ChatFilter();
 
   int _unreadMentions = 0;
+  int _unreadWhispers = 0;
 
   /// Unread mention total across all channels.
   int get unreadMentions => _unreadMentions;
+
+  /// Unseen whispers, the subset of the bell count the whispers tab clears.
+  /// Single owner: panels read this instead of keeping their own counter.
+  int get whisperUnread => _unreadWhispers;
   final ValueNotifier<int> mentionsBump = ValueNotifier(0);
   final ValueNotifier<int> unreadVersion = ValueNotifier(0);
 
@@ -98,6 +103,7 @@ class Chat {
       isSelected: isSelected,
       ownLogin: ownLogin,
       hidden: filter.hides(msg),
+      hides: filter.hides,
     );
     if (!result.inserted) return result;
     if (result.mentioned) {
@@ -109,12 +115,14 @@ class Chat {
       // A dot already on renders the same, so repeat rows skip the tab rebuild.
       noteUnread();
     }
+    _dropRootMentions(result.evictedMentions);
     return result;
   }
 
   /// One history batch: the channel verb plus the root-owned mention mirror.
   /// Backfill never counts unread, and own rows are not mirrored, so live and
-  /// history share one mention predicate.
+  /// history share one mention predicate. Trims drop counted mentions from
+  /// both the channel and the root total.
   MergeOutcome receiveHistory(
     String channel,
     List<TwitchMessage> prepared, {
@@ -122,19 +130,73 @@ class Chat {
     required int maxMessages,
     required String? ownLogin,
   }) {
-    final outcome = ensure(channel).receiveHistory(
+    final target = ensure(channel);
+    final (outcome: merge, droppedMentions: dropped) = target.receiveHistory(
       prepared,
       rawHistory: rawHistory,
       maxMessages: maxMessages,
+      hides: filter.hides,
     );
     List<TwitchMessage>? mirrored;
-    for (final m in outcome.inserted) {
-      if (_isMentionRow(m, ownLogin)) (mirrored ??= []).add(m);
+    for (final m in merge.inserted) {
+      if (isMentionRow(m, ownLogin)) (mirrored ??= []).add(m);
     }
     if (mirrored != null) {
       mirrorMentions(mirrored, maxMessages: maxMessages);
     }
-    return outcome;
+    _dropRootMentions(dropped);
+    return merge;
+  }
+
+  /// A live batch: the channel verb per row plus the root-owned cross-channel
+  /// writes once. Mention rows mirror in one call and the totals move once,
+  /// so a burst rebuilds the bell and the inbox a single time. [receive]
+  /// stays the single-row wrapper.
+  ({int inserted, int mentioned, int counted}) receiveAll(
+    String channel,
+    List<TwitchMessage> msgs, {
+    required int maxMessages,
+    required bool isSelected,
+    required String? ownLogin,
+  }) {
+    final target = _channels[channel];
+    if (target == null || msgs.isEmpty) {
+      return (inserted: 0, mentioned: 0, counted: 0);
+    }
+    final mirrored = <TwitchMessage>[];
+    var inserted = 0;
+    var counted = 0;
+    var dropped = 0;
+    var flipped = false;
+    for (final msg in msgs) {
+      final result = target.receive(
+        msg,
+        maxMessages: maxMessages,
+        isSelected: isSelected,
+        ownLogin: ownLogin,
+        hidden: filter.hides(msg),
+        hides: filter.hides,
+      );
+      if (!result.inserted) continue;
+      inserted++;
+      if (result.mentioned) mirrored.add(msg);
+      if (result.countMention) {
+        counted++;
+      } else if (result.unreadFlipped) {
+        flipped = true;
+      }
+      dropped += result.evictedMentions;
+    }
+    if (mirrored.isNotEmpty) {
+      mirrorMentions(mirrored, maxMessages: maxMessages);
+    }
+    if (counted > 0 || dropped > 0) {
+      _setUnreadMentions(_unreadMentions + counted - dropped);
+      unreadVersion.value++;
+    } else if (flipped) {
+      noteUnread();
+    }
+    return (inserted: inserted, mentioned: mirrored.length, counted: counted);
   }
 
   /// A held AutoMod row: channel-local inline review only. Deliberately not
@@ -173,6 +235,7 @@ class Chat {
           (m) =>
               !m.isSystem &&
               !m.isHistory &&
+              !m.deleted &&
               (m.highlight?.hasMention ?? false) &&
               !filter.hides(m),
         )
@@ -183,7 +246,10 @@ class Chat {
     unreadVersion.value++;
   }
 
-  bool _isMentionRow(TwitchMessage m, String? ownLogin) {
+  /// Whether [m] is a mirror-worthy mention row: mention-tier, shown, and
+  /// from someone else. Live ingest, history backfill, and the retroactive
+  /// scan share this, so the three can never drift apart.
+  bool isMentionRow(TwitchMessage m, String? ownLogin) {
     if (!(m.highlight?.hasMention ?? false) || filter.hides(m)) return false;
     return ownLogin == null || m.login.toLowerCase() != ownLogin.toLowerCase();
   }
@@ -211,6 +277,7 @@ class Chat {
 
   /// A whisper arrived while its tab was hidden.
   void noteWhisper() {
+    _unreadWhispers++;
     _setUnreadMentions(_unreadMentions + 1);
   }
 
@@ -220,9 +287,18 @@ class Chat {
     mentionsBump.value++;
   }
 
-  /// The whispers tab consumed [count] unseen whispers.
+  /// The whispers tab consumed [count] unseen whispers. Clamped to what is
+  /// still unseen, so a stale count after a bell clear cannot eat mentions.
   void markWhispersSeen(int count) {
-    _setUnreadMentions(_unreadMentions - count);
+    var seen = count;
+    if (seen < 0) {
+      seen = 0;
+    } else if (seen > _unreadWhispers) {
+      seen = _unreadWhispers;
+    }
+    if (seen == 0) return;
+    _unreadWhispers -= seen;
+    _setUnreadMentions(_unreadMentions - seen);
   }
 
   /// Selection cleared one channel's dots. Returns cleared mention count.
@@ -243,7 +319,69 @@ class Chat {
     for (final c in _channels.values) {
       c.unread.clear();
     }
+    _unreadWhispers = 0;
     _setUnreadMentions(0);
+    unreadVersion.value++;
+  }
+
+  /// An in-place edit of a row mirrored into @mentions (a moderation delete
+  /// or edit): the mirror drops its cached tile so the inbox never shows a
+  /// stale copy. Skipped when the row is not mirrored.
+  void touchMentionRow(String? id) => mentions.touchRow(id);
+
+  /// A mass in-place edit of mirrored rows (a timeout or clear): the mirror
+  /// drops every cached tile.
+  void touchAllMentions() => mentions.touchAll();
+
+  /// Marks the row [messageId] in [channel] deleted. The single writer for
+  /// moderation deletes: the channel verb reconciles its count and the root
+  /// moves its total by the same, so evicted mentions cannot linger. The
+  /// mirror drops its cached tile in the same step.
+  bool markDeleted(String channel, String messageId) {
+    final c = _channels[channel];
+    if (c == null) return false;
+    final (:marked, :droppedMentions) = c.markDeleted(
+      messageId,
+      hides: filter.hides,
+    );
+    _dropRootMentions(droppedMentions);
+    if (marked) touchMentionRow(messageId);
+    return marked;
+  }
+
+  /// Marks every row from [user] in [channel] deleted. See [markDeleted].
+  bool markUserDeleted(String channel, String user) {
+    final c = _channels[channel];
+    if (c == null) return false;
+    final (:changed, :droppedMentions) = c.markUserDeleted(
+      user,
+      hides: filter.hides,
+    );
+    _dropRootMentions(droppedMentions);
+    if (changed) touchAllMentions();
+    return changed;
+  }
+
+  /// Marks every row in [channel] deleted. See [markDeleted].
+  void markAllDeleted(String channel) {
+    final c = _channels[channel];
+    if (c == null) return;
+    _dropRootMentions(c.markAllDeleted(hides: filter.hides));
+    touchAllMentions();
+  }
+
+  /// Prunes [channel] to [maxMessages] rows outside ingest. See [markDeleted].
+  void truncateChannel(String channel, int maxMessages) {
+    final c = _channels[channel];
+    if (c == null) return;
+    _dropRootMentions(c.truncate(maxMessages, filter.hides));
+  }
+
+  /// Moves the root total down by [dropped] counted mentions a channel verb
+  /// already dropped from its own count.
+  void _dropRootMentions(int dropped) {
+    if (dropped == 0) return;
+    _setUnreadMentions(_unreadMentions - dropped);
     unreadVersion.value++;
   }
 
@@ -267,6 +405,7 @@ class Chat {
       c.clearForAccountSwitch();
     }
     mentions.clearForAccountSwitch();
+    _unreadWhispers = 0;
     _setUnreadMentions(0);
     unreadVersion.value++;
     rebuildLoadFailures();

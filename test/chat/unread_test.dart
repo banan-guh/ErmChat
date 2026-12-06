@@ -99,4 +99,140 @@ void main() {
       expect(chat.channelFor('test')!.unread.mentionCount, 0);
     });
   });
+
+  group('evicted and deleted mentions drop the counts', () {
+    test('live eviction drops the trimmed mention from both counts', () {
+      final chat = Chat();
+      addTearDown(chat.dispose);
+      chat.ensure('test');
+      TwitchMessage plain(String id) => TwitchMessage(
+        login: 'bob',
+        text: 'plain',
+        messageId: id,
+        channel: 'test',
+      );
+      chat.receive(
+        'test',
+        _live('m1'),
+        maxMessages: 1,
+        isSelected: false,
+        ownLogin: null,
+      );
+      expect(chat.unreadMentions, 1);
+      // Slack batches the trim: the third row pushes the first two out.
+      chat.receive(
+        'test',
+        plain('m2'),
+        maxMessages: 1,
+        isSelected: false,
+        ownLogin: null,
+      );
+      chat.receive(
+        'test',
+        plain('m3'),
+        maxMessages: 1,
+        isSelected: false,
+        ownLogin: null,
+      );
+      final unread = chat.channelFor('test')!.unread;
+      expect(unread.mentionCount, 0);
+      expect(unread.hasMention, isFalse);
+      expect(chat.unreadMentions, 0);
+    });
+
+    test('truncate drops the mentions its trim evicts', () {
+      final chat = Chat();
+      addTearDown(chat.dispose);
+      chat.ensure('test');
+      for (final id in ['m1', 'm2']) {
+        chat.receive(
+          'test',
+          _live(id),
+          maxMessages: 100,
+          isSelected: false,
+          ownLogin: null,
+        );
+      }
+      expect(chat.unreadMentions, 2);
+      chat.truncateChannel('test', 1);
+      final unread = chat.channelFor('test')!.unread;
+      expect(unread.mentionCount, 1);
+      expect(unread.hasMention, isTrue);
+      expect(chat.unreadMentions, 1);
+    });
+
+    test('deleting a counted mention drops both counts', () {
+      final chat = Chat();
+      addTearDown(chat.dispose);
+      chat.ensure('test');
+      chat.receive(
+        'test',
+        _live('m1'),
+        maxMessages: 100,
+        isSelected: false,
+        ownLogin: null,
+      );
+      expect(chat.unreadMentions, 1);
+      expect(chat.markDeleted('test', 'm1'), isTrue);
+      final unread = chat.channelFor('test')!.unread;
+      expect(unread.mentionCount, 0);
+      expect(unread.hasMention, isFalse);
+      expect(chat.unreadMentions, 0);
+      expect(chat.markDeleted('test', 'm1'), isFalse);
+      expect(chat.markDeleted('missing', 'm1'), isFalse);
+    });
+
+    test('clearing a user drops only their counted mentions', () {
+      final chat = Chat();
+      addTearDown(chat.dispose);
+      chat.ensure('test');
+      for (final (id, login) in [
+        ('m1', 'alice'),
+        ('m2', 'alice'),
+        ('m3', 'bob'),
+      ]) {
+        chat.receive(
+          'test',
+          _live(id, login: login),
+          maxMessages: 100,
+          isSelected: false,
+          ownLogin: null,
+        );
+      }
+      expect(chat.unreadMentions, 3);
+      expect(chat.markUserDeleted('test', 'alice'), isTrue);
+      expect(chat.channelFor('test')!.unread.mentionCount, 1);
+      expect(chat.unreadMentions, 1);
+    });
+
+    test('clearing the channel drops every counted mention', () {
+      final chat = Chat();
+      addTearDown(chat.dispose);
+      chat.ensure('test');
+      for (final id in ['m1', 'm2']) {
+        chat.receive(
+          'test',
+          _live(id),
+          maxMessages: 100,
+          isSelected: false,
+          ownLogin: null,
+        );
+      }
+      chat.markAllDeleted('test');
+      final unread = chat.channelFor('test')!.unread;
+      expect(unread.mentionCount, 0);
+      expect(unread.hasMention, isFalse);
+      expect(chat.unreadMentions, 0);
+    });
+  });
+
+  group('Chat.isMentionRow', () {
+    test('excludes own rows like live ingest does', () {
+      final chat = Chat();
+      addTearDown(chat.dispose);
+      expect(chat.isMentionRow(_live('m1'), 'me'), isTrue);
+      expect(chat.isMentionRow(_live('m1', login: 'me'), 'me'), isFalse);
+      expect(chat.isMentionRow(_live('m1', login: 'me'), null), isTrue);
+    });
+  });
 }

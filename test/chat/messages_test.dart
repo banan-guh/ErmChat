@@ -436,6 +436,76 @@ void main() {
         expect(gaps(channel.messages), gap ? 1 : 0, reason: name);
       }
     });
+
+    test('a delete tombstones the id against a racing backfill', () {
+      final chat = Chat(now: () => DateTime(2026, 1, 1));
+      addTearDown(chat.dispose);
+      final channel = chat.ensure('test');
+      channel.receive(
+        _live('m1'),
+        maxMessages: 2,
+        isSelected: true,
+        ownLogin: null,
+      );
+      expect(channel.messages.markDeleted('m1'), isTrue);
+      for (final id in ['m2', 'm3', 'm4']) {
+        channel.receive(
+          _live(id),
+          maxMessages: 2,
+          isSelected: true,
+          ownLogin: null,
+        );
+      }
+      // The cap trimmed the deleted row out of the buffer.
+      expect(channel.messages.byId('m1'), isNull);
+      final refetch = _live('m1');
+      final outcome = chat.receiveHistory(
+        'test',
+        [refetch],
+        rawHistory: [refetch],
+        maxMessages: 10,
+        ownLogin: null,
+      );
+      expect(
+        outcome.inserted.map((m) => m.messageId),
+        isNot(contains('m1')),
+        reason: 'a backfill racing a delete must not resurrect the row',
+      );
+    });
+
+    test('tombstones are bounded, oldest first', () {
+      TwitchMessage row(String id, int minute) => TwitchMessage(
+        login: 'bob',
+        text: 'm$minute',
+        messageId: id,
+        channel: 'test',
+        timestamp: DateTime.utc(2026, 1, 1, 0, minute),
+      );
+      final messages = Messages(channel: 'test');
+      addTearDown(messages.dispose);
+      const total = Messages.maxTombstones + 1;
+      for (var i = 0; i < total; i++) {
+        messages.add(row('m$i', i), maxMessages: total + 10);
+      }
+      for (var i = 0; i < total; i++) {
+        expect(messages.markDeleted('m$i'), isTrue);
+      }
+      messages.truncate(1);
+      final resident = messages.byId('m${total - 1}')!;
+      MergeOutcome merge(String id, int minute) => messages.mergeHistory(
+        [row(id, minute)],
+        rawHistory: [resident, row(id, minute)],
+        maxMessages: total + 10,
+      );
+      expect(merge('m0', 0).inserted.map((m) => m.messageId), [
+        'm0',
+      ], reason: 'the oldest tombstone evicts past the cap');
+      expect(
+        merge('m1', 1).inserted,
+        isEmpty,
+        reason: 'newer tombstones still suppress the backfill',
+      );
+    });
   });
 
   group('history gaps', () {

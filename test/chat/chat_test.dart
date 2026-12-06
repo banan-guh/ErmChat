@@ -261,5 +261,174 @@ void main() {
       expect(chat.clearUnread('test'), 0);
       expect(chat.clearUnread('missing'), 0);
     });
+
+    test('receiveAll mirrors and counts a burst with one bell bump', () {
+      final at = DateTime(2026, 1, 1);
+      final chat = Chat(now: () => at);
+      addTearDown(chat.dispose);
+      chat.ensure('test');
+      final bump = chat.mentionsBump.value;
+      final unread = chat.unreadVersion.value;
+      final mirrored = chat.mentions.version.value;
+      final batch = [
+        for (var i = 0; i < 3; i++)
+          _live('m$i', channel: 'test', highlight: _mention),
+      ];
+
+      final result = chat.receiveAll(
+        'test',
+        batch,
+        maxMessages: 100,
+        isSelected: false,
+        ownLogin: null,
+      );
+
+      expect(result.inserted, 3);
+      expect(result.mentioned, 3);
+      expect(result.counted, 3);
+      expect(chat.unreadMentions, 3);
+      expect(chat.mentions.items.map((m) => m.messageId), ['m2', 'm1', 'm0']);
+      expect(
+        chat.mentionsBump.value,
+        bump + 1,
+        reason: 'one bell bump per burst, not one per row',
+      );
+      expect(
+        chat.unreadVersion.value,
+        unread + 1,
+        reason: 'one tab rebuild per burst, not one per row',
+      );
+      expect(
+        chat.mentions.version.value,
+        mirrored + 1,
+        reason: 'one inbox mirror per burst, not one per row',
+      );
+    });
+
+    test('receiveAll on a missing channel or empty batch inserts nothing', () {
+      final chat = Chat(now: () => DateTime(2026, 1, 1));
+      addTearDown(chat.dispose);
+      const empty = (inserted: 0, mentioned: 0, counted: 0);
+      expect(
+        chat.receiveAll(
+          'missing',
+          [_live('m1')],
+          maxMessages: 100,
+          isSelected: false,
+          ownLogin: null,
+        ),
+        empty,
+      );
+      chat.ensure('test');
+      final bump = chat.mentionsBump.value;
+      expect(
+        chat.receiveAll(
+          'test',
+          const [],
+          maxMessages: 100,
+          isSelected: false,
+          ownLogin: null,
+        ),
+        empty,
+      );
+      expect(chat.mentionsBump.value, bump);
+    });
+
+    test('a channel delete touches the mirrored mention row', () {
+      final chat = Chat(now: () => DateTime(2026, 1, 1));
+      addTearDown(chat.dispose);
+      chat.ensure('test');
+      chat.receive(
+        'test',
+        _live('m1', channel: 'test', highlight: _mention),
+        maxMessages: 100,
+        isSelected: false,
+        ownLogin: null,
+      );
+      final before = chat.mentions.version.value;
+      final emitted = <String?>[];
+      chat.mentions.messages.mutations.addListener(emitted.add);
+
+      expect(chat.markDeleted('test', 'm1'), isTrue);
+
+      expect(
+        chat.mentions.version.value,
+        before + 1,
+        reason: 'the inbox tile rebuilds on a channel delete',
+      );
+      expect(emitted, ['m1']);
+      expect(chat.channelFor('test')!.messages.byId('m1')!.deleted, isTrue);
+
+      // An id the inbox never mirrored touches nothing.
+      chat.touchMentionRow('missing');
+      expect(chat.mentions.version.value, before + 1);
+    });
+
+    test('a channel edit touches the mirrored mention row', () {
+      final chat = Chat(now: () => DateTime(2026, 1, 1));
+      addTearDown(chat.dispose);
+      chat.ensure('test');
+      chat.receive(
+        'test',
+        _live('m1', channel: 'test', highlight: _mention),
+        maxMessages: 100,
+        isSelected: false,
+        ownLogin: null,
+      );
+      final emitted = <String?>[];
+      chat.mentions.messages.mutations.addListener(emitted.add);
+      final before = chat.mentions.version.value;
+
+      expect(
+        chat.channelFor('test')!.messages.updateText('m1', 'edited'),
+        isTrue,
+      );
+      chat.touchMentionRow('m1');
+
+      expect(
+        chat.mentions.version.value,
+        before + 1,
+        reason: 'the inbox tile rebuilds on a channel edit',
+      );
+      expect(emitted, ['m1']);
+      expect(chat.mentions.items.single.text, 'edited');
+    });
+
+    test(
+      'a bell clear consumes stale whisper counts without eating mentions',
+      () {
+        final chat = Chat(now: () => DateTime(2026, 1, 1));
+        addTearDown(chat.dispose);
+        chat.noteWhisper();
+        chat.noteWhisper();
+        expect(chat.whisperUnread, 2);
+
+        chat.clearAllUnread();
+
+        expect(chat.whisperUnread, 0);
+        chat.markWhispersSeen(2);
+        expect(
+          chat.unreadMentions,
+          0,
+          reason: 'a stale tab count never drives the bell negative',
+        );
+
+        chat.ensure('test');
+        chat.receive(
+          'test',
+          _live('m1', channel: 'test', highlight: _mention),
+          maxMessages: 100,
+          isSelected: false,
+          ownLogin: null,
+        );
+        chat.markWhispersSeen(5);
+        expect(
+          chat.unreadMentions,
+          1,
+          reason: 'whisper marks never eat mention counts',
+        );
+        expect(chat.whisperUnread, 0);
+      },
+    );
   });
 }
