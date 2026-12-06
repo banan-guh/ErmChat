@@ -6,7 +6,6 @@ import 'package:flutter/rendering.dart' show OverflowBoxFit;
 
 import '../panels/mod_panel.dart';
 import '../panels/search.dart';
-import '../services/chat_connection_manager.dart' show ChatPhase;
 import '../util/chrome_theme.dart';
 import '../widgets/media_upload_controller.dart';
 import '../widgets/message_input.dart';
@@ -630,22 +629,13 @@ double _statusRowHeight(
       _statusFoot;
 }
 
-/// Status line text; names the connection state while the pipe is down so a
-/// drop stays visible in portrait.
+/// Status line text: the stream part alone when room modes ride the row.
 String _footerStatus(
   BuildContext context,
   ComposerController controller,
   String channel, {
   required bool modeRow,
 }) {
-  switch (controller.chatConn.connectPhase) {
-    case ChatPhase.connecting:
-      return controller.strings().connectingHint;
-    case ChatPhase.reconnecting:
-      return controller.strings().reconnectingHint;
-    case ChatPhase.online:
-      break;
-  }
   final info = controller.chat.channelFor(channel)?.info;
   if (info == null) return '';
   return modeRow && modesFitRow(context, controller, channel)
@@ -701,7 +691,6 @@ class _StatusRow extends StatelessWidget {
       showFailed: showFailed,
     );
     final lineH = _statusLineHeight(context);
-    final offline = controller.chatConn.connectPhase != ChatPhase.online;
     // Sized by the same numbers [composerStatusHeight] predicts.
     return SizedBox(
       height: _statusRowHeight(lines, lineH),
@@ -720,30 +709,13 @@ class _StatusRow extends StatelessWidget {
                   right: 12,
                   bottom: 4,
                 ),
-                child: offline
-                    // Dropped pipe keeps its state here, tappable to retry.
-                    ? InkWell(
-                        onTap: controller.chatConn.forceReconnect,
-                        child: Text(
-                          lines.status,
-                          style: _statusStyle(
-                            context,
-                            color: Theme.of(context).colorScheme.primary,
-                          ).copyWith(decoration: TextDecoration.underline),
-                          textAlign: classic
-                              ? TextAlign.left
-                              : TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      )
-                    : Text(
-                        lines.status,
-                        style: _statusStyle(context),
-                        textAlign: classic ? TextAlign.left : TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                child: Text(
+                  lines.status,
+                  style: _statusStyle(context),
+                  textAlign: classic ? TextAlign.left : TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           if (lines.failed)
