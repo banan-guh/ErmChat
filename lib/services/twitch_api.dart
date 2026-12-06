@@ -410,6 +410,33 @@ class TwitchApi {
     }
   }
 
+  /// Reads the first `data` item with [fromJson], or null when the list is
+  /// empty or the item does not parse.
+  static T? Function(List<dynamic>) _first<T>(
+    T? Function(Map<String, dynamic> json) fromJson,
+  ) =>
+      (data) =>
+          data.isEmpty ? null : fromJson(data.first as Map<String, dynamic>);
+
+  /// Runs [request] and maps its body's `data` array with [read]. A failed
+  /// request, a malformed body or a throwing [read] answer null; a decode
+  /// failure is recorded under [label].
+  Future<T?> _decodeData<T>(
+    String label,
+    Future<http.Response?> request,
+    T? Function(List<dynamic> data) read,
+  ) async {
+    final res = await request;
+    if (res == null) return null;
+    try {
+      return read((jsonDecode(res.body) as Map)['data'] as List);
+    } catch (e) {
+      logDebug('[TwitchApi] $label failed: $e');
+      _setError('$label: bad response');
+      return null;
+    }
+  }
+
   /// Runs a cursor-paginated Helix GET at [_base] + [path], decoding each
   /// page's `data` items with [fromJson] (a null result skips the item) and
   /// following `pagination.cursor` until it is missing or empty. [query] is
@@ -455,35 +482,25 @@ class TwitchApi {
     final uri = Uri.parse(
       '$_base/users',
     ).replace(queryParameters: {'login': login});
-    final res = await _get('getUserId', auth, uri);
-    if (res == null) return null;
-    try {
-      final data = jsonDecode(res.body) as Map;
-      final list = data['data'] as List;
-      if (list.isEmpty) {
+    return _decodeData('getUserId', _get('getUserId', auth, uri), (data) {
+      if (data.isEmpty) {
         _setError('User "$login" not found');
         return null;
       }
-      return list[0]['id'] as String;
-    } catch (e) {
-      logDebug('[TwitchApi] getUserId failed: $e');
-      _setError('getUserId: bad response');
-      return null;
-    }
+      return data[0]['id'] as String;
+    });
   }
 
   Future<Map<String, String?>?> getCurrentUser(TwitchAuth auth) async {
     final uri = Uri.parse('$_base/users');
-    final res = await _get('getCurrentUser', auth, uri);
-    if (res == null) return null;
-    try {
-      final data = jsonDecode(res.body) as Map;
-      final list = data['data'] as List;
-      if (list.isEmpty) {
+    return _decodeData('getCurrentUser', _get('getCurrentUser', auth, uri), (
+      data,
+    ) {
+      if (data.isEmpty) {
         _setError('No user associated with token');
         return null;
       }
-      final raw = list[0] as Map;
+      final raw = data[0] as Map;
       final login = raw['login'] as String? ?? '';
       return {
         'id': raw['id'] as String?,
@@ -491,11 +508,7 @@ class TwitchApi {
         'display_name': raw['display_name'] as String? ?? login,
         'profile_image_url': raw['profile_image_url'] as String?,
       };
-    } catch (e) {
-      logDebug('[TwitchApi] getCurrentUser failed: $e');
-      _setError('getCurrentUser: bad response');
-      return null;
-    }
+    });
   }
 
   /// ID-to-login map via Helix GET /users (batched at 100). Unresolved IDs
@@ -711,21 +724,15 @@ class TwitchApi {
     final uri = Uri.parse(
       '$_base/users',
     ).replace(queryParameters: {'login': login});
-    final res = await _get('getUserProfile', auth, uri);
-    if (res == null) return null;
-    try {
-      final data = jsonDecode(res.body) as Map;
-      final list = data['data'] as List;
-      if (list.isEmpty) {
+    return _decodeData('getUserProfile', _get('getUserProfile', auth, uri), (
+      data,
+    ) {
+      if (data.isEmpty) {
         _setError('User "$login" not found');
         return null;
       }
-      return list[0] as Map<String, dynamic>;
-    } catch (e) {
-      logDebug('[TwitchApi] getUserProfile failed: $e');
-      _setError('getUserProfile: bad response');
-      return null;
-    }
+      return data[0] as Map<String, dynamic>;
+    });
   }
 
   /// Follow date (ISO 8601) of a user in a channel, or null when not
@@ -738,18 +745,12 @@ class TwitchApi {
     final uri = Uri.parse(
       '$_base/channels/followers?broadcaster_id=$broadcasterId&user_id=$userId',
     );
-    final res = await _get('getFollowDate', auth, uri);
-    if (res == null) return null;
-    try {
-      final data = jsonDecode(res.body) as Map;
-      final list = data['data'] as List;
-      if (list.isEmpty) return null;
-      return (list[0] as Map)['followed_at'] as String?;
-    } catch (e) {
-      logDebug('[TwitchApi] getFollowDate failed: $e');
-      _setError('getFollowDate: bad response');
-      return null;
-    }
+    return _decodeData(
+      'getFollowDate',
+      _get('getFollowDate', auth, uri),
+      (data) =>
+          data.isEmpty ? null : (data[0] as Map)['followed_at'] as String?,
+    );
   }
 
   Future<bool> blockUser(TwitchAuth auth, String targetUserId) async {
@@ -782,7 +783,7 @@ class TwitchApi {
     required String senderId,
     required String message,
     String? replyParentMessageId,
-  }) async {
+  }) {
     final uri = Uri.parse('$_base/chat/messages');
     final body = <String, dynamic>{
       'broadcaster_id': broadcasterId,
@@ -792,31 +793,22 @@ class TwitchApi {
     if (replyParentMessageId != null) {
       body['reply_parent_message_id'] = replyParentMessageId;
     }
-    final res = await _post(
+    return _decodeData(
       'sendChatMessage',
-      auth,
-      uri,
-      body: jsonEncode(body),
+      _post('sendChatMessage', auth, uri, body: jsonEncode(body)),
+      (data) {
+        if (data.isEmpty) return null;
+        final item = data[0] as Map<String, dynamic>;
+        if (item['is_sent'] != true) {
+          final dropReason = item['drop_reason'] as Map<String, dynamic>?;
+          _setError(
+            'sendChatMessage dropped: ${dropReason?['message'] ?? "unknown"}',
+          );
+          return null;
+        }
+        return item['message_id'] as String;
+      },
     );
-    if (res == null) return null;
-    try {
-      final data = jsonDecode(res.body) as Map;
-      final list = data['data'] as List;
-      if (list.isEmpty) return null;
-      final item = list[0] as Map<String, dynamic>;
-      if (item['is_sent'] != true) {
-        final dropReason = item['drop_reason'] as Map<String, dynamic>?;
-        _setError(
-          'sendChatMessage dropped: ${dropReason?['message'] ?? "unknown"}',
-        );
-        return null;
-      }
-      return item['message_id'] as String;
-    } catch (e) {
-      logDebug('[TwitchApi] sendChatMessage failed: $e');
-      _setError('sendChatMessage: bad response');
-      return null;
-    }
   }
 
   /// [userId]'s chat color as hex, or null when unset or the request fails.
@@ -965,23 +957,11 @@ class TwitchApi {
     final uri = Uri.parse(
       '$_base/moderation/blocked_terms?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
     );
-    final res = await _post(
+    return _decodeData(
       'addBlockedTerm',
-      auth,
-      uri,
-      body: jsonEncode({'text': text}),
+      _post('addBlockedTerm', auth, uri, body: jsonEncode({'text': text})),
+      _first(BlockedTerm.fromJson),
     );
-    if (res == null) return null;
-    try {
-      final data = jsonDecode(res.body) as Map;
-      final list = data['data'] as List;
-      if (list.isEmpty) return null;
-      return BlockedTerm.fromJson(list[0] as Map<String, dynamic>);
-    } catch (e) {
-      logDebug('[TwitchApi] addBlockedTerm failed: $e');
-      _setError('addBlockedTerm: bad response');
-      return null;
-    }
   }
 
   /// Removes a public blocked term by id. True on 204.
@@ -1006,18 +986,11 @@ class TwitchApi {
     final uri = Uri.parse(
       '$_base/moderation/automod/settings?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
     );
-    final res = await _get('getAutoModSettings', auth, uri);
-    if (res == null) return null;
-    try {
-      final data = jsonDecode(res.body) as Map;
-      final list = data['data'] as List;
-      if (list.isEmpty) return null;
-      return AutoModSettings.fromJson(list[0] as Map<String, dynamic>);
-    } catch (e) {
-      logDebug('[TwitchApi] getAutoModSettings failed: $e');
-      _setError('getAutoModSettings: bad response');
-      return null;
-    }
+    return _decodeData(
+      'getAutoModSettings',
+      _get('getAutoModSettings', auth, uri),
+      _first(AutoModSettings.fromJson),
+    );
   }
 
   /// Updates AutoMod settings. Either `{'overall_level': n}` (preset, resets
@@ -1032,23 +1005,11 @@ class TwitchApi {
     final uri = Uri.parse(
       '$_base/moderation/automod/settings?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
     );
-    final res = await _put(
+    return _decodeData(
       'updateAutoModSettings',
-      auth,
-      uri,
-      body: jsonEncode(levels),
+      _put('updateAutoModSettings', auth, uri, body: jsonEncode(levels)),
+      _first(AutoModSettings.fromJson),
     );
-    if (res == null) return null;
-    try {
-      final data = jsonDecode(res.body) as Map;
-      final list = data['data'] as List;
-      if (list.isEmpty) return null;
-      return AutoModSettings.fromJson(list[0] as Map<String, dynamic>);
-    } catch (e) {
-      logDebug('[TwitchApi] updateAutoModSettings failed: $e');
-      _setError('updateAutoModSettings: bad response');
-      return null;
-    }
   }
 
   /// Flags a chatter as monitored or restricted. True on 200.
@@ -1428,18 +1389,11 @@ class TwitchApi {
     final uri = Uri.parse(
       '$_base/moderation/shield_mode?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
     );
-    final res = await _get('getShieldModeStatus', auth, uri);
-    if (res == null) return null;
-    try {
-      final data = jsonDecode(res.body) as Map;
-      final list = data['data'] as List;
-      if (list.isEmpty) return null;
-      return (list[0] as Map)['is_active'] as bool?;
-    } catch (e) {
-      logDebug('[TwitchApi] getShieldModeStatus failed: $e');
-      _setError('getShieldModeStatus: bad response');
-      return null;
-    }
+    return _decodeData(
+      'getShieldModeStatus',
+      _get('getShieldModeStatus', auth, uri),
+      (data) => data.isEmpty ? null : (data[0] as Map)['is_active'] as bool?,
+    );
   }
 
   Future<bool> createMarker(
