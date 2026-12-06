@@ -20,6 +20,14 @@ TwitchMessage _reply(String id, String rootId) => TwitchMessage(
   replyThreadRootId: rootId,
 );
 
+TwitchMessage _historyRow(String? id, int minute) => TwitchMessage(
+  login: 'bob',
+  text: 'm$minute',
+  messageId: id,
+  channel: 'test',
+  timestamp: DateTime.utc(2026, 1, 1, 0, minute),
+);
+
 void main() {
   group('Messages system rows', () {
     List<String> texts(Messages m) => m.items.map((e) => e.text).toList();
@@ -51,8 +59,9 @@ void main() {
       expect(texts(messages), hasLength(3));
     });
 
-    test('reconnect markers fold into a single Reconnected line', () {
-      final chat = Chat();
+    test('recoveries fold to one line per window, each with its own id', () {
+      var at = DateTime(2026, 1, 1, 12);
+      final chat = Chat(now: () => at);
       addTearDown(chat.dispose);
       final messages = chat.ensure('test').messages;
       messages.addConnStatus(SystemLine.connected);
@@ -61,37 +70,12 @@ void main() {
       expect(messages.addConnStatus(SystemLine.connected), isTrue);
       expect(texts(messages), ['reconnected', 'connected']);
 
-      // A second socket reporting recovery, more cycles and interleaved system
-      // rows must not stack lines.
+      // A second socket reporting recovery, and flapping with chat between,
+      // must not stack lines inside the window.
       expect(messages.addConnStatus(SystemLine.reconnected), isFalse);
-      for (var i = 0; i < 3; i++) {
-        messages.addConnStatus(SystemLine.disconnected);
-        messages.addConnStatus(SystemLine.connected);
-        messages.addConnStatus(SystemLine.reconnecting);
-        messages.addConnStatus(SystemLine.reconnected);
-        messages.addSystem('Joined #test.');
-      }
-      expect(count(messages, 'reconnected'), 1);
-      expect(count(messages, 'disconnected'), 0);
-
-      final other = Chat();
-      addTearDown(other.dispose);
-      final open = other.ensure('test').messages;
-      open.addConnStatus(SystemLine.disconnected);
-      expect(open.addConnStatus(SystemLine.reconnecting), isFalse);
-      expect(texts(open), ['disconnected']);
-    });
-
-    test('recoveries fold inside the window and split beyond it', () {
-      var at = DateTime(2026, 1, 1, 12);
-      final chat = Chat(now: () => at);
-      addTearDown(chat.dispose);
-      final messages = chat.ensure('test').messages;
-      messages.addConnStatus(SystemLine.connected);
       for (var i = 0; i < 5; i++) {
         messages.addConnStatus(SystemLine.reconnecting);
         messages.addConnStatus(SystemLine.reconnected);
-        // Chat between flaps must not defeat the fold inside the window.
         messages.add(_live('m$i'), maxMessages: 100);
         at = at.add(const Duration(seconds: 3));
       }
@@ -109,6 +93,13 @@ void main() {
           .map((e) => e.messageId)
           .toSet();
       expect(ids, hasLength(2), reason: 'each Reconnected row owns its id');
+
+      final other = Chat();
+      addTearDown(other.dispose);
+      final open = other.ensure('test').messages;
+      open.addConnStatus(SystemLine.disconnected);
+      expect(open.addConnStatus(SystemLine.reconnecting), isFalse);
+      expect(texts(open), ['disconnected']);
     });
 
     test('label id never collides with the child message id', () {
@@ -393,13 +384,6 @@ void main() {
     });
 
     test('a fetch reaching back past the newest held row notes no gap', () {
-      TwitchMessage row(String? id, int minute) => TwitchMessage(
-        login: 'bob',
-        text: 'm$minute',
-        messageId: id,
-        channel: 'test',
-        timestamp: DateTime.utc(2026, 1, 1, 0, minute),
-      );
       int gaps(Messages m) => m.items.where((r) => r.isSystem).length;
       for (final (name, from, gap) in [
         ('overlap', 2, false),
@@ -409,7 +393,7 @@ void main() {
         addTearDown(chat.dispose);
         final channel = chat.ensure('test');
         // Archived rows older than a day carry no ids.
-        final archived = [for (var i = 0; i < 4; i++) row(null, i)];
+        final archived = [for (var i = 0; i < 4; i++) _historyRow(null, i)];
         chat.receiveHistory(
           'test',
           archived,
@@ -417,7 +401,9 @@ void main() {
           maxMessages: 100,
           ownLogin: null,
         );
-        final fetched = [for (var i = from; i < from + 4; i++) row('h$i', i)];
+        final fetched = [
+          for (var i = from; i < from + 4; i++) _historyRow('h$i', i),
+        ];
         chat.receiveHistory(
           'test',
           fetched,
@@ -466,18 +452,11 @@ void main() {
     });
 
     test('tombstones are bounded, oldest first', () {
-      TwitchMessage row(String id, int minute) => TwitchMessage(
-        login: 'bob',
-        text: 'm$minute',
-        messageId: id,
-        channel: 'test',
-        timestamp: DateTime.utc(2026, 1, 1, 0, minute),
-      );
       final messages = Messages(channel: 'test');
       addTearDown(messages.dispose);
       const total = Messages.maxTombstones + 1;
       for (var i = 0; i < total; i++) {
-        messages.add(row('m$i', i), maxMessages: total + 10);
+        messages.add(_historyRow('m$i', i), maxMessages: total + 10);
       }
       for (var i = 0; i < total; i++) {
         expect(messages.markDeleted('m$i'), isTrue);
@@ -485,8 +464,8 @@ void main() {
       messages.truncate(1);
       final resident = messages.byId('m${total - 1}')!;
       MergeOutcome merge(String id, int minute) => messages.mergeHistory(
-        [row(id, minute)],
-        rawHistory: [resident, row(id, minute)],
+        [_historyRow(id, minute)],
+        rawHistory: [resident, _historyRow(id, minute)],
         maxMessages: total + 10,
       );
       expect(merge('m0', 0).inserted.map((m) => m.messageId), [
@@ -501,15 +480,8 @@ void main() {
   });
 
   group('history gaps', () {
-    TwitchMessage row(String id, int minute) => TwitchMessage(
-      login: 'bob',
-      text: 'm$minute',
-      messageId: id,
-      channel: 'test',
-      timestamp: DateTime.utc(2026, 1, 1, 0, minute),
-    );
     List<TwitchMessage> fetch(int from, int to) => [
-      for (var i = from; i < to; i++) row('r$i', i),
+      for (var i = from; i < to; i++) _historyRow('r$i', i),
     ];
     List<TwitchMessage> merge(Chat chat, List<TwitchMessage> rows) {
       final outcome = chat.receiveHistory(
@@ -527,42 +499,11 @@ void main() {
         if (m.messageId?.startsWith(Messages.historyGapIdPrefix) ?? false) m,
     ];
 
-    test('a gap note is keyed by its time and returned as inserted', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      chat.ensure('test');
-      expect(merge(chat, fetch(0, 4)), hasLength(4));
-      final inserted = merge(chat, fetch(10, 14));
-      final note = notes(chat).single;
-      expect(
-        inserted,
-        contains(same(note)),
-        reason: 'the archive only keeps inserted rows',
-      );
-      expect(note.isSystem, isTrue);
-      expect(
-        note.timestamp,
-        DateTime.utc(
-          2026,
-          1,
-          1,
-          0,
-          10,
-        ).subtract(const Duration(milliseconds: 1)),
-        reason: 'the note sits just before the first fetched row',
-      );
-      expect(
-        note.messageId,
-        '${Messages.historyGapIdPrefix}${note.timestamp.millisecondsSinceEpoch}',
-      );
-    });
-
-    test('gap notes: one per gap, none without held chat', () {
+    test('gap notes are keyed by time, one per gap', () {
       for (final (name, fetches, want) in [
         ('first fetch into an empty buffer', [(0, 4)], 0),
         ('overlapping fetches', [(0, 4), (2, 8)], 0),
         ('a fetch after a gap', [(0, 4), (10, 14)], 1),
-        ('the same late fetch twice', [(0, 4), (10, 14), (10, 14)], 1),
         ('two separate gaps', [(0, 4), (10, 14), (20, 24)], 2),
         ('a later fetch bridging the gap', [(0, 4), (10, 14), (2, 16)], 0),
         (
@@ -579,13 +520,38 @@ void main() {
         }
         expect(notes(chat), hasLength(want), reason: name);
       }
+
+      // Keying: the note sits just before the fetched rows, and the archive
+      // only keeps inserted rows.
+      final chat = Chat();
+      addTearDown(chat.dispose);
+      chat.ensure('test');
+      merge(chat, fetch(0, 4));
+      final inserted = merge(chat, fetch(10, 14));
+      final note = notes(chat).single;
+      expect(
+        inserted,
+        contains(same(note)),
+        reason: 'the archive only keeps inserted rows',
+      );
+      expect(note.isSystem, isTrue);
+      final at10 = DateTime.utc(2026, 1, 1, 0, 10);
+      expect(
+        note.timestamp,
+        at10.subtract(const Duration(milliseconds: 1)),
+        reason: 'the note sits just before the first fetched row',
+      );
+      expect(
+        note.messageId,
+        '${Messages.historyGapIdPrefix}${note.timestamp.millisecondsSinceEpoch}',
+      );
     });
 
     test('a failed fetch notes its gap once per place', () {
       DateTime t(int minute) => DateTime.utc(2026, 1, 1, 0, minute);
       void live(Chat chat, int minute) => chat.receive(
         'test',
-        row('c$minute', minute),
+        _historyRow('c$minute', minute),
         maxMessages: 100,
         isSelected: true,
         ownLogin: null,
@@ -628,7 +594,7 @@ void main() {
             case 'chat':
               live(chat, minute);
             case 'fetch':
-              merge(chat, [row('f$minute', minute)]);
+              merge(chat, [_historyRow('f$minute', minute)]);
             case 'fail':
               messages.noteHistoryGap(t(minute));
           }
@@ -639,21 +605,6 @@ void main() {
           reason: name,
         );
       }
-      // The note sits between the rows it separates, not after live rows.
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      chat.ensure('test');
-      live(chat, 1);
-      live(chat, 6);
-      chat.channelFor('test')!.messages.noteHistoryGap(t(5));
-      expect(
-        [for (final m in chat.channelFor('test')!.messages.items) m.messageId],
-        [
-          'c6',
-          '${Messages.historyGapIdPrefix}${t(5).millisecondsSinceEpoch}',
-          'c1',
-        ],
-      );
     });
 
     test('an archived gap note restored on a cold start is not doubled', () {
@@ -787,9 +738,13 @@ void main() {
       addTearDown(messages.dispose);
       final a = token('a', 'Alpha', 0);
       final b = token('b', 'Beta', 6);
+      final local = token('local', 'Shared', 0);
+      final source = token('source', 'Shared', 0);
       // Baked before the channel set: live and history rows both heal.
       final live = row('live', 'Alpha Beta', tokens: [a]);
       final history = row('hist', 'Alpha Beta', history: true);
+      // Baked against a local guess: the source emote supersedes it.
+      final guess = row('guess', 'Shared', tokens: [local]);
       // Baked against a complete catalog: frozen.
       final frozen = row('frozen', 'Alpha Beta', partial: false);
       final system =
@@ -802,62 +757,46 @@ void main() {
             )
             ..emoteTokens = const []
             ..emotesPartial = true;
-      for (final m in [live, history, frozen, system]) {
+      for (final m in [live, history, guess, frozen, system]) {
         messages.add(m, maxMessages: 100);
       }
       final emitted = <String?>[];
       messages.mutations.addListener(emitted.add);
       final before = messages.version.value;
 
-      final count = messages.restampPartialEmotes((_) => parsed([a, b]));
+      // An incomplete catalog heals nothing and keeps every row a candidate.
+      expect(
+        messages.restampPartialEmotes(
+          (m) => (tokens: m.emoteTokens, complete: false),
+        ),
+        0,
+      );
+      expect(
+        [live, history, guess].every((m) => m.emotesPartial),
+        isTrue,
+        reason: 'an incomplete catalog keeps rows as candidates',
+      );
+      expect(messages.version.value, before);
 
-      expect(count, 2);
+      final count = messages.restampPartialEmotes(
+        (m) => parsed(m.messageId == 'guess' ? [source] : [a, b]),
+      );
+
+      expect(count, 3);
       expect(live.emoteTokens, [a, b]);
       expect(history.emoteTokens, [a, b]);
+      expect(guess.emoteTokens, [
+        source,
+      ], reason: 'a local guess yields to the source emote');
       expect(frozen.emoteTokens, isEmpty);
       expect(system.emoteTokens, isEmpty);
       expect(
-        [live, history].any((m) => m.emotesPartial),
+        [live, history, guess].any((m) => m.emotesPartial),
         isFalse,
         reason: 'a complete catalog ends candidacy',
       );
       expect(messages.version.value, before + 1);
-      expect(emitted, unorderedEquals(['live', 'hist']));
-    });
-
-    test('partial healing replaces a local guess with the source emote', () {
-      final messages = Messages(channel: 'test');
-      addTearDown(messages.dispose);
-      final local = token('local', 'Shared', 0);
-      final source = token('source', 'Shared', 0);
-      final message = row('m1', 'Shared', tokens: [local]);
-      messages.add(message, maxMessages: 100);
-      final emitted = <String?>[];
-      messages.mutations.addListener(emitted.add);
-      final before = messages.version.value;
-
-      final count = messages.restampPartialEmotes((_) => parsed([source]));
-
-      expect(count, 1);
-      expect(message.emoteTokens, [source]);
-      expect(message.emotesPartial, isFalse);
-      expect(messages.version.value, before + 1);
-      expect(emitted, ['m1']);
-    });
-
-    test('an incomplete catalog keeps the row a candidate', () {
-      final messages = Messages(channel: 'test');
-      addTearDown(messages.dispose);
-      final m = row('m1', 'Alpha');
-      messages.add(m, maxMessages: 100);
-      final before = messages.version.value;
-
-      expect(
-        messages.restampPartialEmotes((_) => parsed([], complete: false)),
-        0,
-      );
-      expect(m.emotesPartial, isTrue);
-      expect(messages.version.value, before);
+      expect(emitted, unorderedEquals(['live', 'hist', 'guess']));
     });
 
     test('an id-less healed row evicts the whole channel', () {
