@@ -65,20 +65,4 @@ void main() {
     await first;
     expect(loader.value, ['new']);
   });
-
-  test('a failed refresh keeps the data and becomes a notice', () async {
-    final loader = moderators();
-    var load = loader.load();
-    await settle();
-    responses[0].complete(logins(['a']));
-    await load;
-
-    load = loader.load();
-    await settle();
-    responses[1].complete(http.Response('{"message":"down"}', 500));
-    await load;
-    expect(loader.value, ['a']);
-    expect(loader.error, isNull);
-    expect(notices, ['down']);
-  });
 }

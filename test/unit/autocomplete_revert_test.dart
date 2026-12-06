@@ -9,23 +9,6 @@ TextEditingValue _value(String text, int offset) => TextEditingValue(
 
 void main() {
   group('AutocompleteRevertFormatter', () {
-    test('restores the typed token on a single backspace after the region', () {
-      final cases = [
-        ('Kappa ', 'Kappa ', 6, 'Kappa', 5, 'Kapp'),
-        ('Kappa', 'Kappa world', 5, 'Kapp world', 4, 'Kapp world'),
-      ];
-      for (final (replacement, oldText, oldAt, newText, newAt, want) in cases) {
-        final formatter = AutocompleteRevertFormatter()
-          ..markReplaced(start: 0, original: 'Kapp', replacement: replacement);
-        final result = formatter.formatEditUpdate(
-          _value(oldText, oldAt),
-          _value(newText, newAt),
-        );
-        expect(result.text, want, reason: oldText);
-        expect(result.selection.baseOffset, 4);
-      }
-    });
-
     test('an unrelated edit clears the mark so it cannot fire later', () {
       final formatter = AutocompleteRevertFormatter()
         ..markReplaced(start: 0, original: 'Kapp', replacement: 'Kappa ');

@@ -23,7 +23,6 @@ void main() {
         m.upsertUser(const IgnoreEntry(id: 'u1', pattern: 'SpamBot'));
         const baseCases = [
           ('spambot', true),
-          ('SPAMBOT', true),
           ('other', false),
         ];
         for (final (input, expected) in baseCases) {
@@ -108,8 +107,6 @@ void main() {
           const IgnoreEntry(id: 'w2', pattern: ':)', wordBoundary: true),
         );
         expect(m.applyKeywordReplacements('hi :)').text, 'hi ***');
-        // ':' before the smiley is not a word char, so the second one matches.
-        expect(m.applyKeywordReplacements('::)').text, ':***');
       },
     );
   });

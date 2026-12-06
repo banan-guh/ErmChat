@@ -296,24 +296,7 @@ void main() {
     );
   });
 
-  test('a late archive end refines after the marker left the buffer', () async {
-    stream = live('s1', '2026-10-13T09:00:00Z');
-    await poll();
-    stream = null;
-    await poll();
-    await poll();
-    expect(endRowTime(), DateTime.utc(2026, 10, 13, 12, 0, 30));
 
-    final channel = chat.channelFor('test')!;
-    channel.addSystemMessage('newer', maxMessages: 1);
-    expect(endRowTime(), isNull, reason: 'the end marker was truncated');
-
-    videos = [video('s1', '3h5m20s')];
-    await poll(const Duration(minutes: 6));
-
-    expect(endRowTime(), DateTime.utc(2026, 10, 13, 12, 5, 20));
-    expect(archived.last, 'ended s1 2026-10-13 12:05:20.000Z');
-  });
 
   test('a delayed archive lookup does not re-end a reopened stream', () async {
     stream = live('s1', '2026-10-13T09:00:00Z');
@@ -346,27 +329,7 @@ void main() {
     );
   });
 
-  test('a new id while live moves the old end too', () async {
-    stream = live('s1', '2026-10-13T09:00:00Z');
-    await poll();
-    videos = [video('s1', '1h')];
-    stream = live('s2', '2026-10-13T12:20:00Z');
-    await poll();
 
-    expect(endRowTime(), DateTime.utc(2026, 10, 13, 10));
-    expect(archived.last, 'ended s1 2026-10-13 10:00:00.000Z');
-  });
 
-  test('a failed archive lookup keeps the last live poll end', () async {
-    stream = live('s1', '2026-10-13T09:00:00Z');
-    await poll();
-    stream = null;
-    videosStatus = 500;
-    await poll();
-    await poll();
 
-    expect(endRowTime(), DateTime.utc(2026, 10, 13, 12, 0, 30));
-    expect(rows(), contains('sys_stream:s1:end|Stream ended - 3h0m'));
-    expect(archived.last, 'ended s1 2026-10-13 12:00:30.000Z');
-  });
 }

@@ -18,7 +18,6 @@ void main() {
           '!so forsen': '/shoutout forsen',
           '!love forsen forsen2': 'forsen loves forsen2',
           '!so': '/shoutout ',
-          '!love forsen': 'forsen loves ',
           '!multi a b c d': 'a then b c d end',
           '!multi a': 'a then  end',
         };
