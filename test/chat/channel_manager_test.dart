@@ -142,22 +142,18 @@ void main() {
       );
     }
 
-    test('content-only notifications leave the shell clean', () {
-      final h = harness();
-
-      h.session.emit();
-      h.session.emit();
-
-      expect(h.dirty(), 0);
-      expect(h.names.value, ['one', 'two']);
-      expect(h.index.value, 0);
-      expect(h.composer.focuses, 0);
-    });
-
     test(
       'membership, order, selection and add focus dirty the shell',
       () async {
         final h = harness();
+
+        // Content-only notifies repaint rows without rebuilding the strip.
+        h.session.emit();
+        h.session.emit();
+        expect(h.dirty(), 0);
+        expect(h.names.value, ['one', 'two']);
+        expect(h.index.value, 0);
+        expect(h.composer.focuses, 0);
 
         h.session.reorder(['two', 'one']);
         h.session.emit();

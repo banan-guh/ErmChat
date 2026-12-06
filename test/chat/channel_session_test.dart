@@ -259,6 +259,19 @@ void main() {
       }
     }
 
+    // Kicks off the two-step launch inside a FakeAsync zone.
+    void kickOff(
+      ({ChannelSession session, _GatedHistory history, _FakeConn conn}) booted,
+      FakeAsync async,
+    ) {
+      unawaited(
+        booted.session.loadRecentMessagesConfig().then(
+          (_) => booted.session.loadChannels(),
+        ),
+      );
+      async.flushMicrotasks();
+    }
+
     test('by default every channel joins and restores at launch', () async {
       final booted = boot({
         'channels': ['one', 'two', 'three'],
@@ -295,37 +308,21 @@ void main() {
       drain(booted.history);
       await pumpEventQueue();
 
-      booted.session.selectChannel('two');
-      final two = booted.session.beginRemove('two');
-      expect(
-        booted.session.selectedChannel(),
-        'two',
-        reason: 'selection waits for the tab to actually leave',
-      );
-      booted.session.finalizeRemove('two', two);
-      expect(
-        booted.session.selectedChannel(),
-        'three',
-        reason: 'the next tab slides into the deleted slot',
-      );
-
-      booted.session.selectChannel('four');
-      final four = booted.session.beginRemove('four');
-      booted.session.finalizeRemove('four', four);
-      expect(
-        booted.session.selectedChannel(),
-        'three',
-        reason: 'the last tab falls back to the previous one',
-      );
-
-      booted.session.selectChannel('one');
-      final one = booted.session.beginRemove('one');
-      booted.session.finalizeRemove('one', one);
-      expect(
-        booted.session.selectedChannel(),
-        'three',
-        reason: 'deleting the first tab keeps the same content',
-      );
+      for (final (select, expected, reason) in [
+        ('two', 'three', 'the next tab slides into the deleted slot'),
+        ('four', 'three', 'the last tab falls back to the previous one'),
+        ('one', 'three', 'deleting the first tab keeps the same content'),
+      ]) {
+        booted.session.selectChannel(select);
+        final generation = booted.session.beginRemove(select);
+        expect(
+          booted.session.selectedChannel(),
+          select,
+          reason: 'selection waits for the tab to actually leave',
+        );
+        booted.session.finalizeRemove(select, generation);
+        expect(booted.session.selectedChannel(), expected, reason: reason);
+      }
       drain(booted.history);
       await pumpEventQueue();
     });
@@ -339,12 +336,7 @@ void main() {
           'last_channel': 'launch',
           'archive_enabled': false,
         }, startupBackfillStagger: stagger);
-        unawaited(
-          booted.session.loadRecentMessagesConfig().then(
-            (_) => booted.session.loadChannels(),
-          ),
-        );
-        async.flushMicrotasks();
+        kickOff(booted, async);
         expect(booted.history.started, [
           'launch',
         ], reason: 'the launch channel starts before the saved-channel queue');
@@ -407,12 +399,7 @@ void main() {
           'last_channel': 'launch',
           'archive_enabled': false,
         }, startupBackfillStagger: const Duration(milliseconds: 250));
-        unawaited(
-          booted.session.loadRecentMessagesConfig().then(
-            (_) => booted.session.loadChannels(),
-          ),
-        );
-        async.flushMicrotasks();
+        kickOff(booted, async);
         booted.history.gates['launch']!.complete();
         async.flushMicrotasks();
         async.elapse(const Duration(milliseconds: 250));
@@ -437,12 +424,7 @@ void main() {
           'last_channel': 'one',
           'archive_enabled': true,
         }, archiveGrace: const Duration(milliseconds: 20));
-        unawaited(
-          booted.session.loadRecentMessagesConfig().then(
-            (_) => booted.session.loadChannels(),
-          ),
-        );
-        async.flushMicrotasks();
+        kickOff(booted, async);
         expect(booted.history.started, ['one']);
 
         // The restore gate stays open; the network answered empty.
@@ -488,12 +470,7 @@ void main() {
             'one': [row(0)],
           },
         );
-        unawaited(
-          booted.session.loadRecentMessagesConfig().then(
-            (_) => booted.session.loadChannels(),
-          ),
-        );
-        async.flushMicrotasks();
+        kickOff(booted, async);
         async.elapse(const Duration(milliseconds: 80));
         async.flushMicrotasks();
         expect(
@@ -671,7 +648,7 @@ void main() {
     });
   });
 
-  test('status text bumps only the status version, never tiles', () {
+  test('status and structural writes dirty separate versions', () {
     final info = ChannelInfo();
     addTearDown(info.dispose);
     var structural = 0;
@@ -693,25 +670,18 @@ void main() {
     info.setStatus('Live with 11 viewers');
     expect(structural, 0);
     expect(status, 2);
-  });
 
-  test('structural writes bump the tile-dropping version', () {
-    final info = ChannelInfo();
-    addTearDown(info.dispose);
-    var structural = 0;
-    var status = 0;
-    info.version.addListener(() => structural++);
-    info.statusVersion.addListener(() => status++);
     info.setBroadcasterId('123');
     info.setHistoryLoaded(true);
     info.touch();
     expect(structural, 3);
-    expect(status, 0);
+    expect(status, 2);
 
     // Guarded setters stay silent on identical values.
     info.setBroadcasterId('123');
     info.setHistoryLoaded(true);
     expect(structural, 3);
+    expect(status, 2);
   });
 
   group('Channel.addSystemMessage', () {
