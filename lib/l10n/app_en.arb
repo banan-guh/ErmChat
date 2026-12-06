@@ -260,6 +260,7 @@
   },
   "archiveNoCap": "No limit",
   "settingArchiveEnabled": "Chat archive",
+  "archiveRestartTitle": "Restart required",
   "archiveRestartNote": "Applies after restart",
   "archiveNeeded": "Needs the chat archive",
   "archiveSetsBuffer": "The chat archive sets this",

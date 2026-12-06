@@ -16,6 +16,24 @@ import 'settings_search.dart';
 import '../../widgets/app_snack.dart';
 import '../../util/settings.dart';
 
+/// The archive opens at launch, so a change waits for a restart. Tell the
+/// user instead of leaving the new setting silently inert.
+void _showArchiveRestartPrompt(BuildContext context) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(ctx.l10n.archiveRestartTitle),
+      content: Text(ctx.l10n.archiveRestartNote),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(ctx.l10n.close),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Where past messages come from and how many load.
 class HistorySettingsScreen extends StatelessWidget {
   const HistorySettingsScreen({super.key, this.onRecentMessagesModeChanged});
@@ -37,6 +55,7 @@ class HistorySettingsScreen extends StatelessWidget {
             SettingSwitch(
               Settings.archiveEnabled,
               subtitle: context.l10n.archiveRestartNote,
+              onChanged: (_) => _showArchiveRestartPrompt(context),
             ),
             const ArchiveLimitsTile(),
           ],
@@ -143,6 +162,7 @@ class NeedsArchive extends StatelessWidget {
               actionLabel: context.l10n.turnOn,
               onAction: () async {
                 await Settings.archiveEnabled.set(true);
+                if (context.mounted) _showArchiveRestartPrompt(context);
               },
             ),
       child: child,
@@ -206,6 +226,7 @@ class MaxMessagesTile extends StatelessWidget {
                     actionLabel: l.turnOff,
                     onAction: () async {
                       await Settings.archiveEnabled.set(false);
+                      if (context.mounted) _showArchiveRestartPrompt(context);
                     },
                   ),
             child: slider,
