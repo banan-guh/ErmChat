@@ -46,8 +46,8 @@ class DataSettingsScreen extends StatelessWidget {
               SettingsRow.dataUsage,
               icon: Icons.bar_chart,
               subtitle: l.dataUsageSummary(
-                DataUsageScreen.format(usage.totalFor(period: UsagePeriod.all)),
-                DataUsageScreen.format(
+                formatBytes(usage.totalFor(period: UsagePeriod.all)),
+                formatBytes(
                   usage.totalFor(mobileOnly: true, period: UsagePeriod.all),
                 ),
               ),

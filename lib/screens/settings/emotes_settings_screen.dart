@@ -7,6 +7,7 @@ import '../../emotes/emote.dart';
 import '../../services/emote_cache_manager.dart';
 import '../../services/emote_images.dart';
 import '../../services/emote_manager.dart';
+import '../../util/data_usage.dart';
 import '../../util/settings.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/emote_frame_rate.dart';
@@ -842,7 +843,7 @@ class _EmoteCacheSectionState extends State<EmoteCacheSection> {
                   ? context.l10n.emoteCacheLoading
                   : context.l10n.emoteCacheStats(
                       stats.fileCount,
-                      _formatBytes(stats.totalBytes),
+                      formatBytes(stats.totalBytes),
                       _appliedCacheMb,
                     ),
               style: textStyle,
@@ -851,14 +852,6 @@ class _EmoteCacheSectionState extends State<EmoteCacheSection> {
         ],
       ),
     );
-  }
-
-  String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    }
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 }
 

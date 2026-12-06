@@ -13,12 +13,6 @@ import '../../widgets/design_tokens.dart';
 class DataUsageScreen extends StatefulWidget {
   const DataUsageScreen({super.key});
 
-  static String format(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
-
   @override
   State<DataUsageScreen> createState() => _DataUsageScreenState();
 }
@@ -145,7 +139,7 @@ class _DataUsageScreenState extends State<DataUsageScreen>
         ListTile(
           title: Text(l.dataUsageTotal),
           trailing: Text(
-            DataUsageScreen.format(total),
+            formatBytes(total),
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
@@ -153,7 +147,7 @@ class _DataUsageScreenState extends State<DataUsageScreen>
           ListTile(
             leading: Icon(icon),
             title: Text(label),
-            trailing: Text(DataUsageScreen.format(bytes)),
+            trailing: Text(formatBytes(bytes)),
             subtitle: LinearProgressIndicator(
               value: total == 0 ? 0 : bytes / total,
               backgroundColor: scheme.surfaceContainerHighest,
@@ -206,7 +200,7 @@ List<Widget> _saved(
       Icons.image_outlined,
       l.dataUsageEmoteImages,
       images,
-      DataUsageScreen.format(n(s.imageBytesFromDisk)),
+      formatBytes(n(s.imageBytesFromDisk)),
       l.dataSavedFromDisk(images == 0 ? 0 : (100 * fromDisk / images).round()),
     ),
     tile(

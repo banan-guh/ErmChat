@@ -4,6 +4,13 @@ import 'package:flutter/foundation.dart';
 
 import 'prefs.dart';
 
+/// Bytes in B, KB or MB, with one decimal from KB up.
+String formatBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
 /// Where counted bytes come from, one per usage row.
 enum DataSource {
   chat,

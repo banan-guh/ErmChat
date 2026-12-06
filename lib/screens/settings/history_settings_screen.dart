@@ -7,8 +7,8 @@ import '../../services/app_restart.dart';
 import '../../services/archive.dart';
 import '../../services/recent_messages.dart';
 import '../../util/constants.dart';
+import '../../util/data_usage.dart';
 import '../../widgets/dialogs.dart';
-import 'data_usage_screen.dart';
 import 'prefs_tiles.dart';
 import 'recent_messages_settings_screen.dart';
 import 'setting_info.dart';
@@ -515,9 +515,8 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
                       Expanded(
                         child: Text(
                           [
-                            l.archiveSize(DataUsageScreen.format(size)),
-                            if (kept > 0)
-                              l.archiveKeptSize(DataUsageScreen.format(kept)),
+                            l.archiveSize(formatBytes(size)),
+                            if (kept > 0) l.archiveKeptSize(formatBytes(kept)),
                           ].join(' · '),
                           style: note,
                         ),
