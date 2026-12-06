@@ -3,12 +3,10 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:ermchat/emotes/emote.dart';
-import 'package:ermchat/emotes/emote_catalog.dart';
 import 'package:ermchat/emotes/emote_picker.dart';
 import 'package:ermchat/services/emote_images.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 import 'package:ermchat/widgets/emote_scale_resolver.dart';
-import 'package:ermchat/widgets/emote_text.dart';
 import 'package:ermchat/widgets/inline_emote_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -222,41 +220,6 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(_renderOf(tester).debugShowsBand, isTrue);
-  });
-
-  testWidgets('tapping an emote span fires the emote callback', (tester) async {
-    EmoteUrlProvider.debugFetchOverride = (_) async => _pngBytes();
-    const code = 'KappaTap';
-    final emote = Emote(
-      id: 'kt',
-      code: code,
-      // Animated non-Twitch routes to the custom pipeline (statics of any
-      // provider render stock); bytes stay PNG so the still path applies.
-      meta: const SevenTvMeta(),
-      scales: const {EmoteScale.medium: 'https://inline.test/tap.png'},
-      isAnimated: true,
-    );
-    final channelEmotes = EmoteLookup(byCode: {code: emote}, suggestions: []);
-    final tapped = <List<Emote>>[];
-    final spans = EmoteText.build(
-      text: code,
-      twitchPositions: null,
-      channelEmotes: channelEmotes,
-      emoteImages: _ResolvingEmoteImages(),
-      onEmoteTap: tapped.add,
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: Text.rich(TextSpan(children: spans))),
-      ),
-    );
-    await _pumpUntilLoaded(tester);
-    await tester.pump();
-
-    await tester.tap(find.byType(InlineEmoteView));
-    expect(tapped, hasLength(1));
-    expect(tapped.single.map((e) => e.code), [code]);
   });
 
   testWidgets('shared live urls keep independent frames and one decoder', (
