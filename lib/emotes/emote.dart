@@ -19,7 +19,7 @@ T enumByName<T extends Enum>(List<T> values, Object? name, T fallback) {
   return fallback;
 }
 
-/// One token from [EmoteManager.tokenize]: either an emote or plain text.
+/// One token from `EmoteStore.tokenize`: either an emote or plain text.
 class EmoteToken {
   final Emote? emote;
   final String text;

@@ -19,7 +19,7 @@ import 'link_whitelist.dart';
 import '../emotes/emote.dart';
 import '../emotes/emote_catalog.dart';
 import '../models/twitch_message.dart';
-import '../services/emote_manager.dart';
+import '../services/emote_store.dart';
 
 class _EmoteSpanData {
   final Emote base;
@@ -302,7 +302,7 @@ class EmoteText {
     List<EmotePosition>? twitchPositions,
     Map<String, Emote> byCode,
   ) {
-    return EmoteManager.tokenize(
+    return EmoteStore.tokenize(
       text: text,
       positions: twitchPositions,
       byCode: byCode,

@@ -323,30 +323,6 @@ class EmoteManager implements EmoteLookupSource {
     unlocks: _twitchSets.unlockedEmotes,
   );
 
-  /// Twitch emotes that need sender proof: they render only from the IRC
-  /// `emotes` tag, never from a bare word match. Covers sub, follower, and
-  /// bits tiers. Globals and unlockables stay word-matchable.
-  static bool isTwitchLocked(Emote e) => EmoteStore.isTwitchLocked(e);
-
-  /// Fallback image URL for a Twitch emote id the API map does not contain.
-  static String twitchFallbackUrl(String id) =>
-      EmoteStore.twitchFallbackUrl(id);
-
-  /// Shared tokenizer: Twitch positional emotes first, then word matches.
-  /// Locked Twitch emotes never match by word; everything else does.
-  /// [intern] canonicalizes served instances; omitted outside the mixer.
-  static List<EmoteToken> tokenize({
-    required String text,
-    required List<EmotePosition>? positions,
-    required Map<String, Emote> byCode,
-    Emote Function(Emote)? intern,
-  }) => EmoteStore.tokenize(
-    text: text,
-    positions: positions,
-    byCode: byCode,
-    intern: intern,
-  );
-
   /// What the viewer can type in [channel]: the merged, visibility-filtered
   /// suggestion list. Owned subs are already fanned into every channel, and
   /// follower emotes only exist in their home channel, so no extra merge.
