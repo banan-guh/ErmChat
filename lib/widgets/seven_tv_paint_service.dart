@@ -198,7 +198,8 @@ class _PaintTexture extends ChangeNotifier {
     }
     final now = clock.now();
     if (_lastShown != null && now.difference(_lastShown!) < _minFrameGap) {
-      info.dispose();
+      // The completer owns the frame it hands out; disposing a skipped one
+      // here would free the image the stream is still using.
       return;
     }
     _lastShown = now;
