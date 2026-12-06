@@ -13,6 +13,7 @@ class LinkWhitelist extends ChangeNotifier {
   static final LinkWhitelist instance = LinkWhitelist();
 
   static const List<String> _defaults = [
+    'kappalol.com',
     'kappa.lol',
     'gachi.gay',
     'i.nuuls.com',

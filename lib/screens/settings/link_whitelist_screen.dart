@@ -27,6 +27,7 @@ class _LinkWhitelistSettingsScreenState
     'lol',
     'gg',
     'tv',
+    'kappalol.com',
     'kappa.lol',
     'gachi.gay',
     'youtu.be',

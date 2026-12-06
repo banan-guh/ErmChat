@@ -107,7 +107,7 @@ void main() {
     });
 
     test('presets resolve their id and round-trip through json', () {
-      expect(UploaderConfig.defaultConfig.presetId, 'kappa');
+      expect(UploaderConfig.defaultConfig.presetId, 'kappalol');
       expect(uploaderPresets.length, greaterThan(3));
 
       for (final preset in uploaderPresets) {
@@ -182,13 +182,13 @@ void main() {
       });
     });
 
-    test('parses {link} pattern from kappa.lol response', () async {
+    test('parses {link} pattern from kappalol.com response', () async {
       final uploader = MediaUploader(
         client: MockClient((request) async {
-          expect(request.url.toString(), 'https://kappa.lol/api/upload');
+          expect(request.url.toString(), 'https://kappalol.com/api/upload');
           expect(request.headers['User-Agent'], 'ermchat');
           return http.Response(
-            '{"id":"abc","link":"https://kappa.lol/abc","delete":"https://kappa.lol/delete?key"}',
+            '{"id":"abc","link":"https://kappalol.com/abc","delete":"https://kappalol.com/delete?key"}',
             200,
           );
         }),
@@ -197,8 +197,8 @@ void main() {
 
       final result = await uploader.uploadMedia(file);
 
-      expect(result.imageLink, 'https://kappa.lol/abc');
-      expect(result.deleteLink, 'https://kappa.lol/delete?key');
+      expect(result.imageLink, 'https://kappalol.com/abc');
+      expect(result.deleteLink, 'https://kappalol.com/delete?key');
     });
 
     test('substitutes nested pattern tokens', () async {
@@ -277,6 +277,18 @@ void main() {
 
     test('host presets match their documented responses', () async {
       final cases = <(String, String, String, String)>[
+        (
+          'kappalol',
+          '{"link":"https://kappalol.com/abc"}',
+          'https://kappalol.com/abc',
+          'file',
+        ),
+        (
+          'kappa',
+          '{"link":"https://kappa.lol/abc"}',
+          'https://kappa.lol/abc',
+          'file',
+        ),
         (
           'femboy',
           '{"link":"https://femboy.beauty/abc"}',

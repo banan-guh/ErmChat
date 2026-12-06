@@ -77,6 +77,7 @@ const double kImageEmbedHeightMax = 240.0;
 
 /// Raw-image hosts whose short links carry no extension (kappa.lol/abc).
 const kImageEmbedHosts = <String>[
+  'kappalol.com',
   'kappa.lol',
   'segs.lol',
   'i.nuuls.com',

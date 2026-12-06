@@ -59,6 +59,7 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
   String _presetLabel(BuildContext context, String? id) {
     final l10n = context.l10n;
     return switch (id) {
+      'kappalol' => l10n.uploaderPresetKappalol,
       'kappa' => l10n.uploaderPresetKappa,
       'femboy' => l10n.uploaderPresetFemboy,
       'segs' => l10n.uploaderPresetSegs,

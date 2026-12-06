@@ -8,7 +8,7 @@ import 'package:image/image.dart' as img;
 import '../util/log.dart';
 import '../util/prefs.dart';
 
-/// Image uploader config (kappa.lol default, DankChat/Chatterino compatible).
+/// Image uploader config (kappalol.com default, DankChat/Chatterino compatible).
 class UploaderConfig {
   final String uploadUrl;
   final String formField;
@@ -27,7 +27,7 @@ class UploaderConfig {
   });
 
   static const defaultConfig = UploaderConfig(
-    uploadUrl: 'https://kappa.lol/api/upload',
+    uploadUrl: 'https://kappalol.com/api/upload',
     formField: 'file',
     imageLinkPattern: '{link}',
     deletionLinkPattern: '{delete}',
@@ -111,7 +111,16 @@ class UploaderPreset {
 
 /// Hosts fitting the single-file multipart POST; kappa-engine sites share one config.
 const uploaderPresets = <UploaderPreset>[
-  UploaderPreset('kappa', UploaderConfig.defaultConfig),
+  UploaderPreset('kappalol', UploaderConfig.defaultConfig),
+  UploaderPreset(
+    'kappa',
+    UploaderConfig(
+      uploadUrl: 'https://kappa.lol/api/upload',
+      formField: 'file',
+      imageLinkPattern: '{link}',
+      deletionLinkPattern: '{delete}',
+    ),
+  ),
   UploaderPreset(
     'femboy',
     UploaderConfig(
