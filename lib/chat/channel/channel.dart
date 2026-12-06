@@ -55,7 +55,7 @@ class Channel {
   final String name;
 
   /// Read these freely. Mutate only through the [Channel] verbs ([receive],
-  /// [receiveHistory], [truncate], [removeMessages], [markDeleted],
+  /// [receiveHistory], [truncate], [markDeleted],
   /// [markUserDeleted], [markAllDeleted]); row-scoped moderation edits use
   /// these, not the narrow `Messages` verbs, so unread reconciliation runs.
   /// Mutating a child from outside skips the dedup, decay, index, and unread
@@ -276,21 +276,6 @@ class Channel {
 
   /// Single writer for the held-moderation queue (channel leave, account switch).
   void clearHeldModeration() => moderation.clearHeld();
-
-  /// Removes every row matching [test] plus its thread index entries in one
-  /// step. Returns the removed rows and the counted mentions the sweep
-  /// dropped from the channel count. Blocked-message sweeps use this so a
-  /// caller cannot forget the decay.
-  ({List<TwitchMessage> removed, int droppedMentions}) removeMessages(
-    bool Function(TwitchMessage) test, {
-    bool Function(TwitchMessage)? hides,
-  }) {
-    final removed = messages.items.where(test).toList();
-    if (removed.isEmpty) return (removed: const [], droppedMentions: 0);
-    messages.removeWhere(test);
-    threads.decay(removed);
-    return (removed: removed, droppedMentions: _reconcileUnread(hides));
-  }
 
   /// Standalone prune outside ingest (settings cap change, join progress).
   /// Truncates plus decays in one step; bumps when rows fell off. Counted

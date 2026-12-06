@@ -45,9 +45,6 @@ const maxEmoteCacheMb = 300;
 /// Mean emote file size used when the cache is empty.
 const fallbackEmoteAvgBytes = 40 * 1024;
 
-/// Entry bound for a byte cap when no live stats exist.
-int emoteEntriesForCap(int capBytes) => capBytes ~/ fallbackEmoteAvgBytes;
-
 /// Rough emote count for [capBytes], extrapolated from live [stats].
 int estimatedEmoteCount({
   required int capBytes,

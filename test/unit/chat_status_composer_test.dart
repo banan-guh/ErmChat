@@ -234,7 +234,7 @@ void main() {
 
     // Helix fails while the token is unavailable after the restart.
     status = 401;
-    await composer.fetchChatStatus('test');
+    await composer.fetchAllChatStatus();
     await poll();
     await poll();
     expect(rows(), isEmpty, reason: 'failed polls are not offline polls');

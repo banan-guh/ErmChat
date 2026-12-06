@@ -159,30 +159,6 @@ class ChatStatusComposer {
   Map<String, String> roomStateTags(String channel) =>
       Map.of(_roomStateTags[channel] ?? const {});
 
-  Future<void> fetchChatStatus(String channel) async {
-    final generation = _statusGenerations[channel];
-    if (generation == null) return;
-    final request = _requestGenerations[channel] = ++_nextRequestGeneration;
-    final auth = twitchAuth;
-    if (!auth.isConfigured) return;
-
-    final userId = chat.channelFor(channel)?.info.broadcasterId;
-    if (userId == null || session.userId == null) return;
-
-    // Timer-driven: a network blip (or the client being closed in dispose)
-    // must not surface as an unhandled async exception every poll.
-    final Map<String, dynamic>? stream;
-    try {
-      stream = await twitchApi.getStreamInfo(auth, userId);
-    } catch (e) {
-      logDebug('[ChatConn] fetchChatStatus failed for $channel: $e');
-      return;
-    }
-    if (!_isLatest(channel, generation, request)) return;
-    _applyStreamStatus(channel, stream);
-    await _applyStreamMarkers({userId: (channel, generation, request, stream)});
-  }
-
   Future<void> fetchAllChatStatus() async {
     if (_disposed) return;
     final generations = <String, int>{};

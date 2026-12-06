@@ -29,8 +29,6 @@ class EmoteChange {
   /// Emote ids 7TV reports as gone. Rows drop them and archive reads skip
   /// them, because their files no longer serve.
   final Set<String>? deadIds;
-
-  bool get isGlobal => channel == null;
 }
 
 /// Owns the emote catalog state: provider lists per scope, 7TV identity and

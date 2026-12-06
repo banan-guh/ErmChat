@@ -264,10 +264,6 @@ final Map<String, String Function(AppLocalizations)> _sections = {
   "Don't highlight": (l) => l.settingDontHighlight,
 };
 
-/// Whether [id] has a title entry, so a row cannot ship nameless.
-@visibleForTesting
-bool hasTitleEntry(String id) => _titles.containsKey(id);
-
 /// [id]'s English title.
 String _enTitleOf(String id) => _titles[id]?.$1 ?? id;
 

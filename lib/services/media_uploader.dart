@@ -432,21 +432,6 @@ class MediaUploader {
     await _writeRecents(uploads);
   }
 
-  Future<void> removeRecent(RecentUpload upload) => removeRecents([upload]);
-
-  /// Drops [removed] by link and timestamp; anything else keeps its key.
-  Future<void> removeRecents(Iterable<RecentUpload> removed) async {
-    final drop = {
-      for (final upload in removed)
-        (link: upload.imageLink, at: upload.timestamp),
-    };
-    final uploads = await recentUploads();
-    uploads.removeWhere(
-      (upload) => drop.contains((link: upload.imageLink, at: upload.timestamp)),
-    );
-    await _writeRecents(uploads);
-  }
-
   Future<void> clearRecents() async {
     final prefs = await Prefs.load();
     await prefs.removeRecentUploads();
