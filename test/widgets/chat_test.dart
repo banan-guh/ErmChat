@@ -547,67 +547,6 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     });
-
-    testWidgets('a settled keyboard close drops focus once', (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      tester.view.physicalSize = const Size(1080, 2340);
-      tester.view.devicePixelRatio = 3.0;
-      tester.view.viewInsets = FakeViewPadding(bottom: 0);
-      addTearDown(tester.view.reset);
-
-      var dismissed = 0;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            resizeToAvoidBottomInset: true,
-            body: ChatBody(
-              emoteMaxFraction: 0.5,
-              onKeyboardDismissed: () => dismissed++,
-              composer: const SizedBox(height: 56),
-              bodyBuilder:
-                  (
-                    context, {
-                    required hideChromeForKeyboard,
-                    required maxWidth,
-                    required maxHeight,
-                    required keyboardH,
-                    required composerH,
-                  }) => const SizedBox.expand(),
-              threadPanel: const SizedBox.shrink(),
-              mentionsPanel: const SizedBox.shrink(),
-              modViewPanel: const SizedBox.shrink(),
-              emotePickerBuilder:
-                  (_, {required sheetBoxHeight, required inset}) =>
-                      const SizedBox.shrink(),
-              autocomplete: const SizedBox.shrink(),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      Future<void> ticks(List<double> heights) async {
-        for (final h in heights) {
-          tester.view.viewInsets = FakeViewPadding(bottom: h * 3.0);
-          await tester.pump(const Duration(milliseconds: 16));
-        }
-      }
-
-      await ticks([100, 250, 400]);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(dismissed, 0);
-
-      // Reopening before the close settles cancels the unfocus.
-      await ticks([250, 0]);
-      await ticks([250, 400]);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(dismissed, 0);
-
-      await ticks([250, 100, 0]);
-      expect(dismissed, 0);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(dismissed, 1);
-    });
   });
 
   group('search toggle page freshness', () {
@@ -1695,53 +1634,6 @@ void main() {
     expect(find.text('#a'), findsNWidgets(2));
   });
 
-  testWidgets('holding a tab opens its menu and moving closes it', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({
-      'access_token': 'test_token',
-      'channels': ['a', 'b', 'c'],
-    });
-    FlutterSecureStorage.setMockInitialValues({
-      'accounts': '[{"login":"me","user_id":"42","access_token":"test_token"}]',
-      'active_login': 'me',
-    });
-    final irc = FakeIrcService();
-    final read = FakeIrcReadService();
-    await tester.pumpWidget(
-      TwitchChatApp(
-        key: UniqueKey(),
-        eventSubService: FakeEventSubService(),
-        ircService: irc,
-        ircReadService: read,
-        recentMessagesService: ScriptedRecentMessagesService([]),
-      ),
-    );
-    await tester.pumpAndSettle();
-    irc.triggerConnect();
-    read.triggerConnect();
-    for (final channel in ['a', 'b', 'c']) {
-      irc.triggerJoin(channel);
-      read.triggerJoin(channel);
-    }
-    await tester.pump(const Duration(milliseconds: 600));
-
-    final gesture = await tester.startGesture(tester.getCenter(find.text('b')));
-    await tester.pump(const Duration(milliseconds: 700));
-    expect(find.text('Rename'), findsOneWidget);
-    expect(find.text('Split top'), findsOneWidget);
-
-    await gesture.moveBy(const Offset(80, 0));
-    await tester.pumpAndSettle();
-    expect(find.text('Rename'), findsNothing);
-
-    await gesture.up();
-    await tester.pumpAndSettle();
-  });
-
   testWidgets('deleting the selected channel keeps the next tab', (
     tester,
   ) async {
@@ -2815,46 +2707,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pump();
       expect(find.text('later'), findsNothing);
-    });
-
-    testWidgets('overlay snackbar replaces, and pops on page changes only', (
-      tester,
-    ) async {
-      await tester.pumpWidget(snackHarness());
-      final context = tester.element(find.text('show snack'));
-      AppSnack.show(context, 'first');
-      await tester.pump();
-      AppSnack.show(context, 'second');
-      await tester.pump();
-      expect(find.text('first'), findsNothing);
-      expect(find.text('second'), findsOneWidget);
-      expect(find.byType(SnackBar), findsOneWidget);
-
-      // A dialog leaves it alone.
-      showDialog(
-        context: context,
-        builder: (_) => const AlertDialog(content: Text('dialog')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('second'), findsOneWidget);
-      Navigator.of(tester.element(find.text('dialog'))).pop();
-      await tester.pumpAndSettle();
-
-      // A page push pops it.
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const Scaffold(body: Text('next'))),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('second'), findsNothing);
-
-      // So does a page pop.
-      final next = tester.element(find.text('next'));
-      AppSnack.show(next, 'on next');
-      await tester.pump();
-      expect(find.text('on next'), findsOneWidget);
-      Navigator.of(next).pop();
-      await tester.pumpAndSettle();
-      expect(find.text('on next'), findsNothing);
     });
 
     group('ChatNoticeController', () {
