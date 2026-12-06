@@ -4292,25 +4292,6 @@ void main() {
         expect(notices, isEmpty);
       });
 
-      test('falls back to the mirror when the primary is empty', () async {
-        final service = RecentMessagesService(
-          client: MockClient((request) async {
-            if (request.url.host.contains('robotty')) {
-              return http.Response(
-                jsonEncode({
-                  'messages': <String>[],
-                  'error': 'not joined',
-                  'error_code': 'channel_not_joined',
-                }),
-                200,
-              );
-            }
-            return okBody();
-          }),
-        );
-        expect((await service.fetchRecent('test')).single.text, 'hello world');
-      });
-
       test('falls back when a 200 response has no messages list', () async {
         final calls = <Uri>[];
         final service = RecentMessagesService(

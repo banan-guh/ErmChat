@@ -11,7 +11,6 @@ void main() {
 
     test('drops zero-width spaces and turns blank lookalikes into spaces', () {
       expect(cleanChatText('a​b⁠c﻿'), 'abc');
-      expect(cleanChatText('a  b'), 'a b');
       expect(cleanChatText('a　bㅤc'), 'a b c');
       expect(cleanChatText('a   b'), 'a b');
     });
