@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Color, Matrix4, Offset, Shader, Size;
 import 'package:flutter/painting.dart'
@@ -163,11 +164,16 @@ class SevenTvPaint {
 class _PaintTexture extends ChangeNotifier {
   _PaintTexture(this._provider);
 
+  /// Paints are slow decorative gradients; 15 fps reads as motion and cuts
+  /// repaint work fourfold at a 60 fps source.
+  static const _minFrameGap = Duration(milliseconds: 66);
+
   final EmoteUrlProvider _provider;
   ImageStream? _stream;
   ImageStreamCompleterHandle? _keepAlive;
   bool _playing = false;
   bool _released = false;
+  DateTime? _lastShown;
   ImageInfo? _info;
 
   late final ImageStreamListener _listener = ImageStreamListener(_onFrame, onError: (_, _) {});
@@ -190,6 +196,12 @@ class _PaintTexture extends ChangeNotifier {
       info.dispose();
       return;
     }
+    final now = clock.now();
+    if (_lastShown != null && now.difference(_lastShown!) < _minFrameGap) {
+      info.dispose();
+      return;
+    }
+    _lastShown = now;
     final first = _info == null;
     _info?.dispose();
     _info = info;
