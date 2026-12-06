@@ -164,10 +164,6 @@ class SevenTvPaint {
 class _PaintTexture extends ChangeNotifier {
   _PaintTexture(this._provider);
 
-  /// Paints are slow decorative gradients; 15 fps reads as motion and cuts
-  /// repaint work fourfold at a 60 fps source.
-  static const _minFrameGap = Duration(milliseconds: 66);
-
   final EmoteUrlProvider _provider;
   ImageStream? _stream;
   ImageStreamCompleterHandle? _keepAlive;
@@ -197,7 +193,8 @@ class _PaintTexture extends ChangeNotifier {
       return;
     }
     final now = clock.now();
-    if (_lastShown != null && now.difference(_lastShown!) < _minFrameGap) {
+    final cap = SevenTvPaintService.paintFrameRate;
+    if (cap > 0 && _lastShown != null && now.difference(_lastShown!) < Duration(microseconds: 1000000 ~/ cap)) {
       // The completer owns the frame it hands out; disposing a skipped one
       // here would free the image the stream is still using.
       return;
@@ -268,6 +265,8 @@ class _UserPaintNotifier extends ValueNotifier<SevenTvPaint?> {
 /// Resolves 7TV name paints for chatters via catalog + batched lookups + live
 /// entitlement events. Disabled by default.
 class SevenTvPaintService extends ChangeNotifier {
+  /// Animated paint frame cap, switchable from adb; 0 shows every frame.
+  static int paintFrameRate = 0;
   static const _gqlUrl = 'https://7tv.io/v4/gql';
   static const _userTtl = Duration(hours: 6);
   static const _negativeTtl = Duration(minutes: 30);

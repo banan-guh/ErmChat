@@ -179,20 +179,22 @@ class MainActivity : FlutterActivity() {
         handleDevIntent(intent)
     }
 
-    // Dev-only: `--es perf start|stop` and `--ei perfSeconds N` from adb.
+    // Dev-only: `--es perf start|stop`, `--ei perfSeconds N`, `--ei paintFps N`.
     private fun handleDevIntent(intent: Intent?) {
-        if (intent?.hasExtra("perf") != true) return
-        val raw = intent.getStringExtra("perf")
+        val hasPerf = intent?.hasExtra("perf") == true
+        val hasPaint = intent?.hasExtra("paintFps") == true
+        if (!hasPerf && !hasPaint) return
+        val raw = intent?.getStringExtra("perf")
         val action = when {
             raw == "start" -> "start"
             raw == "stop" -> "stop"
-            intent.getBooleanExtra("perf", false) -> "start"
-            else -> "stop"
+            intent?.getBooleanExtra("perf", false) == true -> "start"
+            hasPerf -> "stop"
+            else -> "paint"
         }
-        val args = mapOf(
-            "action" to action,
-            "seconds" to intent.getIntExtra("perfSeconds", 30),
-        )
+        val args = mutableMapOf<String, Any?>("action" to action)
+        if (hasPaint) args["paintFps"] = intent?.getIntExtra("paintFps", 0)
+        if (hasPerf) args["seconds"] = intent?.getIntExtra("perfSeconds", 30)
         pendingPerf = args
         devMethodChannel?.invokeMethod("perf", args)
     }

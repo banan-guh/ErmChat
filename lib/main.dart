@@ -23,6 +23,7 @@ import 'irc/transport/write.dart';
 import 'services/archive.dart';
 import 'services/recent_messages.dart';
 import 'services/twitch_badge_service.dart';
+import 'widgets/seven_tv_paint_service.dart';
 import 'theme_colors.dart';
 import 'util/insets.dart';
 import 'util/layout_density.dart';
@@ -49,6 +50,9 @@ void _applyPerfArgs(Object? args) {
   final map = args as Map?;
   final action = map?['action'] as String?;
   final seconds = map?['seconds'] as int? ?? 30;
+  final paintFps = map?['paintFps'] as int?;
+  if (paintFps != null) SevenTvPaintService.paintFrameRate = paintFps;
+  if (action == 'paint') return;
   if (action == 'stop') {
     PerfProbe.stopCapture();
   } else {
