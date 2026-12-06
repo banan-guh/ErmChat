@@ -477,7 +477,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
         _rulesOf(rules, kind, type: keywords ? 'custom' : null),
         paused,
       ),
-      _AddTile(
+      SettingsAddTile(
         keywords ? context.l10n.addKeyword : context.l10n.addUser,
         onTap: () => _edit(
           PingRule(id: '', kind: kind, wordBoundary: keywords),
@@ -531,7 +531,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     ),
     _Caption(context.l10n.dontHighlightCaption),
     ..._tilesOf(rules, PingRuleKind.blacklist),
-    _AddTile(
+    SettingsAddTile(
       context.l10n.addUser,
       onTap: () => _edit(
         const PingRule(id: '', kind: PingRuleKind.blacklist),
@@ -718,23 +718,6 @@ class _Caption extends StatelessWidget {
           color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
-    );
-  }
-}
-
-class _AddTile extends StatelessWidget {
-  const _AddTile(this.label, {required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return ListTile(
-      leading: SizedBox(width: 28, child: Icon(Icons.add, color: color)),
-      title: Text(label, style: TextStyle(color: color)),
-      onTap: onTap,
     );
   }
 }

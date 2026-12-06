@@ -38,7 +38,7 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
                   onEdit: () => _edit(entry, keyword: false, isNew: false),
                   onDelete: () => _delete(entry, keyword: false),
                 ),
-              _AddTile(
+              SettingsAddTile(
                 context.l10n.addUser,
                 onTap: () => _edit(
                   const IgnoreEntry(id: '', pattern: ''),
@@ -55,7 +55,7 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
                   onEdit: () => _edit(entry, keyword: true, isNew: false),
                   onDelete: () => _delete(entry, keyword: true),
                 ),
-              _AddTile(
+              SettingsAddTile(
                 context.l10n.addKeyword,
                 onTap: () => _edit(
                   const IgnoreEntry(id: '', pattern: ''),
@@ -215,23 +215,6 @@ class _Flag extends StatelessWidget {
           color: scheme.onSurfaceVariant,
         ),
       ),
-    );
-  }
-}
-
-class _AddTile extends StatelessWidget {
-  const _AddTile(this.label, {required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return ListTile(
-      leading: SizedBox(width: 28, child: Icon(Icons.add, color: color)),
-      title: Text(label, style: TextStyle(color: color)),
-      onTap: onTap,
     );
   }
 }

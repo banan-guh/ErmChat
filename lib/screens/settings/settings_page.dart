@@ -111,6 +111,24 @@ Future<T?> showSettingsSheet<T>(
   builder: (context) => SafeArea(top: false, child: builder(context)),
 );
 
+/// A row that opens an editor for a new entry, tinted like a link.
+class SettingsAddTile extends StatelessWidget {
+  const SettingsAddTile(this.label, {super.key, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return ListTile(
+      leading: SizedBox(width: 28, child: Icon(Icons.add, color: color)),
+      title: Text(label, style: TextStyle(color: color)),
+      onTap: onTap,
+    );
+  }
+}
+
 /// A page's opening line: why the page exists and what is on it.
 class SettingsPageIntro extends StatelessWidget {
   const SettingsPageIntro(this.text, {super.key});
