@@ -244,17 +244,17 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsPage(
       title: Text(context.l10n.settingsTitle),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.translate),
+          tooltip: context.l10n.settingLanguage,
+          // A symbol, so anyone stuck in a language they cannot read finds it.
+          onPressed: () => _go(context, SettingsPageId.language),
+        ),
+      ],
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          // Language first always: the escape hatch when the UI is in a
-          // language the user cannot read.
-          SettingsNavTile(
-            icon: Icons.translate,
-            title: SettingsPageId.language.labelOf(context.l10n),
-            onTap: () => _go(context, SettingsPageId.language),
-          ),
-          const Divider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: TextField(
