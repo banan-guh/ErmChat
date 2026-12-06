@@ -2,7 +2,11 @@ import 'package:ermchat/chat/channel/moderation.dart';
 import 'package:ermchat/chat/chat.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Moderation _mod(Chat chat) => chat.ensure('test').moderation;
+Moderation _freshMod() {
+  final chat = Chat();
+  addTearDown(chat.dispose);
+  return chat.ensure('test').moderation;
+}
 
 HeldMessage _held(String id, [String channel = 'test']) => HeldMessage(
   messageId: id,
@@ -18,9 +22,7 @@ WarnEntry _warn(String target, DateTime at) =>
 void main() {
   group('Moderation held queue', () {
     test('queues newest first, dedupes, re-queues resolved, caps, clears', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      final mod = _mod(chat);
+      final mod = _freshMod();
       mod.addHeld(_held('m1'));
       mod.addHeld(_held('m2'));
       expect(mod.held.map((m) => m.messageId), ['m2', 'm1']);
@@ -56,9 +58,7 @@ void main() {
     test(
       'warnings match case-insensitively, latest wins, dismiss per user',
       () {
-        final chat = Chat();
-        addTearDown(chat.dispose);
-        final mod = _mod(chat);
+        final mod = _freshMod();
         mod.addWarning(_warn('Spammer', DateTime(2026, 1, 2)));
         mod.addWarning(_warn('spammer', DateTime(2026, 1, 1)));
         mod.addWarning(_warn('other', DateTime(2026, 1, 3)));
@@ -76,9 +76,7 @@ void main() {
     );
 
     test('ban roster overwrites, removes, and prunes expired timeouts', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      final mod = _mod(chat);
+      final mod = _freshMod();
       BanEntry ban(String login, {DateTime? expiresAt}) => BanEntry(
         at: t0,
         channel: 'test',
@@ -105,9 +103,7 @@ void main() {
     });
 
     test('suspicious sightings upsert, query, remove, and cap', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      final mod = _mod(chat);
+      final mod = _freshMod();
       expect(mod.suspiciousFor('spammer'), isNull);
       mod.noteSuspicious(
         SuspiciousInfo(
@@ -153,10 +149,9 @@ void main() {
 
   group('Moderation versions', () {
     test('clearForAccountSwitch drops account state in one bump', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      final mod = _mod(chat);
+      final mod = _freshMod();
       final t0 = DateTime(2026, 1, 1);
+      mod.addHeld(_held('m1'));
       mod.addWarning(_warn('spammer', t0));
       mod.putBan(
         BanEntry(at: t0, channel: 'test', login: 'spammer', moderator: 'mod'),
@@ -171,6 +166,7 @@ void main() {
       );
       final version = mod.modActivityVersion.value;
       mod.clearForAccountSwitch();
+      expect(mod.held, isEmpty);
       expect(mod.warnings, isEmpty);
       expect(mod.banFor('spammer'), isNull);
       expect(mod.suspiciousFor('spammer'), isNull);

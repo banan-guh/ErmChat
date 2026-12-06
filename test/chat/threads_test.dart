@@ -52,18 +52,36 @@ Chat _tickingChat(DateTime start) {
   return chat;
 }
 
+// One live channel on a ticking clock, disposed with the test.
+Channel _liveChannel() {
+  final chat = _tickingChat(DateTime(2026, 1, 1));
+  addTearDown(chat.dispose);
+  return chat.channelFor('test')!;
+}
+
+// Live-path ingest with the standard buffer arguments.
+ReceiveResult _live(Channel channel, TwitchMessage m) =>
+    channel.receive(m, maxMessages: 100, isSelected: true, ownLogin: null);
+
+// Surrounds thread members with filler on both sides, newest first. Built
+// oldest first since add inserts at the top.
+void _bufferThread(Channel channel, List<TwitchMessage> members) {
+  final newestFirst = [
+    for (var i = 0; i < 10; i++) _filler('n$i'),
+    ...members,
+    for (var i = 0; i < 10; i++) _filler('o$i'),
+  ];
+  for (final m in newestFirst.reversed) {
+    channel.messages.add(m, maxMessages: 1000);
+  }
+}
+
 void main() {
   group('Threads.activeThreads', () {
     test('sorts newest activity first with reply counts', () {
-      final chat = _tickingChat(DateTime(2026, 1, 1));
-      addTearDown(chat.dispose);
-      final channel = chat.channelFor('test')!;
-      ReceiveResult ingest(String id, {String? root}) => channel.receive(
-        root == null ? _root(id) : _reply(id, root),
-        maxMessages: 100,
-        isSelected: true,
-        ownLogin: null,
-      );
+      final channel = _liveChannel();
+      ReceiveResult ingest(String id, {String? root}) =>
+          _live(channel, root == null ? _root(id) : _reply(id, root));
       expect(ingest('r1').inserted, isTrue);
       expect(ingest('c1', root: 'r1').inserted, isTrue);
       expect(ingest('c1b', root: 'r1').inserted, isTrue);
@@ -81,15 +99,8 @@ void main() {
     });
 
     test('hides standalone messages and threads under three replies', () {
-      final chat = _tickingChat(DateTime(2026, 1, 1));
-      addTearDown(chat.dispose);
-      final channel = chat.channelFor('test')!;
-      ReceiveResult ingest(TwitchMessage m) => channel.receive(
-        m,
-        maxMessages: 100,
-        isSelected: true,
-        ownLogin: null,
-      );
+      final channel = _liveChannel();
+      ReceiveResult ingest(TwitchMessage m) => _live(channel, m);
       expect(channel.threads.activeThreads(), isEmpty);
       ingest(_root('r1'));
       expect(channel.threads.activeThreads(), isEmpty);
@@ -108,9 +119,7 @@ void main() {
     });
 
     test('includes orphan threads whose root never arrived', () {
-      final chat = _tickingChat(DateTime(2026, 1, 1));
-      addTearDown(chat.dispose);
-      final channel = chat.channelFor('test')!;
+      final channel = _liveChannel();
       channel.threads.index([
         _reply('c1', 'ghost'),
         _reply('c2', 'ghost'),
@@ -129,9 +138,7 @@ void main() {
         ('parent id only', _parentedReply('c2', 'c1')),
         ('parent-id thread-root fallback', _fallbackReply('c2', 'c1')),
       ]) {
-        final chat = _tickingChat(DateTime(2026, 1, 1));
-        addTearDown(chat.dispose);
-        final channel = chat.channelFor('test')!;
+        final channel = _liveChannel();
         final root = _root('r1');
         final parent = _reply('c1', 'r1');
         final byId = {
@@ -162,9 +169,7 @@ void main() {
     });
 
     test('a reply whose parent left the buffer joins the tracked thread', () {
-      final chat = _tickingChat(DateTime(2026, 1, 1));
-      addTearDown(chat.dispose);
-      final channel = chat.channelFor('test')!;
+      final channel = _liveChannel();
       final root = _root('r1');
       final parent = _reply('c1', 'r1');
       final byId = {
@@ -196,88 +201,45 @@ void main() {
       );
     });
 
-    test('a reply to an archive-only row joins the pinned thread root', () {
-      final chat = _tickingChat(DateTime(2026, 1, 1));
-      addTearDown(chat.dispose);
-      final channel = chat.channelFor('test')!;
-      channel.threads.pin('r1');
+    test(
+      'unknown parents fall back to the pinned root for own echoes only',
+      () {
+        for (final (name, own) in [
+          ('own echo', true),
+          ('foreign reply', false),
+        ]) {
+          final channel = _liveChannel();
+          channel.threads.pin('r1');
 
-      channel.threads.index(
-        [_fallbackReply('m1', 'c1')],
-        lookupRoot: (_) => null,
-        own: true,
-      );
+          channel.threads.index(
+            [_fallbackReply('m1', 'c1')],
+            lookupRoot: (_) => null,
+            own: own,
+          );
 
-      expect(
-        channel.threads.threadFor('r1')!.map((m) => m.messageId),
-        contains('m1'),
-        reason:
-            'the open thread root owns a reply whose parent left the buffer',
-      );
-      expect(
-        channel.threads.threadFor('c1'),
-        isNull,
-        reason: 'the dead-end parent is not a thread root',
-      );
-    });
-
-    test('a foreign reply to an unknown parent keeps its own root', () {
-      final chat = _tickingChat(DateTime(2026, 1, 1));
-      addTearDown(chat.dispose);
-      final channel = chat.channelFor('test')!;
-      channel.threads.pin('r1');
-
-      channel.threads.index([
-        _fallbackReply('m1', 'c1'),
-      ], lookupRoot: (_) => null);
-
-      expect(
-        channel.threads.threadFor('r1'),
-        isNull,
-        reason: 'only an own echo falls back to the open thread root',
-      );
-      expect(
-        channel.threads.threadFor('c1')!.map((m) => m.messageId),
-        contains('m1'),
-      );
-    });
+          expect(
+            channel.threads.threadFor('r1')?.map((m) => m.messageId),
+            own ? contains('m1') : isNull,
+            reason: '$name ${own ? 'joins' : 'stays out of'} the open thread',
+          );
+          expect(
+            channel.threads.threadFor('c1')?.map((m) => m.messageId),
+            own ? isNull : contains('m1'),
+            reason: '$name ${own ? 'is not' : 'keeps'} its own root',
+          );
+        }
+      },
+    );
 
     test('decayed threads with no replies left drop out', () {
-      final chat = _tickingChat(DateTime(2026, 1, 1));
-      addTearDown(chat.dispose);
-      final channel = chat.channelFor('test')!;
-      expect(
-        channel
-            .receive(
-              _root('r1'),
-              maxMessages: 100,
-              isSelected: true,
-              ownLogin: null,
-            )
-            .inserted,
-        isTrue,
-      );
+      final channel = _liveChannel();
+      expect(_live(channel, _root('r1')).inserted, isTrue);
       final replyA = _reply('c1', 'r1');
       final replyB = _reply('c2', 'r1');
       final replyC = _reply('c3', 'r1');
-      expect(
-        channel
-            .receive(replyA, maxMessages: 100, isSelected: true, ownLogin: null)
-            .inserted,
-        isTrue,
-      );
-      expect(
-        channel
-            .receive(replyB, maxMessages: 100, isSelected: true, ownLogin: null)
-            .inserted,
-        isTrue,
-      );
-      expect(
-        channel
-            .receive(replyC, maxMessages: 100, isSelected: true, ownLogin: null)
-            .inserted,
-        isTrue,
-      );
+      expect(_live(channel, replyA).inserted, isTrue);
+      expect(_live(channel, replyB).inserted, isTrue);
+      expect(_live(channel, replyC).inserted, isTrue);
       expect(channel.threads.activeThreads(), hasLength(1));
       channel.threads.decay([replyA, replyB, replyC]);
       expect(channel.threads.activeThreads(), isEmpty);
@@ -286,9 +248,7 @@ void main() {
     test(
       'a nested reply with a parent root tag decays from its walked thread',
       () {
-        final chat = _tickingChat(DateTime(2026, 1, 1));
-        addTearDown(chat.dispose);
-        final channel = chat.channelFor('test')!;
+        final channel = _liveChannel();
         final root = _root('r1');
         final parent = _reply('c1', 'r1');
         final byId = {
@@ -366,18 +326,12 @@ void main() {
       final savedReplyA = _reply('c1', 'r1');
       final savedReplyB = _reply('c2', 'r1');
       final savedReplyC = _reply('c3', 'r1');
-      // Newest-first buffer, built oldest-first since add inserts at the top.
-      final newestFirst = [
-        for (var i = 0; i < 10; i++) _filler('n$i'),
+      _bufferThread(channel, [
         savedReplyC,
         savedReplyB,
         savedReplyA,
         savedRoot,
-        for (var i = 0; i < 10; i++) _filler('o$i'),
-      ];
-      for (final m in newestFirst.reversed) {
-        channel.messages.add(m, maxMessages: 1000);
-      }
+      ]);
       channel.threads.index([
         savedRoot,
         savedReplyA,
@@ -409,17 +363,7 @@ void main() {
           a = _reply('c1', 'r1'),
           b = _reply('c2', 'r1'),
           c = _reply('c3', 'r1');
-      final newestFirst = [
-        for (var i = 0; i < 10; i++) _filler('n$i'),
-        c,
-        b,
-        a,
-        r,
-        for (var i = 0; i < 10; i++) _filler('o$i'),
-      ];
-      for (final m in newestFirst.reversed) {
-        channel.messages.add(m, maxMessages: 1000);
-      }
+      _bufferThread(channel, [c, b, a, r]);
       channel.threads.index([r, a, b, c], lookupRoot: channel.messages.byId);
       channel.threads.pin('c1');
       channel.truncate(5);
@@ -465,9 +409,7 @@ void main() {
     });
 
     test('thread map cap never evicts saved or pinned threads', () {
-      final chat = _tickingChat(DateTime(2026, 1, 1));
-      addTearDown(chat.dispose);
-      final channel = chat.channelFor('test')!;
+      final channel = _liveChannel();
       void thread(String n) {
         for (final m in [
           _root('r$n'),
@@ -504,9 +446,7 @@ void main() {
     test(
       'thread index is visible in threads.version, not messages.version',
       () {
-        final chat = _tickingChat(DateTime(2026, 1, 1));
-        addTearDown(chat.dispose);
-        final channel = chat.channelFor('test')!;
+        final channel = _liveChannel();
         channel.receive(
           _root('r1'),
           maxMessages: 100,
