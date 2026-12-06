@@ -1,6 +1,5 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../../services/chat_sender.dart';
@@ -541,7 +540,7 @@ class StayConnectedTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb || !Platform.isAndroid) return const SizedBox.shrink();
+    if (!Platform.isAndroid) return const SizedBox.shrink();
     return SettingSwitch(
       Settings.backgroundService,
       secondary: const Icon(Icons.wifi_tethering),

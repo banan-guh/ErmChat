@@ -474,7 +474,7 @@ class ChannelPanels {
           flashRequest: _flashFor(channel),
           keepAlive: false,
           keepPosition: !search.open,
-          keyboardDismissBehavior: (!kIsWeb && Platform.isIOS)
+          keyboardDismissBehavior: Platform.isIOS
               ? ScrollViewKeyboardDismissBehavior.onDrag
               : ScrollViewKeyboardDismissBehavior.manual,
         );
@@ -594,7 +594,7 @@ class ChannelPanels {
         onScrollActivity: chat.clearUnread,
         onIdle: historyIdle,
         emptyText: fake ? null : ctx.l10n.noMessagesYet,
-        keyboardDismissBehavior: (!kIsWeb && Platform.isIOS)
+        keyboardDismissBehavior: Platform.isIOS
             ? ScrollViewKeyboardDismissBehavior.onDrag
             : ScrollViewKeyboardDismissBehavior.manual,
       ),
@@ -704,7 +704,7 @@ class ChannelPanels {
           tileCache: null,
           atBottomNotifier: atBottomNotifier(channel),
           emptyText: context.l10n.noMatches,
-          keyboardDismissBehavior: (!kIsWeb && Platform.isIOS)
+          keyboardDismissBehavior: Platform.isIOS
               ? ScrollViewKeyboardDismissBehavior.onDrag
               : ScrollViewKeyboardDismissBehavior.manual,
         );
@@ -1202,7 +1202,7 @@ class ChannelPanels {
       paintService: showNamePaints() ? paintService : null,
       onShowUserProfile: (ctx, login, userId, {displayName}) => userSheets
           .showUserProfile(ctx, login, userId, displayName: displayName),
-      keyboardDismissBehavior: (!kIsWeb && Platform.isIOS)
+      keyboardDismissBehavior: Platform.isIOS
           ? ScrollViewKeyboardDismissBehavior.onDrag
           : ScrollViewKeyboardDismissBehavior.manual,
     );

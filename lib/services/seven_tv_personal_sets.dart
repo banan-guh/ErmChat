@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../emotes/emote.dart';
 import '../emotes/emote_catalog.dart';
@@ -662,7 +661,7 @@ class SevenTvPersonalSets {
   Future<void> flushForTest() => _flushSave();
 
   static Future<T> _offIsolate<T>(FutureOr<T> Function() action) =>
-      kIsWeb ? Future.sync(action) : Isolate.run(action);
+      Isolate.run(action);
 
   int get foreignSetCount => _foreignPersonalSetContents.length;
 

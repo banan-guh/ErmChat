@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,10 +25,10 @@ import '../../util/settings.dart';
 
 /// Per-rule notify levels ride the Android foreground-service path or the
 /// iOS push server.
-final _pushSupported = !kIsWeb && !Platform.isIOS;
+final _pushSupported = !Platform.isIOS;
 
 /// iOS pushes through ermchat-notify, which mirrors the rules that notify.
-final _serverPush = !kIsWeb && Platform.isIOS;
+final _serverPush = Platform.isIOS;
 
 /// Highlights: what tints a message, what lands in @mentions, what notifies.
 class PingsScreen extends ConsumerStatefulWidget {

@@ -10,7 +10,7 @@ abstract final class AppRestart {
   /// Only Android restarts the activity itself. Other platforms ask the user
   /// to close and reopen the app instead.
   static bool get isSupported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      defaultTargetPlatform == TargetPlatform.android;
 
   static Future<void> restart() async {
     if (!isSupported) return;

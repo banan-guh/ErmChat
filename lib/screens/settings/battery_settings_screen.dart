@@ -1,6 +1,5 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -29,7 +28,7 @@ class BatterySettingsScreen extends StatelessWidget {
             const KeepScreenOnTile(),
             const TrueDarkTile(),
             const EmoteAnimationSection(),
-            if (!kIsWeb && Platform.isAndroid) ...[
+            if (Platform.isAndroid) ...[
               SettingsSectionHeader(l.sectionConnection),
               StayConnectedTile(onChanged: onBackgroundServiceChanged),
             ],

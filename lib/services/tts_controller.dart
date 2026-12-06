@@ -121,8 +121,7 @@ class TtsController {
   Future<List<TtsOption>> fetchOptions() async {
     final useEngines = overrideIsAndroid ?? Platform.isAndroid;
     final useVoices =
-        !useEngines &&
-        (overrideIsAndroid != null || Platform.isIOS || Platform.isMacOS);
+        !useEngines && (overrideIsAndroid != null || Platform.isIOS);
     try {
       if (useEngines) {
         for (var attempt = 0; attempt < 2; attempt++) {

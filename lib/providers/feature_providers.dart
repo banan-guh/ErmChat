@@ -87,7 +87,6 @@ final apnsPushProvider = Provider<ApnsPush>((ref) {
   final push = ApnsPush(
     active:
         defaultTargetPlatform == TargetPlatform.iOS &&
-        !kIsWeb &&
         PushConfig.endpoint.isNotEmpty,
     endpoint: PushConfig.endpoint,
     ready: waitForReady,
