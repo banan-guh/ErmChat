@@ -220,6 +220,62 @@ ArchiveReader _reader(ArchiveStore store, {ArchiveWriter? writer}) =>
       unsealed: writer?.unsealed ?? (_) => const [],
     );
 
+TwitchMessage _reply(int i) => _msg(i)
+  ..replyToParentId = _id(0)
+  ..replyThreadRootId = _id(0);
+
+/// Seals [count] replies to one root, the setup most thread tests share.
+Future<(ArchiveStore, ArchiveWriter)> _sealedReplies(
+  String path, {
+  int count = 8,
+  int sealCount = 4,
+  DateTime Function()? now,
+}) async {
+  final store = await _open(path, now: now);
+  final writer = _writer(store, sealCount: sealCount);
+  for (var i = 1; i <= count; i++) {
+    writer.add(_channel, _reply(i));
+  }
+  await writer.flush();
+  return (store, writer);
+}
+
+/// Holds the database write lock, as a checkpoint or reader can, until the
+/// returned callback runs.
+Future<Future<void> Function()> _holdWriteLock(String path) async {
+  final blocker = await databaseFactoryFfi.openDatabase(
+    path,
+    options: OpenDatabaseOptions(singleInstance: false),
+  );
+  final ready = Completer<void>();
+  final hold = Completer<void>();
+  final holding = blocker.transaction((txn) async {
+    await txn.execute('CREATE TABLE hold(x)');
+    ready.complete();
+    await hold.future;
+  });
+  await ready.future;
+  return () async {
+    hold.complete();
+    await holding;
+    await blocker.execute('DROP TABLE hold');
+    await blocker.close();
+  };
+}
+
+/// Thread refs whose block is gone, which pruning must never leave behind.
+Future<List<Map<String, Object?>>> _orphanThreadRefs(String path) async {
+  final db = await databaseFactoryFfi.openDatabase(path);
+  try {
+    return await db.rawQuery(
+      'SELECT block_id FROM thread_refs t '
+      'WHERE NOT EXISTS (SELECT 1 FROM blocks b WHERE b.id = t.block_id)',
+    );
+  } finally {
+    await db.close();
+  }
+}
+
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -441,18 +497,7 @@ void main() {
     );
     // Another connection holds the write lock, as a checkpoint or a reader
     // can, so the seal's transaction fails with the database locked.
-    final blocker = await databaseFactoryFfi.openDatabase(
-      path,
-      options: OpenDatabaseOptions(singleInstance: false),
-    );
-    final ready = Completer<void>();
-    final hold = Completer<void>();
-    final holding = blocker.transaction((txn) async {
-      await txn.execute('CREATE TABLE hold(x)');
-      ready.complete();
-      await hold.future;
-    });
-    await ready.future;
+    final releaseLock = await _holdWriteLock(path);
 
     writer.add(_channel, _msg(0));
     writer.add(_channel, _msg(1));
@@ -463,10 +508,7 @@ void main() {
       reason: 'the locked transaction stored nothing',
     );
 
-    hold.complete();
-    await holding;
-    await blocker.execute('DROP TABLE hold');
-    await blocker.close();
+    await releaseLock();
     timers.removeAt(0).fire();
     await writer.settled();
     final blocks = await store.newestBlocks(_channel, 10);
@@ -492,18 +534,7 @@ void main() {
       createTimer: (d, cb) => Timer(Duration.zero, cb),
       encode: (rows) async => ArchiveBlock.encode(rows),
     );
-    final blocker = await databaseFactoryFfi.openDatabase(
-      path,
-      options: OpenDatabaseOptions(singleInstance: false),
-    );
-    final ready = Completer<void>();
-    final hold = Completer<void>();
-    final holding = blocker.transaction((txn) async {
-      await txn.execute('CREATE TABLE hold(x)');
-      ready.complete();
-      await hold.future;
-    });
-    await ready.future;
+    final releaseLock = await _holdWriteLock(path);
     writer.add(_channel, _msg(0));
     writer.add(_channel, _msg(1));
     await writer.settled();
@@ -514,10 +545,7 @@ void main() {
     );
     expect(writer.unsealed(_channel), isEmpty);
 
-    hold.complete();
-    await holding;
-    await blocker.execute('DROP TABLE hold');
-    await blocker.close();
+    await releaseLock();
     writer.add(_channel, _msg(2));
     writer.add(_channel, _msg(3));
     // The lost rows forgot their ids, so a re-fetch stores them again.
@@ -1705,14 +1733,8 @@ void main() {
     expect(await store.prune(now), 1, reason: 'one block past the cap');
     await store.close();
 
-    final db = await databaseFactoryFfi.openDatabase(path);
-    final orphans = await db.rawQuery(
-      'SELECT block_id FROM thread_refs t '
-      'WHERE NOT EXISTS (SELECT 1 FROM blocks b WHERE b.id = t.block_id)',
-    );
-    await db.close();
     expect(
-      orphans,
+      await _orphanThreadRefs(path),
       isEmpty,
       reason: 'a block dropped by the cap left its refs in the index',
     );
@@ -1836,36 +1858,68 @@ void main() {
     await store.close();
   });
 
-  test('restart caps a quiet stream at 48 hours', () async {
+  test('open enforces the twitch 48 hour cap', () async {
+    // A live stream reopened past 48 hours ends where twitch would end it,
+    // whether or not it archived any chat.
+    for (final withChat in [false, true]) {
+      final path = _newPath();
+      final start = DateTime.utc(2026, 10, 1, 9);
+      var store = await _open(path, now: () => _t0);
+      await store.putStream(
+        channel: _channel,
+        id: 'long',
+        startedTs: start.millisecondsSinceEpoch,
+      );
+      if (withChat) {
+        await store.appendBlock(
+          channel: _channel,
+          startTs: start.millisecondsSinceEpoch,
+          endTs: start.add(const Duration(hours: 1)).millisecondsSinceEpoch,
+          count: 1,
+          data: ArchiveBlock.encode(const []),
+          minutes: const {},
+        );
+      }
+      await store.close();
+
+      store = await _open(path, now: () => start.add(const Duration(days: 3)));
+      final stream = (await store.streams(_channel, 0)).single;
+      await store.close();
+      expect(
+        stream.endedTs,
+        start.add(const Duration(hours: 48)).millisecondsSinceEpoch,
+        reason: withChat
+            ? 'a stream with archived chat still ends at 48 hours'
+            : 'a quiet stream still ends at 48 hours',
+      );
+    }
+
+    // An end written past the cap, as an older build left it, clamps on open.
     final path = _newPath();
-    var now = DateTime.utc(2026, 10, 1, 12);
-    final started = DateTime.utc(2026, 10, 1, 9);
-    var store = await _open(path, now: () => now);
+    final start = DateTime.utc(2026, 10, 1, 9);
+    var store = await _open(path, now: () => _t0);
     await store.putStream(
       channel: _channel,
-      id: 'live',
-      startedTs: started.millisecondsSinceEpoch,
-    );
-    await store.appendBlock(
-      channel: _channel,
-      startTs: started.millisecondsSinceEpoch,
-      endTs: started.add(const Duration(hours: 1)).millisecondsSinceEpoch,
-      count: 1,
-      data: ArchiveBlock.encode(const []),
-      minutes: const {},
+      id: 'long',
+      startedTs: start.millisecondsSinceEpoch,
     );
     await store.close();
 
-    now = now.add(const Duration(days: 2));
-    store = await _open(path, now: () => now);
-    final streams = await store.streams(_channel, 0);
-    expect(streams, hasLength(1));
-    expect(
-      streams.single.endedTs,
-      started.add(const Duration(hours: 48)).millisecondsSinceEpoch,
-      reason: 'twitch ends a broadcast at 48 hours',
-    );
+    final db = await databaseFactoryFfi.openDatabase(path);
+    await db.rawUpdate('UPDATE streams SET ended_at = ? WHERE stream_id = ?', [
+      start.add(const Duration(hours: 60)).millisecondsSinceEpoch,
+      'long',
+    ]);
+    await db.close();
+
+    store = await _open(path, now: () => _t0);
+    final stream = (await store.streams(_channel, 0)).single;
     await store.close();
+    expect(
+      stream.endedTs,
+      start.add(const Duration(hours: 48)).millisecondsSinceEpoch,
+      reason: 'an end past the cap still clamps to 48 hours',
+    );
   });
 
   test('open ends a stale stream at its last archived minute', () async {
@@ -1905,6 +1959,38 @@ void main() {
       reason: 'the end sits at the last minute before the long gap',
     );
     expect(streams.last.endedTs, isNull, reason: 'the newer stream is open');
+
+    // A quiet latest stream ends after the gap at its last archived minute.
+    {
+      final path = _newPath();
+      final start = DateTime.utc(2026, 10, 1, 9);
+      final startMinute = start.millisecondsSinceEpoch ~/ 60000;
+      var store = await _open(path, now: () => _t0);
+      await store.putStream(
+        channel: _channel,
+        id: 'latest',
+        startedTs: start.millisecondsSinceEpoch,
+      );
+      await store.appendBlock(
+        channel: _channel,
+        startTs: start.millisecondsSinceEpoch,
+        endTs: start.add(const Duration(hours: 2)).millisecondsSinceEpoch,
+        count: 2,
+        data: ArchiveBlock.encode(const []),
+        minutes: {startMinute: 1, startMinute + 60: 1},
+      );
+      await store.close();
+
+      store = await _open(path, now: () => start.add(const Duration(days: 2)));
+      final streams = await store.streams(_channel, 0);
+      await store.close();
+
+      expect(
+        streams.single.endedTs,
+        (startMinute + 61) * 60000,
+        reason: 'the last archived minute bounds the end',
+      );
+    }
   });
 
   test('open leaves a stale stream alone without archived chat', () async {
@@ -1934,37 +2020,6 @@ void main() {
     );
   });
 
-  test('open ends a quiet latest stream after the gap', () async {
-    final path = _newPath();
-    final start = DateTime.utc(2026, 10, 1, 9);
-    final startMinute = start.millisecondsSinceEpoch ~/ 60000;
-    var store = await _open(path, now: () => _t0);
-    await store.putStream(
-      channel: _channel,
-      id: 'latest',
-      startedTs: start.millisecondsSinceEpoch,
-    );
-    await store.appendBlock(
-      channel: _channel,
-      startTs: start.millisecondsSinceEpoch,
-      endTs: start.add(const Duration(hours: 2)).millisecondsSinceEpoch,
-      count: 2,
-      data: ArchiveBlock.encode(const []),
-      minutes: {startMinute: 1, startMinute + 60: 1},
-    );
-    await store.close();
-
-    store = await _open(path, now: () => start.add(const Duration(days: 2)));
-    final streams = await store.streams(_channel, 0);
-    await store.close();
-
-    expect(
-      streams.single.endedTs,
-      (startMinute + 61) * 60000,
-      reason: 'the last archived minute bounds the end',
-    );
-  });
-
   test('a stream end never passes the twitch 48 hour cap', () async {
     final store = await _open(_newPath(), now: () => _t0);
     final start = DateTime.utc(2026, 10, 1, 9);
@@ -1982,54 +2037,6 @@ void main() {
       start.add(const Duration(hours: 48)).millisecondsSinceEpoch,
     );
     await store.close();
-  });
-
-  test('open caps a stale latest stream at 48 hours', () async {
-    final path = _newPath();
-    final start = DateTime.utc(2026, 10, 1, 9);
-    var store = await _open(path, now: () => _t0);
-    await store.putStream(
-      channel: _channel,
-      id: 'long',
-      startedTs: start.millisecondsSinceEpoch,
-    );
-    await store.close();
-
-    store = await _open(path, now: () => start.add(const Duration(days: 3)));
-    final stream = (await store.streams(_channel, 0)).single;
-    await store.close();
-    expect(
-      stream.endedTs,
-      start.add(const Duration(hours: 48)).millisecondsSinceEpoch,
-      reason: 'twitch ends a broadcast at 48 hours',
-    );
-  });
-
-  test('open caps an ended stream written past 48 hours', () async {
-    final path = _newPath();
-    final start = DateTime.utc(2026, 10, 1, 9);
-    var store = await _open(path, now: () => _t0);
-    await store.putStream(
-      channel: _channel,
-      id: 'long',
-      startedTs: start.millisecondsSinceEpoch,
-    );
-    await store.close();
-
-    final db = await databaseFactoryFfi.openDatabase(path);
-    await db.rawUpdate('UPDATE streams SET ended_at = ? WHERE stream_id = ?', [
-      start.add(const Duration(hours: 60)).millisecondsSinceEpoch,
-      'long',
-    ]);
-    await db.close();
-
-    store = await _open(path, now: () => _t0);
-    final stream = (await store.streams(_channel, 0)).single;
-    await store.close();
-    expect(
-      stream.endedTs,
-      start.add(const Duration(hours: 48)).millisecondsSinceEpoch,
-    );
   });
 
   test('an older database gains the read indexes on open', () async {
@@ -2664,32 +2671,6 @@ void main() {
   });
 
   group('edits', () {
-    test('a pending edit applies on read', () async {
-      final store = await _open(_newPath());
-      final writer = _writer(store, sealCount: 4);
-      for (var i = 0; i < 8; i++) {
-        writer.add(_channel, _msg(i));
-      }
-      await writer.flush();
-      await store.addEdits(_channel, [_id(1)], ArchiveEdit.remove);
-      await store.addEdits(_channel, [_id(2)], ArchiveEdit.deleted);
-
-      final rows = await _reader(store).newestRows(_channel, 100);
-      expect(
-        [for (final m in rows) m.messageId],
-        [
-          for (final i in [0, 2, 3, 4, 5, 6, 7]) _id(i),
-        ],
-        reason: 'the removed row is gone',
-      );
-      expect(
-        rows.firstWhere((m) => m.messageId == _id(2)).deleted,
-        isTrue,
-        reason: 'the deleted row keeps its place',
-      );
-      await store.close();
-    });
-
     test('upkeep bakes pending edits and clears the table', () async {
       final store = await _open(_newPath());
       final writer = _writer(store, sealCount: 4);
@@ -2701,6 +2682,21 @@ void main() {
       await store.addEdits(_channel, [_id(2)], ArchiveEdit.deleted);
       // An id no block holds must not keep the table alive.
       await store.addEdits(_channel, [_id(99)], ArchiveEdit.deleted);
+
+      // A read applies the pending edits before any bake runs.
+      final overlaid = await _reader(store).newestRows(_channel, 100);
+      expect(
+        [for (final m in overlaid) m.messageId],
+        [
+          for (final i in [0, 2, 3, 4, 5, 6, 7]) _id(i),
+        ],
+        reason: 'the removed row is gone',
+      );
+      expect(
+        overlaid.firstWhere((m) => m.messageId == _id(2)).deleted,
+        isTrue,
+        reason: 'the deleted row keeps its place',
+      );
 
       final counts = [
         for (final b in await store.newestBlocks(_channel, 100)) b.count,
@@ -2914,44 +2910,6 @@ void main() {
   });
 
   group('thread index', () {
-    TwitchMessage reply(int i) => _msg(i)
-      ..replyToParentId = _id(0)
-      ..replyThreadRootId = _id(0);
-
-    test('a seal indexes replies by root and block', () async {
-      final store = await _open(_newPath());
-      final writer = _writer(store, sealCount: 4);
-      for (var i = 1; i <= 8; i++) {
-        writer.add(_channel, reply(i));
-      }
-      await writer.flush();
-
-      expect(await store.threadBlocks(_channel, _id(0)), hasLength(2));
-      final recent = await store.recentThreads(
-        _channel,
-        _t0.subtract(const Duration(seconds: 1)),
-      );
-      expect(recent.single.rootId, _id(0));
-      expect(recent.single.replies, 8, reason: 'two blocks of four replies');
-      await store.close();
-    });
-
-    test('a single reply is not an active thread', () async {
-      final store = await _open(_newPath());
-      final writer = _writer(store, sealCount: 4);
-      writer.add(_channel, reply(1));
-      await writer.flush();
-      expect(
-        await store.recentThreads(
-          _channel,
-          _t0.subtract(const Duration(seconds: 1)),
-        ),
-        isEmpty,
-        reason: 'the live Active list already hides one-reply roots',
-      );
-      await store.close();
-    });
-
     test('a single reply thread still opens from the archive', () async {
       var now = _t0.add(const Duration(minutes: 1));
       final store = await _open(_newPath(), now: () => now);
@@ -3020,26 +2978,22 @@ void main() {
     });
 
     test('reply counts are exact and order the recent roots', () async {
-      final store = await _open(_newPath());
-      final writer = _writer(store, sealCount: 4);
+      final (store, writer) = await _sealedReplies(_newPath());
       TwitchMessage to(String root, int i, int ts) =>
           _msg(i, tsMs: _t0.add(Duration(seconds: ts)).millisecondsSinceEpoch)
             ..replyToParentId = root
             ..replyThreadRootId = root;
       // The shorter thread is also the newer one, so counts must win.
-      for (var i = 1; i <= 8; i++) {
-        writer.add(
-          _channel,
-          _msg(i)
-            ..replyToParentId = _id(0)
-            ..replyThreadRootId = _id(0),
-        );
-      }
       for (var i = 20; i < 23; i++) {
         writer.add(_channel, to(_id(9), i, 100 + i));
       }
       await writer.flush();
 
+      expect(
+        await store.threadBlocks(_channel, _id(0)),
+        hasLength(2),
+        reason: 'two blocks of four replies',
+      );
       final recent = await store.recentThreads(
         _channel,
         _t0.subtract(const Duration(seconds: 1)),
@@ -3059,15 +3013,10 @@ void main() {
     });
 
     test('a merge carries the thread refs to the new block', () async {
-      final store = await _open(
+      final (store, _) = await _sealedReplies(
         _newPath(),
         now: () => _t0.add(const Duration(hours: 2)),
       );
-      final writer = _writer(store, sealCount: 4);
-      for (var i = 1; i <= 8; i++) {
-        writer.add(_channel, reply(i));
-      }
-      await writer.flush();
       expect(await store.threadBlocks(_channel, _id(0)), hasLength(2));
 
       expect(await store.compact(_t0.add(const Duration(hours: 2))), 1);
@@ -3117,12 +3066,7 @@ void main() {
     });
 
     test('a bake keeps its block indexed and drops a removed reply', () async {
-      final store = await _open(_newPath());
-      final writer = _writer(store, sealCount: 4);
-      for (var i = 1; i <= 4; i++) {
-        writer.add(_channel, reply(i));
-      }
-      await writer.flush();
+      final (store, _) = await _sealedReplies(_newPath(), count: 4);
       expect(await store.threadBlocks(_channel, _id(0)), hasLength(1));
 
       await store.addEdits(_channel, [_id(3)], ArchiveEdit.remove);
@@ -3152,12 +3096,7 @@ void main() {
 
     test('a block emptied by edits drops its thread refs', () async {
       final path = _newPath();
-      final store = await _open(path);
-      final writer = _writer(store, sealCount: 4);
-      for (var i = 1; i <= 4; i++) {
-        writer.add(_channel, reply(i));
-      }
-      await writer.flush();
+      final (store, _) = await _sealedReplies(path, count: 4);
       expect(await store.threadBlocks(_channel, _id(0)), hasLength(1));
 
       await store.addEdits(_channel, [
@@ -3171,14 +3110,8 @@ void main() {
       );
       await store.close();
 
-      final db = await databaseFactoryFfi.openDatabase(path);
-      final orphans = await db.rawQuery(
-        'SELECT block_id FROM thread_refs t '
-        'WHERE NOT EXISTS (SELECT 1 FROM blocks b WHERE b.id = t.block_id)',
-      );
-      await db.close();
       expect(
-        orphans,
+        await _orphanThreadRefs(path),
         isEmpty,
         reason: 'an emptied block left its refs in the index',
       );
@@ -3223,30 +3156,30 @@ void main() {
       await again.close();
     });
 
-    test(
-      'blocks sealed before the thread index are backfilled on open',
-      () async {
-        final path = _newPath();
-        final store = await _open(path, now: () => _t0);
-        final writer = _writer(store, sealCount: 4);
-        for (var i = 1; i <= 8; i++) {
-          writer.add(_channel, reply(i));
-        }
-        await writer.flush();
-        await store.close();
+    test('old blocks gain their thread index through open or upkeep', () async {
+      final path = _newPath();
+      final (store, _) = await _sealedReplies(path, now: () => _t0);
+      await store.close();
 
-        // Clear the index as a block sealed before it existed would be.
+      Future<void> clearIndex({required bool forUpkeep}) async {
         final db = await databaseFactoryFfi.openDatabase(path);
         await db.rawUpdate('UPDATE blocks SET threads = 0');
         await db.rawDelete('DELETE FROM thread_refs');
         await db.rawDelete('DELETE FROM thread_roots');
-        await db.rawDelete("DELETE FROM meta WHERE key = 'indexed_version'");
+        if (forUpkeep) {
+          // The schema did not move, so open does not backfill. Upkeep does.
+          await db.rawInsert(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES "
+            "('upkeep_step', '3')",
+          );
+        } else {
+          // A block sealed before the index existed backfills on open.
+          await db.rawDelete("DELETE FROM meta WHERE key = 'indexed_version'");
+        }
         await db.close();
+      }
 
-        // Opening runs the upkeep that indexes them.
-        final again = await _open(path, now: () => _t0);
-        await again.close();
-
+      Future<void> expectIndexed(String why) async {
         final check = await databaseFactoryFfi.openDatabase(path);
         final refs = await check.rawQuery(
           'SELECT root_id, count FROM thread_refs ORDER BY block_id',
@@ -3256,59 +3189,29 @@ void main() {
         expect(
           [for (final r in refs) (r['root_id'], r['count'])],
           [(_id(0), 4), (_id(0), 4)],
-          reason: 'each block contributes its four replies',
+          reason: why,
         );
         expect(flags.every((f) => f['threads'] == 1), isTrue);
-      },
-    );
-
-    test('upkeep repairs a block index left by an older build', () async {
-      final path = _newPath();
-      final store = await _open(path, now: () => _t0);
-      final writer = _writer(store, sealCount: 4);
-      for (var i = 1; i <= 8; i++) {
-        writer.add(_channel, reply(i));
       }
-      await writer.flush();
-      await store.close();
 
-      final db = await databaseFactoryFfi.openDatabase(path);
-      await db.rawUpdate('UPDATE blocks SET threads = 0');
-      await db.rawDelete('DELETE FROM thread_refs');
-      await db.rawDelete('DELETE FROM thread_roots');
-      // The schema did not move, so open does not backfill. Upkeep does.
-      await db.rawInsert(
-        "INSERT OR REPLACE INTO meta(key, value) VALUES ('upkeep_step', '3')",
-      );
-      await db.close();
+      // Opening runs the pass that indexes them.
+      await clearIndex(forUpkeep: false);
+      final opened = await _open(path, now: () => _t0);
+      await opened.close();
+      await expectIndexed('each block contributes its four replies');
 
-      final again = await _open(path, now: () => _t0);
-      await again.upkeepIfDue();
-      await again.close();
-
-      final check = await databaseFactoryFfi.openDatabase(path);
-      final refs = await check.rawQuery(
-        'SELECT root_id, count FROM thread_refs ORDER BY block_id',
-      );
-      final flags = await check.rawQuery('SELECT threads FROM blocks');
-      await check.close();
-      expect(
-        [for (final r in refs) (r['root_id'], r['count'])],
-        [(_id(0), 4), (_id(0), 4)],
-        reason: 'upkeep restored the replies of both blocks',
-      );
-      expect(flags.every((f) => f['threads'] == 1), isTrue);
+      // The same rebuild runs as an upkeep step when open skips it.
+      await clearIndex(forUpkeep: true);
+      final kept = await _open(path, now: () => _t0);
+      await kept.upkeepIfDue();
+      await kept.close();
+      await expectIndexed('upkeep restored the replies of both blocks');
     });
 
     test('open sweeps thread refs whose block is gone', () async {
       final path = _newPath();
       final now = _keptNow();
-      final first = await _open(path, now: () => now);
-      final writer = _writer(first, sealCount: 4);
-      for (var i = 1; i <= 4; i++) {
-        writer.add(_channel, reply(i));
-      }
-      await writer.flush();
+      final (first, _) = await _sealedReplies(path, count: 4, now: () => now);
       await first.close();
 
       // An older build deleted a block and left its ref behind.
@@ -3353,11 +3256,7 @@ void main() {
     });
 
     test('a thread reads back its replies, oldest first', () async {
-      final store = await _open(_newPath());
-      final writer = _writer(store, sealCount: 4);
-      for (var i = 1; i <= 8; i++) {
-        writer.add(_channel, reply(i));
-      }
+      final (store, writer) = await _sealedReplies(_newPath());
       writer.add(_channel, _msg(30, login: 'carol'));
       writer.add(
         _channel,
