@@ -3098,6 +3098,44 @@ void main() {
       },
     );
 
+    test('upkeep repairs a block index left by an older build', () async {
+      final path = _newPath();
+      final store = await _open(path, now: () => _t0);
+      final writer = _writer(store, sealCount: 4);
+      for (var i = 1; i <= 8; i++) {
+        writer.add(_channel, reply(i));
+      }
+      await writer.flush();
+      await store.close();
+
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.rawUpdate('UPDATE blocks SET threads = 0');
+      await db.rawDelete('DELETE FROM thread_refs');
+      await db.rawDelete('DELETE FROM thread_roots');
+      // The schema did not move, so open does not backfill. Upkeep does.
+      await db.rawInsert(
+        "INSERT OR REPLACE INTO meta(key, value) VALUES ('upkeep_step', '3')",
+      );
+      await db.close();
+
+      final again = await _open(path, now: () => _t0);
+      await again.upkeepIfDue();
+      await again.close();
+
+      final check = await databaseFactoryFfi.openDatabase(path);
+      final refs = await check.rawQuery(
+        'SELECT root_id, count FROM thread_refs ORDER BY block_id',
+      );
+      final flags = await check.rawQuery('SELECT threads FROM blocks');
+      await check.close();
+      expect(
+        [for (final r in refs) (r['root_id'], r['count'])],
+        [(_id(0), 4), (_id(0), 4)],
+        reason: 'upkeep restored the replies of both blocks',
+      );
+      expect(flags.every((f) => f['threads'] == 1), isTrue);
+    });
+
     test('open sweeps thread refs whose block is gone', () async {
       final path = _newPath();
       final now = _keptNow();

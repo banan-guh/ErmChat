@@ -1788,10 +1788,7 @@ class ArchiveStore {
       );
       // A prune between the two reads can drop a block; only taken ones join.
       final byId = {for (final r in rows) r['id'] as int: r};
-      return (
-        [for (final id in ids) ?byId[id]],
-        bound,
-      );
+      return ([for (final id in ids) ?byId[id]], bound);
     }
 
     final (older, floor) = await side(
@@ -2046,10 +2043,11 @@ class ArchiveStore {
     }
   }
 
-  /// Merge small blocks, bake pending edits, strip ids, drop unused users,
-  /// thread previews and words, drop old set observations, then hand free
-  /// pages back, in this order, one step per call.
-  static const int upkeepSteps = 8;
+  /// Merge small blocks, bake pending edits, strip ids, backfill block
+  /// indexes, drop unused users, thread previews and words, drop old set
+  /// observations, then hand free pages back, in this order, one step per
+  /// call.
+  static const int upkeepSteps = 9;
 
   Future<void> _runUpkeepStep() async {
     final step = _upkeepStep;
@@ -2062,14 +2060,16 @@ class ArchiveStore {
       case 2:
         await strip(now);
       case 3:
-        await pruneThreadRoots();
+        await _backfillIndexes();
       case 4:
-        await pruneUsers();
+        await pruneThreadRoots();
       case 5:
-        await pruneVocab();
+        await pruneUsers();
       case 6:
-        await pruneObservations(now);
+        await pruneVocab();
       case 7:
+        await pruneObservations(now);
+      case 8:
         await reclaimSpace();
     }
     if (step + 1 < upkeepSteps) {
