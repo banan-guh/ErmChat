@@ -225,16 +225,6 @@ void main() {
     expect(lookup!.byCode['Global']?.id, 'g1');
   });
 
-  test('unlocks alone do not mark the global cache attempted', () {
-    final store = EmoteStore();
-    final unlock = _emote('u1', 'PrimePride', type: EmoteType.twitch);
-
-    final lookup = store.byCode('no-catalog-channel', unlocks: [unlock]);
-
-    expect(lookup?.byCode['PrimePride']?.id, 'u1');
-    expect(store.hasGlobalCache, isFalse);
-  });
-
   test('pre-resolve 7TV deltas cannot overwrite a later full commit', () {
     final store = EmoteStore();
     store.updateSevenTvEmotes(

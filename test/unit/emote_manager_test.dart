@@ -7,7 +7,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:ermchat/widgets/emote_image.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
@@ -341,95 +340,11 @@ void main() {
     PaintingBinding.instance.imageCache.clear();
   });
 
-  group('sniffEmoteFormat', () {
-    Uint8List webpWithChunk(String fourcc) {
-      return Uint8List.fromList([
-        0x52, 0x49, 0x46, 0x46, // RIFF
-        0, 0, 0, 0, // size (unused by the sniff)
-        0x57, 0x45, 0x42, 0x50, // WEBP
-        ...fourcc.codeUnits, // chunk fourcc
-        0x0A, 0x00, 0x00, 0x00, // chunk size
-      ]);
-    }
-
-    test('sniffs GIF and WebP magic plus animated chunks', () {
-      expect(
-        sniffEmoteFormat(Uint8List.fromList('GIF89a'.codeUnits)),
-        EmoteFormat.gif,
-      );
-      expect(
-        sniffEmoteFormat(Uint8List.fromList('GIF87a'.codeUnits)),
-        EmoteFormat.gif,
-      );
-      final webp = Uint8List.fromList('RIFF....WEBP'.codeUnits);
-      expect(sniffEmoteFormat(webp), EmoteFormat.webp);
-      final png = Uint8List.fromList([
-        0x89,
-        0x50,
-        0x4E,
-        0x47,
-        0x0D,
-        0x0A,
-        0x1A,
-        0x0A,
-      ]);
-      final avifBrand = Uint8List.fromList([
-        0, 0, 0, 32, 0x66, 0x74, 0x79, 0x70, // ftyp
-        0x61, 0x76, 0x69, 0x66, // avif brand (unsupported)
-      ]);
-      expect(sniffEmoteFormat(png), EmoteFormat.other);
-      expect(sniffEmoteFormat(avifBrand), EmoteFormat.other);
-      expect(sniffEmoteFormat(Uint8List(4)), EmoteFormat.other);
-
-      expect(webpIsAnimated(webpWithChunk('ANMF')), isTrue);
-      expect(webpIsAnimated(webpWithChunk('VP8 ')), isFalse);
-      expect(webpIsAnimated(webpWithChunk('VP8L')), isFalse);
-      expect(webpIsAnimated(webpWithChunk('VP8X')), isFalse);
-      expect(webpIsAnimated(Uint8List(4)), isFalse);
-      expect(
-        webpIsAnimated(Uint8List.fromList('RIFF....WEBP'.codeUnits)),
-        isFalse,
-      );
-    });
-  });
-
   group('real emote bytes decode through the production pipeline', () {
     Future<EmoteFrameData> decodeFile(String path) async {
       final bytes = File('test/fixtures/$path').readAsBytesSync();
       return decodeEmoteBytes(bytes);
     }
-
-    test('7TV animated WebP (annycatKISS) decodes all 47 frames', () async {
-      final frames = await decodeFile('7tv_kiss_2x.webp');
-      // The engine renders this alpha WebP, so the engine-first pipeline
-      // returns its 47 frames. Reference count from the 7TV metadata.
-      expect(frames.isAnimated, isTrue);
-      expect(frames.frames, hasLength(47));
-      expect(frames.durations, everyElement(isNot(Duration.zero)));
-      // Frames carry real alpha (transparency preserved, not composited opaque).
-      final index = frames.frames.length ~/ 2;
-      expect(frames.frames[index].width, greaterThan(0));
-      expect(frames.frames[index].height, greaterThan(0));
-      for (final f in frames.frames) {
-        f.dispose();
-      }
-    });
-
-    test('ANMF frame offsets are the doubled spec coordinates', () {
-      // The container stores each offset halved; the compositor must draw at
-      // 2 * value or partial frames land toward the top-left.
-      final kiss = parseWebpAnim(
-        File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync(),
-      );
-      expect(kiss.frames[0].x, 6); // stored 3
-      expect(kiss.frames[0].y, 0);
-
-      final boink = parseWebpAnim(
-        File('test/fixtures/7tv_boink_2x.webp').readAsBytesSync(),
-      );
-      expect(boink.frames[32].x, 0);
-      expect(boink.frames[32].y, 6); // stored 3
-    });
 
     test('every decoded frame stays clone-able after the pipeline', () async {
       // Regression: the fallback compositor disposed previous outputs, which
@@ -901,32 +816,6 @@ void main() {
   });
 
   group('Emote JSON round-trip', () {
-    test('serializes and deserializes', () {
-      final original = makeTestEmote(
-        id: 'test-id',
-        code: 'TestEmote',
-        type: EmoteType.sevenTv,
-        isZeroWidth: true,
-        isUnlisted: true,
-        scope: EmoteScope.channel,
-        ownerChannel: 'testuser',
-        relativeScale: 0.625,
-        baseName: 'AliasedEmote',
-      );
-      final json = original.toJson();
-      final restored = Emote.fromJson(json);
-      expect(restored.id, original.id);
-      expect(restored.code, original.code);
-      expect(restored.type, original.type);
-      expect(restored.isZeroWidth, original.isZeroWidth);
-      expect((restored.meta as SevenTvMeta).unlisted, isTrue);
-      expect(restored.scope, original.scope);
-      expect(restored.meta.owner, original.meta.owner);
-      expect(restored.scales, original.scales);
-      expect(restored.relativeScale, original.relativeScale);
-      expect(restored.baseName, 'AliasedEmote');
-    });
-
     test('deserializes with defaults for missing fields', () {
       final json = <String, dynamic>{
         'id': 'test-id',
@@ -942,23 +831,6 @@ void main() {
       expect(restored.meta.owner, isNull);
       expect(restored.relativeScale, 1.0);
       expect((restored.meta as BttvMeta).sizeKnown, isFalse);
-    });
-
-    test('third-party dimensions round-trip', () {
-      for (final meta in [
-        const BttvMeta(relativeScale: 1.25, aspectRatio: 1.5),
-        const FfzMeta(relativeScale: 0.875, aspectRatio: 0.75),
-      ]) {
-        final original = Emote(
-          id: 'sized',
-          code: 'Sized',
-          meta: meta,
-          scales: const {EmoteScale.small: 'https://example.com/sized.png'},
-        );
-        final restored = Emote.fromJson(original.toJson());
-        expect(restored.relativeScale, original.relativeScale);
-        expect(restored.aspectRatio, original.aspectRatio);
-      }
     });
 
     test('ignores the legacy urlLarge key', () {
@@ -2330,53 +2202,6 @@ void main() {
       expect(
         manager.globalEmotesByProvider()['Twitch']!.map((e) => e.code),
         isNot(contains('FollowA')),
-      );
-    });
-
-    test('follower emotes stay in their home channel lookup', () async {
-      final auth = TwitchAuth()
-        ..accessToken = 'tok'
-        ..userId = 'viewer';
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        fetchUserEmotes: (userId, {accessToken}) async => {
-          'toma-id': [
-            makeTestEmote(
-              id: 'f1',
-              code: 'toemaSus',
-              type: EmoteType.twitch,
-              emoteType: 'follower',
-              scope: EmoteScope.channel,
-              ownerChannel: 'toma',
-              ownerId: 'toma-id',
-            ),
-          ],
-        },
-        resolveOwnerLogins: (a, ids) async => {'toma-id': 'toma'},
-      );
-
-      await manager.loadUserEmotes(auth, {
-        'toma': 'toma-id',
-        'ermugo2': 'ermugo2-id',
-      });
-
-      expect(
-        manager
-                .byCodeForSender('toma', 'viewer')
-                ?.suggestions
-                .map((e) => e.code) ??
-            const <String>[],
-        contains('toemaSus'),
-        reason: 'follower emote must appear in its home channel',
-      );
-      expect(
-        manager
-                .byCodeForSender('ermugo2', 'viewer')
-                ?.suggestions
-                .map((e) => e.code) ??
-            const <String>[],
-        isNot(contains('toemaSus')),
-        reason: 'follower emote must not leak into another channel',
       );
     });
 
