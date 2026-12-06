@@ -121,8 +121,9 @@ void main() {
 
     Widget wrapUserProfileWithHistory(
       TwitchApi api,
-      List<TwitchMessage> messages,
-    ) {
+      List<TwitchMessage> messages, {
+      ScrollController? controller,
+    }) {
       return MaterialApp(
         key: UniqueKey(),
         home: Scaffold(
@@ -136,6 +137,7 @@ void main() {
             focusNode: FocusNode(),
             onClose: () {},
             userMessages: messages,
+            scrollController: controller,
             messageRowBuilder: (context, msg) => Text('row:${msg.text}'),
           ),
         ),
@@ -564,6 +566,38 @@ void main() {
         findsNothing,
         reason: 'card drag past the min dismisses',
       );
+    });
+
+    testWidgets('user history arrow hides after a far jump', (tester) async {
+      tester.view.physicalSize = const Size(800, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        wrapUserProfileWithHistory(createApi(), [
+          for (var i = 0; i < 200; i++)
+            TwitchMessage(
+              login: 'testuser',
+              text: 'm$i',
+              messageId: 'm$i',
+              channel: 'somechannel',
+            ),
+        ], controller: controller),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(controller.hasClients, isTrue);
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pump();
+      await tester.pump();
+      expect(arrowOpacity(tester), 1, reason: 'far scroll reveals the arrow');
+
+      await tester.tap(find.byKey(const ValueKey('user_history_scroll_down')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('row:m199'), findsOneWidget);
+      expect(arrowOpacity(tester), 0);
     });
   });
 }

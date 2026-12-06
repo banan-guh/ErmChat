@@ -265,8 +265,16 @@ class UserProfileSheetState extends State<UserProfileSheet> {
         _historyGen++;
         _arrowVisible = false;
       });
+      // The shared controller can attach the fresh list at the old offset;
+      // put it on the newest row once the new list lays out.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !controller.hasClients) return;
+        if (controller.position.pixels != 0) controller.jumpTo(0);
+        if (_arrowVisible) setState(() => _arrowVisible = false);
+      });
       return;
     }
+    setState(() => _arrowVisible = false);
     controller.jumpTo(pos.minScrollExtent);
   }
 
