@@ -90,6 +90,9 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
+      - name: Format check
+        run: git ls-files '*.dart' | grep -v '^lib/l10n/app_localizations' | xargs -r dart format --output=none --set-exit-if-changed
+
       - name: Test
         run: flutter test --reporter failures-only
 
