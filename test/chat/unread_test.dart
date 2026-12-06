@@ -16,6 +16,12 @@ TwitchMessage _live(
   isHistory: history,
 )..highlight = HighlightState(types: {type});
 
+Chat _chat() {
+  final chat = Chat();
+  addTearDown(chat.dispose);
+  return chat;
+}
+
 void main() {
   group('Chat.receive mention and unread counting', () {
     test(
@@ -25,8 +31,7 @@ void main() {
           ('unselected channel', false, HighlightType.username, true),
           ('selected channel', true, HighlightType.reply, false),
         ]) {
-          final chat = Chat();
-          addTearDown(chat.dispose);
+          final chat = _chat();
           chat.ensure('test');
           final result = chat.receive(
             'test',
@@ -60,8 +65,7 @@ void main() {
           null,
         ),
       ]) {
-        final chat = Chat();
-        addTearDown(chat.dispose);
+        final chat = _chat();
         chat.ensure('test');
         final result = chat.receive(
           'test',
@@ -82,8 +86,7 @@ void main() {
 
   group('Chat.receiveHistory mention mirror', () {
     test('mirrors others mention rows without counting; skips own', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       chat.receiveHistory(
         'test',
         [_live('m1', history: true), _live('m2', login: 'me', history: true)],
@@ -101,128 +104,87 @@ void main() {
   });
 
   group('evicted and deleted mentions drop the counts', () {
-    test('live eviction drops the trimmed mention from both counts', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      chat.ensure('test');
-      TwitchMessage plain(String id) => TwitchMessage(
-        login: 'bob',
-        text: 'plain',
-        messageId: id,
-        channel: 'test',
-      );
-      chat.receive(
-        'test',
-        _live('m1'),
-        maxMessages: 1,
-        isSelected: false,
-        ownLogin: null,
-      );
-      expect(chat.unreadMentions, 1);
-      // Slack batches the trim: the third row pushes the first two out.
-      chat.receive(
-        'test',
-        plain('m2'),
-        maxMessages: 1,
-        isSelected: false,
-        ownLogin: null,
-      );
-      chat.receive(
-        'test',
-        plain('m3'),
-        maxMessages: 1,
-        isSelected: false,
-        ownLogin: null,
-      );
-      final unread = chat.channelFor('test')!.unread;
-      expect(unread.mentionCount, 0);
-      expect(unread.hasMention, isFalse);
-      expect(chat.unreadMentions, 0);
-    });
+    TwitchMessage plain(String id) => TwitchMessage(
+      login: 'bob',
+      text: 'plain',
+      messageId: id,
+      channel: 'test',
+    );
 
-    test('truncate drops the mentions its trim evicts', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+    Chat seeded(List<String> logins, {int maxMessages = 100}) {
+      final chat = _chat();
       chat.ensure('test');
-      for (final id in ['m1', 'm2']) {
+      var i = 0;
+      for (final login in logins) {
         chat.receive(
           'test',
-          _live(id),
-          maxMessages: 100,
+          _live('m${i++}', login: login),
+          maxMessages: maxMessages,
           isSelected: false,
           ownLogin: null,
         );
       }
-      expect(chat.unreadMentions, 2);
-      chat.truncateChannel('test', 1);
-      final unread = chat.channelFor('test')!.unread;
-      expect(unread.mentionCount, 1);
-      expect(unread.hasMention, isTrue);
-      expect(chat.unreadMentions, 1);
-    });
+      expect(chat.unreadMentions, logins.length);
+      return chat;
+    }
 
-    test('deleting a counted mention drops both counts', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      chat.ensure('test');
-      chat.receive(
-        'test',
-        _live('m1'),
-        maxMessages: 100,
-        isSelected: false,
-        ownLogin: null,
-      );
-      expect(chat.unreadMentions, 1);
-      expect(chat.markDeleted('test', 'm1'), isTrue);
-      final unread = chat.channelFor('test')!.unread;
-      expect(unread.mentionCount, 0);
-      expect(unread.hasMention, isFalse);
-      expect(chat.unreadMentions, 0);
-      expect(chat.markDeleted('test', 'm1'), isFalse);
-      expect(chat.markDeleted('missing', 'm1'), isFalse);
-    });
-
-    test('clearing a user drops only their counted mentions', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      chat.ensure('test');
-      for (final (id, login) in [
-        ('m1', 'alice'),
-        ('m2', 'alice'),
-        ('m3', 'bob'),
-      ]) {
-        chat.receive(
-          'test',
-          _live(id, login: login),
-          maxMessages: 100,
-          isSelected: false,
-          ownLogin: null,
-        );
+    test('every drop path removes counted mentions from both totals', () {
+      final cases = <(String, Chat Function(), void Function(Chat), int)>[
+        (
+          'live trim',
+          () => seeded(['alice'], maxMessages: 1),
+          (chat) {
+            // The trim keeps slack: the third row pushes the first two out.
+            for (final id in ['m1', 'm2']) {
+              chat.receive(
+                'test',
+                plain(id),
+                maxMessages: 1,
+                isSelected: false,
+                ownLogin: null,
+              );
+            }
+          },
+          0,
+        ),
+        (
+          'truncate',
+          () => seeded(['alice', 'alice']),
+          (chat) => chat.truncateChannel('test', 1),
+          1,
+        ),
+        (
+          'delete',
+          () => seeded(['alice', 'alice']),
+          (chat) => expect(chat.markDeleted('test', 'm0'), isTrue),
+          1,
+        ),
+        (
+          'clear user',
+          () => seeded(['alice', 'alice', 'bob']),
+          (chat) => expect(chat.markUserDeleted('test', 'alice'), isTrue),
+          1,
+        ),
+        (
+          'clear channel',
+          () => seeded(['alice', 'alice']),
+          (chat) => chat.markAllDeleted('test'),
+          0,
+        ),
+      ];
+      for (final (label, seed, mutate, expected) in cases) {
+        final chat = seed();
+        mutate(chat);
+        final unread = chat.channelFor('test')!.unread;
+        expect(unread.mentionCount, expected, reason: label);
+        expect(unread.hasMention, expected > 0, reason: label);
+        expect(chat.unreadMentions, expected, reason: label);
       }
-      expect(chat.unreadMentions, 3);
-      expect(chat.markUserDeleted('test', 'alice'), isTrue);
-      expect(chat.channelFor('test')!.unread.mentionCount, 1);
-      expect(chat.unreadMentions, 1);
-    });
 
-    test('clearing the channel drops every counted mention', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      chat.ensure('test');
-      for (final id in ['m1', 'm2']) {
-        chat.receive(
-          'test',
-          _live(id),
-          maxMessages: 100,
-          isSelected: false,
-          ownLogin: null,
-        );
-      }
-      chat.markAllDeleted('test');
-      final unread = chat.channelFor('test')!.unread;
-      expect(unread.mentionCount, 0);
-      expect(unread.hasMention, isFalse);
-      expect(chat.unreadMentions, 0);
+      final misses = seeded(['alice']);
+      expect(misses.markDeleted('test', 'm0'), isTrue);
+      expect(misses.markDeleted('test', 'm0'), isFalse);
+      expect(misses.markDeleted('missing', 'm0'), isFalse);
     });
   });
 
@@ -235,8 +197,7 @@ void main() {
     );
 
     test('a system line trim drops the mention from both totals', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       chat.ensure('test');
       chat.receive(
         'test',
@@ -261,8 +222,7 @@ void main() {
     });
 
     test('an own highlighted row does not keep the mention alive', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       chat.ensure('test');
       const max = 3;
       for (final (id, login, type) in [
@@ -292,8 +252,7 @@ void main() {
     });
 
     test('a redemption header trim drops the mention from both totals', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       chat.ensure('test');
       const max = 3;
       chat.receive(
@@ -335,8 +294,7 @@ void main() {
 
   group('Chat.isMentionRow', () {
     test('excludes own rows like live ingest does', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       expect(chat.isMentionRow(_live('m1'), 'me'), isTrue);
       expect(chat.isMentionRow(_live('m1', login: 'me'), 'me'), isFalse);
       expect(chat.isMentionRow(_live('m1', login: 'me'), null), isTrue);

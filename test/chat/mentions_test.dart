@@ -11,6 +11,12 @@ TwitchMessage _mention(String id, DateTime ts, {String channel = 'test'}) =>
       timestamp: ts,
     );
 
+Chat _chat() {
+  final chat = Chat();
+  addTearDown(chat.dispose);
+  return chat;
+}
+
 void main() {
   group('Mentions.add', () {
     test(
@@ -35,16 +41,14 @@ void main() {
           ),
         ];
         for (final (label, input, expected) in cases) {
-          final chat = Chat();
-          addTearDown(chat.dispose);
+          final chat = _chat();
           chat.mentions.add(input, maxMessages: 10);
           expect(
             chat.mentions.items.map((m) => m.messageId),
             expected,
             reason: label,
           );
-          final other = Chat();
-          addTearDown(other.dispose);
+          final other = _chat();
           other.mentions.add(input.reversed.toList(), maxMessages: 10);
           expect(
             other.mentions.items.map((m) => m.messageId),
@@ -56,8 +60,7 @@ void main() {
     );
 
     test('dedupes against the buffer and within the batch', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       final t = DateTime(2026, 8, 21, 10);
       chat.mentions.add([_mention('m1', t)], maxMessages: 10);
       chat.mentions.add([
@@ -69,8 +72,7 @@ void main() {
     });
 
     test('caps the buffer keeping the newest messages', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       final msgs = [
         for (var i = 0; i < 6; i++)
           _mention('m$i', DateTime(2026, 8, 20, 12, i)),

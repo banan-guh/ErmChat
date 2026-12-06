@@ -29,11 +29,16 @@ TwitchMessage _reply(String id, String rootId) => TwitchMessage(
 
 const _mention = HighlightState(types: {HighlightType.username});
 
+Chat _chat({DateTime Function()? now}) {
+  final chat = Chat(now: now);
+  addTearDown(chat.dispose);
+  return chat;
+}
+
 void main() {
   group('Chat', () {
     test('clearAccountScopedState keeps rows and threads', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       final channel = chat.ensure('test');
       channel.receive(
         _live('m1', login: 'me'),
@@ -131,31 +136,7 @@ void main() {
     });
 
     test('remove drops per-channel state and rebuilds aggregates', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      final channel = chat.ensure('a');
-      channel.receive(
-        _live('m1', channel: 'a', highlight: _mention),
-        maxMessages: 100,
-        isSelected: false,
-        ownLogin: 'me',
-      );
-      chat.noteMention();
-      chat.recordLoadFailure('a', 'emotes');
-      expect(chat.loadFailedChannels.value, {'a'});
-
-      chat.remove('a');
-
-      expect(chat.names, isEmpty);
-      expect(chat.channelFor('a'), isNull);
-      expect(chat.unreadMentions, 0);
-      expect(chat.loadFailedChannels.value, isEmpty);
-      chat.remove('missing');
-    });
-
-    test('remove drops the channel rows from the mentions mirror', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       for (final name in ['a', 'b']) {
         chat.ensure(name);
         chat.receive(
@@ -166,17 +147,24 @@ void main() {
           ownLogin: null,
         );
       }
+      expect(chat.unreadMentions, 2);
+      chat.recordLoadFailure('a', 'emotes');
+      expect(chat.loadFailedChannels.value, {'a'});
       final before = chat.mentions.version.value;
 
       chat.remove('a');
 
+      expect(chat.names, ['b']);
+      expect(chat.channelFor('a'), isNull);
+      expect(chat.unreadMentions, 1);
+      expect(chat.loadFailedChannels.value, isEmpty);
       expect(chat.mentions.items.map((m) => m.channel), ['b']);
       expect(chat.mentions.version.value, greaterThan(before));
+      chat.remove('missing');
     });
 
     test('filtered rows are kept but never counted', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       var blocked = <String>{'spammer'};
       chat.filter.rule = (m) => blocked.contains(m.login);
       chat.ensure('test');
@@ -213,8 +201,7 @@ void main() {
     });
 
     test('live message for a removed channel does not recreate it', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       chat.ensure('a');
       chat.remove('a');
 
@@ -231,8 +218,7 @@ void main() {
     });
 
     test('clearUnread returns cleared mentions and resets dots', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
+      final chat = _chat();
       final channel = chat.ensure('test');
       final msg = _live('m1', highlight: _mention);
       final result = channel.receive(
@@ -254,8 +240,7 @@ void main() {
 
     test('receiveAll mirrors and counts a burst with one bell bump', () {
       final at = DateTime(2026, 1, 1);
-      final chat = Chat(now: () => at);
-      addTearDown(chat.dispose);
+      final chat = _chat(now: () => at);
       chat.ensure('test');
       final bump = chat.mentionsBump.value;
       final unread = chat.unreadVersion.value;
@@ -296,8 +281,7 @@ void main() {
     });
 
     test('receiveAll on a missing channel or empty batch inserts nothing', () {
-      final chat = Chat(now: () => DateTime(2026, 1, 1));
-      addTearDown(chat.dispose);
+      final chat = _chat(now: () => DateTime(2026, 1, 1));
       const empty = (inserted: 0, mentioned: 0, counted: 0);
       expect(
         chat.receiveAll(
@@ -324,9 +308,8 @@ void main() {
       expect(chat.mentionsBump.value, bump);
     });
 
-    test('a channel delete touches the mirrored mention row', () {
-      final chat = Chat(now: () => DateTime(2026, 1, 1));
-      addTearDown(chat.dispose);
+    test('a channel delete or edit touches the mirrored mention row', () {
+      final chat = _chat(now: () => DateTime(2026, 1, 1));
       chat.ensure('test');
       chat.receive(
         'test',
@@ -335,9 +318,9 @@ void main() {
         isSelected: false,
         ownLogin: null,
       );
-      final before = chat.mentions.version.value;
       final emitted = <String?>[];
       chat.mentions.messages.mutations.addListener(emitted.add);
+      var before = chat.mentions.version.value;
 
       expect(chat.markDeleted('test', 'm1'), isTrue);
 
@@ -352,43 +335,37 @@ void main() {
       // An id the inbox never mirrored touches nothing.
       chat.touchMentionRow('missing');
       expect(chat.mentions.version.value, before + 1);
-    });
 
-    test('a channel edit touches the mirrored mention row', () {
-      final chat = Chat(now: () => DateTime(2026, 1, 1));
-      addTearDown(chat.dispose);
-      chat.ensure('test');
       chat.receive(
         'test',
-        _live('m1', channel: 'test', highlight: _mention),
+        _live('m2', channel: 'test', highlight: _mention),
         maxMessages: 100,
         isSelected: false,
         ownLogin: null,
       );
-      final emitted = <String?>[];
-      chat.mentions.messages.mutations.addListener(emitted.add);
-      final before = chat.mentions.version.value;
-
+      before = chat.mentions.version.value;
       expect(
-        chat.channelFor('test')!.messages.updateText('m1', 'edited'),
+        chat.channelFor('test')!.messages.updateText('m2', 'edited'),
         isTrue,
       );
-      chat.touchMentionRow('m1');
+      chat.touchMentionRow('m2');
 
       expect(
         chat.mentions.version.value,
         before + 1,
         reason: 'the inbox tile rebuilds on a channel edit',
       );
-      expect(emitted, ['m1']);
-      expect(chat.mentions.items.single.text, 'edited');
+      expect(emitted, ['m1', 'm2']);
+      expect(
+        chat.mentions.items.singleWhere((m) => m.messageId == 'm2').text,
+        'edited',
+      );
     });
 
     test(
       'a bell clear consumes stale whisper counts without eating mentions',
       () {
-        final chat = Chat(now: () => DateTime(2026, 1, 1));
-        addTearDown(chat.dispose);
+        final chat = _chat(now: () => DateTime(2026, 1, 1));
         chat.noteWhisper();
         chat.noteWhisper();
         expect(chat.whisperUnread, 2);
