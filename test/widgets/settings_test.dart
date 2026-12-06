@@ -56,9 +56,7 @@ void main() {
   });
 
   group('Settings screen', () {
-    testWidgets('Channel settings reorder, join, and enforce the cap', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Channel settings reorder moves rows', (tester) async {
       SharedPreferences.setMockInitialValues({});
       List<String>? reordered;
 
@@ -84,11 +82,17 @@ void main() {
       await gesture.moveBy(Offset(0, rowHeight * 2));
       await tester.pump();
       await gesture.up();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
 
-      expect(reordered, isNotNull);
-      expect(reordered, isNot(equals(['a', 'b', 'c'])));
+      expect(reordered, isNotNull, reason: 'reorder reports the new order');
+      expect(
+        reordered,
+        isNot(equals(['a', 'b', 'c'])),
+        reason: 'reorder moves the dragged row',
+      );
+    });
 
+    testWidgets('Channel settings join parses entries', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final added = <String>[];
       await tester.pumpWidget(
@@ -103,7 +107,7 @@ void main() {
       await tester.pump();
 
       await tester.tap(find.text('Add channels', skipOffstage: false));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('Add channels', skipOffstage: false), findsWidgets);
       expect(find.text('Cancel', skipOffstage: false), findsOneWidget);
@@ -114,10 +118,16 @@ void main() {
         'newchannel, second channel',
       );
       await tester.tap(find.text('Add', skipOffstage: false).last);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
 
-      expect(added, ['newchannel', 'second', 'channel']);
+      expect(added, [
+        'newchannel',
+        'second',
+        'channel',
+      ], reason: 'join splits comma and space separated entries');
+    });
 
+    testWidgets('Channel settings join enforces the cap', (tester) async {
       SharedPreferences.setMockInitialValues({});
       String? addedChannel;
       final channels = List.generate(kMaxChannels, (i) => 'ch$i');
@@ -136,12 +146,12 @@ void main() {
       // Jump straight to the bottom in one drag instead of stepping
       // through every row.
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -5000));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 800));
 
       // At the cap the Add channels button is disabled, so tapping it opens no
       // dialog and never fires onAddChannel.
       final joinFinder = find.text('Add channels', skipOffstage: false);
-      expect(joinFinder, findsOneWidget);
+      expect(joinFinder, findsOneWidget, reason: 'cap keeps the join row');
       expect(
         tester
             .widget<OutlinedButton>(
@@ -153,11 +163,16 @@ void main() {
             )
             .onPressed,
         isNull,
+        reason: 'cap disables the join button',
       );
       await tester.tap(joinFinder, warnIfMissed: false);
-      await tester.pumpAndSettle();
-      expect(addedChannel, isNull);
-      expect(find.text('Cancel', skipOffstage: false), findsNothing);
+      await tester.pump();
+      expect(addedChannel, isNull, reason: 'cap never fires onAddChannel');
+      expect(
+        find.text('Cancel', skipOffstage: false),
+        findsNothing,
+        reason: 'cap opens no join dialog',
+      );
     });
 
     testWidgets('Emote cache size applies only on apply and evicts on zero', (
@@ -184,7 +199,7 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
 
         final slider = tester.widget<Slider>(
           find.byKey(const Key('emote_cache_slider')),
@@ -258,7 +273,7 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
 
         final slider = tester.widget<Slider>(
           find.byKey(const Key('emote_cache_slider')),
@@ -332,7 +347,8 @@ void main() {
     await tester.pump();
     expect(find.text('Log in again', skipOffstage: false), findsOneWidget);
     await tester.tap(find.text('Log in again', skipOffstage: false));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
     expect(calls, 1);
     expect(auth.accessToken, 'new-token');
     expect(auth.isActiveExpired, isFalse);
@@ -348,19 +364,21 @@ void main() {
     expect(auth.login, 'bob');
 
     await tester.tap(find.text('alice', skipOffstage: false));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
     expect(auth.login, 'alice');
     expect(auth.accessToken, 'token_a');
 
     await auth.switchTo('bob');
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(auth.login, 'bob');
     expect(find.text('Anonymous', skipOffstage: false), findsOneWidget);
     expect(find.text('Active', skipOffstage: false), findsOneWidget);
     expect(find.byIcon(Icons.check), findsOneWidget);
 
     await tester.tap(find.text('Anonymous', skipOffstage: false));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
     expect(auth.isAnonymous, isTrue);
     expect(auth.accessToken, isNull);
     // The registry is kept, so switching back restores the token.
@@ -370,7 +388,8 @@ void main() {
     expect(find.text('Log in', skipOffstage: false), findsOneWidget);
 
     await tester.tap(find.text('alice', skipOffstage: false));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
     expect(auth.login, 'alice');
     expect(auth.accessToken, 'token_a');
   });
@@ -388,7 +407,8 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.text('bob', skipOffstage: false));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
     expect(auth.login, 'alice', reason: 'failed save restores the account');
     expect(auth.accessToken, 'token_a');
     expect(find.text('Active', skipOffstage: false), findsOneWidget);
@@ -418,7 +438,7 @@ void main() {
       await tester.pump();
 
       await tester.tap(find.text('Disconnect', skipOffstage: false));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Remove account?', skipOffstage: false), findsOneWidget);
       expect(
         find.text('Are you sure you want to remove @bob?', skipOffstage: false),
@@ -426,7 +446,8 @@ void main() {
       );
 
       await tester.tap(find.text('Remove', skipOffstage: false));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
       expect(auth.accounts.length, 1);
       expect(auth.accounts.single.login, 'alice');
       expect(find.text('bob'), findsNothing);
@@ -439,9 +460,11 @@ void main() {
       await tester.pump();
 
       await tester.tap(find.text('Disconnect', skipOffstage: false));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
       await tester.tap(find.text('Remove', skipOffstage: false));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
 
       expect(auth.accounts, isEmpty);
       expect(find.text('Log in', skipOffstage: false), findsOneWidget);

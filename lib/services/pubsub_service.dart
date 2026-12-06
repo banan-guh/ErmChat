@@ -200,13 +200,6 @@ class PubSubService {
     return connect();
   }
 
-  void reconnectIfNecessary() {
-    if (_disposed) return;
-    if (!isConnected || isStale || _awaitingPong) {
-      unawaited(forceReconnect());
-    }
-  }
-
   /// Closes the socket and stops reconnecting until the next [connect].
   /// No status stream: liveness polls isConnected/isStale instead.
   void disconnect() {
