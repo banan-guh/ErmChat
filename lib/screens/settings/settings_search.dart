@@ -58,167 +58,117 @@ bool gateOpen(SettingGate gate) => switch (gate) {
   SettingGate.notIos => !kIsWeb && !Platform.isIOS,
 };
 
-/// English title, plus app-language title when a page shows it.
-typedef _Title = (String, String Function(AppLocalizations)?);
+/// The English strings, one source for every search title's English form.
+final _english = englishStrings();
 
-final Map<String, _Title> _titles = {
-  'channels': ('Channels', (l) => l.settingChannels),
-  'account': ('Account', (l) => l.settingAccount),
-  'about': ('About', (l) => l.settingAbout),
-  'language': ('Language', (l) => l.settingLanguage),
+/// [id]'s English title, still searchable in any language.
+String _enTitleOf(String id) => _titles[id]?.call(_english) ?? id;
 
-  'theme': ('Theme', (l) => l.settingTheme),
-  'accent_color': ('Accent color', (l) => l.settingAccentColor),
-  'true_dark': ('True dark mode', (l) => l.settingTrueDark),
-  'layout': ('Layout', (l) => l.settingLayout),
-  'edit_layout': ('Edit layout', (l) => l.settingEditLayout),
-  'haptics': ('Haptics', (l) => l.settingHaptics),
-  'chat_font_size': ('Chat font size', (l) => l.settingChatFontSize),
-  'chat_font_weight': ('Chat font weight', (l) => l.settingChatFontWeight),
-  'show_timestamps': ('Show timestamps', (l) => l.settingShowTimestamps),
-  'timestamp_format': ('Timestamp format', (l) => l.settingTimestampFormat),
-  'checkered': ('Checkered messages', (l) => l.settingCheckered),
-  'line_separator': (
-    'Separate messages with lines',
-    (l) => l.settingLineSeparator,
-  ),
-  'compact_repeats': (
-    'Compact repeated messages',
-    (l) => l.settingCompactRepeats,
-  ),
-  'automod_in_chat': ('Inline AutoMod queue', (l) => l.settingAutomodInChat),
-  'message_tap_behavior': (
-    'Message tap behavior',
-    (l) => l.settingMessageTapBehavior,
-  ),
-  'keep_screen_on': ('Keep screen on', (l) => l.settingKeepScreenOn),
-  'fast_channel_swipe': (
-    'Fast channel swipe',
-    (l) => l.settingFastChannelSwipe,
-  ),
-  'reopen_last_channel': (
-    'Start on last channel',
-    (l) => l.settingReopenLastChannel,
-  ),
+/// Search titles by id, in the app's language.
+final Map<String, String Function(AppLocalizations)> _titles = {
+  'channels': (l) => l.settingChannels,
+  'account': (l) => l.settingAccount,
+  'about': (l) => l.settingAbout,
+  'language': (l) => l.settingLanguage,
 
-  'custom_layout': ('Enable custom layout', (l) => l.settingCustomLayout),
-  'tighter_composer': ('Tighter composer', (l) => l.settingTighterComposer),
-  'horizontal_sheet_actions': (
-    'Horizontal sheet actions',
-    (l) => l.settingHorizontalSheetActions,
-  ),
-  'compact_density': ('Compact density', (l) => l.settingCompactDensity),
+  'theme': (l) => l.settingTheme,
+  'accent_color': (l) => l.settingAccentColor,
+  'true_dark': (l) => l.settingTrueDark,
+  'layout': (l) => l.settingLayout,
+  'edit_layout': (l) => l.settingEditLayout,
+  'haptics': (l) => l.settingHaptics,
+  'chat_font_size': (l) => l.settingChatFontSize,
+  'chat_font_weight': (l) => l.settingChatFontWeight,
+  'show_timestamps': (l) => l.settingShowTimestamps,
+  'timestamp_format': (l) => l.settingTimestampFormat,
+  'checkered': (l) => l.settingCheckered,
+  'line_separator': (l) => l.settingLineSeparator,
+  'compact_repeats': (l) => l.settingCompactRepeats,
+  'automod_in_chat': (l) => l.settingAutomodInChat,
+  'message_tap_behavior': (l) => l.settingMessageTapBehavior,
+  'keep_screen_on': (l) => l.settingKeepScreenOn,
+  'fast_channel_swipe': (l) => l.settingFastChannelSwipe,
+  'reopen_last_channel': (l) => l.settingReopenLastChannel,
 
-  'max_messages': ('Max messages per channel', (l) => l.settingMaxMessages),
-  'shared_chat': ('Shared chat messages', (l) => l.settingSharedChat),
-  'emote_sort_order': ('Emote order', (l) => l.settingEmoteSortOrder),
-  'inline_embeds': ('Inline embeds', (l) => l.settingInlineEmbeds),
-  'split_links': ('Split links', (l) => l.settingSplitLinks),
-  'recent_messages_limit': (
-    'Recent messages to load',
-    (l) => l.settingRecentMessagesLimit,
-  ),
-  'recent_messages_source': (
-    'Recent messages',
-    (l) => l.settingRecentMessagesSource,
-  ),
-  'gap_fill': ('Dynamic history fetch', (l) => l.settingGapFill),
-  'archive_enabled': ('Chat archive', (l) => l.settingArchiveEnabled),
-  'lazy_channels': (
-    'Connect channels when opened',
-    (l) => l.settingLazyChannels,
-  ),
-  'archive_retention': ('Keep chat for', (l) => l.settingArchiveRetention),
-  'archive_channel_cap': (
-    'Space per channel',
-    (l) => l.settingArchiveChannelCap,
-  ),
-  'prefer_emotes': (
-    'Prefer emote suggestions (autocomplete)',
-    (l) => l.settingPreferEmotes,
-  ),
-  'mention_format': ('Mention format', (l) => l.settingMentionFormat),
-  'reply_thread_root': (
-    'Reply to thread first message',
-    (l) => l.settingReplyThreadRoot,
-  ),
-  'send_swipe': ('Hold to spam', (l) => l.settingSendSwipe),
-  'macros': ('Command macros', (l) => l.settingMacros),
-  'copy_username': ('Username tap behavior', (l) => l.settingCopyUsername),
-  'username_insert': (
-    'Insert username into field',
-    (l) => l.settingUsernameInsert,
-  ),
-  'stay_connected': (
-    'Stay connected in background',
-    (l) => l.settingStayConnected,
-  ),
-  'chat_proxy': ('Chat proxy', (l) => l.settingChatProxy),
+  'custom_layout': (l) => l.settingCustomLayout,
+  'tighter_composer': (l) => l.settingTighterComposer,
+  'horizontal_sheet_actions': (l) => l.settingHorizontalSheetActions,
+  'compact_density': (l) => l.settingCompactDensity,
 
-  'show_giphy': ('Show Giphy inline', (l) => l.settingShowGiphy),
-  'giphy_height': ('Giphy height', (l) => l.settingGiphyHeight),
-  'show_images': ('Show images inline', (l) => l.settingShowImages),
-  'image_height': ('Image height', (l) => l.settingImageHeight),
-  'image_hosts': ('Image hosts', (l) => l.imageHosts),
+  'max_messages': (l) => l.settingMaxMessages,
+  'shared_chat': (l) => l.settingSharedChat,
+  'emote_sort_order': (l) => l.settingEmoteSortOrder,
+  'inline_embeds': (l) => l.settingInlineEmbeds,
+  'split_links': (l) => l.settingSplitLinks,
+  'recent_messages_limit': (l) => l.settingRecentMessagesLimit,
+  'recent_messages_source': (l) => l.settingRecentMessagesSource,
+  'gap_fill': (l) => l.settingGapFill,
+  'archive_enabled': (l) => l.settingArchiveEnabled,
+  'lazy_channels': (l) => l.settingLazyChannels,
+  'archive_retention': (l) => l.settingArchiveRetention,
+  'archive_channel_cap': (l) => l.settingArchiveChannelCap,
+  'prefer_emotes': (l) => l.settingPreferEmotes,
+  'mention_format': (l) => l.settingMentionFormat,
+  'reply_thread_root': (l) => l.settingReplyThreadRoot,
+  'send_swipe': (l) => l.settingSendSwipe,
+  'macros': (l) => l.settingMacros,
+  'copy_username': (l) => l.settingCopyUsername,
+  'username_insert': (l) => l.settingUsernameInsert,
+  'stay_connected': (l) => l.settingStayConnected,
+  'chat_proxy': (l) => l.settingChatProxy,
 
-  'notifications': ('Notifications', (l) => l.settingNotifications),
-  'whisper_push': ('Whisper notifications', (l) => l.settingWhisperPush),
-  'mention_foreground': (
-    'Notify while app is open',
-    (l) => l.settingMentionForeground,
-  ),
-  'my_username': ('My username', (l) => l.settingMyUsername),
-  'replies_to_me': ('Replies to me', (l) => l.settingRepliesToMe),
-  'threads_im_in': ("Threads I'm in", (l) => l.settingThreadsImIn),
-  'keywords': ('Keywords', (l) => l.settingHighlightKeywords),
-  'highlight_users': ('Users', (l) => l.settingHighlightUsers),
-  'first_messages': ('First messages', (l) => l.settingFirstMessages),
-  'redemptions': ('Channel point redemptions', (l) => l.settingRedemptions),
-  'hype_chat': ('Hype Chat', (l) => l.settingHypeChat),
-  'automod_highlight': ('AutoMod', (l) => l.settingAutomodHighlight),
-  'badges': ('Badges', (l) => l.settingBadges),
-  'dont_highlight': ("Don't highlight", (l) => l.settingDontHighlight),
-  'ignores': ('Ignores', (l) => l.settingIgnores),
-  'highlight_strength': (
-    'Highlight strength',
-    (l) => l.settingHighlightStrength,
-  ),
+  'show_giphy': (l) => l.settingShowGiphy,
+  'giphy_height': (l) => l.settingGiphyHeight,
+  'show_images': (l) => l.settingShowImages,
+  'image_height': (l) => l.settingImageHeight,
+  'image_hosts': (l) => l.imageHosts,
 
-  'emote_fetching': ('Emote fetching', (l) => l.settingEmoteFetching),
-  'auto_data_saver': ('Auto data saver mode', (l) => l.settingAutoDataSaver),
-  'emote_cache': ('Emote image cache', (l) => l.settingEmoteCache),
-  'animate_emotes': ('Animate emotes', (l) => l.settingAnimateEmotes),
-  'adaptive_fps': ('Adaptive frame rate', (l) => l.settingAdaptiveFps),
-  'idle_fps': ('Idle frame rate', (l) => l.settingIdleFps),
-  'freeze_paints_idle': (
-    'Freeze paints while idle',
-    (l) => l.settingFreezePaintsIdle,
-  ),
-  'providers': ('Providers', (l) => l.settingProviders),
-  'unlisted_emotes': ('Unlisted 7TV emotes', (l) => l.settingUnlistedEmotes),
-  'personal_emotes': ('Personal 7TV emotes', (l) => l.settingPersonalEmotes),
+  'notifications': (l) => l.settingNotifications,
+  'whisper_push': (l) => l.settingWhisperPush,
+  'mention_foreground': (l) => l.settingMentionForeground,
+  'my_username': (l) => l.settingMyUsername,
+  'replies_to_me': (l) => l.settingRepliesToMe,
+  'threads_im_in': (l) => l.settingThreadsImIn,
+  'keywords': (l) => l.settingHighlightKeywords,
+  'highlight_users': (l) => l.settingHighlightUsers,
+  'first_messages': (l) => l.settingFirstMessages,
+  'redemptions': (l) => l.settingRedemptions,
+  'hype_chat': (l) => l.settingHypeChat,
+  'automod_highlight': (l) => l.settingAutomodHighlight,
+  'badges': (l) => l.settingBadges,
+  'dont_highlight': (l) => l.settingDontHighlight,
+  'ignores': (l) => l.settingIgnores,
+  'highlight_strength': (l) => l.settingHighlightStrength,
 
-  'tts': ('Text-to-speech', (l) => l.settingTts),
-  'uploader': ('Image uploader', (l) => l.settingUploader),
-  'data_usage': ('Data usage', (l) => l.settingDataUsage),
-  'updates': ('Check for updates', (l) => l.settingCheckForUpdates),
-  'settings_backup': ('Import/export settings', (l) => l.settingSettingsBackup),
-  'service_status': ('Service status', (l) => l.serviceStatus),
-  'pip': ('Picture-in-picture', (l) => l.settingPip),
+  'emote_fetching': (l) => l.settingEmoteFetching,
+  'auto_data_saver': (l) => l.settingAutoDataSaver,
+  'emote_cache': (l) => l.settingEmoteCache,
+  'animate_emotes': (l) => l.settingAnimateEmotes,
+  'adaptive_fps': (l) => l.settingAdaptiveFps,
+  'idle_fps': (l) => l.settingIdleFps,
+  'freeze_paints_idle': (l) => l.settingFreezePaintsIdle,
+  'providers': (l) => l.settingProviders,
+  'unlisted_emotes': (l) => l.settingUnlistedEmotes,
+  'personal_emotes': (l) => l.settingPersonalEmotes,
 
-  'enable_tts': ('Enable TTS', (l) => l.settingEnableTts),
-  'tts_engine': ('TTS engine', (l) => l.settingTtsEngine),
-  'tts_queue_mode': ('Message queue mode', (l) => l.settingTtsQueueMode),
-  'tts_format': ('Message format', (l) => l.settingTtsFormat),
-  'tts_force_english': (
-    'Force language to English',
-    (l) => l.settingTtsForceEnglish,
-  ),
-  'tts_ignore_urls': ('Ignore URLs', (l) => l.settingTtsIgnoreUrls),
-  'tts_ignore_emotes': ('Ignore emotes', (l) => l.settingTtsIgnoreEmotes),
-  'tts_ignored_users': ('Ignored users', (l) => l.settingTtsIgnoredUsers),
+  'tts': (l) => l.settingTts,
+  'uploader': (l) => l.settingUploader,
+  'data_usage': (l) => l.settingDataUsage,
+  'updates': (l) => l.settingCheckForUpdates,
+  'settings_backup': (l) => l.settingSettingsBackup,
+  'service_status': (l) => l.serviceStatus,
+  'pip': (l) => l.settingPip,
 
-  'recent_uploads': ('Recent uploads', (l) => l.settingRecentUploads),
+  'enable_tts': (l) => l.settingEnableTts,
+  'tts_engine': (l) => l.settingTtsEngine,
+  'tts_queue_mode': (l) => l.settingTtsQueueMode,
+  'tts_format': (l) => l.settingTtsFormat,
+  'tts_force_english': (l) => l.settingTtsForceEnglish,
+  'tts_ignore_urls': (l) => l.settingTtsIgnoreUrls,
+  'tts_ignore_emotes': (l) => l.settingTtsIgnoreEmotes,
+  'tts_ignored_users': (l) => l.settingTtsIgnoredUsers,
+
+  'recent_uploads': (l) => l.settingRecentUploads,
 };
 
 final Map<String, String Function(AppLocalizations)> _sections = {
@@ -245,12 +195,9 @@ final Map<String, String Function(AppLocalizations)> _sections = {
   "Don't highlight": (l) => l.settingDontHighlight,
 };
 
-/// [id]'s English title.
-String _enTitleOf(String id) => _titles[id]?.$1 ?? id;
-
-/// [id]'s title in [l], or its English title when it has none.
+/// [id]'s title in [l], or its id when it has none.
 String _titleOf(String id, AppLocalizations l) =>
-    _titles[id]?.$2?.call(l) ?? _enTitleOf(id);
+    _titles[id]?.call(l) ?? _enTitleOf(id);
 
 String _enPathOf(String page, String? section) {
   final label = SettingsPageId.values.byName(page).label;

@@ -33,8 +33,6 @@ typedef _PageEntry = ({
   Widget Function() build,
   // Tile icon, drawn only when the page is [listed].
   IconData icon,
-  // The tile's title in the app language.
-  String Function(AppLocalizations) title,
   // Whether the root list has a tile; the rest open from search only.
   bool listed,
   // Whether a divider closes this tile's group in the root list.
@@ -103,8 +101,8 @@ class SettingsScreen extends StatelessWidget {
   //
   // Insertion order is enum order, so the root list, which draws the [listed]
   // entries in this order, keeps its sections (divider after the last tile of
-  // each group). Pages searched to instead of listed keep an icon and title so
-  // every entry is shaped the same.
+  // each group). Pages searched to instead of listed keep an icon too, so
+  // every entry is shaped the same; the title comes from [SettingsPageId].
   Map<SettingsPageId, _PageEntry> get _pages => {
     SettingsPageId.channels: (
       build: () => ChannelSettingsScreen(
@@ -115,21 +113,18 @@ class SettingsScreen extends StatelessWidget {
         onRenameChannel: onRenameChannel,
       ),
       icon: Icons.tag,
-      title: (l) => l.pageChannels,
       listed: true,
       endsGroup: false,
     ),
     SettingsPageId.appearance: (
       build: () => CustomizationScreen(onEditLayout: onEditLayout),
       icon: Icons.palette,
-      title: (l) => l.pageAppearance,
       listed: true,
       endsGroup: false,
     ),
     SettingsPageId.customLayout: (
       build: () => const CustomLayoutScreen(),
       icon: Icons.dashboard_customize,
-      title: (l) => l.pageCustomLayout,
       listed: false,
       endsGroup: false,
     ),
@@ -139,14 +134,12 @@ class SettingsScreen extends StatelessWidget {
         onBackgroundServiceChanged: onBackgroundServiceChanged,
       ),
       icon: Icons.chat_bubble,
-      title: (l) => l.pageChat,
       listed: true,
       endsGroup: false,
     ),
     SettingsPageId.inlineEmbeds: (
       build: () => const InlineEmbedsScreen(),
       icon: Icons.image,
-      title: (l) => l.pageInlineEmbeds,
       listed: false,
       endsGroup: false,
     ),
@@ -157,7 +150,6 @@ class SettingsScreen extends StatelessWidget {
         onBackgroundServiceChanged: onBackgroundServiceChanged,
       ),
       icon: Icons.notifications,
-      title: (l) => l.pageHighlights,
       listed: true,
       endsGroup: false,
     ),
@@ -171,7 +163,6 @@ class SettingsScreen extends StatelessWidget {
         emoteManager: emoteManager,
       ),
       icon: Icons.emoji_emotions,
-      title: (l) => l.pageEmotes,
       listed: true,
       endsGroup: true,
     ),
@@ -185,7 +176,6 @@ class SettingsScreen extends StatelessWidget {
         images: emoteManager?.images,
       ),
       icon: Icons.data_usage,
-      title: (l) => l.pageData,
       listed: true,
       endsGroup: false,
     ),
@@ -194,7 +184,6 @@ class SettingsScreen extends StatelessWidget {
         onRecentMessagesModeChanged: onRecentMessagesModeChanged,
       ),
       icon: Icons.history,
-      title: (l) => l.pageHistory,
       listed: true,
       endsGroup: false,
     ),
@@ -203,7 +192,6 @@ class SettingsScreen extends StatelessWidget {
         onBackgroundServiceChanged: onBackgroundServiceChanged,
       ),
       icon: Icons.battery_saver,
-      title: (l) => l.pageBattery,
       listed: true,
       endsGroup: true,
     ),
@@ -214,21 +202,18 @@ class SettingsScreen extends StatelessWidget {
         showFeedback: twitchAuth.isConfigured,
       ),
       icon: Icons.handyman,
-      title: (l) => l.pageTools,
       listed: true,
       endsGroup: false,
     ),
     SettingsPageId.tts: (
       build: () => TtsSettingsScreen(ttsController: ttsController),
       icon: Icons.record_voice_over,
-      title: (l) => l.pageTts,
       listed: false,
       endsGroup: false,
     ),
     SettingsPageId.uploader: (
       build: () => const UploaderSettingsScreen(),
       icon: Icons.upload,
-      title: (l) => l.pageUploader,
       listed: false,
       endsGroup: false,
     ),
@@ -239,21 +224,18 @@ class SettingsScreen extends StatelessWidget {
         onWebSessionChanged: onWebSessionChanged,
       ),
       icon: Icons.person,
-      title: (l) => l.pageAccount,
       listed: true,
       endsGroup: false,
     ),
     SettingsPageId.about: (
       build: () => AboutScreen(fakeChat: fakeChat),
       icon: Icons.info,
-      title: (l) => l.pageAbout,
       listed: true,
       endsGroup: false,
     ),
     SettingsPageId.language: (
       build: () => const LanguageScreen(),
       icon: Icons.translate,
-      title: (l) => l.settingLanguage,
       listed: false,
       endsGroup: false,
     ),
@@ -295,7 +277,7 @@ class SettingsScreen extends StatelessWidget {
             if (entry.listed) ...[
               SettingsNavTile(
                 icon: entry.icon,
-                title: entry.title(context.l10n),
+                title: page.labelOf(context.l10n),
                 onTap: () => _go(context, page),
               ),
               if (entry.endsGroup) const Divider(),
