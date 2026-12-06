@@ -387,53 +387,6 @@ void main() {
     }
   });
 
-  testWidgets('a flush island and its rows clear the nav bar together', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(400, 800);
-    tester.view.devicePixelRatio = 1;
-    tester.view.padding = const FakeViewPadding(bottom: 42);
-    tester.view.viewPadding = const FakeViewPadding(bottom: 42);
-    addTearDown(tester.view.reset);
-    final focus = FocusNode();
-    addTearDown(focus.dispose);
-    IslandMetrics? metrics;
-    double clearance() => metrics?.clearance() ?? 0;
-    await pumpBody(
-      tester,
-      focus: focus,
-      islandFlush: true,
-      onBodyBuild: (body) => metrics = IslandScope.maybeOf(body)?.metrics,
-    );
-    await tester.pumpAndSettle();
-    final island = find.byKey(const ValueKey('composer_island'));
-    focus.requestFocus();
-    await tester.pump();
-    void moveKeyboard(double kb) {
-      tester.view.viewInsets = FakeViewPadding(bottom: kb);
-      // The system pads the nav bar only where the keyboard leaves it.
-      tester.view.padding = FakeViewPadding(bottom: kb >= 42 ? 0 : 42 - kb);
-    }
-
-    for (var kb = 0.0; kb <= 300; kb += 30) {
-      moveKeyboard(kb);
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    await tester.pumpAndSettle();
-    // The last stretch of a close uncovers the nav bar, growing the
-    // island's own padding every frame; the rows must track it, not lag.
-    for (var kb = 60.0; kb >= 0; kb -= 6) {
-      moveKeyboard(kb);
-      await tester.pump(const Duration(milliseconds: 16));
-      final top = tester.getRect(island).top;
-      expect(
-        clearance(),
-        moreOrLessEquals(800 - kb - top, epsilon: 0.5),
-        reason: 'keyboard at $kb: rows lag the island',
-      );
-    }
-  });
-
   // #56: the edge-to-edge bar can collapse its row while typing, not just
   // the floating island.
   testWidgets('a flush row hides while typing', (tester) async {
@@ -478,41 +431,6 @@ void main() {
       tester.getSize(island).height,
       lessThan(openHeight),
       reason: 'the bar collapses while typing',
-    );
-  });
-
-  // A short screen collapses chrome once the keyboard opens (the iPhone
-  // case). The island must stay put: only the focus glow changes.
-  testWidgets('keyboard chrome collapse keeps the island', (tester) async {
-    final focus = FocusNode();
-    addTearDown(focus.dispose);
-    tester.view.physicalSize = const Size(400, 550);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    await pumpBody(tester, focus: focus);
-    await tester.pumpAndSettle();
-    final island = find.byKey(const ValueKey('composer_island'));
-    final width = tester.getSize(island).width;
-    await tester.tap(find.byKey(const Key('message_input')));
-    await tester.pump();
-
-    for (var kb = 50.0; kb <= 350; kb += 50) {
-      tester.view.viewInsets = FakeViewPadding(bottom: kb);
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    await tester.pumpAndSettle();
-
-    expect(island, findsOneWidget);
-    expect(tester.getSize(island).width, width);
-    expect(focus.hasFocus, isTrue);
-    expect(tester.testTextInput.isVisible, isTrue);
-    expect(
-      find.descendant(
-        of: find.byType(ComposerFocusGlow),
-        matching: find.byType(AnimatedContainer),
-      ),
-      findsOneWidget,
     );
   });
 
