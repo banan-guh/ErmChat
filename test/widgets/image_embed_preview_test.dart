@@ -98,7 +98,7 @@ void main() {
   });
 
   testWidgets(
-    'counts progress, decodes at the box size, and reopens memory-only',
+    'counts progress, decodes at the preview width, and reopens memory-only',
     (tester) async {
       final body = await pumpPreview(
         tester,
@@ -117,12 +117,14 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(ImageEmbedPreview.debugHasRecent('https://kappa.lol/abc'), isTrue);
 
-      // The decode is capped to the box the preview fills, not the native size.
+      // The decode is capped to the preview width, not the native size.
+      // Height stays null so the photo keeps its aspect; passing both
+      // would force it into the box aspect (portrait renders squashed).
       final dpr = tester.view.devicePixelRatio;
       final provider = tester.widget<Image>(find.byType(Image)).image;
       expect(provider, isA<ResizeImage>());
       expect((provider as ResizeImage).width, (300 * dpr).round());
-      expect(provider.height, (120 * dpr).round());
+      expect(provider.height, isNull);
 
       // Collapse and expand again: the bytes are still in memory, no fetch.
       await tester.pumpWidget(const SizedBox());

@@ -119,10 +119,13 @@ class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
     super.dispose();
   }
 
-  /// The provider [Image.memory] builds at the given decode size, so dispose
-  /// can evict exactly that entry.
-  ImageProvider _embedProvider(Uint8List bytes, int? width, int? height) =>
-      ResizeImage.resizeIfNeeded(width, height, MemoryImage(bytes));
+  /// The provider [Image.memory] builds at the given decode width, so dispose
+  /// can evict exactly that entry. Width-only: [ResizeImage] with both
+  /// dimensions forces the photo into the box aspect (BoxFit.fill-style), so
+  /// a portrait photo renders squashed until the viewer decodes it bigger.
+  /// One dimension preserves the aspect while still capping memory.
+  ImageProvider _embedProvider(Uint8List bytes, int? width) =>
+      ResizeImage.resizeIfNeeded(width, null, MemoryImage(bytes));
 
   Future<void> _load() async {
     final client = widget.client ?? (_ownClient = http.Client());
@@ -224,13 +227,13 @@ class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
         onTap: () => showImageEmbedViewer(context, widget.url, bytes: bytes),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // Decode to the box the preview can fill, not the image's native
-            // size: a multi-MB photo otherwise lands in the cache at full
-            // resolution.
+            // Decode to the preview width, not the image's native size: a
+            // multi-MB photo otherwise lands in the cache at full resolution.
+            // Width-only preserves the photo aspect; both dimensions would
+            // force it into the box aspect (BoxFit.fill-style).
             final provider = _embedProvider(
               bytes,
               embedDecodePixels(context, constraints.maxWidth),
-              embedDecodePixels(context, constraints.maxHeight),
             );
             _provider = provider;
             return Image(
