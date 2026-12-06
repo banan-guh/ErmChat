@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../widgets/sheet_action_row.dart';
 
 /// Bottom sheet for a tapped history marker or day: [title] over the actions
 /// for a stream row ([stream] true) or a day. [vod] resolves the stream's
@@ -25,23 +26,6 @@ Future<void> showHistoryMarkerSheet(
     context: context,
     builder: (ctx) {
       final l10n = ctx.l10n;
-      Widget action(
-        IconData icon,
-        String label,
-        VoidCallback? onTap, {
-        String? subtitle,
-      }) => ListTile(
-        leading: Icon(icon),
-        title: Text(label),
-        subtitle: subtitle == null ? null : Text(subtitle),
-        enabled: onTap != null,
-        onTap: onTap == null
-            ? null
-            : () {
-                Navigator.pop(ctx);
-                onTap();
-              },
-      );
       return SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -53,20 +37,20 @@ Future<void> showHistoryMarkerSheet(
             ),
             if (stream) ...[
               if (onJumpToStart != null)
-                action(
-                  Icons.vertical_align_top,
-                  l10n.historyJumpToStart,
-                  onJumpToStart,
+                SheetMenuTile(
+                  icon: Icons.vertical_align_top,
+                  label: l10n.historyJumpToStart,
+                  onTap: onJumpToStart,
                 ),
               if (vod != null && onWatchVod != null)
                 FutureBuilder<String?>(
                   future: vod,
                   builder: (_, snap) {
                     final id = snap.data;
-                    return action(
-                      Icons.play_circle_outline,
-                      l10n.historyWatchVod,
-                      id == null ? null : () => onWatchVod(id),
+                    return SheetMenuTile(
+                      icon: Icons.play_circle_outline,
+                      label: l10n.historyWatchVod,
+                      onTap: id == null ? null : () => onWatchVod(id),
                       subtitle:
                           snap.connectionState == ConnectionState.done &&
                               id == null
@@ -76,23 +60,25 @@ Future<void> showHistoryMarkerSheet(
                   },
                 ),
               if (onOpenStreamMap != null)
-                action(
-                  Icons.calendar_month_outlined,
-                  l10n.historyOpenStreamMap,
-                  onOpenStreamMap,
+                SheetMenuTile(
+                  icon: Icons.calendar_month_outlined,
+                  label: l10n.historyOpenStreamMap,
+                  onTap: onOpenStreamMap,
                 ),
               if (onOpenInStreams != null)
-                action(
-                  Icons.video_library_outlined,
-                  l10n.historyShowInStreams,
-                  onOpenInStreams,
+                SheetMenuTile(
+                  icon: Icons.video_library_outlined,
+                  label: l10n.historyShowInStreams,
+                  onTap: onOpenInStreams,
                 ),
             ],
             if (kept != null && onKeep != null)
-              action(
-                kept ? Icons.bookmark_remove_outlined : Icons.bookmark_border,
-                kept ? l10n.historyUnkeepDay : l10n.historyKeepDay,
-                () => onKeep(!kept),
+              SheetMenuTile(
+                icon: kept
+                    ? Icons.bookmark_remove_outlined
+                    : Icons.bookmark_border,
+                label: kept ? l10n.historyUnkeepDay : l10n.historyKeepDay,
+                onTap: () => onKeep(!kept),
               ),
           ],
         ),

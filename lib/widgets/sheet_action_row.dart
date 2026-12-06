@@ -65,3 +65,39 @@ class SheetActionRow extends StatelessWidget {
     );
   }
 }
+
+/// One action row in a bottom sheet menu. A tap closes the sheet first, so
+/// the action runs on the route below it.
+class SheetMenuTile extends StatelessWidget {
+  const SheetMenuTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.subtitle,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? subtitle;
+
+  /// Null disables the row.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final onTap = this.onTap;
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(label),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      enabled: onTap != null,
+      onTap: onTap == null
+          ? null
+          : () {
+              Navigator.pop(context);
+              onTap();
+            },
+    );
+  }
+}

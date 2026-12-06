@@ -8,6 +8,7 @@ import '../models/twitch_message.dart';
 import '../util/haptics.dart';
 import '../util/settings.dart';
 import '../util/timestamp_formatter.dart';
+import '../widgets/sheet_action_row.dart';
 
 // Long-press menus for chat messages.
 class MessageMenus {
@@ -34,54 +35,22 @@ class MessageMenus {
     if (!context.mounted) return;
     Haptics.press();
     final threadRoot = findThreadRoot(msg);
-    final hasThread = threadRoot != null;
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Old history rows keep no message id to reply to.
-              ListTile(
-                enabled: msg.messageId != null,
-                leading: const Icon(Icons.reply),
-                title: Text(ctx.l10n.replyToMessage),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  startReply(msg);
-                },
-              ),
-              if (hasThread)
-                ListTile(
-                  leading: const Icon(Icons.forum),
-                  title: Text(ctx.l10n.viewThread),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    unawaited(showThreadView(threadRoot));
-                  },
-                ),
-              ListTile(
-                leading: const Icon(Icons.copy),
-                title: Text(ctx.l10n.copyMessage),
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: msg.text));
-                  Navigator.pop(ctx);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.more_horiz),
-                title: Text(ctx.l10n.moreEllipsis),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  showMoreMenu(context, msg);
-                },
-              ),
-            ],
-          ),
-        ),
+    _showMenu(context, [
+      // Old history rows keep no message id to reply to.
+      SheetMenuTile(
+        icon: Icons.reply,
+        label: context.l10n.replyToMessage,
+        onTap: msg.messageId == null ? null : () => startReply(msg),
       ),
-    );
+      if (threadRoot != null)
+        SheetMenuTile(
+          icon: Icons.forum,
+          label: context.l10n.viewThread,
+          onTap: () => unawaited(showThreadView(threadRoot)),
+        ),
+      _copyTile(context, msg),
+      _moreTile(context, msg),
+    ], scrollable: true);
   }
 
   // Panels (thread, mentions, whispers): copy + more menu. No reply (the
@@ -94,106 +63,93 @@ class MessageMenus {
   }) {
     if (!context.mounted) return;
     Haptics.press();
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (goToMessage != null)
-                ListTile(
-                  leading: const Icon(Icons.my_location),
-                  title: Text(ctx.l10n.goToMessage),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    goToMessage();
-                  },
-                ),
-              ListTile(
-                leading: const Icon(Icons.copy),
-                title: Text(ctx.l10n.copyMessage),
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: msg.text));
-                  Navigator.pop(ctx);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.more_horiz),
-                title: Text(ctx.l10n.moreEllipsis),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  showMoreMenu(context, msg);
-                },
-              ),
-            ],
-          ),
+    _showMenu(context, [
+      if (goToMessage != null)
+        SheetMenuTile(
+          icon: Icons.my_location,
+          label: context.l10n.goToMessage,
+          onTap: goToMessage,
         ),
-      ),
-    );
+      _copyTile(context, msg),
+      _moreTile(context, msg),
+    ], scrollable: true);
   }
 
   void showMoreMenu(BuildContext context, TwitchMessage msg) {
     if (!context.mounted) return;
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (msg.messageId != null && !msg.isSystem && canModerate(msg))
-              ListTile(
-                leading: const Icon(Icons.push_pin_outlined),
-                title: Text(ctx.l10n.pinMessage),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  pinMessage(context, msg);
-                },
-              ),
-            if (msg.messageId != null &&
-                !msg.isSystem &&
-                !msg.deleted &&
-                canModerate(msg))
-              ListTile(
-                leading: const Icon(Icons.delete_outline),
-                title: Text(ctx.l10n.deleteMessage),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  deleteMessage(context, msg);
-                },
-              ),
-            ListTile(
-              leading: const Icon(Icons.copy_all),
-              title: Text(ctx.l10n.copyFullMessage),
-              onTap: () {
-                final ts = Settings.showTimestamps.value
-                    ? formatTimestamp(
-                        msg.timestamp,
-                        Settings.timestampFormat.value,
-                      )
-                    : '';
-                Clipboard.setData(
-                  ClipboardData(
-                    text:
-                        '${ts.isEmpty ? '' : '$ts '}'
-                        '${msg.formattedUsername}: ${msg.text}',
-                  ),
-                );
-                Navigator.pop(ctx);
-              },
-            ),
-            if (msg.messageId != null)
-              ListTile(
-                leading: const Icon(Icons.copy),
-                title: Text(ctx.l10n.copyMessageId),
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: msg.messageId!));
-                  Navigator.pop(ctx);
-                },
-              ),
-          ],
+    _showMenu(context, [
+      if (msg.messageId != null && !msg.isSystem && canModerate(msg))
+        SheetMenuTile(
+          icon: Icons.push_pin_outlined,
+          label: context.l10n.pinMessage,
+          onTap: () => pinMessage(context, msg),
         ),
+      if (msg.messageId != null &&
+          !msg.isSystem &&
+          !msg.deleted &&
+          canModerate(msg))
+        SheetMenuTile(
+          icon: Icons.delete_outline,
+          label: context.l10n.deleteMessage,
+          onTap: () => deleteMessage(context, msg),
+        ),
+      SheetMenuTile(
+        icon: Icons.copy_all,
+        label: context.l10n.copyFullMessage,
+        onTap: () {
+          final ts = Settings.showTimestamps.value
+              ? formatTimestamp(msg.timestamp, Settings.timestampFormat.value)
+              : '';
+          Clipboard.setData(
+            ClipboardData(
+              text:
+                  '${ts.isEmpty ? '' : '$ts '}'
+                  '${msg.formattedUsername}: ${msg.text}',
+            ),
+          );
+        },
       ),
+      if (msg.messageId != null)
+        SheetMenuTile(
+          icon: Icons.copy,
+          label: context.l10n.copyMessageId,
+          onTap: () => Clipboard.setData(ClipboardData(text: msg.messageId!)),
+        ),
+    ]);
+  }
+
+  SheetMenuTile _copyTile(BuildContext context, TwitchMessage msg) =>
+      SheetMenuTile(
+        icon: Icons.copy,
+        label: context.l10n.copyMessage,
+        onTap: () => Clipboard.setData(ClipboardData(text: msg.text)),
+      );
+
+  SheetMenuTile _moreTile(BuildContext context, TwitchMessage msg) =>
+      SheetMenuTile(
+        icon: Icons.more_horiz,
+        label: context.l10n.moreEllipsis,
+        onTap: () => showMoreMenu(context, msg),
+      );
+
+  /// Action sheet with the standard safe area; [scrollable] adds the scroll
+  /// view the longer menus need on short screens.
+  void _showMenu(
+    BuildContext context,
+    List<Widget> children, {
+    bool scrollable = false,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (_) {
+        final column = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: children,
+        );
+        return SafeArea(
+          child: scrollable ? SingleChildScrollView(child: column) : column,
+        );
+      },
     );
   }
 }
