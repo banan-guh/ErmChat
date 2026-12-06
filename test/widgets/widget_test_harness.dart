@@ -68,7 +68,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:ermchat/eventsub/transport/connection.dart';
 import 'package:ermchat/eventsub/transport/events.dart';
-import 'package:ermchat/irc/decode/events.dart';
 import 'package:ermchat/irc/transport/events.dart';
 import 'package:ermchat/irc/transport/read.dart';
 import 'package:ermchat/irc/transport/write.dart';
@@ -93,9 +92,6 @@ class FakeEventSubService extends EventSubService {
 
   @override
   Stream<EventSubStatus> get onStatus => _statusCtrl.stream;
-
-  void triggerConnect() => _statusCtrl.add(EventSubStatus.connected);
-  void triggerDisconnect() => _statusCtrl.add(EventSubStatus.disconnected);
 
   /// Delivers a user.whisper.message notification in Twitch's frame shape.
   void emitWhisper(TwitchMessage msg) => _notificationCtrl.add({
@@ -273,28 +269,6 @@ class FakeIrcReadService extends IrcReadService {
     handleLine(
       '@${tags.join(';')} '
       ':$login!$login@$login.tmi.twitch.tv PRIVMSG #${msg.channel} :${msg.text}',
-    );
-  }
-
-  void emitUserNotice(UserNoticeEvent event) {
-    final tags = <String>[
-      'msg-id=${_escapeTag(event.msgId)}',
-      'login=${_escapeTag(event.login)}',
-      'display-name=${_escapeTag(event.displayName)}',
-      if (event.systemMsg != null) 'system-msg=${_escapeTag(event.systemMsg!)}',
-      if (event.announcementColor != null)
-        'msg-param-color=${_escapeTag(event.announcementColor!)}',
-      if (event.userId != null) 'user-id=${_escapeTag(event.userId!)}',
-      if (event.messageId != null) 'id=${_escapeTag(event.messageId!)}',
-      if (event.color != null) 'color=${_escapeTag(event.color!)}',
-      if (event.badges != null && event.badges!.isNotEmpty)
-        'badges=${event.badges!.map((b) => '${b.setId}/${b.versionId}').join(',')}',
-      if (event.emotePositions != null && event.emotePositions!.isNotEmpty)
-        'emotes=${_encodeEmotePositions(event.emotePositions!)}',
-    ];
-    final trailing = event.text != null ? ' :${event.text}' : '';
-    handleLine(
-      '@${tags.join(';')} :tmi.twitch.tv USERNOTICE #${event.channel}$trailing',
     );
   }
 
