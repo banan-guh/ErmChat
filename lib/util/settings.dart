@@ -1032,15 +1032,6 @@ abstract final class Settings {
     exported: false,
   );
 
-  static final useBrowserOAuth = Setting(
-    'use_browser_oauth',
-    false,
-    id: 'use_browser_oauth',
-    page: 'account',
-    anchored: false,
-    exported: false,
-  );
-
   /// The next update check reports a fake newer version.
   static final armUpdate = Setting(
     'dev_arm_update',
@@ -1167,7 +1158,6 @@ abstract final class Settings {
     linkJoinAll,
     proxyEnabled,
     proxyUrl,
-    useBrowserOAuth,
     armUpdate,
     forceModActions,
     devShowOfflineStream,

@@ -1,20 +1,16 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/l10n.dart';
 import '../../services/twitch_api.dart';
 import '../../services/twitch_auth.dart';
 import '../../services/twitch_oauth.dart';
 import '../../twitch_config.dart';
 import '../../util/log.dart';
-import '../../util/settings.dart';
 import '../../widgets/app_snack.dart';
 import '../../widgets/dialogs.dart';
 import 'settings_page.dart';
 import 'twitch_login_page.dart';
 
-enum _AuthState { idle, waiting, success, error, needsSetup, pasteToken }
+enum _AuthState { idle, waiting, success, error, needsSetup }
 
 class AccountScreen extends StatefulWidget {
   final TwitchAuth twitchAuth;
@@ -40,14 +36,7 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   _AuthState _authState = _AuthState.idle;
   String? _authError;
-  String? _browserAuthState;
-  String? _browserAuthUrl;
-
-  /// The account a re-login should land on, checked before its token is
-  /// committed. Null when adding an account.
-  String? _browserTarget;
   String? _connectedLogin;
-  final _pasteController = TextEditingController();
   TwitchApi? _ownApi;
   TwitchApi get _twitchApi => _ownApi ??= widget.twitchApi ?? TwitchApi();
 
@@ -88,7 +77,6 @@ class _AccountScreenState extends State<AccountScreen> {
 
   @override
   void dispose() {
-    _pasteController.dispose();
     if (widget.twitchApi == null) _ownApi?.close();
     super.dispose();
   }
@@ -114,10 +102,6 @@ class _AccountScreenState extends State<AccountScreen> {
       onCookies: (c) => cookies = c,
     );
     final target = adding ? null : widget.twitchAuth.activeAccount;
-    if (Settings.useBrowserOAuth.value) {
-      _startBrowserOAuth(forceVerify: adding, target: target?.login);
-      return;
-    }
     final starter = widget.oAuthStarter;
     final saved = target?.webCookies;
     // Captured before an add clears the jar, so cancelling puts the active
@@ -275,75 +259,6 @@ class _AccountScreenState extends State<AccountScreen> {
       logDebug('[Account] web session capture failed: $e');
     }
     return active.webCookies;
-  }
-
-  void _startBrowserOAuth({bool forceVerify = false, String? target}) {
-    final urlInfo = TwitchOAuth.generateAuthUrl(forceVerify: forceVerify);
-    if (urlInfo == null) return;
-
-    _browserAuthUrl = urlInfo.url;
-    _browserAuthState = urlInfo.state;
-    _browserTarget = target;
-    _pasteController.clear();
-
-    setState(() => _authState = _AuthState.pasteToken);
-
-    launchUrl(Uri.parse(urlInfo.url), mode: LaunchMode.externalApplication);
-  }
-
-  Future<void> _submitPastedUrl() async {
-    final pasted = _pasteController.text.trim();
-    if (pasted.isEmpty) return;
-
-    final params = TwitchOAuth.parseFragment(pasted);
-    final error = params['error'];
-    final token = params['access_token'];
-    final state = params['state'];
-
-    if (error != null) {
-      setState(() {
-        _authState = _AuthState.error;
-        _authError = TwitchOAuth.describeError(error, context.l10n);
-      });
-      return;
-    }
-
-    if (token != null) {
-      if (state != _browserAuthState) {
-        setState(() {
-          _authState = _AuthState.error;
-          _authError = TwitchOAuth.stateMismatchError(context.l10n);
-        });
-        return;
-      }
-      final target = _browserTarget;
-      if (target != null) {
-        final actual = await _tokenLogin(token);
-        if (!mounted) return;
-        if (actual == null) {
-          setState(() {
-            _authState = _AuthState.error;
-            _authError = context.l10n.loginVerifyFailed;
-          });
-          return;
-        }
-        if (actual.toLowerCase() != target.toLowerCase()) {
-          setState(() {
-            _authState = _AuthState.error;
-            _authError = context.l10n.loginWrongAccount(actual, target);
-          });
-          return;
-        }
-      }
-      widget.twitchAuth.setCredentials(accessToken: token);
-      setState(() => _authState = _AuthState.success);
-      _loadConnectedLogin();
-      return;
-    }
-
-    setState(() {
-      _authError = context.l10n.loginLinkMissing;
-    });
   }
 
   // Puts the active account's web session in the WebView jar once the
@@ -548,7 +463,6 @@ class _AccountScreenState extends State<AccountScreen> {
     _AuthState.idle => _idleBody(),
     _AuthState.needsSetup => _needsSetupBody(),
     _AuthState.waiting => _waitingBody(),
-    _AuthState.pasteToken => _pasteTokenBody(),
     _AuthState.success => _successBody(),
     _AuthState.error => _errorBody(),
   };
@@ -603,74 +517,6 @@ class _AccountScreenState extends State<AccountScreen> {
           const CircularProgressIndicator(),
         ],
       ),
-    ),
-  );
-
-  /// Browser OAuth: the URL to finish in a browser, then the redirect to paste.
-  Widget _pasteTokenBody() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_authError != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              _authError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        Text(context.l10n.browserAuthHint, textAlign: TextAlign.center),
-        const SizedBox(height: 12),
-        SelectionArea(
-          child: Text(
-            _browserAuthUrl ?? '',
-            style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextButton.icon(
-          onPressed: () {
-            if (_browserAuthUrl != null) {
-              Clipboard.setData(ClipboardData(text: _browserAuthUrl!));
-              AppSnack.show(context, context.l10n.urlCopied);
-            }
-          },
-          icon: const Icon(Icons.copy, size: 18),
-          label: Text(context.l10n.copyUrl),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _pasteController,
-          decoration: InputDecoration(
-            hintText: context.l10n.pasteRedirectUrl,
-            border: const OutlineInputBorder(),
-          ),
-          maxLines: 2,
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () {
-                  setState(() => _authState = _AuthState.idle);
-                },
-                child: Text(context.l10n.cancel),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilledButton(
-                onPressed: _submitPastedUrl,
-                child: Text(context.l10n.submit),
-              ),
-            ),
-          ],
-        ),
-      ],
     ),
   );
 

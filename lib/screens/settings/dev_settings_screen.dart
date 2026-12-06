@@ -33,7 +33,6 @@ class _DevSettingsScreenState extends State<DevSettingsScreen> {
       body: ListView(
         children: [
           if (widget.fakeChat case final fake?) ...[
-            const Divider(),
             ListTile(
               leading: const Icon(Icons.forum_outlined),
               title: const Text('Fake chat'),
@@ -49,15 +48,8 @@ class _DevSettingsScreenState extends State<DevSettingsScreen> {
                 textAlign: TextAlign.end,
               ),
             ),
+            const Divider(),
           ],
-          const Divider(),
-          PrefsSwitchTile(
-            secondary: const Icon(Icons.language),
-            title: 'Use browser for OAuth',
-            subtitle: 'Opens Twitch login in external browser instead of in-app WebView',
-            pref: Settings.useBrowserOAuth,
-          ),
-          const Divider(),
           ListTile(
             leading: const Icon(Icons.replay),
             title: const Text('Replay introduction'),
@@ -68,25 +60,29 @@ class _DevSettingsScreenState extends State<DevSettingsScreen> {
           PrefsSwitchTile(
             secondary: const Icon(Icons.system_update),
             title: 'Arm update available',
-            subtitle: 'Next launch fakes a newer version: snackbar, sheet, Settings banner',
+            subtitle:
+                'Next launch fakes a newer version: snackbar, sheet, Settings banner',
             pref: Settings.armUpdate,
           ),
           PrefsSwitchTile(
             secondary: const Icon(Icons.gavel),
             title: 'Always show mod actions',
-            subtitle: 'User cards show timeout, ban and warn in any channel. Twitch still refuses them without mod',
+            subtitle:
+                'User cards show timeout, ban and warn in any channel. Twitch still refuses them without mod',
             pref: Settings.forceModActions,
           ),
           PrefsSwitchTile(
             secondary: const Icon(Icons.live_tv_outlined),
             title: 'Show stream on offline channels',
-            subtitle: 'Adds Show stream to the view menu when the channel is not live',
+            subtitle:
+                'Adds Show stream to the view menu when the channel is not live',
             pref: Settings.devShowOfflineStream,
           ),
           PrefsSwitchTile(
             secondary: const Icon(Icons.shield_outlined),
             title: 'Always show mod tools',
-            subtitle: 'Mod view and message actions stay available on channels you own or moderate, without waiting for EventSub',
+            subtitle:
+                'Mod view and message actions stay available on channels you own or moderate, without waiting for EventSub',
             pref: Settings.devForceModTools,
           ),
           const Divider(),
