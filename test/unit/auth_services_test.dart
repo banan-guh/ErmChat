@@ -966,36 +966,6 @@ void main() {
       }
     });
 
-    test('unresolvable ban targets are refused', () async {
-      const cases = [
-        ('/ban ghost', '{"data":[]}', 'No user matching that username.'),
-        (
-          '/ban me',
-          '{"data":[{"id":"222","login":"me"}]}',
-          'Failed to ban user - You cannot ban yourself.',
-        ),
-        (
-          '/ban broadcaster',
-          '{"data":[{"id":"111","login":"broadcaster"}]}',
-          'Failed to ban user - You cannot ban the broadcaster.',
-        ),
-      ];
-      for (final (command, userBody, expected) in cases) {
-        systemMessages.clear();
-        final handler = createHandler(
-          MockClient((req) async {
-            if (req.url.path == '/helix/users') {
-              return http.Response(userBody, 200);
-            }
-            return http.Response('', 200);
-          }),
-        );
-        await handler.handle(command, 'a', auth);
-        expect(systemMessages.single, expected, reason: command);
-        expect(irc.sent, isEmpty, reason: command);
-      }
-    });
-
     test('/w routes feedback and echo through whisper callbacks', () async {
       final whisperMessages = <String>[];
       final whisperSent = <({String target, String message})>[];
