@@ -574,14 +574,6 @@ abstract final class Settings {
     section: 'Users',
     keywords: '@ name',
   );
-  static final analyticsEnabled = Setting(
-    'analytics_enabled',
-    false,
-    id: 'analytics',
-    page: 'tools',
-    section: 'App',
-    keywords: 'stats',
-  );
   static final whatsNewEnabled = Setting(
     'whats_new_enabled',
     true,
@@ -978,13 +970,6 @@ abstract final class Settings {
     page: 'highlights',
     anchored: false,
   );
-  static final analyticsFilterStopwords = Setting(
-    'analytics_filter_stopwords',
-    false,
-    id: 'analytics_filter_stopwords',
-    page: 'tools',
-    anchored: false,
-  );
 
   /// Null until first saved, so the defaults seed once.
   static final linkWhitelist = ListSetting<List<String>?>(
@@ -1103,7 +1088,6 @@ abstract final class Settings {
     sevenTvCosmetics,
     showInput,
     mentionFormat,
-    analyticsEnabled,
     whatsNewEnabled,
     updateCheckEnabled,
     animateGifs,
@@ -1152,7 +1136,6 @@ abstract final class Settings {
     localIgnores,
     keywordReplacements,
     pingRules,
-    analyticsFilterStopwords,
     linkWhitelist,
     linkWhitelistEnabled,
     linkJoinAll,

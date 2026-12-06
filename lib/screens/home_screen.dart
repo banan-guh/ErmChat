@@ -37,7 +37,6 @@ import '../services/emote_usage_registry.dart';
 import '../util/data_usage.dart';
 import '../services/stream_player_controller.dart';
 import '../services/pip_service.dart';
-import '../services/analytics_service.dart';
 import '../services/twitch_badge_service.dart';
 import '../services/third_party_badge_service.dart';
 import '../widgets/seven_tv_paint_service.dart';
@@ -128,7 +127,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   final _imageHosts = ImageEmbedHosts.instance;
   VoidCallback? _removeFilterListener;
 
-  AnalyticsService get _analytics => ref.read(analyticsServiceProvider);
   TtsController get _ttsController => ref.read(ttsControllerProvider);
 
   late final Chat _chat = ref.read(chatProvider);
@@ -1327,9 +1325,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     JankLog.note('app ${state.name}');
     if (state == AppLifecycleState.paused) {
       _releaseDecodedImages();
-      // A paused app may be killed without warning; save stats, threads,
-      // the unsealed chat history and the app log.
-      unawaited(_analytics.flush());
+      // A paused app may be killed without warning; save threads, the
+      // unsealed chat history and the app log.
       unawaited(DataUsageStats.I.flush());
       unawaited(_threads.persistSaved());
       final archive = ref.read(archiveProvider);
@@ -2203,8 +2200,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 onAddChannel: _addChannel,
                 onReorderChannels: _channelManager.reorderChannels,
                 onRenameChannel: _renameChannel,
-                analyticsService: _analytics,
-                channels: _chat.names,
                 ttsController: _ttsController,
                 emoteManager: _emoteManager,
                 onPipEnabledChanged: _streamPlayer.setPipEnabled,

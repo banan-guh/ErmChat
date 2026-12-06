@@ -9,7 +9,6 @@ void main() {
   late Chat chat;
   late Session session;
   late List<(String, String)> lines;
-  late List<(String, bool)> analytics;
   late Map<String, DateTime> armed;
   late Set<String> cleared;
   late bool moderationActive;
@@ -21,7 +20,6 @@ void main() {
     chat.ensure('test');
     session = Session();
     lines = [];
-    analytics = [];
     armed = {};
     cleared = {};
     moderationActive = false;
@@ -31,7 +29,6 @@ void main() {
       session: session,
       isModerationActive: (_) => moderationActive,
       onSystemMessage: (c, t) => lines.add((c, t)),
-      onAnalyticsModeration: (c, isTimeout) => analytics.add((c, isTimeout)),
       onArchiveModeration: (c, login, from, to) =>
           archived.add('$c $login ${from.toUtc()}'),
       onSelfTimeoutArmed: (c, until) => armed[c] = until,
@@ -39,19 +36,18 @@ void main() {
     );
   });
 
-  test('IRC ban reports analytics and a line when moderate is off', () {
+  test('IRC ban posts a line when moderate is off', () {
     hub.onIrcBan(
       channel: 'test',
       user: 'spammer',
       isTimeout: false,
       duration: null,
     );
-    expect(analytics, [('test', false)]);
     expect(lines, hasLength(1));
     expect(lines.single.$2, contains('banned'));
   });
 
-  test('a ban reported by both sources counts analytics once', () {
+  test('a ban reported by both sources posts one line', () {
     chat.receive(
       'test',
       TwitchMessage(
@@ -81,7 +77,6 @@ void main() {
       isTimeout: false,
       duration: null,
     );
-    expect(analytics, [('test', false)]);
     expect(lines.where((l) => l.$2.contains('banned')), hasLength(1));
     expect(archived, [
       'test spammer 2026-10-13 12:00:00.000Z',
@@ -214,7 +209,6 @@ void main() {
       duration: null,
     );
     hub.onIrcClear('test');
-    expect(analytics, isEmpty);
     expect(lines, isEmpty);
   });
 }

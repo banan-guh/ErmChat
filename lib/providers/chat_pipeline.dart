@@ -151,8 +151,6 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
         getMacros: () => ref.read(macrosProvider),
         isBlocked: (login) =>
             ref.read(blockedLoginsProvider).contains(login.toLowerCase()),
-        onAnalyticsMessage: (channel, msg) =>
-            ref.read(analyticsServiceProvider).recordMessage(channel, msg),
         onArchiveMessage: archive == null
             ? null
             : (channel, msg) => archive.writer.add(channel, msg),
@@ -167,9 +165,6 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
               ),
         onArchiveStreamEnded: archive?.endStream,
         onArchiveModeration: archive?.recordModeration,
-        onAnalyticsModeration: (channel, isTimeout) => ref
-            .read(analyticsServiceProvider)
-            .recordModeration(channel, isTimeout),
         onHypeTrain: (event) =>
             ref.read(broadcastWidgetsProvider).onHypeTrain(event),
         onPoll: (event) => ref.read(broadcastWidgetsProvider).onPoll(event),

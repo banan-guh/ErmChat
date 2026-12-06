@@ -200,7 +200,6 @@ final Map<String, _Title> _titles = {
 
   'tts': ('Text-to-speech', (l) => l.settingTts),
   'uploader': ('Image uploader', (l) => l.settingUploader),
-  'analytics': ('Analytics', (l) => l.settingAnalytics),
   'data_usage': ('Data usage', (l) => l.settingDataUsage),
   'updates': ('Check for updates', (l) => l.settingCheckForUpdates),
   'settings_backup': ('Import/export settings', (l) => l.settingSettingsBackup),

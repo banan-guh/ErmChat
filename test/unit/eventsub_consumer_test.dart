@@ -60,7 +60,6 @@ void main() {
   late _ConsumerEventSub eventSub;
   late Map<String, int> script;
   late List<(String, String)> lines;
-  late List<(String, bool)> analytics;
   late List<HypeTrainKind> hypeKinds;
   late Map<String, DateTime> armed;
   late Set<String> cleared;
@@ -74,7 +73,6 @@ void main() {
     eventSub = _ConsumerEventSub();
     script = {};
     lines = [];
-    analytics = [];
     hypeKinds = [];
     armed = {};
     cleared = {};
@@ -101,7 +99,6 @@ void main() {
       session: session,
       isModerationActive: topics.isModerationActive,
       onSystemMessage: (c, t) => lines.add((c, t)),
-      onAnalyticsModeration: (c, isTimeout) => analytics.add((c, isTimeout)),
       onSelfTimeoutArmed: (c, until) => armed[c] = until,
       onSelfTimeoutCleared: (c) => cleared.add(c),
     );
@@ -356,7 +353,6 @@ void main() {
         isNull,
       );
       expect(lines.last.$2, 'moduser banned LocalizedSpammer: "spam".');
-      expect(analytics.last, ('testchannel', false));
     });
 
     test('self timeout arms the send gate with a personal line', () async {

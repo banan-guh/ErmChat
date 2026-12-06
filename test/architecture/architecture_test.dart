@@ -372,7 +372,6 @@ const _providerOwnedTypes = <String>[
   'EmoteController',
   'EmoteVisibility',
   'TwitchAuth',
-  'AnalyticsService',
   'NotificationService',
   'TtsController',
   'ModActions',

@@ -311,7 +311,7 @@ class _CountedResponse implements FileServiceResponse {
 }
 
 /// Dedicated disk cache for emote images. Every emote render (chat, emote
-/// menu, sheet, autocomplete, analytics) shares this store: the custom loop
+/// menu, sheet, autocomplete) shares this store: the custom loop
 /// through `EmoteImages.bytes`, stock cells via [CachedNetworkImageProvider]
 /// with this manager. Chat Giphy GIFs are the exception (memory-only).
 ///

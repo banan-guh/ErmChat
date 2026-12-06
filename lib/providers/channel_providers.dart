@@ -20,7 +20,6 @@ final channelSessionProvider = Provider<ChannelSession>((ref) {
     ircRead: ref.watch(ircReadServiceProvider),
     emoteManager: ref.watch(emoteManagerProvider),
     badgeService: ref.watch(badgeServiceProvider),
-    analytics: ref.watch(analyticsServiceProvider),
     streamPlayer: ref.watch(streamPlayerProvider),
     userStore: ref.watch(userStoreProvider),
     history: ref.watch(chatHistoryControllerProvider),

@@ -52,8 +52,6 @@
 
 **Mod view:** AutoMod queue, unban requests, blocked terms, warnings, suspicious users and a mod activity feed. Broadcasters also get Channel Points redemptions, polls, predictions, raids and markers.
 
-**Chat analytics:** Per channel msgs/min, chatter list, top chatters, most used emotes/words, bans, timeouts.
-
 **Liquid glass:** (opt-in, experimental, it's quite heavy so beware).
 
 **Performance:** A lot of work has gone into optimizing for battery life and fps. However, this is a heavy app, so there are lots of settings to disable or reduce the amount of battery-heavy work.

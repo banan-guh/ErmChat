@@ -16,12 +16,11 @@
 ## Group 2: obvious fix, but a tradeoff
 
 1. [VER] `[high]` **Stream player reloads on rotate, theater, PiP in/out**: `ValueKey` across different parents, so the WebView remounts (rebuffer, often a fresh pre-roll). Fix with a `GlobalKey`. Tradeoff: moving a platform view to a new parent can be flaky on Android; needs device testing. `stream_layout.dart:181` [X]
-2. [VER] `[med]` **Analytics tokenizes every message even if never opened** (x3). Tradeoff: gating means stats start only once enabled. `analytics_service.dart:121`
-3. `[med]` Hidden thread and mentions panels rebuild their rows on every home rebuild (x2). Tradeoff: unmounting resets their scroll position. `threads.dart:544`, `mentions.dart:242`
-4. `[low]` History refetched for every channel on every reconnect. Tradeoff: a throttle delays missed-message recovery while flapping. `chat_lifecycle.dart:280`
-5. [VER] `[med]` Watchdog PINGs both sockets every 30s, also in background. Tradeoff: battery vs slower zombie-socket detection. `chat_liveness.dart:41`
-6. `[low]` Cold start waits on liquid glass shaders even with glass off. Tradeoff: first glass frame may show the fallback once. `main.dart:63`
-7. [VER] `[low]` Stream status polled every 30s forever, also in background. Tradeoff: staler viewer count. `chat_status_composer.dart:157`
+2. `[med]` Hidden thread and mentions panels rebuild their rows on every home rebuild (x2). Tradeoff: unmounting resets their scroll position. `threads.dart:544`, `mentions.dart:242`
+3. `[low]` History refetched for every channel on every reconnect. Tradeoff: a throttle delays missed-message recovery while flapping. `chat_lifecycle.dart:280`
+4. [VER] `[med]` Watchdog PINGs both sockets every 30s, also in background. Tradeoff: battery vs slower zombie-socket detection. `chat_liveness.dart:41`
+5. `[low]` Cold start waits on liquid glass shaders even with glass off. Tradeoff: first glass frame may show the fallback once. `main.dart:63`
+6. [VER] `[low]` Stream status polled every 30s forever, also in background. Tradeoff: staler viewer count. `chat_status_composer.dart:157`
 8. `[med]` Mod channel tab fetches every ban/mod/VIP unbounded into a non-lazy Column. Tradeoff: needs a "load more" flow. `channel_tab.dart:103`
 9. `[low]` 1Hz cooldown timer runs all session. Tradeoff: armed on demand, a cooldown can appear up to 1s late. `composer_controller.dart:55`
 10. `[low]` Boot history warm fetches all channels at once. Tradeoff: capping delays non-selected channels. `main.dart:104`

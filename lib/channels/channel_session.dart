@@ -8,7 +8,6 @@ import '../irc/transport/read.dart';
 import '../l10n/l10n.dart';
 import '../models/twitch_message.dart';
 import '../irc/transport/write.dart';
-import '../services/analytics_service.dart';
 import '../services/chat_connection_manager.dart';
 import '../services/chat_history_controller.dart';
 import '../services/emote_manager.dart';
@@ -36,7 +35,6 @@ class ChannelSession extends ChangeNotifier {
     required this.ircRead,
     required this.emoteManager,
     required this.badgeService,
-    required this.analytics,
     required this.streamPlayer,
     required this.userStore,
     required this.history,
@@ -57,7 +55,6 @@ class ChannelSession extends ChangeNotifier {
   final IrcReadService ircRead;
   final EmoteManager emoteManager;
   final TwitchBadgeService badgeService;
-  final AnalyticsService analytics;
   final StreamPlayerController streamPlayer;
   final UserStore userStore;
   final ChatHistoryController history;
@@ -423,7 +420,6 @@ class ChannelSession extends ChangeNotifier {
   int beginRemove(String channel) {
     chatConn.stopChatStatusTimer(channel);
     chatConn.forgetChannel(channel);
-    analytics.resetChannel(channel);
     if (streamPlayer.currentChannel == channel) streamPlayer.closeStream();
     if (!FakeHistory.isFake(channel)) {
       irc.part(channel);

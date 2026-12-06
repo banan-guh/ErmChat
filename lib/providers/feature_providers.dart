@@ -7,7 +7,6 @@ import '../models/twitch_message.dart';
 import '../push_config.dart';
 import '../report_config.dart';
 import '../services/bug_report_outbox.dart';
-import '../services/analytics_service.dart';
 import '../services/apns_push.dart';
 import '../services/archive.dart';
 import '../services/app_updates.dart';
@@ -18,7 +17,6 @@ import '../services/mod_actions.dart';
 import '../services/notification_service.dart';
 import '../services/tts_controller.dart';
 import '../services/twitch_auth.dart';
-import '../util/prefs.dart';
 import '../util/prefs_store.dart';
 import '../widgets/broadcast_widgets.dart';
 import '../widgets/chat_notice_bar.dart';
@@ -32,29 +30,6 @@ import '../util/settings.dart';
 /// App-scope feature owners that screens consume instead of constructing.
 /// Providers own construction and teardown; each resource owner registers
 /// [Ref.onDispose]. Reads are imperative, so consumers use `ref.read`.
-final analyticsServiceProvider = Provider<AnalyticsService>((ref) {
-  final emoteManager = ref.read(emoteManagerProvider);
-  // Opt-in: off until the saved preference says otherwise.
-  final service = AnalyticsService(
-    emoteLookup: (channel, senderTwitchId) =>
-        emoteManager.byCodeForSender(channel, senderTwitchId),
-    store: FileAnalyticsStore(),
-    enabled: false,
-  );
-  void syncEnabled() {
-    unawaited(service.setEnabled(Settings.analyticsEnabled.value));
-  }
-
-  PrefsStore.instance.addListener(syncEnabled);
-  unawaited(Prefs.load().then((_) => syncEnabled()));
-  ref.onDispose(() {
-    PrefsStore.instance.removeListener(syncEnabled);
-    unawaited(service.flush());
-    service.dispose();
-  });
-  return service;
-});
-
 /// What's new after updating and the daily store version check.
 final appUpdatesProvider = Provider<AppUpdates>((ref) {
   final updates = AppUpdates();

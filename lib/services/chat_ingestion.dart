@@ -60,7 +60,6 @@ class ChatIngestion {
     this.pubSubPoints,
     required this.onSystemMessage,
     this.strings = englishStrings,
-    this.onAnalyticsMessage,
     this.onArchiveMessage,
     this.onChatMessage,
     this.onMention,
@@ -118,7 +117,6 @@ class ChatIngestion {
   /// Current-language strings for app-authored notice labels.
   final AppLocalizations Function() strings;
 
-  final void Function(String channel, TwitchMessage msg)? onAnalyticsMessage;
   final void Function(String channel, TwitchMessage msg)? onArchiveMessage;
   final void Function(String channel, TwitchMessage msg)? onChatMessage;
   final void Function(String channel, TwitchMessage msg)? onMention;
@@ -313,7 +311,6 @@ class ChatIngestion {
 
     onArchiveMessage?.call(channel, msg);
     if (hidden) return;
-    onAnalyticsMessage?.call(channel, msg);
 
     final sharedChannelId = msg.sharedChatChannelId;
     if (sharedChannelId != null && !msg.isHistory) {
@@ -541,9 +538,6 @@ class ChatIngestion {
     );
     if (!result.inserted) return;
 
-    // Counted after the dedup gate: the read socket and the write echo carry
-    // the same message, so counting before the insert would double it.
-    onAnalyticsMessage?.call(channel, msg);
     onArchiveMessage?.call(channel, msg);
 
     _noteMessageEmotes(msg);

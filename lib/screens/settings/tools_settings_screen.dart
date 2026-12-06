@@ -9,13 +9,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/l10n.dart';
 import '../../util/constants.dart' show httpTimeout;
-import '../../services/analytics_service.dart';
 import '../../services/app_updates.dart';
-import '../../services/emote_images.dart';
 import '../../services/tts_controller.dart';
 import '../../util/prefs.dart';
 import '../../util/prefs_store.dart';
-import 'analytics_screen.dart';
 import 'prefs_tiles.dart';
 import 'report_bug_screen.dart';
 import 'service_status_screen.dart';
@@ -28,13 +25,10 @@ import '../../widgets/dialogs.dart';
 import '../../widgets/whats_new_sheet.dart';
 import '../../util/settings.dart';
 
-/// Features too small for a top-level entry: TTS, uploads, analytics,
-/// feedback, and the stream player toggles.
+/// Features too small for a top-level entry: TTS, uploads, feedback, and the
+/// stream player toggles.
 class ToolsSettingsScreen extends StatelessWidget {
-  final AnalyticsService? analyticsService;
-  final List<String>? channels;
   final TtsController? ttsController;
-  final EmoteImages? images;
   final ValueChanged<bool>? onPipEnabledChanged;
 
   /// Whether Send feedback shows. It needs a signed-in account.
@@ -42,10 +36,7 @@ class ToolsSettingsScreen extends StatelessWidget {
 
   const ToolsSettingsScreen({
     super.key,
-    this.analyticsService,
-    this.channels,
     this.ttsController,
-    this.images,
     this.onPipEnabledChanged,
     this.showFeedback = false,
   });
@@ -303,34 +294,6 @@ class ToolsSettingsScreen extends StatelessWidget {
             ),
           ),
           SettingsSectionHeader(l.sectionApp),
-          Builder(
-            builder: (context) {
-              final available =
-                  analyticsService != null &&
-                  channels != null &&
-                  images != null;
-              return SettingAnchor(
-                Settings.analyticsEnabled,
-                child: SettingsNavTile(
-                  icon: Icons.insights,
-                  title: Settings.analyticsEnabled.titleOf(l),
-                  enabled: available,
-                  onTap: available
-                      ? () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => AnalyticsScreen(
-                              analyticsService: analyticsService!,
-                              channels: channels!,
-                              images: images!,
-                            ),
-                          ),
-                        )
-                      : () {},
-                ),
-              );
-            },
-          ),
           SettingAnchor(
             Settings.updateCheckEnabled,
             child: SettingsNavTile(

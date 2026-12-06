@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/emote_fetch_tier.dart';
-import '../../services/analytics_service.dart';
 import '../../services/emote_manager.dart';
 import '../../services/twitch_auth.dart';
 import '../../services/twitch_oauth.dart';
@@ -61,8 +60,6 @@ class SettingsScreen extends StatelessWidget {
   final ValueChanged<String>? onAddChannel;
   final ValueChanged<List<String>>? onReorderChannels;
   final void Function(String from, String to)? onRenameChannel;
-  final AnalyticsService? analyticsService;
-  final List<String>? channels;
   final OAuthStarter? oAuthStarter;
   final TtsController? ttsController;
   final EmoteManager? emoteManager;
@@ -93,8 +90,6 @@ class SettingsScreen extends StatelessWidget {
     this.onAddChannel,
     this.onReorderChannels,
     this.onRenameChannel,
-    this.analyticsService,
-    this.channels,
     this.oAuthStarter,
     this.ttsController,
     this.emoteManager,
@@ -214,10 +209,7 @@ class SettingsScreen extends StatelessWidget {
     ),
     SettingsPageId.tools: (
       build: () => ToolsSettingsScreen(
-        analyticsService: analyticsService,
-        channels: channels,
         ttsController: ttsController,
-        images: emoteManager?.images,
         onPipEnabledChanged: onPipEnabledChanged,
         showFeedback: twitchAuth.isConfigured,
       ),

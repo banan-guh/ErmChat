@@ -834,8 +834,8 @@ class Messages {
   }
 
   /// Replaces the text of the row with [messageId]. Tokens baked for the old
-  /// text no longer match, so they are cleared; analytics and tiles reparse
-  /// on next read. Returns whether one changed.
+  /// text no longer match, so they are cleared; tiles reparse on next read.
+  /// Returns whether one changed.
   bool updateText(String messageId, String text) {
     final m = _byId[messageId];
     if (m == null) return false;

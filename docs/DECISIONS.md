@@ -267,8 +267,8 @@ island geometry first.
   change shows them again.
 - `ModerationHub` is the single ingest owner for moderation facts: IRC echoes and the
   EventSub `channel.moderate` stream both route through it, so the precedence rule
-  (EventSub when its subscription is live, IRC otherwise), the analytics report, the
-  feed row, and the system line each happen once per real action.
+  (EventSub when its subscription is live, IRC otherwise) and the system line each
+  happen once per real action.
 - `ChatLiveness` owns the foreground watchdog and the manual/automatic reconnect paths;
   `ChatLifecycle` keeps connect orchestration, identity, and token handling because they
   share the same state-machine flags.
@@ -287,7 +287,7 @@ island geometry first.
   domain (typed model plus catalog).
 - `lib/providers` is the composition root. App-scope providers own the transports, the
   managers, the kernel (`Chat`), `Session`, the feature owners (`TwitchAuth`,
-  `AnalyticsService`, `NotificationService`, `TtsController`, `ModActions`,
+  `NotificationService`, `TtsController`, `ModActions`,
   `ChatNoticeController`, `BroadcastWidgets`, `CommandHandler`), the read-state the
   pipeline consumes (selected channel, max messages, reply-to, blocked logins,
   shared-chat mode, chat readiness, macros), the mention notifier and its push /

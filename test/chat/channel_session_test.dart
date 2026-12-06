@@ -5,7 +5,6 @@ import 'package:ermchat/chat/chat.dart';
 import 'package:ermchat/client/session.dart';
 import 'package:ermchat/emotes/emote.dart';
 import 'package:ermchat/models/twitch_message.dart';
-import 'package:ermchat/services/analytics_service.dart';
 import 'package:ermchat/services/archive.dart';
 import 'package:ermchat/services/archive_store.dart';
 import 'package:ermchat/services/chat_connection_manager.dart';
@@ -158,11 +157,6 @@ class _GatedHistory extends ChatHistoryController {
   }
 }
 
-class _FakeAnalytics with _Unimplemented implements AnalyticsService {
-  @override
-  void resetChannel(String channel) {}
-}
-
 class _FakePlayer with _Unimplemented implements StreamPlayerController {
   @override
   String? get currentChannel => null;
@@ -187,7 +181,6 @@ ChannelSession _channelSession(
     ircRead: IrcReadService(),
     emoteManager: _FakeEmotes(),
     badgeService: TwitchBadgeService(),
-    analytics: _FakeAnalytics(),
     streamPlayer: _FakePlayer(),
     userStore: userStore,
     history:

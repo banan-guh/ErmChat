@@ -26,15 +26,13 @@ class _BanMeta {
 /// Single ingest owner for moderation facts. IRC echoes and the EventSub
 /// `channel.moderate` stream both route here, so the precedence rule (EventSub
 /// when its subscription is live, IRC otherwise) is decided once, and the
-/// kernel write, system line and analytics report happen once per real
-/// action.
+/// kernel write and system line happen once per real action.
 class ModerationHub {
   ModerationHub({
     required this.chat,
     required this.session,
     required this.isModerationActive,
     required this.onSystemMessage,
-    this.onAnalyticsModeration,
     this.onArchiveModeration,
     required this.onSelfTimeoutArmed,
     required this.onSelfTimeoutCleared,
@@ -55,7 +53,6 @@ class ModerationHub {
   /// IRC echoes and complements defer to it, otherwise they apply directly.
   bool ownsChannel(String channel) => isModerationActive(channel);
   final void Function(String channel, String text) onSystemMessage;
-  final void Function(String channel, bool isTimeout)? onAnalyticsModeration;
 
   /// Deletes for the history archive: rows by [login] (everyone when null)
   /// from [from] to [to]. Archived rows never change, so these apply on read.
@@ -143,11 +140,10 @@ class ModerationHub {
     if (!moderate) _archiveClear(channel, user);
     chat.markUserDeleted(channel, user);
     _armSelfTimeout(channel, user, isTimeout, duration);
-    // While channel.moderate v2 is active, the EventSub copy reports analytics
-    // and renders the line, so the IRC copy stops here. This is the one place
-    // the precedence is decided.
+    // While channel.moderate v2 is active, the EventSub copy renders the
+    // line, so the IRC copy stops here. This is the one place the precedence
+    // is decided.
     if (moderate) return;
-    onAnalyticsModeration?.call(channel, isTimeout);
     chat
         .channelFor(channel)
         ?.moderation
@@ -299,10 +295,6 @@ class ModerationHub {
         break;
       case ModerationAction.ban:
       case ModerationAction.timeout:
-        onAnalyticsModeration?.call(
-          event.channel,
-          event.action == ModerationAction.timeout,
-        );
         if (targetLogin != null) {
           _archiveClear(event.channel, targetLogin);
           chat.markUserDeleted(event.channel, targetLogin);

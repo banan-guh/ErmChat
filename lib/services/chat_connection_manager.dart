@@ -134,12 +134,10 @@ class ChatSinks {
     this.onWhisper,
     this.getMacros,
     this.isBlocked,
-    this.onAnalyticsMessage,
     this.onArchiveMessage,
     this.onArchiveStreamSeen,
     this.onArchiveStreamEnded,
     this.onArchiveModeration,
-    this.onAnalyticsModeration,
     this.onHypeTrain,
     this.onPoll,
     this.onPrediction,
@@ -155,7 +153,6 @@ class ChatSinks {
   final void Function(TwitchMessage msg)? onWhisper;
   final Map<String, String> Function()? getMacros;
   final bool Function(String login)? isBlocked;
-  final void Function(String channel, TwitchMessage msg)? onAnalyticsMessage;
   final void Function(String channel, TwitchMessage msg)? onArchiveMessage;
   final void Function(
     String channel,
@@ -173,7 +170,6 @@ class ChatSinks {
     DateTime to,
   )?
   onArchiveModeration;
-  final void Function(String channel, bool isTimeout)? onAnalyticsModeration;
   final void Function(HypeTrainEvent event)? onHypeTrain;
   final void Function(PollEvent event)? onPoll;
   final void Function(PredictionEvent event)? onPrediction;
@@ -294,7 +290,6 @@ class ChatConnectionManager {
     session: config.session,
     isModerationActive: eventSubTopics.isModerationActive,
     onSystemMessage: _keptSystemMessage,
-    onAnalyticsModeration: config.sinks.onAnalyticsModeration,
     onArchiveModeration: config.sinks.onArchiveModeration,
     onSelfTimeoutArmed: _sender.armTimeout,
     onSelfTimeoutCleared: _sender.clearTimeout,
@@ -403,7 +398,6 @@ class ChatConnectionManager {
     isJoinFailureNotified: _channelSetup.isJoinFailureNotified,
     onSystemMessage: _keptSystemMessage,
     strings: config.bridge.strings,
-    onAnalyticsMessage: config.sinks.onAnalyticsMessage,
     onArchiveMessage: config.sinks.onArchiveMessage,
     onChatMessage: config.sinks.onChatMessage,
     onMention: config.sinks.onMention,

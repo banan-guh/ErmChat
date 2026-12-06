@@ -11,7 +11,6 @@ import 'package:ermchat/screens/settings/settings_search.dart';
 import 'package:ermchat/screens/settings/tools_settings_screen.dart';
 import 'package:ermchat/screens/settings/tts_settings_screen.dart';
 import 'package:ermchat/screens/settings/uploader_settings_screen.dart';
-import 'package:ermchat/services/analytics_service.dart';
 import 'package:ermchat/services/emote_images.dart';
 import 'package:ermchat/services/emote_manager.dart';
 import 'package:ermchat/services/ping_manager.dart';
@@ -40,11 +39,7 @@ Widget? _page(SettingsPageId page) => switch (page) {
   ),
   SettingsPageId.history => const HistorySettingsScreen(),
   SettingsPageId.battery => const BatterySettingsScreen(),
-  SettingsPageId.tools => ToolsSettingsScreen(
-    analyticsService: AnalyticsService(),
-    channels: const [],
-    images: EmoteImages(),
-  ),
+  SettingsPageId.tools => const ToolsSettingsScreen(),
   SettingsPageId.tts => const TtsSettingsScreen(),
   SettingsPageId.uploader => const UploaderSettingsScreen(),
   SettingsPageId.channels ||
