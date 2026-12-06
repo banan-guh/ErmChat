@@ -423,9 +423,9 @@ class _HistoryViewState extends State<HistoryView>
   /// Slider position: 0 off, 20 always, 1..19 dynamic thresholds.
   double _compactRate = 0;
 
-  /// Folding state for the loaded window. The live-rate gate only re-reads
-  /// while following: flipping it unfolds every pile and moves the rows
-  /// under a reader who is up in history.
+  /// Folding state for the loaded window. The rate gate only re-reads while
+  /// following: flipping it unfolds every pile and moves the rows under a
+  /// reader who is up in history.
   bool _compactOn = false;
   bool _compactSeeded = false;
 
@@ -1388,6 +1388,9 @@ class _HistoryViewState extends State<HistoryView>
           : target;
       pinOldest = _anchor > target;
       if (pinOldest) _endCache = _endCacheExtent;
+      // A jump lands on a different stretch of chat, so seed folding from
+      // that window's own rate instead of the stretch the reader left.
+      _compactSeeded = false;
       _rebuildItems();
     });
     return pinOldest;
@@ -1441,7 +1444,7 @@ class _HistoryViewState extends State<HistoryView>
     if (threshold == 0) {
       _compactOn = true;
     } else if (_follow || !_compactSeeded) {
-      _compactOn = _recentRate() >= threshold;
+      _compactOn = _windowRate() >= threshold;
       _compactSeeded = true;
     }
     if (!_compactOn) {
@@ -1465,16 +1468,20 @@ class _HistoryViewState extends State<HistoryView>
     _repeatHidden = hidden;
   }
 
-  /// Messages in the live buffer over the last minute; 0 when there is no
-  /// live tail (search, mentions).
-  int _recentRate() {
-    final rows = widget.live?.call();
-    if (rows == null || rows.isEmpty) return 0;
-    final cutoff = DateTime.now().toUtc().subtract(const Duration(minutes: 1));
+  /// Messages in the minute leading up to the anchor, the row the reader is
+  /// looking at. That makes a rate threshold work on an archive segment, not
+  /// just the live tail. 0 when the window is empty.
+  int _windowRate() {
+    final w = _window;
+    if (w.isEmpty) return 0;
+    final anchor = _anchor.clamp(w.first, w.end - 1);
+    final cutoff = w[anchor].timestamp.subtract(const Duration(minutes: 1));
     var count = 0;
-    for (final m in rows) {
+    for (var p = anchor; p >= w.first; p--) {
+      final m = w[p];
+      if (m.timestamp.isBefore(cutoff)) break;
       if (m.isSystem || m.isHeld) continue;
-      if (m.timestamp.isAfter(cutoff)) count++;
+      count++;
     }
     return count;
   }

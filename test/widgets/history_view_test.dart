@@ -778,6 +778,70 @@ void main() {
     expect(_tile('live-$n'), findsOneWidget, reason: 'newest row not shown');
   });
 
+  testWidgets('repeated archive messages fold', (tester) async {
+    await _foldPrefs();
+    final at = _ListSource.t0;
+    TwitchMessage spam(String id, int seconds) => TwitchMessage(
+      login: 'spam',
+      text: 'KEKW',
+      messageId: id,
+      channel: _ch,
+      timestamp: at.add(Duration(seconds: seconds)),
+    );
+    final source = _ListSource([
+      TwitchMessage(
+        login: 'old',
+        text: 'old',
+        messageId: 'old',
+        channel: _ch,
+        timestamp: at,
+      ),
+      spam('spam-1', 1),
+      spam('spam-2', 2),
+      spam('spam-3', 3),
+    ]);
+    await _pumpView(tester, source: source, compact: true);
+    await _settle(tester);
+
+    final summary = tester.widget<ChatMessageTile>(_tile('spam-1'));
+    expect(summary.repeatCount, 3);
+    expect(summary.isSummary, isTrue);
+    expect(_tile('spam-2'), findsNothing);
+    expect(_tile('spam-3'), findsNothing);
+  });
+
+  testWidgets('archive repeat folding follows the window rate', (tester) async {
+    SharedPreferences.setMockInitialValues({'compact_repeats': 19.0});
+    await Settings.bind();
+    addTearDown(() => Settings.compactRepeats.set(0));
+    final at = _ListSource.t0;
+    TwitchMessage spam(int i) => TwitchMessage(
+      login: 'spam',
+      text: 'KEKW',
+      messageId: 'spam-$i',
+      channel: _ch,
+      timestamp: at.add(Duration(seconds: i)),
+    );
+    final source = _ListSource([
+      TwitchMessage(
+        login: 'old',
+        text: 'old',
+        messageId: 'old',
+        channel: _ch,
+        timestamp: at,
+      ),
+      for (var i = 1; i <= 12; i++) spam(i),
+    ]);
+    await _pumpView(tester, source: source, compact: true);
+    await _settle(tester);
+
+    // Slider 19 is 10 msgs/min; the archive window clears it on its own,
+    // with no live tail to ask.
+    final summary = tester.widget<ChatMessageTile>(_tile('spam-1'));
+    expect(summary.repeatCount, 12);
+    expect(_tile('spam-2'), findsNothing);
+  });
+
   testWidgets('repeated live messages fold and expand inline', (tester) async {
     await _foldPrefs();
     final at = _ListSource.t0;
