@@ -86,6 +86,7 @@ Skipped from the survey: emoji picker (the keyboard has one), follow/unfollow (T
 - [+] **Injectable TwitchBadgeService** - injected like EventSubService/IrcService (TwitchChatApp/HomeScreen params).
 - [-] **Make select UI more friendly** - reference dankchat when selecting text. investigate far future.
 - [ ] **Configurable user-card history limit** - setting for how many recent messages the user card shows (currently fixed at 50).
+- [ ] **Mod view half pane** - open the mod view as a draggable half pane over chat, sharing the user card's detent mechanics.
 - [ ] **Stream player battery saver** - currently streams drink battery like no other. Native audio-only covers part of this.
 - [ ] **Batch 7TV bulk set updates** - a large set import emits one chat row per emote.
 - [ ] **Extra search feats** - words to filter search
