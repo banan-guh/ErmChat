@@ -479,14 +479,11 @@ class ChatHistoryController {
     }
   }
 
-  /// Refetches the joined channels whose newest row predates [at], the
-  /// reconnect: one already holding a row from after it lost nothing to fill.
-  /// The kernel version bumps drive the UI, so nothing batches here.
-  void refetchAll({DateTime? at}) {
-    final since = at ?? now();
+  /// Refetches every joined channel after a reconnect. Row timestamps carry
+  /// Twitch's server clock, so the local reconnect time cannot tell whether a
+  /// channel already saw traffic; the merge dedups rows it already has.
+  void refetchAll() {
     for (final channel in List.of(chat.names)) {
-      final newest = _newestAt(channel);
-      if (newest != null && !newest.isBefore(since)) continue;
       unawaited(refetchHistory(channel));
     }
   }

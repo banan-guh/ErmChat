@@ -626,7 +626,7 @@ void main() {
     await Future<void>.delayed(Duration.zero);
   });
 
-  test('a reconnect refetch skips a channel already past it', () async {
+  test('a reconnect refetches every channel', () async {
     final chat = Chat();
     addTearDown(chat.dispose);
     final at = DateTime.utc(2026, 10, 15, 12, 10);
@@ -649,12 +649,13 @@ void main() {
     ]);
     controller.mergeHistory('live', [row('live', at)]);
 
-    controller.refetchAll(at: at);
+    controller.refetchAll();
     await pumpEventQueue();
 
     expect(recent.channels, [
       'quiet',
-    ], reason: 'the channel holding a row from the reconnect lost nothing');
+      'live',
+    ], reason: 'server row times cannot be compared to the local clock');
   });
 
   test('a cold start keeps the emotes rows were archived with', () async {

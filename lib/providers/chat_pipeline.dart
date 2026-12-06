@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui' show Color;
 
-import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/chat_connection_manager.dart';
@@ -143,7 +142,7 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
         getReplyToMsg: () => ref.read(replyToProvider),
         setReplyToMsg: (value) => ref.read(replyToProvider.notifier).set(value),
         onReconnected: () {
-          ref.read(chatHistoryControllerProvider).refetchAll(at: clock.now());
+          ref.read(chatHistoryControllerProvider).refetchAll();
           ref.read(reconnectedTickProvider.notifier).bump();
         },
         onMention: (channel, msg) =>
