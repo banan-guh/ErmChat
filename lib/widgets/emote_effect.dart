@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../emotes/emote.dart';
@@ -28,6 +29,10 @@ class EmoteEffectClock extends ChangeNotifier {
 
   final int Function() _nowUs;
   Timer? _tick;
+
+  /// Parked while the app schedules no frames (backgrounded): a frame
+  /// callback re-arms the clock with the app, so no timer chain runs frozen.
+  bool _parked = false;
 
   /// Seconds on the effect timeline; every effect takes its phase from it.
   double get seconds => _nowUs() / 1e6;
@@ -53,10 +58,25 @@ class EmoteEffectClock extends ChangeNotifier {
 
   void _arm() {
     if (_tick != null || !hasListeners || !EmoteUrlProvider.animating) return;
+    if (!SchedulerBinding.instance.framesEnabled) {
+      // Parked like the emote streaming loop: nothing decodes or ticks while
+      // the app is frozen; one frame callback re-arms on resume.
+      if (_parked) return;
+      _parked = true;
+      SchedulerBinding.instance.scheduleFrameCallback((_) {
+        _parked = false;
+        _arm();
+      });
+      return;
+    }
     _tick = EmoteUrlProvider.runOnTick(
       1000000 ~/ EmoteUrlProvider.frameRate,
       () {
         _tick = null;
+        if (!SchedulerBinding.instance.framesEnabled) {
+          _arm();
+          return;
+        }
         notifyListeners();
         _arm();
       },
@@ -597,7 +617,15 @@ class EmoteEffectPlan {
     0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s,
   ]);
 
+  /// Hue rotations quantized to 5 degrees and shared: rainbow and party
+  /// allocate one 20-double matrix per painted frame otherwise.
+  static final _hueCache = <int, List<double>>{};
   static List<double> _hueRotate(double degrees) {
+    final key = ((degrees % 360) / 5).round() % 72;
+    return _hueCache.putIfAbsent(key, () => _hueRotateAt(key * 5.0));
+  }
+
+  static List<double> _hueRotateAt(double degrees) {
     final r = degrees * math.pi / 180;
     final c = math.cos(r);
     final s = math.sin(r);

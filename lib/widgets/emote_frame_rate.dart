@@ -38,6 +38,7 @@ class EmoteFrameRatePolicy with WidgetsBindingObserver {
   final Duration idleAfter;
 
   /// How often battery saver is re-read; the plugin has no change stream.
+  /// The timer never runs while backgrounded (resume re-reads at once).
   static const _saverPoll = Duration(minutes: 1);
 
   bool _adaptive = false;
@@ -100,12 +101,22 @@ class EmoteFrameRatePolicy with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed ||
-        (!_adaptive && !_freezePaintsWhileIdle)) {
+    if (state == AppLifecycleState.resumed) {
+      if (!_adaptive && !_freezePaintsWhileIdle) return;
+      _touch();
+      if (_adaptive) {
+        // The saver poll never runs backgrounded; re-arm it on return.
+        _saverTimer ??= Timer.periodic(_saverPoll, (_) => _checkSaver());
+        unawaited(_checkSaver());
+      }
       return;
     }
-    _touch();
-    if (_adaptive) unawaited(_checkSaver());
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _saverTimer?.cancel();
+      _saverTimer = null;
+    }
   }
 
   void _onPointer(PointerEvent event) {

@@ -42,9 +42,11 @@ Uint8List _pngBytes([int width = 2, int height = 2]) {
   return Uint8List.fromList(img.encodePng(image));
 }
 
+// The fetch is stubbed above; the engine decode still needs a short real
+// async flush.
 Future<void> _pumpUntilLoaded(WidgetTester tester) async {
   await tester.runAsync(
-    () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    () => Future<void>.delayed(const Duration(milliseconds: 50)),
   );
   await tester.pump();
   await tester.pump();
@@ -300,7 +302,7 @@ void main() {
     }
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(row(1));

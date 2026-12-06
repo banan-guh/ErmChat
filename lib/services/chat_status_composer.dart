@@ -69,7 +69,11 @@ class ChatStatusComposer {
   int _nextRequestGeneration = 0;
   bool _fetchScheduled = false;
   bool _disposed = false;
-  static const _chatStatusInterval = Duration(seconds: 30);
+
+  /// Stream metadata refresh. Room modes arrive instantly over ROOMSTATE; this
+  /// only re-reads titles, viewer counts and stream markers, so a slow cadence
+  /// keeps the radio cold between polls. Joins fetch immediately.
+  static const _chatStatusInterval = Duration(minutes: 5);
 
   bool _isCurrent(String channel, int generation) =>
       !_disposed && _statusGenerations[channel] == generation;
@@ -166,7 +170,7 @@ class ChatStatusComposer {
     if (userId == null || session.userId == null) return;
 
     // Timer-driven: a network blip (or the client being closed in dispose)
-    // must not surface as an unhandled async exception every 60s per channel.
+    // must not surface as an unhandled async exception every poll.
     final Map<String, dynamic>? stream;
     try {
       stream = await twitchApi.getStreamInfo(auth, userId);
@@ -332,6 +336,8 @@ class ChatStatusComposer {
           maxMessages: getMaxMessages(),
         );
       }
+      // A live poll rewrites the same id every tick, so the end sits at the
+      // last poll that saw the stream live.
       await prefs.setString(
         _markerKey(userId),
         jsonEncode({

@@ -13,6 +13,7 @@ import '../widgets/tabbed_layout.dart';
 import 'island_metrics.dart' show kComposerIslandMargin;
 import 'emote_scale_resolver.dart';
 import 'design_tokens.dart';
+import 'row_gate.dart';
 
 class EmoteMenuPanelWidget extends ConsumerStatefulWidget {
   final ScrollController scrollController;
@@ -65,15 +66,51 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
   EmoteState? _orderedState;
   EmoteSortOrder? _orderedOrder;
 
+  /// Live row gates, re-checked against the viewport after each layout, so
+  /// cells scrolled out of the panel freeze their emotes like chat rows.
+  final Set<RowGateState> _gates = {};
+  bool _gateSyncScheduled = false;
+
+  /// Views batched for one post-frame usage mark. Cells queue here while
+  /// building; a single callback drains them through the batched
+  /// [markEmotesViewed] instead of one post-frame callback per cell.
+  final List<Emote> _pendingViews = [];
+  bool _viewFlushScheduled = false;
+
   @override
   void initState() {
     super.initState();
+    widget.scrollController.addListener(_scheduleGateSync);
     _loadRecentEmotes();
+  }
+
+  @override
+  void dispose() {
+    widget.scrollController.removeListener(_scheduleGateSync);
+    super.dispose();
+  }
+
+  /// Re-checks each built cell against the panel viewport after layout.
+  void _scheduleGateSync() {
+    if (_gateSyncScheduled) return;
+    _gateSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _gateSyncScheduled = false;
+      if (!mounted) return;
+      final pos = widget.scrollController.hasClients
+          ? widget.scrollController.position
+          : null;
+      if (pos != null) syncRowGates(_gates, pos);
+    });
   }
 
   @override
   void didUpdateWidget(covariant EmoteMenuPanelWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(widget.scrollController, oldWidget.scrollController)) {
+      oldWidget.scrollController.removeListener(_scheduleGateSync);
+      widget.scrollController.addListener(_scheduleGateSync);
+    }
     if (widget.isActive && !oldWidget.isActive) {
       _cellCache.clear();
       _loadRecentEmotes();
@@ -460,26 +497,41 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
         cached.code == emote.code) {
       return cached.widget;
     }
-    // Usage marks deferred via post-frame callback (side effect, must not run during build).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _emoteManager.markEmoteViewed(emote);
-    });
-    final cell = Material(
+    // Usage marks queue for one post-frame batch (side effects must not run
+    // during build): a full grid schedules one callback, not one per cell.
+    _pendingViews.add(emote);
+    if (!_viewFlushScheduled) {
+      _viewFlushScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _viewFlushScheduled = false;
+        if (!mounted) {
+          _pendingViews.clear();
+          return;
+        }
+        final emotes = _pendingViews.toList();
+        _pendingViews.clear();
+        _emoteManager.markEmotesViewed(emotes);
+      });
+    }
+    final cell = RowGate(
       key: ValueKey<String>(emote.id),
-      type: MaterialType.transparency,
-      clipBehavior: Clip.hardEdge,
-      child: InkWell(
-        onTap: () => widget.onEmoteSelected(emote),
-        child: Padding(
-          padding: EdgeInsets.all(cellPadding),
-          child: EmoteScaleResolver(
-            emote: emote,
-            surface: EmoteSurface.grid,
-            images: _images,
-            width: double.infinity,
-            height: double.infinity,
-            fit: BoxFit.contain,
-            errorWidget: const Icon(Icons.broken_image, size: 20),
+      gates: _gates,
+      child: Material(
+        type: MaterialType.transparency,
+        clipBehavior: Clip.hardEdge,
+        child: InkWell(
+          onTap: () => widget.onEmoteSelected(emote),
+          child: Padding(
+            padding: EdgeInsets.all(cellPadding),
+            child: EmoteScaleResolver(
+              emote: emote,
+              surface: EmoteSurface.grid,
+              images: _images,
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.contain,
+              errorWidget: const Icon(Icons.broken_image, size: 20),
+            ),
           ),
         ),
       ),

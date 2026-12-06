@@ -1633,23 +1633,23 @@ class _HistoryViewState extends State<HistoryView>
     });
   }
 
-  /// Clears the tokens of source rows parsed while catalogs were landing, so
-  /// their next build parses against the fuller catalog.
+  /// Drops cached tiles for rows parsed while catalogs were landing, so
+  /// their next build re-parses against the fuller catalog. Live rows heal
+  /// through the kernel restamp verbs (bumping the buffer version this list
+  /// follows and emitting per-row mutations); archive rows re-parse at
+  /// render. Neither path mutates rows here.
   void _onEmotes() {
     final w = _window;
     final cache = widget.tileCache?[widget.channel];
     final end = _liveAttached && _liveStart < w.end ? _liveStart : w.end;
-    final partial = [
-      for (var p = w.first; p < end; p++)
-        if (w[p].emotesPartial) w[p],
-    ];
-    if (partial.isEmpty) return;
-    if (!_follow) _captureHold();
-    for (final m in partial) {
-      m.emotesPartial = false;
-      m.emoteTokens = null;
-      cache?.remove(m.messageId);
+    var healed = false;
+    for (var p = w.first; p < end; p++) {
+      if (!w[p].emotesPartial) continue;
+      cache?.remove(w[p].messageId);
+      healed = true;
     }
+    if (!healed) return;
+    if (!_follow) _captureHold();
     setState(() {});
     if (_hold != null) _pos?.correctBy(0);
   }

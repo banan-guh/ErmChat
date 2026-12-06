@@ -16,6 +16,7 @@ import '../services/twitch_badge_service.dart';
 import '../util/settings.dart' show NameCopyGesture;
 import 'badge_image.dart';
 import 'emote_text.dart';
+import 'emote_url_provider.dart';
 
 class MessageBuilder {
   final EmoteLookupSource emoteSource;
@@ -85,14 +86,16 @@ class MessageBuilder {
 
   /// Inputs the cached spans depend on. Emote tokens bake onto the message at
   /// ingest, so a catalog change alone does not invalidate spans; only badge
-  /// data, link prefs, and gif/image prefs join the key. A token
-  /// reassignment (a late catalog, or a replaced emote) invalidates through
-  /// the stored token identity instead.
+  /// data, link prefs, and gif/image prefs join the key, plus the tap handler
+  /// identities (a rebuilt closure must not reuse spans holding the old one).
+  /// A token reassignment (a late catalog, or a replaced emote) invalidates
+  /// through the stored token identity instead.
   _SpanKey _spanKey(double scale) => (
     badges: badgeService.version,
     links: linkWhitelist.revision,
     imageHosts: imageHosts.revision,
-    email: onEmailTap != null,
+    emailTap: onEmailTap == null ? 0 : identityHashCode(onEmailTap),
+    emoteTap: identityHashCode(onShowEmoteSheet),
     gifHeight: showGifs ? gifHeight : null,
     images: showImages,
     animate: animateGifs,
@@ -200,27 +203,44 @@ class MessageBuilder {
     ];
   }
 
-  /// Bakes [msg]'s emote tokens if they are not set, so a caller can read the
-  /// spans before the body builds. Partial until the catalogs land and a
-  /// shared-chat source resolves, as in the body path.
+  /// Bakes [msg]'s emote tokens if they are not set, or re-parses a partial
+  /// row against the fuller live catalog, so a caller can read the spans
+  /// before the body builds. Partial until the catalogs land and a
+  /// shared-chat source resolves, as in the body path. Frozen complete rows
+  /// keep their baked tokens.
   List<EmoteToken>? ensureEmoteTokens(TwitchMessage msg, String channel) {
-    if (msg.emoteTokens != null || msg.isSystem) return msg.emoteTokens;
-    // Shared-chat: resolve emotes against source channel's set.
+    if (msg.isSystem) return msg.emoteTokens;
+    if (msg.emoteTokens != null && !msg.emotesPartial) return msg.emoteTokens;
+    final (:tokens, :complete) = reparseEmoteTokens(msg, channel);
+    msg.emoteTokens = tokens;
+    // An unresolved source parses against the local channel, which is not
+    // final: the row heals once the source login and its set land.
+    msg.emotesPartial = !complete;
+    return msg.emoteTokens;
+  }
+
+  /// Recomputes [msg]'s emote tokens against the live mixer without
+  /// stamping the row, for the kernel restamp verbs. Shared-chat resolves
+  /// against the source channel's set; [complete] is false while a catalog
+  /// or the source login is still landing.
+  ({List<EmoteToken>? tokens, bool complete}) reparseEmoteTokens(
+    TwitchMessage msg,
+    String channel,
+  ) {
+    if (msg.isSystem) return (tokens: null, complete: true);
     final source = msg.sourceBroadcasterId;
     final sourceLogin = source == null
         ? null
         : badgeService.resolveChannelLogin(source);
     final lookupChannel = sourceLogin ?? channel;
-    msg.emoteTokens = emoteSource.parseMessageEmotes(
+    final tokens = emoteSource.parseMessageEmotes(
       msg,
       lookupChannel: lookupChannel,
     );
-    // An unresolved source parses against the local channel, which is not
-    // final: the row heals once the source login and its set land.
-    msg.emotesPartial =
-        (source != null && sourceLogin == null) ||
-        !emoteSource.catalogComplete(lookupChannel);
-    return msg.emoteTokens;
+    final complete =
+        (source == null || sourceLogin != null) &&
+        emoteSource.catalogComplete(lookupChannel);
+    return (tokens: tokens, complete: complete);
   }
 
   List<InlineSpan> _computeMessageSpans(
@@ -338,9 +358,9 @@ class MessageBuilder {
 
   /// Inline chat GIF. Fixed box with contain fit. Memory-only stock provider
   /// ([NetworkImage], no disk): Giphy GIFs are sparse one-offs, so they must
-  /// not consume emote disk slots or init disk I/O during span build.
-  /// Always animates (ignores the animate_gifs freeze, same as before) and
-  /// shares one engine decode per URL within the session.
+  /// not consume emote disk slots or init disk I/O during span build. Decoded
+  /// at display size, and paused through [TickerMode] like stock GIFs, so
+  /// offscreen rows and the animations freeze hold the current frame.
   WidgetSpan _buildGifSpan(String url, double scale) {
     final height = gifHeight * scale;
     final width = gifHeight * 1.5 * scale;
@@ -348,27 +368,35 @@ class MessageBuilder {
       alignment: PlaceholderAlignment.middle,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Image(
-          key: ValueKey(url),
-          image: NetworkImage(url),
-          width: width,
-          height: height,
-          fit: BoxFit.contain,
-          gaplessPlayback: true,
-          // Same static gray as every other placeholder app-wide.
-          loadingBuilder: (_, child, progress) => progress == null
-              ? child
-              : Container(
-                  width: width,
-                  height: height,
-                  decoration: BoxDecoration(
-                    color: kEmotePlaceholderGray,
-                    borderRadius: BorderRadius.circular(
-                      kEmotePlaceholderRadius,
+        child: ValueListenableBuilder<bool>(
+          valueListenable: EmoteUrlProvider.playing,
+          builder: (_, on, child) => TickerMode(enabled: on, child: child!),
+          child: Image(
+            key: ValueKey(url),
+            image: ResizeImage(
+              NetworkImage(url),
+              width: width.round(),
+              height: height.round(),
+            ),
+            width: width,
+            height: height,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            // Same static gray as every other placeholder app-wide.
+            loadingBuilder: (_, child, progress) => progress == null
+                ? child
+                : Container(
+                    width: width,
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: kEmotePlaceholderGray,
+                      borderRadius: BorderRadius.circular(
+                        kEmotePlaceholderRadius,
+                      ),
                     ),
                   ),
-                ),
-          errorBuilder: (_, _, _) => SizedBox(width: width, height: height),
+            errorBuilder: (_, _, _) => SizedBox(width: width, height: height),
+          ),
         ),
       ),
     );
@@ -491,7 +519,8 @@ typedef _SpanKey = ({
   int badges,
   int links,
   int imageHosts,
-  bool email,
+  int emailTap,
+  int emoteTap,
   double? gifHeight,
   bool images,
   bool animate,

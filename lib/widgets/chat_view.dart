@@ -271,7 +271,6 @@ class _ChatViewState extends State<ChatView>
     super.initState();
     _hold.resolve = _resolveCorrection;
     widget.emotesVersion?.addListener(_onEmotesVersion);
-    _healPartialEmotes();
     // A pane can mount scrolled up with its offset restored. Adopt the pane's
     // last at-bottom state so the first arrival does not snap to the newest row.
     _follow = widget.atBottomNotifier.value;
@@ -289,7 +288,7 @@ class _ChatViewState extends State<ChatView>
     if (widget.emotesVersion != oldWidget.emotesVersion) {
       oldWidget.emotesVersion?.removeListener(_onEmotesVersion);
       widget.emotesVersion?.addListener(_onEmotesVersion);
-      if (_healPartialEmotes()) setState(() {});
+      setState(() {});
     }
     if (widget.chatFontScale != oldWidget.chatFontScale) {
       setState(() {});
@@ -307,23 +306,12 @@ class _ChatViewState extends State<ChatView>
     }
   }
 
-  /// Clears the tokens of rows parsed before the catalogs finished, so their
-  /// next build parses against the fuller catalog.
-  bool _healPartialEmotes() {
-    final cache = widget.tileCache?[widget.channel];
-    var healed = false;
-    for (final m in widget.messages) {
-      if (!m.emotesPartial) continue;
-      m.emotesPartial = false;
-      m.emoteTokens = null;
-      cache?.remove(m.messageId);
-      healed = true;
-    }
-    return healed;
-  }
-
+  /// Token healing is the kernel's: catalog commits run the restamp verbs,
+  /// which bump the message version (rebuilding this list through its
+  /// message listenable) and emit per-row mutations (dropping healed tiles).
+  /// This only rebuilds for the healed tokens, never mutating rows here.
   void _onEmotesVersion() {
-    if (_healPartialEmotes()) setState(() {});
+    setState(() {});
   }
 
   @override
