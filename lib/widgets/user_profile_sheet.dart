@@ -239,6 +239,10 @@ class UserProfileSheetState extends State<UserProfileSheet> {
     }
   }
 
+  /// Bumped to start the history list at the newest row without laying out
+  /// every row between here and there. See [_onArrowTap].
+  int _historyGen = 0;
+
   /// Freezes emotes in rows outside the viewport once layout settles.
   void _scheduleGateSync() {
     if (_gateSyncScheduled) return;
@@ -251,12 +255,19 @@ class UserProfileSheetState extends State<UserProfileSheet> {
   }
 
   void _onArrowTap() {
-    if (!_scrollController.hasClients) return;
-    _scrollController.animateTo(
-      _scrollController.position.minScrollExtent,
-      duration: Motion.normal,
-      curve: Motion.enter,
-    );
+    final controller = _scrollController;
+    if (!controller.hasClients) return;
+    final pos = controller.position;
+    if (pos.pixels > pos.viewportDimension * 4) {
+      // A far jump lays out every row between here and the newest. A fresh
+      // list starts at it instead, so no archive pages stream in on the way.
+      setState(() {
+        _historyGen++;
+        _arrowVisible = false;
+      });
+      return;
+    }
+    controller.jumpTo(pos.minScrollExtent);
   }
 
   // Card drags resize the sheet; release settles via the sheet detents.
@@ -482,6 +493,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
           return false;
         },
         child: ListView.builder(
+          key: ValueKey(_historyGen),
           controller: _scrollController,
           reverse: true,
           itemCount: widget.userMessages.length,
