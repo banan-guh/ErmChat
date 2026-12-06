@@ -130,7 +130,8 @@ class PerfProbe {
       _frames++;
       _buildUs += build;
       _rasterUs += raster;
-      if (build + raster > _budgetUs) _overBudget++;
+      // Pipeline jank is totalSpan, not build+raster; they overlap.
+      if (t.totalSpan.inMicroseconds > _budgetUs) _overBudget++;
       _buildSamples.add(build);
       _rasterSamples.add(raster);
     }
