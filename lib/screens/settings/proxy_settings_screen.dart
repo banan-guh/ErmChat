@@ -58,9 +58,7 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen> {
                 decoration: InputDecoration(
                   labelText: context.l10n.proxyUrl,
                   hintText: 'ws://192.168.1.10:8080/ws',
-                  errorText:
-                      enabled &&
-                          ProxyConfig(url: _urlController.text.trim()).insecure
+                  errorText: enabled && ProxyConfig(url: _urlController.text.trim()).insecure
                       ? context.l10n.proxyInsecure
                       : null,
                 ),

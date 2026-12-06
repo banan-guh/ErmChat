@@ -24,12 +24,7 @@ void main() {
     expect(doc['app'], '1.2.3');
     expect(
       settings.keys,
-      unorderedEquals([
-        'themeMode',
-        'chat_font_size',
-        'max_messages_per_channel',
-        'tts_user_ignore_list',
-      ]),
+      unorderedEquals(['themeMode', 'chat_font_size', 'max_messages_per_channel', 'tts_user_ignore_list']),
       reason: 'only allowlisted keys that are set are exported',
     );
 

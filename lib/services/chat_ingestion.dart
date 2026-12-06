@@ -9,8 +9,7 @@ import '../util/inflight.dart';
 import '../util/perf_probe.dart';
 import '../util/log.dart';
 import '../irc/decode/codec.dart' show parseIrcChatMessage;
-import '../irc/decode/copy.dart'
-    show buildUserNoticeText, userNoticeAccent, userNoticeLabelId;
+import '../irc/decode/copy.dart' show buildUserNoticeText, userNoticeAccent, userNoticeLabelId;
 import '../irc/decode/decoder.dart' show IrcChatDecoder;
 import '../eventsub/decode/events.dart' show WhisperEvent;
 import '../irc/decode/events.dart' show UserNoticeEvent;
@@ -107,13 +106,7 @@ class ChatIngestion {
   /// its raw refusal NOTICE is suppressed as a duplicate then.
   final bool Function(String channel) isJoinFailureNotified;
 
-  final void Function(
-    String channel,
-    String text, {
-    Color? accent,
-    String? messageId,
-  })
-  onSystemMessage;
+  final void Function(String channel, String text, {Color? accent, String? messageId}) onSystemMessage;
 
   /// Current-language strings for app-authored notice labels.
   final AppLocalizations Function() strings;
@@ -160,24 +153,20 @@ class ChatIngestion {
           duration: event.duration,
         ),
       ),
-      readDecoder.onChannelClear.listen(
-        (event) => moderation.onIrcClear(event.channel),
-      ),
+      readDecoder.onChannelClear.listen((event) => moderation.onIrcClear(event.channel)),
       readDecoder.onOwnMessage.listen(onOwnIrcMessage),
       readDecoder.onNotice.listen((event) {
         if (_disposed) return;
         // With channel.moderate active, room-state changes come from EventSub
         // with structured data - suppress the redundant IRC NOTICE.
-        if (isModerationActive(event.channel) &&
-            _roomStateNoticeIds.contains(event.msgId)) {
+        if (isModerationActive(event.channel) && _roomStateNoticeIds.contains(event.msgId)) {
           return;
         }
         // A join-refusal notice for a channel we tried to join is already
         // surfaced by the onJoinFailed listener with clearer wording; showing
         // Twitch's raw copy too would duplicate the message. Refusals for
         // channels we are not joining still display normally.
-        if (event.msgId == 'msg_channel_suspended' &&
-            isJoinFailureNotified(event.channel)) {
+        if (event.msgId == 'msg_channel_suspended' && isJoinFailureNotified(event.channel)) {
           return;
         }
         onSystemMessage(event.channel, event.message);
@@ -240,10 +229,7 @@ class ChatIngestion {
     // Whispers carry no channel: stamp once against the global mix under the
     // same key the whisper tile renders with, so rows freeze like the rest.
     if (!msg.isSystem) {
-      msg.emoteTokens = emoteManager.parseMessageEmotes(
-        msg,
-        lookupChannel: kWhispersChannel,
-      );
+      msg.emoteTokens = emoteManager.parseMessageEmotes(msg, lookupChannel: kWhispersChannel);
       // Not final until the global catalog lands, so a view listener can
       // clear the tokens and heal the row once it does.
       msg.emotesPartial = !emoteManager.catalogComplete(kWhispersChannel);
@@ -334,10 +320,7 @@ class ChatIngestion {
   /// messages for the same source coalesce onto one fetch via
   /// [_inflightSourceData] so the emote half is not duplicated.
   Future<void> _ensureSourceChannelData(String broadcasterId) =>
-      _inflightSourceData.run(
-        broadcasterId,
-        () => _doEnsureSourceChannelData(broadcasterId),
-      );
+      _inflightSourceData.run(broadcasterId, () => _doEnsureSourceChannelData(broadcasterId));
 
   Future<void> _doEnsureSourceChannelData(String broadcasterId) async {
     await badgeService.fetchChannelAvatar(twitchAuth, broadcasterId);
@@ -394,20 +377,13 @@ class ChatIngestion {
         announcementLabel: strings().announcementLabel,
         systemMsg: event.systemMsg,
       );
-      onSystemMessage(
-        event.channel,
-        noticeText,
-        accent: accent,
-        messageId: userNoticeLabelId(event.messageId),
-      );
+      onSystemMessage(event.channel, noticeText, accent: accent, messageId: userNoticeLabelId(event.messageId));
       // Sub/resub/modiversary with a user message render like announcements:
       // the notice stays the label and the user's text becomes a child chat
       // message so emotes and badges render. The IRC `emotes` tag positions
       // are relative to the untrimmed body, so shift them by trimmed leading
       // whitespace and drop any that fall out of range.
-      if ((event.msgId == 'sub' ||
-              event.msgId == 'resub' ||
-              event.msgId == 'modiversary') &&
+      if ((event.msgId == 'sub' || event.msgId == 'resub' || event.msgId == 'modiversary') &&
           (event.text?.trim().isNotEmpty ?? false)) {
         final raw = event.text!;
         final body = raw.trim();
@@ -420,11 +396,7 @@ class ChatIngestion {
             color: event.color,
             userId: event.userId,
             badges: event.badges,
-            emotePositions: _shiftEmotePositions(
-              event.emotePositions,
-              shift,
-              body.length,
-            ),
+            emotePositions: _shiftEmotePositions(event.emotePositions, shift, body.length),
             messageId: event.messageId,
             channel: event.channel,
             systemAccent: accent,
@@ -445,10 +417,7 @@ class ChatIngestion {
     }
     // DankChat-style: the "Announcement" label plus the announcement text
     // rendered as a normal chat message, both on the announcement color.
-    final accent = userNoticeAccent(
-      'announcement',
-      announcementColorParam: event.announcementColor,
-    );
+    final accent = userNoticeAccent('announcement', announcementColorParam: event.announcementColor);
     onSystemMessage(
       event.channel,
       strings().announcementLabel,
@@ -467,11 +436,7 @@ class ChatIngestion {
         color: event.color,
         userId: event.userId,
         badges: event.badges,
-        emotePositions: _shiftEmotePositions(
-          event.emotePositions,
-          shift,
-          text.length,
-        ),
+        emotePositions: _shiftEmotePositions(event.emotePositions, shift, text.length),
         messageId: event.messageId,
         channel: event.channel,
         systemAccent: accent,
@@ -483,9 +448,7 @@ class ChatIngestion {
 
   void onOwnIrcMessage(IrcMessage ircMsg) {
     if (_disposed) return;
-    final channel = ircMsg.params.isNotEmpty
-        ? ircMsg.params[0].substring(1)
-        : null;
+    final channel = ircMsg.params.isNotEmpty ? ircMsg.params[0].substring(1) : null;
     if (channel == null || ircMsg.trailing == null) return;
 
     sender.confirmSend(ircMsg.tags['client-nonce']);
@@ -512,11 +475,7 @@ class ChatIngestion {
     // participation (DankChat-style reply highlights), and learn the
     // account's display name from the echo.
     if (msg.messageId != null) {
-      pingManager?.registerOwnMessage(
-        channel,
-        msg.messageId!,
-        threadRootId: msg.replyThreadRootId ?? msg.messageId,
-      );
+      pingManager?.registerOwnMessage(channel, msg.messageId!, threadRootId: msg.replyThreadRootId ?? msg.messageId);
     }
     pingManager?.setOwnDisplayName(msg.displayName);
 
@@ -548,19 +507,12 @@ class ChatIngestion {
   void _stampEmoteResolution(TwitchMessage msg, String channel) {
     if (msg.isSystem) return;
     final source = msg.sourceBroadcasterId;
-    final sourceLogin = source == null
-        ? null
-        : badgeService.resolveChannelLogin(source);
+    final sourceLogin = source == null ? null : badgeService.resolveChannelLogin(source);
     final lookupChannel = sourceLogin ?? channel;
-    msg.emoteTokens = emoteManager.parseMessageEmotes(
-      msg,
-      lookupChannel: lookupChannel,
-    );
+    msg.emoteTokens = emoteManager.parseMessageEmotes(msg, lookupChannel: lookupChannel);
     // The source login lands after the first mirrored rows, so those resolve
     // against the local channel: not final, and never stored as such.
-    msg.emotesPartial =
-        (source != null && sourceLogin == null) ||
-        !emoteManager.catalogComplete(lookupChannel);
+    msg.emotesPartial = (source != null && sourceLogin == null) || !emoteManager.catalogComplete(lookupChannel);
   }
 
   // Own echo: the emotes actually sent become the recents that fill the emote
@@ -583,11 +535,7 @@ class ChatIngestion {
 
 /// Shifts IRC `emotes` tag positions after trimming leading whitespace.
 /// Positions outside the trimmed body are dropped.
-List<EmotePosition>? _shiftEmotePositions(
-  List<EmotePosition>? positions,
-  int shift,
-  int textLength,
-) {
+List<EmotePosition>? _shiftEmotePositions(List<EmotePosition>? positions, int shift, int textLength) {
   if (positions == null || positions.isEmpty) return positions;
   if (shift <= 0) return positions;
   final kept = <EmotePosition>[];
@@ -595,14 +543,7 @@ List<EmotePosition>? _shiftEmotePositions(
     final start = p.startIndex - shift;
     final end = p.endIndex - shift;
     if (start < 0 || end > textLength || start >= end) continue;
-    kept.add(
-      EmotePosition(
-        emoteId: p.emoteId,
-        startIndex: start,
-        endIndex: end,
-        emoteCode: p.emoteCode,
-      ),
-    );
+    kept.add(EmotePosition(emoteId: p.emoteId, startIndex: start, endIndex: end, emoteCode: p.emoteCode));
   }
   return kept;
 }

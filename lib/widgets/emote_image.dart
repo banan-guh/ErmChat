@@ -105,10 +105,7 @@ class _EmoteImageState extends State<EmoteImage> {
   bool get _custom {
     final emote = widget.emote;
     if (emote == null) return true;
-    return emoteUsesCustomLoop(
-      emote,
-      animateGifs: EmoteUrlProvider.gifsEnabled,
-    );
+    return emoteUsesCustomLoop(emote, animateGifs: EmoteUrlProvider.gifsEnabled);
   }
 
   /// Byte owner for this cell.
@@ -132,9 +129,7 @@ class _EmoteImageState extends State<EmoteImage> {
       if (altUrl == widget.url) continue;
       // Memory hits resolve sync (first frame); disk via memoized probe.
       // Keys follow the routing rule so stock cells hit chat's entries.
-      if (PaintingBinding.instance.imageCache.containsKey(
-        _providerFor(altUrl),
-      )) {
+      if (PaintingBinding.instance.imageCache.containsKey(_providerFor(altUrl))) {
         _setPlaceholder(altUrl, token);
         // Seed playback so the swap continues in phase (custom only).
         if (_custom) EmoteUrlProvider.seedPlayback(widget.url, altUrl);
@@ -142,10 +137,7 @@ class _EmoteImageState extends State<EmoteImage> {
       }
       final bool cached;
       try {
-        cached = await images.probe.probe(
-          altUrl,
-          (url) async => await images.cache.getFileFromCache(url) != null,
-        );
+        cached = await images.probe.probe(altUrl, (url) async => await images.cache.getFileFromCache(url) != null);
       } on Object {
         // Try the next alternate; any error just means no cached placeholder.
         continue;
@@ -189,17 +181,13 @@ class _EmoteImageState extends State<EmoteImage> {
   Widget _loadingStack(Widget main, Widget overlay) {
     final width = widget.width;
     final height = widget.height;
-    final finite =
-        (width != null && width.isFinite) ||
-        (height != null && height.isFinite);
+    final finite = (width != null && width.isFinite) || (height != null && height.isFinite);
     if (finite) {
       return SizedBox(
         width: width,
         height: height,
         child: Stack(
-          fit: width != null && height != null
-              ? StackFit.expand
-              : StackFit.loose,
+          fit: width != null && height != null ? StackFit.expand : StackFit.loose,
           alignment: Alignment.center,
           children: [main, overlay],
         ),
@@ -207,15 +195,10 @@ class _EmoteImageState extends State<EmoteImage> {
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        final bounded =
-            constraints.hasBoundedWidth && constraints.hasBoundedHeight;
+        final bounded = constraints.hasBoundedWidth && constraints.hasBoundedHeight;
         final fill = bounded && (widget.width != null || constraints.isTight);
         if (fill) {
-          return Stack(
-            fit: StackFit.expand,
-            alignment: Alignment.center,
-            children: [main, overlay],
-          );
+          return Stack(fit: StackFit.expand, alignment: Alignment.center, children: [main, overlay]);
         }
         return Stack(alignment: Alignment.center, children: [main, overlay]);
       },
@@ -240,25 +223,11 @@ class _EmoteImageState extends State<EmoteImage> {
         if (altUrl != null) {
           // Cached smaller scale under a faint band; seeds required URL on swap. Fills box via _loadingStack.
           overlay = _loadingStack(
-            Image(
-              key: ValueKey('ph-$altUrl'),
-              image: _providerFor(altUrl),
-              fit: widget.fit,
-              gaplessPlayback: true,
-            ),
-            SizedBox(
-              width: widget.width,
-              height: widget.height,
-              child: LoadingBand(opacity: 0.25),
-            ),
+            Image(key: ValueKey('ph-$altUrl'), image: _providerFor(altUrl), fit: widget.fit, gaplessPlayback: true),
+            SizedBox(width: widget.width, height: widget.height, child: LoadingBand(opacity: 0.25)),
           );
         } else {
-          overlay =
-              widget.placeholder ??
-              EmoteLoadingPlaceholder(
-                width: widget.width,
-                height: widget.height,
-              );
+          overlay = widget.placeholder ?? EmoteLoadingPlaceholder(width: widget.width, height: widget.height);
         }
         return _loadingStack(child, overlay);
       },

@@ -30,16 +30,8 @@ void main() {
       fetcher.enqueueTwitch(() async => twitch = true);
       fetcher.enqueueSevenTv(() async => sevenTv = true);
       async.elapse(Duration.zero);
-      expect(
-        twitch,
-        isTrue,
-        reason: 'a cached channel must refresh its Twitch emotes at once',
-      );
-      expect(
-        sevenTv,
-        isTrue,
-        reason: 'a 7TV resync has its own lane and its own bound',
-      );
+      expect(twitch, isTrue, reason: 'a cached channel must refresh its Twitch emotes at once');
+      expect(sevenTv, isTrue, reason: 'a 7TV resync has its own lane and its own bound');
 
       for (final hold in holds) {
         hold.complete();

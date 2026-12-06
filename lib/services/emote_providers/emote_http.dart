@@ -36,15 +36,9 @@ final _inflight = <String, Future<http.Response>>{};
 
 /// GETs [uri] for an emote provider: counted, unpacked, and failing on a
 /// transient status like the other provider requests.
-Future<http.Response> getEmoteList(
-  Uri uri, {
-  Map<String, String> headers = const {},
-}) {
+Future<http.Response> getEmoteList(Uri uri, {Map<String, String> headers = const {}}) {
   final keys = headers.keys.toList()..sort();
-  final signature = [
-    uri.toString(),
-    for (final key in keys) '$key=${headers[key]}',
-  ].join('|');
+  final signature = [uri.toString(), for (final key in keys) '$key=${headers[key]}'].join('|');
   final existing = _inflight[signature];
   if (existing != null) return existing;
   late final Future<http.Response> future;
@@ -56,21 +50,14 @@ Future<http.Response> getEmoteList(
   return _inflight[signature] = future;
 }
 
-Future<http.Response> _fetchEmoteList(
-  Uri uri,
-  Map<String, String> headers,
-) async {
-  final res = await _client
-      .get(uri, headers: {...headers, 'accept-encoding': 'gzip'})
-      .timeout(httpTimeout);
+Future<http.Response> _fetchEmoteList(Uri uri, Map<String, String> headers) async {
+  final res = await _client.get(uri, headers: {...headers, 'accept-encoding': 'gzip'}).timeout(httpTimeout);
   DataUsageStats.I.recordJson(res.bodyBytes.length);
   throwOnTransientHttpError(res.statusCode, uri);
   if (res.headers['content-encoding']?.toLowerCase() != 'gzip') return res;
   final packed = res.bodyBytes;
   return http.Response.bytes(
-    packed.length > _isolateUnpackBytes
-        ? await Isolate.run(() => gzip.decode(packed))
-        : gzip.decode(packed),
+    packed.length > _isolateUnpackBytes ? await Isolate.run(() => gzip.decode(packed)) : gzip.decode(packed),
     res.statusCode,
     headers: res.headers,
     request: res.request,

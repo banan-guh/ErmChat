@@ -118,12 +118,8 @@ class IgnoreManager extends ChangeNotifier {
 
   Future<void> save() async {
     await Prefs.load();
-    await Settings.localIgnores.set(
-      jsonEncode([for (final u in _users) u.toJson()]),
-    );
-    await Settings.keywordReplacements.set(
-      jsonEncode([for (final k in _keywords) k.toJson()]),
-    );
+    await Settings.localIgnores.set(jsonEncode([for (final u in _users) u.toJson()]));
+    await Settings.keywordReplacements.set(jsonEncode([for (final k in _keywords) k.toJson()]));
     _regexCache.clear();
     _rebuildLiteralSets();
     notifyListeners();
@@ -134,9 +130,7 @@ class IgnoreManager extends ChangeNotifier {
     _literalBlockPatterns.clear();
     for (final e in _users) {
       if (e.pattern.isNotEmpty && !e.isRegex && !e.wordBoundary) {
-        _literalUserPatterns.add(
-          e.caseSensitive ? e.pattern : e.pattern.toLowerCase(),
-        );
+        _literalUserPatterns.add(e.caseSensitive ? e.pattern : e.pattern.toLowerCase());
       }
     }
     _hasBlockKeywords = false;
@@ -146,9 +140,7 @@ class IgnoreManager extends ChangeNotifier {
       if (e.block) {
         _hasBlockKeywords = true;
         if (!e.isRegex && !e.wordBoundary) {
-          _literalBlockPatterns.add(
-            e.caseSensitive ? e.pattern : e.pattern.toLowerCase(),
-          );
+          _literalBlockPatterns.add(e.caseSensitive ? e.pattern : e.pattern.toLowerCase());
         }
       } else {
         _hasReplacementKeywords = true;
@@ -197,10 +189,7 @@ class IgnoreManager extends ChangeNotifier {
       try {
         // Lookaround anchors (not \b) for non-word-char patterns.
         if (!entry.isRegex && entry.wordBoundary) {
-          return RegExp(
-            '(?<!\\w)${RegExp.escape(entry.pattern)}(?!\\w)',
-            caseSensitive: entry.caseSensitive,
-          );
+          return RegExp('(?<!\\w)${RegExp.escape(entry.pattern)}(?!\\w)', caseSensitive: entry.caseSensitive);
         }
         return RegExp(entry.pattern, caseSensitive: entry.caseSensitive);
       } on FormatException {
@@ -254,9 +243,7 @@ class IgnoreManager extends ChangeNotifier {
         }
       }
       final haystack = rule.caseSensitive ? text : text.toLowerCase();
-      final needle = rule.caseSensitive
-          ? rule.pattern
-          : rule.pattern.toLowerCase();
+      final needle = rule.caseSensitive ? rule.pattern : rule.pattern.toLowerCase();
       var from = 0;
       while (true) {
         final i = haystack.indexOf(needle, from);

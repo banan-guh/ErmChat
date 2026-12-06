@@ -17,13 +17,7 @@ void main() {
       final chat = Chat();
       addTearDown(chat.dispose);
       final points = chat.ensure('test').points;
-      const reward = PointReward(
-        id: 'reward1',
-        title: 'Hydrate',
-        cost: 500,
-        isEnabled: true,
-        isPaused: false,
-      );
+      const reward = PointReward(id: 'reward1', title: 'Hydrate', cost: 500, isEnabled: true, isPaused: false);
       final version = points.version.value;
       points.setRewards(const [reward]);
       expect(points.rewards, hasLength(1));
@@ -62,27 +56,14 @@ void main() {
       const max = 500;
       chat.ensure('shroud');
       for (final id in ['m1', 'm2']) {
-        chat.receive(
-          'shroud',
-          row(id),
-          maxMessages: max,
-          isSelected: true,
-          ownLogin: null,
-        );
+        chat.receive('shroud', row(id), maxMessages: max, isSelected: true, ownLogin: null);
       }
       final channel = chat.channelFor('shroud')!;
-      List<String?> ids() =>
-          channel.messages.items.map((m) => m.messageId).toList();
+      List<String?> ids() => channel.messages.items.map((m) => m.messageId).toList();
       final header = row('redemp:r1', system: true);
 
-      expect(
-        channel.insertHeaderAbove('missing', header, maxMessages: max).inserted,
-        isFalse,
-      );
-      expect(
-        channel.insertHeaderAbove('m2', header, maxMessages: max).inserted,
-        isTrue,
-      );
+      expect(channel.insertHeaderAbove('missing', header, maxMessages: max).inserted, isFalse);
+      expect(channel.insertHeaderAbove('m2', header, maxMessages: max).inserted, isTrue);
       expect(ids(), ['m2', 'redemp:r1', 'm1']);
       expect(
         channel.insertHeaderAbove('m1', header, maxMessages: max).inserted,

@@ -16,19 +16,12 @@ class _FakeIrc extends IrcService {
   bool get isConnected => true;
 
   @override
-  void sendMessage(
-    String channelName,
-    String text, {
-    String? replyParentMessageId,
-    String? clientNonce,
-  }) {
+  void sendMessage(String channelName, String text, {String? replyParentMessageId, String? clientNonce}) {
     sent.add((channelName, text, clientNonce));
   }
 
   @override
-  Future<bool> checkAlive({
-    Duration timeout = const Duration(seconds: 5),
-  }) async {
+  Future<bool> checkAlive({Duration timeout = const Duration(seconds: 5)}) async {
     probes++;
     return alive;
   }
@@ -133,15 +126,7 @@ void main() {
     final irc = _LineIrc()
       ..username = 'viewer'
       ..channel = FakeWebSocketChannel();
-    irc.sendMessage(
-      'chan',
-      'hi',
-      replyParentMessageId: 'abc',
-      clientNonce: '7',
-    );
-    expect(
-      irc.lines.single,
-      '@reply-parent-msg-id=abc;client-nonce=7 PRIVMSG #chan :hi',
-    );
+    irc.sendMessage('chan', 'hi', replyParentMessageId: 'abc', clientNonce: '7');
+    expect(irc.lines.single, '@reply-parent-msg-id=abc;client-nonce=7 PRIVMSG #chan :hi');
   });
 }

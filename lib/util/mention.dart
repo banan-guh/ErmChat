@@ -26,6 +26,4 @@ String formatMention(String format, String name) => switch (format) {
 /// How chat addresses [msg]'s sender: the display name when it is just the
 /// login recased, else the login (localized display names do not ping).
 String mentionName(TwitchMessage msg) =>
-    msg.displayName.toLowerCase() == msg.login.toLowerCase()
-    ? msg.displayName
-    : msg.login;
+    msg.displayName.toLowerCase() == msg.login.toLowerCase() ? msg.displayName : msg.login;

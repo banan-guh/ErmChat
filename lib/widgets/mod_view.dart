@@ -17,8 +17,7 @@ import 'mod_view/users_tab.dart';
 import 'tabbed_layout.dart';
 import 'tab_drag_focus.dart';
 
-export 'mod_view/dialogs.dart'
-    show modErrorText, showModError, showTimeoutDialog;
+export 'mod_view/dialogs.dart' show modErrorText, showModError, showTimeoutDialog;
 
 /// Mod View panel body: Queue / Modes / Channel / Users / Requests / Terms /
 /// Setup tabs. Scope and room modes are re-read on every [refresh] tick; each
@@ -93,30 +92,17 @@ class ModViewPanel extends StatelessWidget {
           // Scope can flip while a drag is in flight, unmounting the
           // TabBarView below without a ScrollEnd: drop the stranded focus
           // post-frame so the composer gate reads honest state.
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => dragFocus.reset(),
-          );
+          WidgetsBinding.instance.addPostFrameCallback((_) => dragFocus.reset());
           return Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                context.l10n.modToolsUnavailable,
-                textAlign: TextAlign.center,
-              ),
+              child: Text(context.l10n.modToolsUnavailable, textAlign: TextAlign.center),
             ),
           );
         }
         final tabs = <Widget>[
-          QueueTab(
-            mod: mod,
-            automodActive: automodActive,
-            needsScope: moderationActive || auth.scopeStale,
-          ),
-          ModesTab(
-            mod: mod,
-            roomModes: getRoomModes(channel),
-            moderationActive: moderationActive,
-          ),
+          QueueTab(mod: mod, automodActive: automodActive, needsScope: moderationActive || auth.scopeStale),
+          ModesTab(mod: mod, roomModes: getRoomModes(channel), moderationActive: moderationActive),
           ChannelTab(mod: mod, moderationActive: moderationActive),
           UsersTab(mod: mod),
           RequestsTab(mod: mod),
@@ -146,8 +132,7 @@ class _KeepAlive extends StatefulWidget {
   State<_KeepAlive> createState() => _KeepAliveState();
 }
 
-class _KeepAliveState extends State<_KeepAlive>
-    with AutomaticKeepAliveClientMixin {
+class _KeepAliveState extends State<_KeepAlive> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 

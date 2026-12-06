@@ -28,8 +28,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // dependency call fails loudly instead of silently returning null.
 mixin _Unimplemented {
   @override
-  Never noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('$runtimeType.${invocation.memberName}');
+  Never noSuchMethod(Invocation invocation) => throw UnimplementedError('$runtimeType.${invocation.memberName}');
 }
 
 class _FakeConn with _Unimplemented implements ChatConnectionManager {
@@ -64,10 +63,7 @@ class _FakeEmotes with _Unimplemented implements EmoteManager {
   void evictChannel(String channel) {}
 
   @override
-  List<EmoteToken>? parseMessageEmotes(
-    TwitchMessage msg, {
-    required String lookupChannel,
-  }) => const [];
+  List<EmoteToken>? parseMessageEmotes(TwitchMessage msg, {required String lookupChannel}) => const [];
 
   @override
   bool catalogComplete(String channel) => false;
@@ -80,17 +76,10 @@ class _FakeEmotes with _Unimplemented implements EmoteManager {
 /// archive side without waiting on HTTP.
 class _EmptyRecent extends RecentMessagesService {
   @override
-  Future<List<TwitchMessage>> fetchRecent(
-    String channel, {
-    int limit = 100,
-    DateTime? after,
-  }) async => const [];
+  Future<List<TwitchMessage>> fetchRecent(String channel, {int limit = 100, DateTime? after}) async => const [];
 
   @override
-  Future<List<TwitchMessage>> fetchRecentPreferWarm(
-    String channel, {
-    int limit = 100,
-  }) async => const [];
+  Future<List<TwitchMessage>> fetchRecentPreferWarm(String channel, {int limit = 100}) async => const [];
 }
 
 class _RowsRecent extends RecentMessagesService {
@@ -101,21 +90,15 @@ class _RowsRecent extends RecentMessagesService {
   final limits = <int>[];
 
   @override
-  Future<List<TwitchMessage>> fetchRecent(
-    String channel, {
-    int limit = 100,
-    DateTime? after,
-  }) async {
+  Future<List<TwitchMessage>> fetchRecent(String channel, {int limit = 100, DateTime? after}) async {
     limits.add(limit);
     if (limit >= 800) return gap;
     return newest;
   }
 
   @override
-  Future<List<TwitchMessage>> fetchRecentPreferWarm(
-    String channel, {
-    int limit = 100,
-  }) => fetchRecent(channel, limit: limit);
+  Future<List<TwitchMessage>> fetchRecentPreferWarm(String channel, {int limit = 100}) =>
+      fetchRecent(channel, limit: limit);
 }
 
 /// Records the restore order and lets the test hold the visible channel's
@@ -207,12 +190,7 @@ ChannelSession _channelSession(
   );
 }
 
-TwitchMessage _live(String id) => TwitchMessage(
-  login: 'alice',
-  text: 'hello $id',
-  messageId: id,
-  channel: 'test',
-);
+TwitchMessage _live(String id) => TwitchMessage(login: 'alice', text: 'hello $id', messageId: id, channel: 'test');
 
 void main() {
   group('ChannelSession.loadChannels', () {
@@ -260,46 +238,36 @@ void main() {
     }
 
     // Kicks off the two-step launch inside a FakeAsync zone.
-    void kickOff(
-      ({ChannelSession session, _GatedHistory history, _FakeConn conn}) booted,
-      FakeAsync async,
-    ) {
-      unawaited(
-        booted.session.loadRecentMessagesConfig().then(
-          (_) => booted.session.loadChannels(),
-        ),
-      );
+    void kickOff(({ChannelSession session, _GatedHistory history, _FakeConn conn}) booted, FakeAsync async) {
+      unawaited(booted.session.loadRecentMessagesConfig().then((_) => booted.session.loadChannels()));
       async.flushMicrotasks();
     }
 
-    test(
-      'launch joins and restores every channel unless lazy holds them',
-      () async {
-        for (final (name, archive, lazy) in [
-          ('eager launch', false, false),
-          ('the archive overrides lazy mode', true, true),
-        ]) {
-          final booted = boot({
-            'channels': ['one', 'two', 'three'],
-            'reopen_last_channel': true,
-            'last_channel': 'two',
-            'archive_enabled': archive,
-            'lazy_channels': lazy,
-          });
-          await booted.session.loadRecentMessagesConfig();
-          await booted.session.loadChannels();
-          expect(booted.conn.subscribed, ['one', 'two', 'three'], reason: name);
-          expect(booted.history.started, ['two'], reason: name);
+    test('launch joins and restores every channel unless lazy holds them', () async {
+      for (final (name, archive, lazy) in [
+        ('eager launch', false, false),
+        ('the archive overrides lazy mode', true, true),
+      ]) {
+        final booted = boot({
+          'channels': ['one', 'two', 'three'],
+          'reopen_last_channel': true,
+          'last_channel': 'two',
+          'archive_enabled': archive,
+          'lazy_channels': lazy,
+        });
+        await booted.session.loadRecentMessagesConfig();
+        await booted.session.loadChannels();
+        expect(booted.conn.subscribed, ['one', 'two', 'three'], reason: name);
+        expect(booted.history.started, ['two'], reason: name);
 
-          booted.history.gates['two']!.complete();
-          await pumpEventQueue();
-          expect(booted.history.started, ['two', 'one', 'three'], reason: name);
+        booted.history.gates['two']!.complete();
+        await pumpEventQueue();
+        expect(booted.history.started, ['two', 'one', 'three'], reason: name);
 
-          drain(booted.history);
-          await pumpEventQueue();
-        }
-      },
-    );
+        drain(booted.history);
+        await pumpEventQueue();
+      }
+    });
 
     test('removing the selected channel keeps its tab position', () async {
       final booted = boot({
@@ -318,11 +286,7 @@ void main() {
       ]) {
         booted.session.selectChannel(select);
         final generation = booted.session.beginRemove(select);
-        expect(
-          booted.session.selectedChannel(),
-          select,
-          reason: 'selection waits for the tab to actually leave',
-        );
+        expect(booted.session.selectedChannel(), select, reason: 'selection waits for the tab to actually leave');
         booted.session.finalizeRemove(select, generation);
         expect(booted.session.selectedChannel(), expected, reason: reason);
       }
@@ -340,9 +304,7 @@ void main() {
           'archive_enabled': false,
         }, startupBackfillStagger: stagger);
         kickOff(booted, async);
-        expect(booted.history.started, [
-          'launch',
-        ], reason: 'the launch channel starts before the saved-channel queue');
+        expect(booted.history.started, ['launch'], reason: 'the launch channel starts before the saved-channel queue');
 
         booted.history.gates['launch']!.complete();
         async.flushMicrotasks();
@@ -357,24 +319,18 @@ void main() {
         expect(booted.history.started, ['launch', 'one', 'two']);
 
         async.elapse(const Duration(seconds: 1));
-        expect(
-          booted.history.started,
-          ['launch', 'one', 'two'],
-          reason: 'held restores must not let more than two backfills overlap',
-        );
+        expect(booted.history.started, [
+          'launch',
+          'one',
+          'two',
+        ], reason: 'held restores must not let more than two backfills overlap');
 
         booted.history.gates['one']!.complete();
         async.flushMicrotasks();
         expect(booted.history.started, ['launch', 'one', 'two', 'three']);
         booted.history.gates['two']!.complete();
         async.flushMicrotasks();
-        expect(booted.history.started, [
-          'launch',
-          'one',
-          'two',
-          'three',
-          'four',
-        ]);
+        expect(booted.history.started, ['launch', 'one', 'two', 'three', 'four']);
 
         // Disposing mid-queue never starts the pending saved-channel reads.
         booted.session.dispose();
@@ -427,10 +383,7 @@ void main() {
           channel: 'one',
           timestamp: lastSeen.add(Duration(seconds: second)),
         );
-        final recent = _RowsRecent(
-          [for (var s = 200; s < 300; s++) row(s)],
-          [row(100), row(0)],
-        );
+        final recent = _RowsRecent([for (var s = 200; s < 300; s++) row(s)], [row(100), row(0)]);
         final booted = boot(
           {
             'channels': ['one'],
@@ -487,9 +440,7 @@ void main() {
 
       booted.history.gates['two']!.complete();
       await pumpEventQueue();
-      expect(booted.history.started, [
-        'two',
-      ], reason: 'unopened channels stay unjoined and unfetched');
+      expect(booted.history.started, ['two'], reason: 'unopened channels stay unjoined and unfetched');
       expect(booted.conn.subscribed, ['two']);
 
       booted.session.selectChannel('one');
@@ -499,10 +450,7 @@ void main() {
 
       booted.session.selectChannel('one');
       await pumpEventQueue();
-      expect(booted.history.started, [
-        'two',
-        'one',
-      ], reason: 'a page restores once');
+      expect(booted.history.started, ['two', 'one'], reason: 'a page restores once');
 
       // A split pane shows a channel without selecting it.
       booted.session.ensureBackfill('three');
@@ -519,20 +467,13 @@ void main() {
   group('ChannelSession.history mergeHistory', () {
     const noticeText = 'This room is now in slow mode.';
 
-    TwitchMessage historyNotice(
-      String text,
-      int tsMs,
-    ) => RecentMessagesService.parseIrcLine(
+    TwitchMessage historyNotice(String text, int tsMs) => RecentMessagesService.parseIrcLine(
       '@msg-id=slow_on;rm-received-ts=$tsMs :tmi.twitch.tv NOTICE #test :$text',
       channel: 'test',
     )!;
 
-    int sysRows(Chat chat, String text) => chat
-        .channelFor('test')!
-        .messages
-        .items
-        .where((m) => m.isSystem && m.text == text)
-        .length;
+    int sysRows(Chat chat, String text) =>
+        chat.channelFor('test')!.messages.items.where((m) => m.isSystem && m.text == text).length;
 
     Chat mergeChat() {
       final chat = Chat();
@@ -550,22 +491,13 @@ void main() {
       await session.loadRecentMessagesConfig();
 
       for (final (kind, text) in [
-        (
-          'fallback',
-          'Chat history is switching to Zneix. There may be gaps in message history.',
-        ),
-        (
-          'recovery',
-          'history.example.com is recovering, so some messages may be missing.',
-        ),
+        ('fallback', 'Chat history is switching to Zneix. There may be gaps in message history.'),
+        ('recovery', 'history.example.com is recovering, so some messages may be missing.'),
       ]) {
         if (kind == 'fallback') {
           recent.fallbackNotices.emit((channel: 'test', provider: 'Zneix'));
         } else {
-          recent.recoveryNotices.emit((
-            channel: 'test',
-            provider: 'history.example.com',
-          ));
+          recent.recoveryNotices.emit((channel: 'test', provider: 'history.example.com'));
         }
 
         expect(sysRows(chat, text), 1, reason: kind);
@@ -596,9 +528,7 @@ void main() {
             isSelected: true,
             ownLogin: null,
           );
-      session.history.mergeHistory('test', [
-        historyNotice('Live only notice.', now),
-      ]);
+      session.history.mergeHistory('test', [historyNotice('Live only notice.', now)]);
       expect(sysRows(chat, 'Live only notice.'), 1);
     });
   });
@@ -644,27 +574,12 @@ void main() {
       final chat = Chat();
       addTearDown(chat.dispose);
       final channel = chat.ensure('test');
-      expect(
-        channel
-            .addSystemMessage('hello', messageId: 'dup', maxMessages: 10)
-            .added,
-        isTrue,
-      );
+      expect(channel.addSystemMessage('hello', messageId: 'dup', maxMessages: 10).added, isTrue);
       for (var i = 0; i < 4; i++) {
-        channel.receive(
-          _live('m$i'),
-          maxMessages: 10,
-          isSelected: true,
-          ownLogin: null,
-        );
+        channel.receive(_live('m$i'), maxMessages: 10, isSelected: true, ownLogin: null);
       }
       final before = channel.messages.length;
-      expect(
-        channel
-            .addSystemMessage('hello', messageId: 'dup', maxMessages: 1)
-            .added,
-        isFalse,
-      );
+      expect(channel.addSystemMessage('hello', messageId: 'dup', maxMessages: 1).added, isFalse);
       expect(channel.messages.length, before);
     });
   });

@@ -141,9 +141,7 @@ Uint8List unpackPayload(int version, Uint8List data, String what) {
   }
   final Uint8List raw;
   try {
-    raw = Uint8List.fromList(
-      ZLibCodec(raw: true).decode(Uint8List.sublistView(data, head.pos)),
-    );
+    raw = Uint8List.fromList(ZLibCodec(raw: true).decode(Uint8List.sublistView(data, head.pos)));
   } on Object {
     throw ArchiveFormatException('corrupt $what');
   }

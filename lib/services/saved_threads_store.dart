@@ -40,11 +40,7 @@ class SavedThread {
     return '${String.fromCharCodes(runes.take(80))}...';
   }
 
-  factory SavedThread.fromMessage(
-    TwitchMessage msg,
-    String rootId, {
-    DateTime? now,
-  }) {
+  factory SavedThread.fromMessage(TwitchMessage msg, String rootId, {DateTime? now}) {
     return SavedThread(
       channel: msg.channel ?? '',
       rootId: rootId,
@@ -67,10 +63,8 @@ class SavedThread {
 // A message without an id gets a synthetic id from its time and text, so an
 // identical (time, text) pair collapses to one row.
 class SavedThreadsStore {
-  SavedThreadsStore({
-    Future<ArchiveStore?>? store,
-    this._createTimer = Timer.new,
-  }) : _store = store ?? Future.value(null) {
+  SavedThreadsStore({Future<ArchiveStore?>? store, this._createTimer = Timer.new})
+    : _store = store ?? Future.value(null) {
     unawaited(_listenForWipe());
   }
 
@@ -115,12 +109,9 @@ class SavedThreadsStore {
   List<SavedThread> get threads => List.unmodifiable(_threads);
 
   List<TwitchMessage> messagesFor(String channel, String rootId) =>
-      List.unmodifiable(
-        _messages['${channel.toLowerCase()}:$rootId'] ?? const [],
-      );
+      List.unmodifiable(_messages['${channel.toLowerCase()}:$rootId'] ?? const []);
 
-  bool isSaved(String channel, String rootId) =>
-      _byKey.containsKey('${channel.toLowerCase()}:$rootId');
+  bool isSaved(String channel, String rootId) => _byKey.containsKey('${channel.toLowerCase()}:$rootId');
 
   /// Whether any saved thread belongs to [channel] (stored lowercase).
   bool hasChannel(String channel) => _channels.contains(channel.toLowerCase());
@@ -183,9 +174,7 @@ class SavedThreadsStore {
   // is saved after the call.
   bool saveThread(SavedThread entry, List<TwitchMessage> messages) {
     if (entry.channel.isEmpty || entry.rootId.isEmpty) return false;
-    final idx = _threads.indexWhere(
-      (t) => t.channel == entry.channel && t.rootId == entry.rootId,
-    );
+    final idx = _threads.indexWhere((t) => t.channel == entry.channel && t.rootId == entry.rootId);
     if (idx >= 0) {
       _threads[idx] = entry;
     } else {
@@ -202,10 +191,7 @@ class SavedThreadsStore {
     _loaded.add(entry.key);
     _removedWhileLoading.remove(entry.key);
     _pending.removeWhere((p) => p.$1.key == entry.key);
-    _enqueue(
-      (db) =>
-          db.putThread(_stored(entry), [for (final m in log) _row(entry, m)]),
-    );
+    _enqueue((db) => db.putThread(_stored(entry), [for (final m in log) _row(entry, m)]));
     return true;
   }
 
@@ -218,9 +204,7 @@ class SavedThreadsStore {
 
   bool remove(String channel, String rootId) {
     final lc = channel.toLowerCase();
-    final idx = _threads.indexWhere(
-      (t) => t.channel == lc && t.rootId == rootId,
-    );
+    final idx = _threads.indexWhere((t) => t.channel == lc && t.rootId == rootId);
     if (idx < 0) return false;
     _forget(_threads.removeAt(idx));
     return true;
@@ -270,10 +254,7 @@ class SavedThreadsStore {
     if (_pending.isNotEmpty) {
       final batch = List.of(_pending);
       _pending.clear();
-      _enqueue(
-        (db) =>
-            db.appendThreadMessages([for (final (t, m) in batch) _row(t, m)]),
-      );
+      _enqueue((db) => db.appendThreadMessages([for (final (t, m) in batch) _row(t, m)]));
     }
     return _ioQueue;
   }
@@ -364,9 +345,8 @@ class SavedThreadsStore {
     _refreshChannels();
   }
 
-  Future<List<SavedThread>> _readDb(ArchiveStore db) async => [
-    for (final t in await db.savedThreads()) _saved(t),
-  ].take(maxSavedThreads).toList();
+  Future<List<SavedThread>> _readDb(ArchiveStore db) async =>
+      [for (final t in await db.savedThreads()) _saved(t)].take(maxSavedThreads).toList();
 
   /// Reads one saved thread's persisted log into memory. Live replies that
   /// arrived before this call are kept and deduped by id. Repeated calls and
@@ -396,15 +376,11 @@ class SavedThreadsStore {
     _loaded.add(key);
   }
 
-  static List<TwitchMessage> _decodeRows(List<Uint8List> raw) => [
-    for (final data in raw) ?_decodeMessage(data),
-  ];
+  static List<TwitchMessage> _decodeRows(List<Uint8List> raw) => [for (final data in raw) ?_decodeMessage(data)];
 
   static TwitchMessage? _decodeMessage(Uint8List data) {
     try {
-      return TwitchMessage.fromJson(
-        Map<String, dynamic>.from(jsonDecode(utf8.decode(data)) as Map),
-      );
+      return TwitchMessage.fromJson(Map<String, dynamic>.from(jsonDecode(utf8.decode(data)) as Map));
     } catch (_) {
       // An unreadable thread is skipped.
       return null;

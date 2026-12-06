@@ -17,12 +17,7 @@ void main() {
     onShowEmoteSheet: (_) {},
   );
 
-  TwitchMessage makeMsg() => TwitchMessage(
-    login: 'user',
-    text: 'Pog',
-    channel: 'test',
-    messageId: 'm1',
-  );
+  TwitchMessage makeMsg() => TwitchMessage(login: 'user', text: 'Pog', channel: 'test', messageId: 'm1');
 
   test('spans are cached and stay frozen across catalog changes', () async {
     final em = EmoteManager();
@@ -31,10 +26,7 @@ void main() {
     final spans = builder.buildMessageSpans(msg, 'test', Colors.black);
     expect(builder.bodyIsCached(msg, spans), isTrue);
     expect(spans.any((s) => s is WidgetSpan), isFalse);
-    expect(
-      identical(builder.buildMessageSpans(msg, 'test', Colors.black), spans),
-      isTrue,
-    );
+    expect(identical(builder.buildMessageSpans(msg, 'test', Colors.black), spans), isTrue);
 
     // A live 7TV delta and a full refetch never retroactively re-render.
     em.updateSevenTvEmotes(
@@ -48,10 +40,7 @@ void main() {
         ),
       ],
     );
-    expect(
-      identical(builder.buildMessageSpans(msg, 'test', Colors.black), spans),
-      isTrue,
-    );
+    expect(identical(builder.buildMessageSpans(msg, 'test', Colors.black), spans), isTrue);
 
     await em.storeUserTwitchEmotes({
       'test': [
@@ -65,10 +54,7 @@ void main() {
       ],
     });
     expect(em.version, greaterThan(0));
-    expect(
-      identical(builder.buildMessageSpans(msg, 'test', Colors.black), spans),
-      isTrue,
-    );
+    expect(identical(builder.buildMessageSpans(msg, 'test', Colors.black), spans), isTrue);
   });
 
   test('spans rebuild when a restamp reassigns the tokens', () {

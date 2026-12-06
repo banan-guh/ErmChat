@@ -156,9 +156,7 @@ class BugReportOutbox extends ChangeNotifier {
           for (var i = 0; i < queued.length; i += _flushParallelism) {
             if (_disposed) break;
             final chunk = queued.skip(i).take(_flushParallelism).toList();
-            final waits = await Future.wait([
-              for (final r in chunk) _send(r, token),
-            ]);
+            final waits = await Future.wait([for (final r in chunk) _send(r, token)]);
             await _persist();
             for (final wait in waits) {
               if (wait != null) {
@@ -197,11 +195,7 @@ class BugReportOutbox extends ChangeNotifier {
     };
     if (token == null || sent.isEmpty) return;
     _statusCheckedAt = now;
-    final resp = await _postReport(
-      '/status',
-      token,
-      jsonEncode({'ids': sent.keys.toList()}),
-    );
+    final resp = await _postReport('/status', token, jsonEncode({'ids': sent.keys.toList()}));
     if (resp == null || resp.statusCode != 200) return;
     final List<dynamic> states;
     try {
@@ -242,12 +236,7 @@ class BugReportOutbox extends ChangeNotifier {
     final resp = await _postReport(
       '',
       token,
-      jsonEncode({
-        'id': r.id,
-        'title': r.title,
-        'kind': r.kind.name,
-        'body': r.buildBody(),
-      }),
+      jsonEncode({'id': r.id, 'title': r.title, 'kind': r.kind.name, 'body': r.buildBody()}),
     );
     if (resp == null) {
       // Both hosts unreachable or 5xx: the queue retries.
@@ -289,14 +278,9 @@ class BugReportOutbox extends ChangeNotifier {
   /// host when the primary is unreachable or answers 5xx. [suffix] appends
   /// to both URLs (e.g. `/status`). Null when neither host answered
   /// usefully. Each attempt keeps the 90s send timeout.
-  Future<http.Response?> _postReport(
-    String suffix,
-    String token,
-    String body,
-  ) async {
+  Future<http.Response?> _postReport(String suffix, String token, String body) async {
     var resp = await _postOnce('$endpoint$suffix', token, body);
-    if ((resp == null || resp.statusCode >= 500) &&
-        fallbackEndpoint.isNotEmpty) {
+    if ((resp == null || resp.statusCode >= 500) && fallbackEndpoint.isNotEmpty) {
       final second = await _postOnce('$fallbackEndpoint$suffix', token, body);
       if (second != null) resp = second;
     }
@@ -304,11 +288,7 @@ class BugReportOutbox extends ChangeNotifier {
   }
 
   /// One report POST; null on transport failure or timeout.
-  Future<http.Response?> _postOnce(
-    String url,
-    String token,
-    String body,
-  ) async {
+  Future<http.Response?> _postOnce(String url, String token, String body) async {
     try {
       return await _client
           .post(
@@ -347,9 +327,7 @@ class BugReportOutbox extends ChangeNotifier {
 
   void _trimSent() {
     var kept = 0;
-    _reports.removeWhere(
-      (r) => r.status == BugReportStatus.sent && ++kept > maxSentKept,
-    );
+    _reports.removeWhere((r) => r.status == BugReportStatus.sent && ++kept > maxSentKept);
   }
 
   void _upsert(BugReport report) {
@@ -376,8 +354,7 @@ class BugReportOutbox extends ChangeNotifier {
   // could rename a half-written one into place.
   Future<void> _persistQueue = Future.value();
 
-  Future<void> _persist() =>
-      _persistQueue = _persistQueue.then((_) => _write());
+  Future<void> _persist() => _persistQueue = _persistQueue.then((_) => _write());
 
   Future<void> _write() async {
     try {

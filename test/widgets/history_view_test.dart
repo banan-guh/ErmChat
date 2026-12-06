@@ -16,8 +16,7 @@ import 'package:ermchat/widgets/row_gate.dart';
 import 'package:ermchat/services/twitch_badge_service.dart';
 import 'package:ermchat/services/third_party_badge_service.dart';
 import 'package:ermchat/util/settings.dart';
-import 'package:flutter/foundation.dart'
-    show ValueListenable, debugDefaultTargetPlatformOverride;
+import 'package:flutter/foundation.dart' show ValueListenable, debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,10 +163,8 @@ class _BlockSource extends _ListSource {
     return i < 0 ? 0 : i ~/ _block;
   }
 
-  List<TwitchMessage> _blocks(int from, int to) => rows.sublist(
-    (from * _block).clamp(0, rows.length),
-    (to * _block).clamp(0, rows.length),
-  );
+  List<TwitchMessage> _blocks(int from, int to) =>
+      rows.sublist((from * _block).clamp(0, rows.length), (to * _block).clamp(0, rows.length));
 
   @override
   Future<List<TwitchMessage>> around(DateTime time) async {
@@ -241,11 +238,7 @@ Future<void> _pumpView(
     channel: _ch,
     source: source ?? FakeHistorySource(_ch),
     active: active,
-    rows: ChatRows(
-      channel: _ch,
-      messageBuilder: builder,
-      onShowUserProfile: (_, _, _, {displayName}) {},
-    ),
+    rows: ChatRows(channel: _ch, messageBuilder: builder, onShowUserProfile: (_, _, _, {displayName}) {}),
     debugControls: true,
     tileCache: tileCache,
     jumpRequest: jumpRequest,
@@ -260,8 +253,7 @@ Future<void> _pumpView(
     ownLogin: ownLogin,
     topPadding: _inset,
   );
-  Widget host(Widget child) =>
-      metrics == null ? child : IslandScope(metrics: metrics, child: child);
+  Widget host(Widget child) => metrics == null ? child : IslandScope(metrics: metrics, child: child);
   await tester.pumpWidget(
     MaterialApp(
       key: UniqueKey(),
@@ -289,9 +281,7 @@ Future<void> _pumpView(
   var bottom = double.negativeInfinity;
   final keys = <String>{};
   final scrollable = tester.getRect(find.byType(CustomScrollView));
-  final keyed = find.byWidgetPredicate(
-    (w) => w is KeyedSubtree || w is RowGate,
-  );
+  final keyed = find.byWidgetPredicate((w) => w is KeyedSubtree || w is RowGate);
   for (final e in keyed.evaluate()) {
     final key = e.widget.key;
     if (key is! ValueKey<String>) continue;
@@ -307,17 +297,13 @@ Future<void> _pumpView(
 }
 
 /// Asks for the days, as the menu's calendar does.
-Future<void> _openDays(
-  WidgetTester tester,
-  ValueNotifier<bool> calendar,
-) async {
+Future<void> _openDays(WidgetTester tester, ValueNotifier<bool> calendar) async {
   calendar.value = true;
   await _settle(tester);
 }
 
 bool _daysOpen(WidgetTester tester) =>
-    find.byType(HistoryDays).evaluate().isNotEmpty &&
-    tester.widget<HistoryDays>(find.byType(HistoryDays)).open.value;
+    find.byType(HistoryDays).evaluate().isNotEmpty && tester.widget<HistoryDays>(find.byType(HistoryDays)).open.value;
 
 /// Opens the [i]th day of the open days (from the end when negative), then
 /// touches its waveform at [at] (0 its start, 1 its end) and lets go. The
@@ -325,11 +311,7 @@ bool _daysOpen(WidgetTester tester) =>
 /// inside an 8px pad, and the waveform runs from 48px down to 12px up.
 Future<void> _pickDay(WidgetTester tester, int i, double at) async {
   final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-  final n = tester
-      .widget<HistoryDays>(find.byType(HistoryDays))
-      .rail
-      .days
-      .length;
+  final n = tester.widget<HistoryDays>(find.byType(HistoryDays)).rail.days.length;
   final row = i < 0 ? n + i : i;
   final x = screen.width - 20;
   // The list scrolls when the days overflow: bring the row to the middle.
@@ -367,9 +349,7 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Finder _tile(String id) => find.byWidgetPredicate(
-  (w) => w is ChatMessageTile && w.message.messageId == id,
-);
+Finder _tile(String id) => find.byWidgetPredicate((w) => w is ChatMessageTile && w.message.messageId == id);
 
 Future<void> _scrollRowToBottomEdge(WidgetTester tester, String id) async {
   final list = find.byType(CustomScrollView);
@@ -378,27 +358,16 @@ Future<void> _scrollRowToBottomEdge(WidgetTester tester, String id) async {
     await _settle(tester);
   }
   expect(_tile(id), findsOneWidget, reason: 'row $id never built');
-  final position = tester
-      .state<ScrollableState>(
-        find.descendant(of: list, matching: find.byType(Scrollable)),
-      )
-      .position;
+  final position = tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable))).position;
   final bottom = tester.getRect(list).bottom - kOpaqueComposerGap;
   final delta = bottom - tester.getBottomLeft(_tile(id)).dy;
-  position.jumpTo(
-    (position.pixels + delta).clamp(
-      position.minScrollExtent,
-      position.maxScrollExtent,
-    ),
-  );
+  position.jumpTo((position.pixels + delta).clamp(position.minScrollExtent, position.maxScrollExtent));
   await tester.pump();
   await tester.pump();
 }
 
 /// Actions with only a VOD to follow.
-HistoryActions _vodActions(
-  ValueNotifier<({String channel, DateTime time})?> follow,
-) => HistoryActions(
+HistoryActions _vodActions(ValueNotifier<({String channel, DateTime time})?> follow) => HistoryActions(
   keptDays: () async => const {},
   keepDay: (_, _, _) async {},
   findVod: (_) async => null,
@@ -413,9 +382,7 @@ void main() {
   // midnight leaves the last day empty. Noon, away from DST changes.
   FakeHistory.end = DateTime(2026, 6, 15, 12);
 
-  testWidgets('a VOD replays its chat up to playback, through 48 hours', (
-    tester,
-  ) async {
+  testWidgets('a VOD replays its chat up to playback, through 48 hours', (tester) async {
     // A row a minute for 50 hours, longer than any VOD.
     final rows = [
       for (var i = 0; i < 3000; i++)
@@ -427,15 +394,10 @@ void main() {
           timestamp: _ListSource.t0.add(Duration(minutes: i)),
         ),
     ];
-    DateTime at(int i, [int s = 0]) =>
-        rows[i].timestamp.add(Duration(seconds: s));
+    DateTime at(int i, [int s = 0]) => rows[i].timestamp.add(Duration(seconds: s));
     final follow = ValueNotifier<({String channel, DateTime time})?>(null);
     addTearDown(follow.dispose);
-    await _pumpView(
-      tester,
-      source: _BlockSource(rows),
-      actions: _vodActions(follow),
-    );
+    await _pumpView(tester, source: _BlockSource(rows), actions: _vodActions(follow));
     await _settle(tester);
     expect(_items(tester).keys, contains('v-2999'), reason: 'opens at newest');
 
@@ -452,11 +414,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
     await _settle(tester);
-    expect(
-      _items(tester).keys,
-      contains('v-2821'),
-      reason: 'playback reaching a row shows it at the bottom',
-    );
+    expect(_items(tester).keys, contains('v-2821'), reason: 'playback reaching a row shows it at the bottom');
     expect(_tile('v-2822'), findsNothing);
 
     // A seek back loads around the new time.
@@ -484,16 +442,10 @@ void main() {
 
     follow.value = null;
     await _settle(tester);
-    expect(
-      _items(tester).keys,
-      contains('v-2999'),
-      reason: 'closing the VOD returns to the newest row',
-    );
+    expect(_items(tester).keys, contains('v-2999'), reason: 'closing the VOD returns to the newest row');
   });
 
-  testWidgets('live rows: follow pins newest, a paused reader stays still', (
-    tester,
-  ) async {
+  testWidgets('live rows: follow pins newest, a paused reader stays still', (tester) async {
     final version = ValueNotifier(0);
     addTearDown(version.dispose);
     final buffer = <TwitchMessage>[];
@@ -515,9 +467,7 @@ void main() {
     arrive(30);
     await _pumpView(tester, live: () => buffer, liveVersion: version);
     await _settle(tester);
-    final bottom =
-        tester.getRect(find.byType(CustomScrollView)).bottom -
-        kOpaqueComposerGap;
+    final bottom = tester.getRect(find.byType(CustomScrollView)).bottom - kOpaqueComposerGap;
     expect(
       tester.getBottomLeft(_tile(buffer.first.messageId!)).dy,
       moreOrLessEquals(bottom, epsilon: 1),
@@ -538,19 +488,14 @@ void main() {
     final view = tester.getRect(find.byType(CustomScrollView));
     final at = buffer.indexWhere((m) {
       final f = _tile(m.messageId!);
-      return f.evaluate().isNotEmpty &&
-          (tester.getCenter(f).dy - view.center.dy).abs() < 40;
+      return f.evaluate().isNotEmpty && (tester.getCenter(f).dy - view.center.dy).abs() < 40;
     });
     expect(at, greaterThan(0), reason: 'no live row mid-viewport');
     final reading = buffer[at].messageId!;
     final y = tester.getTopLeft(_tile(reading)).dy;
     arrive(3);
     await tester.pump();
-    expect(
-      tester.getTopLeft(_tile(reading)).dy,
-      y,
-      reason: 'arrivals below a paused reader moved the row being read',
-    );
+    expect(tester.getTopLeft(_tile(reading)).dy, y, reason: 'arrivals below a paused reader moved the row being read');
 
     // A late row lands just older than the row being read.
     final late = TwitchMessage(
@@ -564,17 +509,9 @@ void main() {
     version.value++;
     await tester.pump();
     expect(_tile('late'), findsOneWidget);
-    expect(
-      tester.getTopLeft(_tile(reading)).dy,
-      y,
-      reason: 'a middle insert moved the row being read',
-    );
+    expect(tester.getTopLeft(_tile(reading)).dy, y, reason: 'a middle insert moved the row being read');
 
-    await tester.fling(
-      find.byType(CustomScrollView),
-      const Offset(0, -2000),
-      4000,
-    );
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, -2000), 4000);
     await _settle(tester);
     arrive(1);
     await tester.pump();
@@ -593,8 +530,7 @@ void main() {
     final wheelView = tester.getRect(list);
     final wheelReading = buffer.firstWhere((m) {
       final f = _tile(m.messageId!);
-      return f.evaluate().isNotEmpty &&
-          (tester.getCenter(f).dy - wheelView.center.dy).abs() < 40;
+      return f.evaluate().isNotEmpty && (tester.getCenter(f).dy - wheelView.center.dy).abs() < 40;
     }).messageId!;
     final wheelY = tester.getTopLeft(_tile(wheelReading)).dy;
     arrive(3);
@@ -611,15 +547,7 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final version = ValueNotifier(0);
     addTearDown(version.dispose);
-    final metrics = IslandMetrics()
-      ..publish(
-        top: 120,
-        height: 56,
-        footer: 0,
-        extra: 0,
-        trim: 0,
-        footerFor: null,
-      );
+    final metrics = IslandMetrics()..publish(top: 120, height: 56, footer: 0, extra: 0, trim: 0, footerFor: null);
     final buffer = <TwitchMessage>[
       for (var i = 0; i < 40; i++)
         TwitchMessage(
@@ -630,24 +558,14 @@ void main() {
           timestamp: FakeHistory.now.add(Duration(seconds: i)),
         ),
     ];
-    await _pumpView(
-      tester,
-      live: () => buffer,
-      liveVersion: version,
-      metrics: metrics,
-    );
+    await _pumpView(tester, live: () => buffer, liveVersion: version, metrics: metrics);
     await _settle(tester);
     final scrollable = tester.state<ScrollableState>(
-      find.descendant(
-        of: find.byType(CustomScrollView),
-        matching: find.byType(Scrollable),
-      ),
+      find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)),
     );
     final p = scrollable.position;
     expect(p.pixels, moreOrLessEquals(p.minScrollExtent, epsilon: 0.5));
-    final g = await tester.startGesture(
-      tester.getCenter(find.byType(CustomScrollView)),
-    );
+    final g = await tester.startGesture(tester.getCenter(find.byType(CustomScrollView)));
     await tester.pump();
     await g.moveBy(const Offset(0, -80));
     await tester.pump();
@@ -656,28 +574,15 @@ void main() {
     expect(p.pixels, lessThan(p.minScrollExtent), reason: 'no overscroll');
     // The island shrank mid-drag, as a keyboard or footer change does. The
     // shorter leading extent must not pull the bounce back to the edge.
-    metrics.publish(
-      top: 0,
-      height: 0,
-      footer: 0,
-      extra: 0,
-      trim: 0,
-      footerFor: null,
-    );
+    metrics.publish(top: 0, height: 0, footer: 0, extra: 0, trim: 0, footerFor: null);
     await tester.pump();
-    expect(
-      p.pixels,
-      lessThan(p.minScrollExtent - 1),
-      reason: 'the bounce was pinned to the newest edge',
-    );
+    expect(p.pixels, lessThan(p.minScrollExtent - 1), reason: 'the bounce was pinned to the newest edge');
     await g.up();
     await _settle(tester);
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('idle offset past the newest row snaps instead of drifting', (
-    tester,
-  ) async {
+  testWidgets('idle offset past the newest row snaps instead of drifting', (tester) async {
     final version = ValueNotifier(0);
     addTearDown(version.dispose);
     final buffer = <TwitchMessage>[
@@ -693,12 +598,7 @@ void main() {
     await _pumpView(tester, live: () => buffer, liveVersion: version);
     await _settle(tester);
     final p = tester
-        .state<ScrollableState>(
-          find.descendant(
-            of: find.byType(CustomScrollView),
-            matching: find.byType(Scrollable),
-          ),
-        )
+        .state<ScrollableState>(find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)))
         .position;
     // Newer rows that laid out shorter than estimated at mount leave the
     // offset past the newest row with no scroll active. The next layout
@@ -713,9 +613,7 @@ void main() {
     );
   });
 
-  testWidgets('a live buffer above the window cap keeps following', (
-    tester,
-  ) async {
+  testWidgets('a live buffer above the window cap keeps following', (tester) async {
     const limit = 4000;
     final version = ValueNotifier(0);
     addTearDown(version.dispose);
@@ -750,39 +648,24 @@ void main() {
     await _settle(tester);
     expect(
       tester.getBottomLeft(_tile(buffer.first.messageId!)).dy,
-      moreOrLessEquals(
-        tester.getRect(find.byType(CustomScrollView)).bottom -
-            kOpaqueComposerGap,
-        epsilon: 1,
-      ),
+      moreOrLessEquals(tester.getRect(find.byType(CustomScrollView)).bottom - kOpaqueComposerGap, epsilon: 1),
       reason: 'a trim into the live rows broke the live sync',
     );
 
     buffer.clear();
     final tiles = _CountingTiles();
     arrive(5);
-    await _pumpView(
-      tester,
-      live: () => buffer,
-      liveVersion: version,
-      tileCache: {_ch: tiles},
-    );
+    await _pumpView(tester, live: () => buffer, liveVersion: version, tileCache: {_ch: tiles});
     await _settle(tester);
     // A history restore landing at once, like a busy channel's on startup.
     tiles.built = 0;
     arrive(3000);
     await tester.pump();
-    expect(
-      tiles.built,
-      lessThan(200),
-      reason: 'the frame laid out the whole batch to reach the newest row',
-    );
+    expect(tiles.built, lessThan(200), reason: 'the frame laid out the whole batch to reach the newest row');
     expect(_tile('live-$n'), findsOneWidget, reason: 'newest row not shown');
   });
 
-  testWidgets('a drag held at the bottom while rows arrive keeps following', (
-    tester,
-  ) async {
+  testWidgets('a drag held at the bottom while rows arrive keeps following', (tester) async {
     final version = ValueNotifier(0);
     addTearDown(version.dispose);
     final buffer = <TwitchMessage>[];
@@ -827,17 +710,12 @@ void main() {
     await tester.pump();
     expect(
       tester.getBottomLeft(_tile(buffer.first.messageId!)).dy,
-      moreOrLessEquals(
-        tester.getRect(list).bottom - kOpaqueComposerGap,
-        epsilon: 1,
-      ),
+      moreOrLessEquals(tester.getRect(list).bottom - kOpaqueComposerGap, epsilon: 1),
       reason: 'released at the bottom but stopped following',
     );
   });
 
-  testWidgets('scrolling down from history reattaches the live rows', (
-    tester,
-  ) async {
+  testWidgets('scrolling down from history reattaches the live rows', (tester) async {
     final version = ValueNotifier(0);
     addTearDown(version.dispose);
     final buffer = [
@@ -859,11 +737,7 @@ void main() {
       await tester.fling(list, const Offset(0, -600), 6000);
       await _settle(tester);
     }
-    expect(
-      _tile('live-20'),
-      findsOneWidget,
-      reason: 'the newest live row never came back',
-    );
+    expect(_tile('live-20'), findsOneWidget, reason: 'the newest live row never came back');
     buffer.insert(
       0,
       TwitchMessage(
@@ -878,25 +752,16 @@ void main() {
     await tester.pump();
     expect(
       tester.getBottomLeft(_tile('live-21')).dy,
-      moreOrLessEquals(
-        tester.getRect(list).bottom - kOpaqueComposerGap,
-        epsilon: 1,
-      ),
+      moreOrLessEquals(tester.getRect(list).bottom - kOpaqueComposerGap, epsilon: 1),
       reason: 'resting on the reattached tail follows new rows',
     );
   });
 
-  testWidgets('scroll past the oldest row after a day jump to the top', (
-    tester,
-  ) async {
+  testWidgets('scroll past the oldest row after a day jump to the top', (tester) async {
     final calendar = ValueNotifier(false);
     addTearDown(calendar.dispose);
     // A fresh archive has no rail at first; a later calendar builds it.
-    await _pumpView(
-      tester,
-      source: _EmptyFirstRail(_ch),
-      calendarRequest: calendar,
-    );
+    await _pumpView(tester, source: _EmptyFirstRail(_ch), calendarRequest: calendar);
     final list = find.byType(CustomScrollView);
     await _openDays(tester, calendar);
     expect(_daysOpen(tester), isFalse, reason: 'days opened with no rail');
@@ -911,49 +776,25 @@ void main() {
     // The oldest row is the first day's.
     await _openDays(tester, calendar);
     await _pickDay(tester, 0, 0);
-    expect(
-      _items(tester).keys,
-      contains('$_ch-0'),
-      reason: 'the jump must land on the oldest row',
-    );
+    expect(_items(tester).keys, contains('$_ch-0'), reason: 'the jump must land on the oldest row');
     final top = tester.getRect(list).top + _inset;
-    expect(
-      _items(tester).top,
-      moreOrLessEquals(top, epsilon: 1),
-      reason: 'the jump to the top over- or undershot',
-    );
+    expect(_items(tester).top, moreOrLessEquals(top, epsilon: 1), reason: 'the jump to the top over- or undershot');
     // Dragging further toward older rows must not reveal empty space.
     for (var i = 0; i < 4; i++) {
       await tester.drag(list, const Offset(0, 700));
       await _settle(tester);
     }
     final it = _items(tester);
-    expect(
-      it.top,
-      lessThanOrEqualTo(_inset + 1),
-      reason: 'scrolled past the oldest row into empty space',
-    );
+    expect(it.top, lessThanOrEqualTo(_inset + 1), reason: 'scrolled past the oldest row into empty space');
     // From the top, the last day jumps back through every day between.
     await _openDays(tester, calendar);
-    final last = tester
-        .widget<HistoryDays>(find.byType(HistoryDays))
-        .rail
-        .days
-        .last;
+    final last = tester.widget<HistoryDays>(find.byType(HistoryDays)).rail.days.last;
     await _pickDay(tester, -1, 0);
-    final shown = _items(
-      tester,
-    ).keys.map((k) => FakeHistory.timeOf(_ch, int.parse(k.split('-').last)));
-    expect(
-      shown.any((t) => !t.isBefore(last.start)),
-      isTrue,
-      reason: 'the jump missed the last day',
-    );
+    final shown = _items(tester).keys.map((k) => FakeHistory.timeOf(_ch, int.parse(k.split('-').last)));
+    expect(shown.any((t) => !t.isBefore(last.start)), isTrue, reason: 'the jump missed the last day');
   });
 
-  testWidgets('a late stream marker keeps the reading row still', (
-    tester,
-  ) async {
+  testWidgets('a late stream marker keeps the reading row still', (tester) async {
     final at = _ListSource.t0;
     final rows = [
       for (var i = 0; i < 100; i++)
@@ -991,67 +832,48 @@ void main() {
     );
   });
 
-  testWidgets(
-    'a clear that unfolds a repeat pile keeps the reading row still',
-    (tester) async {
-      await _foldPrefs();
-      final at = _ListSource.t0;
-      final rows = <TwitchMessage>[
-        for (var i = 0; i < 100; i++)
-          TwitchMessage(
-            login: 'reader',
-            text: 'row $i',
-            messageId: i == 61 ? 'sentinel' : 'row-$i',
-            channel: _ch,
-            timestamp: at.add(Duration(minutes: i)),
-          ),
-      ];
-      for (var i = 0; i < 3; i++) {
-        rows[58 + i] = TwitchMessage(
-          login: 'spam',
-          text: 'KEKW',
-          messageId: 'spam-$i',
+  testWidgets('a clear that unfolds a repeat pile keeps the reading row still', (tester) async {
+    await _foldPrefs();
+    final at = _ListSource.t0;
+    final rows = <TwitchMessage>[
+      for (var i = 0; i < 100; i++)
+        TwitchMessage(
+          login: 'reader',
+          text: 'row $i',
+          messageId: i == 61 ? 'sentinel' : 'row-$i',
           channel: _ch,
-          timestamp: at.add(const Duration(minutes: 58)),
-        );
-      }
-      final source = _ListSource(rows);
-      await _pumpView(tester, source: source, compact: true);
-      await _scrollRowToBottomEdge(tester, 'sentinel');
-      expect(
-        _tile('spam-2'),
-        findsNothing,
-        reason: 'the pile started expanded',
-      );
-      final before = tester.getTopLeft(_tile('sentinel')).dy;
-
-      source.clear((
+          timestamp: at.add(Duration(minutes: i)),
+        ),
+    ];
+    for (var i = 0; i < 3; i++) {
+      rows[58 + i] = TwitchMessage(
         login: 'spam',
-        from: rows[58].timestamp,
-        to: rows[60].timestamp,
-      ));
-      await _settle(tester);
-
-      expect(
-        _tile('spam-2'),
-        findsOneWidget,
-        reason: 'the clear did not unfold',
+        text: 'KEKW',
+        messageId: 'spam-$i',
+        channel: _ch,
+        timestamp: at.add(const Duration(minutes: 58)),
       );
-      expect(
-        tester.getTopLeft(_tile('sentinel')).dy,
-        moreOrLessEquals(before, epsilon: 0.5),
-        reason: 'unfolding the pile moved the row at the reading edge',
-      );
-    },
-  );
+    }
+    final source = _ListSource(rows);
+    await _pumpView(tester, source: source, compact: true);
+    await _scrollRowToBottomEdge(tester, 'sentinel');
+    expect(_tile('spam-2'), findsNothing, reason: 'the pile started expanded');
+    final before = tester.getTopLeft(_tile('sentinel')).dy;
 
-  testWidgets('a gap note held by the archive and the buffer shows once', (
-    tester,
-  ) async {
-    final source = _ListSource.small(6);
-    final at = source.rows[3].timestamp.subtract(
-      const Duration(milliseconds: 1),
+    source.clear((login: 'spam', from: rows[58].timestamp, to: rows[60].timestamp));
+    await _settle(tester);
+
+    expect(_tile('spam-2'), findsOneWidget, reason: 'the clear did not unfold');
+    expect(
+      tester.getTopLeft(_tile('sentinel')).dy,
+      moreOrLessEquals(before, epsilon: 0.5),
+      reason: 'unfolding the pile moved the row at the reading edge',
     );
+  });
+
+  testWidgets('a gap note held by the archive and the buffer shows once', (tester) async {
+    final source = _ListSource.small(6);
+    final at = source.rows[3].timestamp.subtract(const Duration(milliseconds: 1));
     TwitchMessage note() => TwitchMessage(
       login: '',
       text: 'History: Not all messages retrieved',
@@ -1074,35 +896,18 @@ void main() {
   // Search flashed on a big archive: its list opened on the buffer's few
   // matches, then read the archive's behind them, though search had already
   // waited for those.
-  testWidgets('a list that waited for its source opens on its rows', (
-    tester,
-  ) async {
+  testWidgets('a list that waited for its source opens on its rows', (tester) async {
     final source = _OlderCounting(_ListSource.small(6).rows);
     final buffer = source.rows.reversed.take(2).toList();
-    await _pumpView(
-      tester,
-      source: source,
-      live: () => buffer,
-      liveFirst: false,
-    );
+    await _pumpView(tester, source: source, live: () => buffer, liveFirst: false);
     expect(find.textContaining('small 0'), findsOneWidget);
     // Paging past the oldest row is fine. Reading behind the buffer's
     // matches is the slow query search already ran.
     final oldest = source.rows.first.timestamp;
-    expect(
-      source.olderFrom.where((t) => t.isAfter(oldest)),
-      isEmpty,
-      reason: 'opened on the newest rows',
-    );
+    expect(source.olderFrom.where((t) => t.isAfter(oldest)), isEmpty, reason: 'opened on the newest rows');
 
     final first = _ListSource.small(6);
-    await _pumpView(
-      tester,
-      source: first,
-      liveFirst: false,
-      newestRows: first.rows,
-      settle: false,
-    );
+    await _pumpView(tester, source: first, liveFirst: false, newestRows: first.rows, settle: false);
     expect(find.textContaining('small 5'), findsOneWidget);
     // Search jumped a frame after settling: its first frame sat below the
     // bottom gap that the newest row rests on.
@@ -1111,9 +916,7 @@ void main() {
     expect(tester.getRect(find.textContaining('small 5')), frame);
   });
 
-  testWidgets('switching channels comes back at the bottom, no button', (
-    tester,
-  ) async {
+  testWidgets('switching channels comes back at the bottom, no button', (tester) async {
     FakeHistory.loadDelay = Duration.zero;
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
@@ -1191,22 +994,13 @@ void main() {
     await _settle(tester);
     ScrollPosition posOf(int i) => tester
         .state<ScrollableState>(
-          find
-              .descendant(
-                of: find.byKey(ValueKey(channels[i])),
-                matching: find.byType(Scrollable),
-              )
-              .first,
+          find.descendant(of: find.byKey(ValueKey(channels[i])), matching: find.byType(Scrollable)).first,
         )
         .position;
     for (var round = 0; round < 3; round++) {
       final from = round.isEven ? 0 : 1;
       final to = 1 - from;
-      await tester.fling(
-        find.byType(PageView),
-        Offset(from == 0 ? -300 : 300, 0),
-        2000,
-      );
+      await tester.fling(find.byType(PageView), Offset(from == 0 ? -300 : 300, 0), 2000);
       await _settle(tester);
       // The page left behind keeps getting chat, past its whole buffer.
       arrive(from, 80);
@@ -1223,36 +1017,23 @@ void main() {
     expect(flashes, [0, 0], reason: 'the button flashed during a switch');
   });
 
-  testWidgets('inactive pages defer archive reads until focused', (
-    tester,
-  ) async {
+  testWidgets('inactive pages defer archive reads until focused', (tester) async {
     for (final withLive in [false, true]) {
       final source = _ListSource.small(6);
-      final liveRows = withLive
-          ? source.rows.reversed.take(2).toList()
-          : const <TwitchMessage>[];
+      final liveRows = withLive ? source.rows.reversed.take(2).toList() : const <TwitchMessage>[];
       final active = ValueNotifier(false);
       addTearDown(active.dispose);
-      await _pumpView(
-        tester,
-        source: source,
-        live: () => liveRows,
-        activeListenable: active,
-      );
+      await _pumpView(tester, source: source, live: () => liveRows, activeListenable: active);
 
       expect(
         _tile('small-5'),
         findsOneWidget,
-        reason: withLive
-            ? 'live rows paint at once'
-            : 'the first focused frame must not paint an empty page',
+        reason: withLive ? 'live rows paint at once' : 'the first focused frame must not paint an empty page',
       );
       expect(
         source.newestReads,
         withLive ? 0 : 1,
-        reason: withLive
-            ? 'an offstage page read the archive'
-            : 'an offstage page skipped its only rows',
+        reason: withLive ? 'an offstage page read the archive' : 'an offstage page skipped its only rows',
       );
       expect(source.streamReads, 0, reason: 'an offstage page read streams');
 
@@ -1264,9 +1045,7 @@ void main() {
     }
   });
 
-  testWidgets('a jump request shows that message, on open or later', (
-    tester,
-  ) async {
+  testWidgets('a jump request shows that message, on open or later', (tester) async {
     final jump = ValueNotifier<DateTime?>(FakeHistory.timeOf(_ch, 1000));
     addTearDown(jump.dispose);
     await _pumpView(tester, jumpRequest: jump);
@@ -1283,11 +1062,7 @@ void main() {
     addTearDown(waiting.dispose);
     addTearDown(active.dispose);
     await _pumpView(tester, jumpRequest: waiting, activeListenable: active);
-    expect(
-      _items(tester).keys,
-      isNot(contains('$_ch-200')),
-      reason: 'an offstage page cannot place the target',
-    );
+    expect(_items(tester).keys, isNot(contains('$_ch-200')), reason: 'an offstage page cannot place the target');
     expect(waiting.value, isNotNull, reason: 'the request waits');
 
     active.value = true;
@@ -1298,9 +1073,7 @@ void main() {
     expect(waiting.value, isNull);
   });
 
-  testWidgets('a jump just past a block start keeps the rows above it', (
-    tester,
-  ) async {
+  testWidgets('a jump just past a block start keeps the rows above it', (tester) async {
     // Reads come in 256-row blocks like the archive's, and a read for older
     // rows includes its own time. The jump's first look above the loaded
     // block found only that block's first row and took it for the oldest.
@@ -1324,24 +1097,16 @@ void main() {
       await tester.drag(list, const Offset(0, 700));
       await _settle(tester);
     }
-    final above = _items(
-      tester,
-    ).keys.any((k) => int.parse(k.split('-').last) < 256);
+    final above = _items(tester).keys.any((k) => int.parse(k.split('-').last) < 256);
     expect(above, isTrue, reason: 'the rows above the block were lost');
   });
 
-  testWidgets('a re-anchor moves visible rows instead of rebuilding them', (
-    tester,
-  ) async {
+  testWidgets('a re-anchor moves visible rows instead of rebuilding them', (tester) async {
     await _pumpView(tester);
-    final pos = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position;
+    final pos = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
     Map<String, (Element, double)> visible() => {
       for (final e in find.byType(RowGate).evaluate())
-        if (e.widget.key case ValueKey<String>(
-          :final value,
-        ) when (e.renderObject! as RenderBox).attached)
+        if (e.widget.key case ValueKey<String>(:final value) when (e.renderObject! as RenderBox).attached)
           value: (e, tester.getTopLeft(find.byWidget(e.widget)).dy),
     };
     final gesture = await tester.startGesture(const Offset(200, 400));
@@ -1360,25 +1125,15 @@ void main() {
       final both = before.keys.where(after.containsKey).toList();
       expect(both, isNotEmpty);
       for (final k in both) {
-        expect(
-          identical(after[k]!.$1, before[k]!.$1),
-          isTrue,
-          reason: 'row $k was rebuilt by the re-anchor',
-        );
-        expect(
-          after[k]!.$2,
-          moreOrLessEquals(before[k]!.$2 + 30, epsilon: 0.5),
-          reason: 'row $k moved on screen',
-        );
+        expect(identical(after[k]!.$1, before[k]!.$1), isTrue, reason: 'row $k was rebuilt by the re-anchor');
+        expect(after[k]!.$2, moreOrLessEquals(before[k]!.$2 + 30, epsilon: 0.5), reason: 'row $k moved on screen');
       }
     }
     await gesture.up();
     expect(reanchored, isTrue, reason: 'the drag never re-anchored');
   });
 
-  testWidgets('a scrolled page returns to its reading position', (
-    tester,
-  ) async {
+  testWidgets('a scrolled page returns to its reading position', (tester) async {
     FakeHistory.loadDelay = Duration.zero;
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
@@ -1392,11 +1147,7 @@ void main() {
       channel: _ch,
       storageId: 'test:page',
       source: FakeHistorySource(_ch),
-      rows: ChatRows(
-        channel: _ch,
-        messageBuilder: builder,
-        onShowUserProfile: (_, _, _, {displayName}) {},
-      ),
+      rows: ChatRows(channel: _ch, messageBuilder: builder, onShowUserProfile: (_, _, _, {displayName}) {}),
       topPadding: _inset,
     );
     await tester.pumpWidget(
@@ -1406,8 +1157,7 @@ void main() {
         home: Scaffold(
           body: ValueListenableBuilder(
             valueListenable: show,
-            builder: (_, visible, _) =>
-                visible ? view() : const SizedBox.shrink(),
+            builder: (_, visible, _) => visible ? view() : const SizedBox.shrink(),
           ),
         ),
       ),
@@ -1417,11 +1167,7 @@ void main() {
     await tester.pump();
 
     final list = find.byType(CustomScrollView);
-    final p = tester
-        .state<ScrollableState>(
-          find.descendant(of: list, matching: find.byType(Scrollable)),
-        )
-        .position;
+    final p = tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable))).position;
     await tester.drag(list, const Offset(0, 600));
     await _settle(tester);
     expect(p.pixels, greaterThan(p.minScrollExtent));
@@ -1439,7 +1185,8 @@ void main() {
     expect(
       after.intersection(before).length,
       greaterThanOrEqualTo(before.length ~/ 2),
-      reason: 'restore landed on different rows '
+      reason:
+          'restore landed on different rows '
           '(before=$before, after=$after)',
     );
 
@@ -1477,11 +1224,7 @@ void main() {
       live: () => liveRows,
       liveVersion: version,
       atBottomNotifier: atBottom,
-      rows: ChatRows(
-        channel: _ch,
-        messageBuilder: builder,
-        onShowUserProfile: (_, _, _, {displayName}) {},
-      ),
+      rows: ChatRows(channel: _ch, messageBuilder: builder, onShowUserProfile: (_, _, _, {displayName}) {}),
       topPadding: _inset,
     );
     await tester.pumpWidget(
@@ -1492,8 +1235,7 @@ void main() {
         home: Scaffold(
           body: ValueListenableBuilder(
             valueListenable: show,
-            builder: (_, visible, _) =>
-                visible ? liveView() : const SizedBox.shrink(),
+            builder: (_, visible, _) => visible ? liveView() : const SizedBox.shrink(),
           ),
         ),
       ),
@@ -1518,9 +1260,7 @@ void main() {
     expect(atBottom.value, isTrue);
   });
 
-  testWidgets('a kept list survives a tab switch without requerying', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('a kept list survives a tab switch without requerying', (WidgetTester tester) async {
     FakeHistory.loadDelay = Duration.zero;
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
@@ -1533,11 +1273,7 @@ void main() {
       channel: _ch,
       source: source,
       keepAlive: keepAlive,
-      rows: ChatRows(
-        channel: _ch,
-        messageBuilder: builder,
-        onShowUserProfile: (_, _, _, {displayName}) {},
-      ),
+      rows: ChatRows(channel: _ch, messageBuilder: builder, onShowUserProfile: (_, _, _, {displayName}) {}),
       topPadding: 0,
     );
     await tester.pumpWidget(
@@ -1574,10 +1310,6 @@ void main() {
     await tester.tap(find.text('one'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(
-      source.newestReads,
-      1,
-      reason: 'a kept list requeries the archive on return',
-    );
+    expect(source.newestReads, 1, reason: 'a kept list requeries the archive on return');
   });
 }

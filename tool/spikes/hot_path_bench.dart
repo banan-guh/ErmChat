@@ -65,8 +65,7 @@ class ThreadEntry {
   int activity;
   final List<BenchMessage> replies = [];
 
-  ThreadEntry copy() =>
-      ThreadEntry(root: root, activity: activity)..replies.addAll(replies);
+  ThreadEntry copy() => ThreadEntry(root: root, activity: activity)..replies.addAll(replies);
 }
 
 abstract class KernelStore {
@@ -124,9 +123,7 @@ class MutableStore implements KernelStore {
 
   List<BenchMessage> _maybeTruncate() {
     if (_items.length <= kCap) return const [];
-    final since = _lastTruncateAt == null
-        ? null
-        : _clock.difference(_lastTruncateAt!);
+    final since = _lastTruncateAt == null ? null : _clock.difference(_lastTruncateAt!);
     final overHard = _items.length > kCap * kHardCapFactor;
     if (since != null && since < kCoalesceWindow && !overHard) return const [];
     _lastTruncateAt = _clock;
@@ -240,15 +237,11 @@ class ImmutableStore implements KernelStore {
 
     final nextItems = <BenchMessage>[msg, ..._items];
     final nextSeen = copySeen ? <String>{..._seenIds} : _seenIds;
-    final nextThreads = <String, ThreadEntry>{
-      for (final e in _threads.entries) e.key: e.value.copy(),
-    };
+    final nextThreads = <String, ThreadEntry>{for (final e in _threads.entries) e.key: e.value.copy()};
 
     final evicted = <BenchMessage>[];
     if (nextItems.length > kCap) {
-      final since = _lastTruncateAt == null
-          ? null
-          : _clock.difference(_lastTruncateAt!);
+      final since = _lastTruncateAt == null ? null : _clock.difference(_lastTruncateAt!);
       final overHard = nextItems.length > kCap * kHardCapFactor;
       if (since == null || since >= kCoalesceWindow || overHard) {
         _lastTruncateAt = _clock;
@@ -362,11 +355,7 @@ List<List<BenchMessage>> buildBursts() {
         final parent = seen[rng.nextInt(seen.length)];
         rootId = parent.replyRootId ?? parent.id;
       }
-      final msg = BenchMessage(
-        'm${counter++}',
-        rootId,
-        hasMention: rng.nextDouble() < 0.02,
-      );
+      final msg = BenchMessage('m${counter++}', rootId, hasMention: rng.nextDouble() < 0.02);
       burst.add(msg);
       seen.add(msg);
     }
@@ -400,10 +389,7 @@ int read(KernelStore store) {
   return acc;
 }
 
-List<double> measure(
-  KernelStore Function() create,
-  List<List<BenchMessage>> bursts,
-) {
+List<double> measure(KernelStore Function() create, List<List<BenchMessage>> bursts) {
   for (var w = 0; w < kWarmups; w++) {
     final store = create();
     ingest(store, bursts);
@@ -449,13 +435,9 @@ void printRow(String name, List<double> samples, int rssDeltaKb) {
 void main() {
   final bursts = buildBursts();
   final total = bursts.fold<int>(0, (a, b) => a + b.length);
-  stdout.writeln(
-    'Spike B: chat-kernel ingest, $total messages in $kBursts bursts',
-  );
+  stdout.writeln('Spike B: chat-kernel ingest, $total messages in $kBursts bursts');
   stdout.writeln('cap=$kCap  dedup=id set  order=newest-first  thread cap=64');
-  stdout.writeln(
-    'iterations=$kIterations (warmup=$kWarmups)  time=ingest+read',
-  );
+  stdout.writeln('iterations=$kIterations (warmup=$kWarmups)  time=ingest+read');
   stdout.writeln('');
 
   final before = ProcessInfo.currentRss;
@@ -467,10 +449,7 @@ void main() {
   final immutableFullRss = ProcessInfo.currentRss - beforeFull;
 
   final beforeShared = ProcessInfo.currentRss;
-  final immutableShared = measure(
-    () => ImmutableStore(copySeen: false),
-    bursts,
-  );
+  final immutableShared = measure(() => ImmutableStore(copySeen: false), bursts);
   final immutableSharedRss = ProcessInfo.currentRss - beforeShared;
 
   final header =
@@ -480,11 +459,7 @@ void main() {
   stdout.writeln('-' * header.length);
   printRow('mutable', mutable, mutableRss ~/ 1024);
   printRow('immutable COW (all)', immutableFull, immutableFullRss ~/ 1024);
-  printRow(
-    'immutable COW (seen shared)',
-    immutableShared,
-    immutableSharedRss ~/ 1024,
-  );
+  printRow('immutable COW (seen shared)', immutableShared, immutableSharedRss ~/ 1024);
   stdout.writeln('');
 
   final mutableMed = Stats(mutable).median;
@@ -510,7 +485,5 @@ void main() {
     '${(sharedP90 / mutableP90).toStringAsFixed(2)}x',
   );
   stdout.writeln('');
-  stdout.writeln(
-    'rss is a rough process-wide signal; no GC control, treat as advisory.',
-  );
+  stdout.writeln('rss is a rough process-wide signal; no GC control, treat as advisory.');
 }

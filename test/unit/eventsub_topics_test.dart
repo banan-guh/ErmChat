@@ -23,16 +23,8 @@ const _feedTypes = [
   'channel.warning.send',
   'channel.warning.acknowledge',
 ];
-const _inboxTypes = [
-  'channel.unban_request.create',
-  'channel.unban_request.resolve',
-  'automod.terms.update',
-];
-const _trustTypes = [
-  'automod.settings.update',
-  'channel.suspicious_user.message',
-  'channel.suspicious_user.update',
-];
+const _inboxTypes = ['channel.unban_request.create', 'channel.unban_request.resolve', 'automod.terms.update'];
+const _trustTypes = ['automod.settings.update', 'channel.suspicious_user.message', 'channel.suspicious_user.update'];
 const _pointsTypes = [
   'channel.channel_points_custom_reward.add',
   'channel.channel_points_custom_reward.update',
@@ -183,30 +175,16 @@ void main() {
       topics.subscribeChannel('testchannel', 'broadcaster1');
       await flush();
       expect(topics.isAutomodActive('testchannel'), isFalse);
-      expect(seenTypes.where((t) => t.startsWith('automod.message.')), [
-        'automod.message.hold',
-      ]);
+      expect(seenTypes.where((t) => t.startsWith('automod.message.')), ['automod.message.hold']);
     });
   });
 
   group('feed/inbox/trust/points (any)', () {
     final families = {
-      'feed': (
-        check: (EventSubTopics t) => t.isFeedActive('testchannel'),
-        types: _feedTypes,
-      ),
-      'inbox': (
-        check: (EventSubTopics t) => t.isInboxActive('testchannel'),
-        types: _inboxTypes,
-      ),
-      'trust': (
-        check: (EventSubTopics t) => t.isTrustActive('testchannel'),
-        types: _trustTypes,
-      ),
-      'points': (
-        check: (EventSubTopics t) => t.isPointsActive('testchannel'),
-        types: _pointsTypes,
-      ),
+      'feed': (check: (EventSubTopics t) => t.isFeedActive('testchannel'), types: _feedTypes),
+      'inbox': (check: (EventSubTopics t) => t.isInboxActive('testchannel'), types: _inboxTypes),
+      'trust': (check: (EventSubTopics t) => t.isTrustActive('testchannel'), types: _trustTypes),
+      'points': (check: (EventSubTopics t) => t.isPointsActive('testchannel'), types: _pointsTypes),
     };
 
     test('one success activates even when the rest fail', () async {
@@ -228,33 +206,28 @@ void main() {
       topics.subscribeChannel('testchannel', 'broadcaster1');
       await flush();
       expect(topics.isFeedActive('testchannel'), isFalse);
-      expect(seenTypes.where((t) => t.startsWith('channel.shield_mode.')), [
-        'channel.shield_mode.begin',
-      ]);
+      expect(seenTypes.where((t) => t.startsWith('channel.shield_mode.')), ['channel.shield_mode.begin']);
     });
 
-    test(
-      '403 after a success skips only that type, across reconnects',
-      () async {
-        script['channel.warning.send'] = 403;
-        topics.subscribeChannel('testchannel', 'broadcaster1');
-        await flush();
-        expect(topics.isFeedActive('testchannel'), isTrue);
-        expect(seenTypes, contains('channel.warning.acknowledge'));
+    test('403 after a success skips only that type, across reconnects', () async {
+      script['channel.warning.send'] = 403;
+      topics.subscribeChannel('testchannel', 'broadcaster1');
+      await flush();
+      expect(topics.isFeedActive('testchannel'), isTrue);
+      expect(seenTypes, contains('channel.warning.acknowledge'));
 
-        seenTypes.clear();
-        topics.clearSessionState();
-        topics.resubscribeEventSubChannels(['testchannel']);
-        await flush();
-        expect(
-          topics.isFeedActive('testchannel'),
-          isTrue,
-          reason: 'one rejected type skipped the whole family on reconnect',
-        );
-        expect(seenTypes, contains('channel.shield_mode.begin'));
-        expect(seenTypes, isNot(contains('channel.warning.send')));
-      },
-    );
+      seenTypes.clear();
+      topics.clearSessionState();
+      topics.resubscribeEventSubChannels(['testchannel']);
+      await flush();
+      expect(
+        topics.isFeedActive('testchannel'),
+        isTrue,
+        reason: 'one rejected type skipped the whole family on reconnect',
+      );
+      expect(seenTypes, contains('channel.shield_mode.begin'));
+      expect(seenTypes, isNot(contains('channel.warning.send')));
+    });
   });
 
   group('widgets (all)', () {
@@ -264,14 +237,7 @@ void main() {
     });
 
     test('all types up activates without waking the mod view', () async {
-      failAll([
-        'channel.moderate',
-        ..._automodTypes,
-        ..._feedTypes,
-        ..._inboxTypes,
-        ..._trustTypes,
-        ..._pointsTypes,
-      ]);
+      failAll(['channel.moderate', ..._automodTypes, ..._feedTypes, ..._inboxTypes, ..._trustTypes, ..._pointsTypes]);
       topics.subscribeChannel('testchannel', 'broadcaster1');
       await flush();
       expect(topics.isWidgetActive('testchannel'), isTrue);
@@ -290,9 +256,7 @@ void main() {
       topics.subscribeChannel('testchannel', 'broadcaster1');
       await flush();
       expect(topics.isWidgetActive('testchannel'), isFalse);
-      expect(seenTypes.where((t) => t.startsWith('channel.hype_train.')), [
-        'channel.hype_train.begin',
-      ]);
+      expect(seenTypes.where((t) => t.startsWith('channel.hype_train.')), ['channel.hype_train.begin']);
       final first = calls;
       topics.subscribeChannel('testchannel', 'broadcaster1');
       await flush();
@@ -309,10 +273,7 @@ void main() {
       expect(seenTypes.where((t) => t.contains('channel_points')), isEmpty);
       expect(seenTypes.where((t) => t.contains('hype_train')), isEmpty);
       expect(seenTypes.where((t) => t.contains('channel.poll.')), isEmpty);
-      expect(
-        seenTypes.where((t) => t.contains('channel.prediction.')),
-        isEmpty,
-      );
+      expect(seenTypes.where((t) => t.contains('channel.prediction.')), isEmpty);
     });
 
     test('points and widgets subscribe for the broadcaster', () async {
@@ -351,12 +312,8 @@ void main() {
       topics.subscribeChannel('testchannel', 'broadcaster1');
       await flush();
       expect(topics.isModerationActive('testchannel'), isTrue);
-      final moderationCalls = seenTypes
-          .where((t) => t == 'channel.moderate')
-          .length;
-      final holdCalls = seenTypes
-          .where((t) => t == 'automod.message.hold')
-          .length;
+      final moderationCalls = seenTypes.where((t) => t == 'channel.moderate').length;
+      final holdCalls = seenTypes.where((t) => t == 'automod.message.hold').length;
 
       topics.clearSessionState();
       expect(topics.isModerationActive('testchannel'), isFalse);
@@ -365,14 +322,8 @@ void main() {
       await flush();
       // Active dropped: moderation re-subscribes. Skip kept: no hold retry.
       expect(topics.isModerationActive('testchannel'), isTrue);
-      expect(
-        seenTypes.where((t) => t == 'channel.moderate').length,
-        moderationCalls + 1,
-      );
-      expect(
-        seenTypes.where((t) => t == 'automod.message.hold').length,
-        holdCalls,
-      );
+      expect(seenTypes.where((t) => t == 'channel.moderate').length, moderationCalls + 1);
+      expect(seenTypes.where((t) => t == 'automod.message.hold').length, holdCalls);
     });
 
     test('resetAccountScope drops skips but keeps actives', () async {
@@ -380,12 +331,8 @@ void main() {
       topics.subscribeChannel('testchannel', 'broadcaster1');
       await flush();
       expect(topics.isModerationActive('testchannel'), isTrue);
-      final moderationCalls = seenTypes
-          .where((t) => t == 'channel.moderate')
-          .length;
-      final holdCalls = seenTypes
-          .where((t) => t == 'automod.message.hold')
-          .length;
+      final moderationCalls = seenTypes.where((t) => t == 'channel.moderate').length;
+      final holdCalls = seenTypes.where((t) => t == 'automod.message.hold').length;
 
       topics.resetAccountScope();
       // The switched account's rejoin reports its role again.
@@ -394,14 +341,8 @@ void main() {
       await flush();
       // Active kept: no moderation re-subscribe. Skip dropped: hold retried.
       expect(topics.isModerationActive('testchannel'), isTrue);
-      expect(
-        seenTypes.where((t) => t == 'channel.moderate').length,
-        moderationCalls,
-      );
-      expect(
-        seenTypes.where((t) => t == 'automod.message.hold').length,
-        holdCalls + 1,
-      );
+      expect(seenTypes.where((t) => t == 'channel.moderate').length, moderationCalls);
+      expect(seenTypes.where((t) => t == 'automod.message.hold').length, holdCalls + 1);
     });
 
     test('forgetChannel drops one channel actives, skips survive', () async {
@@ -432,10 +373,7 @@ void main() {
     Map<String, dynamic> revoked({String moderator = 'mod1'}) => {
       'type': 'channel.moderate',
       'status': 'moderator_removed',
-      'condition': {
-        'broadcaster_user_id': 'broadcaster1',
-        'moderator_user_id': moderator,
-      },
+      'condition': {'broadcaster_user_id': 'broadcaster1', 'moderator_user_id': moderator},
     };
 
     test('moderator topics wait for a mod role', () async {
@@ -452,11 +390,7 @@ void main() {
       topics.noteSelfModerator('testchannel', false);
       topics.subscribeChannel('testchannel', 'broadcaster1');
       await flush();
-      expect(
-        seenTypes.where((t) => t != 'user.whisper.message'),
-        isEmpty,
-        reason: 'a non-mod channel was probed',
-      );
+      expect(seenTypes.where((t) => t != 'user.whisper.message'), isEmpty, reason: 'a non-mod channel was probed');
 
       // A role that lands after the join (a rejoin with a cached id)
       // subscribes then.
@@ -467,8 +401,7 @@ void main() {
     });
 
     test('whispers subscribe once per session for the account', () async {
-      int whisperCalls() =>
-          seenTypes.where((t) => t == 'user.whisper.message').length;
+      int whisperCalls() => seenTypes.where((t) => t == 'user.whisper.message').length;
       topics.subscribeChannel('testchannel', 'broadcaster1');
       topics.resubscribeEventSubChannels(['testchannel']);
       await flush();
@@ -504,42 +437,35 @@ void main() {
       expect(topics.isModerationActive('testchannel'), isTrue);
     });
 
-    test(
-      'a mod Twitch keeps refusing retries at most every interval',
-      () async {
-        var now = DateTime(2026, 10, 18);
-        topics = EventSubTopics(
-          twitchApi: api,
-          twitchAuth: auth,
-          session: session,
-          chat: chat,
-          eventSub: eventSub,
-          now: () => now,
-          delay: (_) async {},
-        );
-        script['channel.moderate'] = 403;
-        topics.noteSelfModerator('testchannel', true);
-        topics.subscribeChannel('testchannel', 'broadcaster1');
-        await flush();
-        topics.noteSelfModerator('testchannel', true);
-        await flush();
-        final afterRetry = calls;
+    test('a mod Twitch keeps refusing retries at most every interval', () async {
+      var now = DateTime(2026, 10, 18);
+      topics = EventSubTopics(
+        twitchApi: api,
+        twitchAuth: auth,
+        session: session,
+        chat: chat,
+        eventSub: eventSub,
+        now: () => now,
+        delay: (_) async {},
+      );
+      script['channel.moderate'] = 403;
+      topics.noteSelfModerator('testchannel', true);
+      topics.subscribeChannel('testchannel', 'broadcaster1');
+      await flush();
+      topics.noteSelfModerator('testchannel', true);
+      await flush();
+      final afterRetry = calls;
 
-        topics.noteSelfModerator('testchannel', true);
-        await flush();
-        expect(
-          calls,
-          afterRetry,
-          reason: 'a USERSTATE follows every own message; no retry per message',
-        );
+      topics.noteSelfModerator('testchannel', true);
+      await flush();
+      expect(calls, afterRetry, reason: 'a USERSTATE follows every own message; no retry per message');
 
-        script.remove('channel.moderate');
-        now = now.add(EventSubTopics.roleRetryInterval);
-        topics.noteSelfModerator('testchannel', true);
-        await flush();
-        expect(topics.isModerationActive('testchannel'), isTrue);
-      },
-    );
+      script.remove('channel.moderate');
+      now = now.add(EventSubTopics.roleRetryInterval);
+      topics.noteSelfModerator('testchannel', true);
+      await flush();
+      expect(topics.isModerationActive('testchannel'), isTrue);
+    });
 
     test('losing mod drops the tools and wakes the mod view', () async {
       topics.subscribeChannel('testchannel', 'broadcaster1');

@@ -84,8 +84,7 @@ class EventSubTopics {
   bool _whispersRefused = false;
 
   /// Active channel.moderate v2; EventSub replaces IRC moderation echoes.
-  bool isModerationActive(String channel) =>
-      _moderationChannels.contains(channel);
+  bool isModerationActive(String channel) => _moderationChannels.contains(channel);
 
   bool isAutomodActive(String channel) => _automodChannels.contains(channel);
 
@@ -111,13 +110,11 @@ class EventSubTopics {
       _widgetChannels.contains(channel);
 
   /// Whether Twitch refused or revoked moderation here (not a session blip).
-  bool isModerationDenied(String channel) =>
-      _moderationSkippedChannels.contains(channel);
+  bool isModerationDenied(String channel) => _moderationSkippedChannels.contains(channel);
 
   /// Session user owns this channel; gates widgets and Channel tab.
   bool isBroadcaster(String channel) =>
-      session.userId != null &&
-      session.userId == chat.channelFor(channel)?.info.broadcasterId;
+      session.userId != null && session.userId == chat.channelFor(channel)?.info.broadcasterId;
 
   /// USERSTATE reports the user as moderator; survives subscription blips.
   bool isSelfModerator(String channel) => _selfModerator[channel] == true;
@@ -186,9 +183,7 @@ class EventSubTopics {
     }
     final now = _now();
     final last = _roleRetriedAt[channel];
-    if (wasModerator &&
-        last != null &&
-        now.difference(last) < roleRetryInterval) {
+    if (wasModerator && last != null && now.difference(last) < roleRetryInterval) {
       return;
     }
     _roleRetriedAt[channel] = now;
@@ -245,8 +240,7 @@ class EventSubTopics {
     }
   }
 
-  Iterable<_TopicFamily> get _moderatorFamilies =>
-      _families.where((f) => !f.broadcasterOnly);
+  Iterable<_TopicFamily> get _moderatorFamilies => _families.where((f) => !f.broadcasterOnly);
 
   /// Subscribes the EventSub families for a joined channel.
   void subscribeChannel(String channelName, String channelUserId) {
@@ -271,10 +265,7 @@ class EventSubTopics {
     ),
     _TopicFamily(
       name: 'subscribeAutomod',
-      types: const [
-        ('automod.message.hold', '2'),
-        ('automod.message.update', '2'),
-      ],
+      types: const [('automod.message.hold', '2'), ('automod.message.update', '2')],
       success: _TopicSuccess.all,
       skipSet: _automodSkippedChannels,
       activeSet: _automodChannels,
@@ -369,11 +360,7 @@ class EventSubTopics {
   }
 
   /// Runs one family's Helix calls, at most once; a 403 dooms the rest.
-  Future<void> _subscribeFamily(
-    String channelName,
-    String channelUserId,
-    _TopicFamily family,
-  ) async {
+  Future<void> _subscribeFamily(String channelName, String channelUserId, _TopicFamily family) async {
     // Reserved before await; racing join and connect must not double-subscribe.
     if (!family.inflight.add(channelName)) return;
     var rerun = false;
@@ -382,9 +369,7 @@ class EventSubTopics {
       if (!auth.isConfigured || session.userId == null) return;
       if (family.broadcasterOnly && session.userId != channelUserId) return;
       // Moderator families wait for the USERSTATE role; probing draws a 403 per family.
-      if (!family.broadcasterOnly &&
-          session.userId != channelUserId &&
-          _selfModerator[channelName] != true) {
+      if (!family.broadcasterOnly && session.userId != channelUserId && _selfModerator[channelName] != true) {
         return;
       }
       if (family.skipSet.contains(channelName)) return;
@@ -411,19 +396,14 @@ class EventSubTopics {
             version: version,
             condition: family.broadcasterOnly
                 ? {'broadcaster_user_id': channelUserId}
-                : {
-                    'broadcaster_user_id': channelUserId,
-                    'moderator_user_id': session.userId!,
-                  },
+                : {'broadcaster_user_id': channelUserId, 'moderator_user_id': session.userId!},
           );
           if (ok) {
             subscribed++;
             continue;
           }
           if (twitchApi.lastErrorStatus == 403) {
-            logDebug(
-              '[ChatConn] $type refused for $channelName (${twitchApi.lastError ?? "403"})',
-            );
+            logDebug('[ChatConn] $type refused for $channelName (${twitchApi.lastError ?? "403"})');
             // First 403 reads as no role and dooms the family; a later one
             // is that type alone (missing scope).
             if (subscribed == 0) {
@@ -433,9 +413,7 @@ class EventSubTopics {
             family.typeSkips.putIfAbsent(channelName, () => {}).add(type);
             continue;
           }
-          logDebug(
-            '[ChatConn] $type subscription failed for $channelName (${twitchApi.lastError ?? "unknown"})',
-          );
+          logDebug('[ChatConn] $type subscription failed for $channelName (${twitchApi.lastError ?? "unknown"})');
           if (family.failFast) {
             failed = true;
             break;
@@ -450,9 +428,7 @@ class EventSubTopics {
         final complete =
             !failed &&
             (family.success == _TopicSuccess.all
-                ? subscribed ==
-                      family.types.length -
-                          (family.typeSkips[channelName]?.length ?? 0)
+                ? subscribed == family.types.length - (family.typeSkips[channelName]?.length ?? 0)
                 : subscribed > 0);
         if (complete) {
           family.activeSet.add(channelName);
@@ -500,9 +476,7 @@ class EventSubTopics {
           _whispersActive = true;
         } else {
           final status = twitchApi.lastErrorStatus;
-          logDebug(
-            '[ChatConn] user.whisper.message failed (${twitchApi.lastError ?? status})',
-          );
+          logDebug('[ChatConn] user.whisper.message failed (${twitchApi.lastError ?? status})');
           if (status == 401 || status == 403) _whispersRefused = true;
         }
         return;

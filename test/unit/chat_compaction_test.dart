@@ -19,9 +19,7 @@ TwitchMessage message(
   timestamp: at ?? DateTime(2026, 1, 1, 12),
   isSystem: system,
   deleted: deleted,
-  highlight: highlighted
-      ? const HighlightState(types: {HighlightType.tint})
-      : null,
+  highlight: highlighted ? const HighlightState(types: {HighlightType.tint}) : null,
   isFirstMessage: first,
   replyToUser: replyTo,
   channel: channel,
@@ -30,19 +28,14 @@ TwitchMessage message(
 void main() {
   test('folds exact runs into the first', () {
     for (final count in [2, 3]) {
-      final result = compactChat([
-        for (var i = 0; i < count; i++) message('KEKW'),
-      ]);
+      final result = compactChat([for (var i = 0; i < count; i++) message('KEKW')]);
       expect(result.counts, {0: count});
       expect(result.hidden, {for (var i = 1; i < count; i++) i: 0});
     }
   });
 
   test('collapses whitespace and folds case', () {
-    final result = compactChat([
-      message('  KEKW   KEKW '),
-      message('kekw kekw'),
-    ]);
+    final result = compactChat([message('  KEKW   KEKW '), message('kekw kekw')]);
     expect(result.counts, {0: 2});
     expect(result.hidden, {1: 0});
   });
@@ -107,10 +100,7 @@ void main() {
 
   test('starts a new run after one hundred rows', () {
     final at = DateTime(2026, 1, 1, 12);
-    final rows = [
-      for (var i = 0; i < 101; i++)
-        message('KEKW', at: at.add(Duration(milliseconds: i))),
-    ];
+    final rows = [for (var i = 0; i < 101; i++) message('KEKW', at: at.add(Duration(milliseconds: i)))];
     final result = compactChat(rows);
     expect(result.counts, {0: 100});
     expect(result.hidden.length, 99);

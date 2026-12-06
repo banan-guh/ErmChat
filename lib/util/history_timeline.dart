@@ -84,8 +84,7 @@ typedef HistoryClear = ({String? login, DateTime from, DateTime to});
 /// Calendar day number (days since 1970-01-01) of a wall-clock time. Plain
 /// date arithmetic, so a 23 or 25 hour day counts as one day.
 int dayNumber(DateTime wall) =>
-    DateTime.utc(wall.year, wall.month, wall.day).millisecondsSinceEpoch ~/
-    Duration.millisecondsPerDay;
+    DateTime.utc(wall.year, wall.month, wall.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
 
 /// The date fields of [day] as a UTC [DateTime], for date formatting.
 DateTime dayFromNumber(int day) => DateTime.utc(1970, 1, 1 + day);
@@ -96,11 +95,7 @@ DateTime dayFromNumber(int day) => DateTime.utc(1970, 1, 1 + day);
   final d = dayFromNumber(day);
   return (
     start: DateTime(d.year, d.month, d.day).toUtc(),
-    end: DateTime(
-      d.year,
-      d.month,
-      d.day + 1,
-    ).toUtc().subtract(const Duration(milliseconds: 1)),
+    end: DateTime(d.year, d.month, d.day + 1).toUtc().subtract(const Duration(milliseconds: 1)),
   );
 }
 
@@ -142,8 +137,7 @@ class HistoryMarker {
 
 const Duration _dayMarkerAge = Duration(hours: 24);
 
-bool _between(DateTime? prev, DateTime e, DateTime time) =>
-    (prev == null || e.isAfter(prev)) && !e.isAfter(time);
+bool _between(DateTime? prev, DateTime e, DateTime time) => (prev == null || e.isAfter(prev)) && !e.isAfter(time);
 
 /// Markers that sit between the message at [prev] and the one at [time], in
 /// display order (oldest first). [prev] is null for the first archived row.
@@ -165,24 +159,10 @@ List<HistoryMarker> markersBefore({
   final events = <HistoryMarker>[];
   for (final s in streams) {
     if (_between(prev, s.start, time)) {
-      events.add(
-        HistoryMarker(
-          kind: HistoryMarkerKind.streamStart,
-          key: 'ss-${s.id}',
-          time: s.start,
-          stream: s,
-        ),
-      );
+      events.add(HistoryMarker(kind: HistoryMarkerKind.streamStart, key: 'ss-${s.id}', time: s.start, stream: s));
     }
     if (!s.live && _between(prev, s.end, time)) {
-      events.add(
-        HistoryMarker(
-          kind: HistoryMarkerKind.streamEnd,
-          key: 'se-${s.id}',
-          time: s.end,
-          stream: s,
-        ),
-      );
+      events.add(HistoryMarker(kind: HistoryMarkerKind.streamEnd, key: 'se-${s.id}', time: s.end, stream: s));
     }
   }
   events.sort((a, b) => a.time.compareTo(b.time));
@@ -247,9 +227,7 @@ abstract interface class RailScale {
 /// A stretch of an [ActivityRail] weighted by activity; see
 /// [ActivityRail.window].
 class _ActivityWindow implements RailScale {
-  _ActivityWindow(this.rail, this.from, this.to)
-    : _a = rail._weightAt(from),
-      _b = rail._weightAt(to);
+  _ActivityWindow(this.rail, this.from, this.to) : _a = rail._weightAt(from), _b = rail._weightAt(to);
 
   final ActivityRail rail;
   @override
@@ -260,8 +238,7 @@ class _ActivityWindow implements RailScale {
   final double _b;
 
   @override
-  double positionOf(DateTime t) =>
-      _b <= _a ? 0 : ((rail._weightAt(t) - _a) / (_b - _a)).clamp(0.0, 1.0);
+  double positionOf(DateTime t) => _b <= _a ? 0 : ((rail._weightAt(t) - _a) / (_b - _a)).clamp(0.0, 1.0);
 
   @override
   DateTime timeAt(double p) {
@@ -322,8 +299,7 @@ class ActivityRail {
   /// _weights[i] holds the activity weight before bucket i (see [window]).
   late final Float64List _weights;
 
-  int _indexOf(DateTime t) =>
-      (t.difference(from).inMilliseconds / _bucketMs).floor();
+  int _indexOf(DateTime t) => (t.difference(from).inMilliseconds / _bucketMs).floor();
 
   /// Messages from [a] to [b], to the bucket.
   int countBetween(DateTime a, DateTime b) {
@@ -335,8 +311,7 @@ class ActivityRail {
   /// [from]..[to] weighted by activity: each bucket as long as
   /// `1 + ln(messages)`, an empty one [gapWeight], so quiet stretches shrink
   /// to slivers and a release seldom lands in one.
-  RailScale window(DateTime from, DateTime to) =>
-      _ActivityWindow(this, from, to);
+  RailScale window(DateTime from, DateTime to) => _ActivityWindow(this, from, to);
 
   /// Before [from] the rail holds nothing, so that stretch weighs as gaps.
   double _weightAt(DateTime t) {
@@ -350,9 +325,7 @@ class ActivityRail {
 
   DateTime _timeAtWeight(double w) {
     if (w <= 0) {
-      return from.add(
-        Duration(milliseconds: (w / gapWeight * _bucketMs).round()),
-      );
+      return from.add(Duration(milliseconds: (w / gapWeight * _bucketMs).round()));
     }
     if (w >= _weights[_n]) return to;
     var lo = 0;

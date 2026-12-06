@@ -29,20 +29,14 @@ void main() {
       session: session,
       isModerationActive: (_) => moderationActive,
       onSystemMessage: (c, t) => lines.add((c, t)),
-      onArchiveModeration: (c, login, from, to) =>
-          archived.add('$c $login ${from.toUtc()}'),
+      onArchiveModeration: (c, login, from, to) => archived.add('$c $login ${from.toUtc()}'),
       onSelfTimeoutArmed: (c, until) => armed[c] = until,
       onSelfTimeoutCleared: (c) => cleared.add(c),
     );
   });
 
   test('IRC ban posts a line when moderate is off', () {
-    hub.onIrcBan(
-      channel: 'test',
-      user: 'spammer',
-      isTimeout: false,
-      duration: null,
-    );
+    hub.onIrcBan(channel: 'test', user: 'spammer', isTimeout: false, duration: null);
     expect(lines, hasLength(1));
     expect(lines.single.$2, contains('banned'));
   });
@@ -71,12 +65,7 @@ void main() {
         targetName: 'spammer',
       ),
     );
-    hub.onIrcBan(
-      channel: 'test',
-      user: 'spammer',
-      isTimeout: false,
-      duration: null,
-    );
+    hub.onIrcBan(channel: 'test', user: 'spammer', isTimeout: false, duration: null);
     expect(lines.where((l) => l.$2.contains('banned')), hasLength(1));
     expect(archived, [
       'test spammer 2026-10-13 12:00:00.000Z',
@@ -113,9 +102,7 @@ void main() {
     expect(channel.messages.byId('m1')!.deleted, isTrue);
     expect(channel.moderation.banFor('spammer')?.login, 'spammer');
     expect(channel.moderation.banFor('LocalizedSpammer'), isNull);
-    expect(archived, [
-      'test spammer 2026-10-13 12:00:00.000Z',
-    ], reason: 'archive deletion uses the login');
+    expect(archived, ['test spammer 2026-10-13 12:00:00.000Z'], reason: 'archive deletion uses the login');
     expect(lines.single.$2, 'moduser banned LocalizedSpammer: "spam".');
 
     hub.onModeration(
@@ -141,73 +128,42 @@ void main() {
     expect(armed, contains('test'));
   });
 
-  test(
-    'IRC delete marks the row but skips the line while moderate is active',
-    () {
-      final msg = TwitchMessage(
-        login: 'a',
-        text: 'hi',
-        messageId: 'm1',
-        channel: 'test',
-      );
-      chat.receive(
-        'test',
-        msg,
-        maxMessages: 10,
-        isSelected: true,
-        ownLogin: null,
-      );
-      moderationActive = true;
-      hub.onIrcDelete(channel: 'test', messageId: 'm1', user: 'a', text: 'hi');
-      expect(chat.channelFor('test')!.messages.byId('m1')!.deleted, isTrue);
-      expect(lines, isEmpty);
-    },
-  );
+  test('IRC delete marks the row but skips the line while moderate is active', () {
+    final msg = TwitchMessage(login: 'a', text: 'hi', messageId: 'm1', channel: 'test');
+    chat.receive('test', msg, maxMessages: 10, isSelected: true, ownLogin: null);
+    moderationActive = true;
+    hub.onIrcDelete(channel: 'test', messageId: 'm1', user: 'a', text: 'hi');
+    expect(chat.channelFor('test')!.messages.byId('m1')!.deleted, isTrue);
+    expect(lines, isEmpty);
+  });
 
-  test(
-    'a repeat ban posts a fresh line once its first row left the buffer',
-    () {
-      var now = DateTime(2026, 1, 1);
-      final channel = chat.channelFor('test')!;
-      final clocked = ModerationHub(
-        chat: chat,
-        session: session,
-        isModerationActive: (_) => false,
-        onSystemMessage: (c, t) => channel.messages.addSystem(t),
-        onSelfTimeoutArmed: (c, until) => armed[c] = until,
-        onSelfTimeoutCleared: (c) => cleared.add(c),
-        now: () => now,
-      );
-      void ban() => clocked.onIrcBan(
-        channel: 'test',
-        user: 'spammer',
-        isTimeout: false,
-        duration: null,
-      );
-      ban();
-      channel.messages.removeWhere((_) => true);
-      expect(channel.messages.items, isEmpty);
-      now = now.add(const Duration(seconds: 5));
-      ban();
-      expect(
-        channel.messages.items,
-        hasLength(1),
-        reason: 'stacked ban whose first row is gone must post again',
-      );
-      now = now.add(const Duration(seconds: 11));
-      ban();
-      expect(channel.messages.items.first.text, isNot(contains('2')));
-    },
-  );
+  test('a repeat ban posts a fresh line once its first row left the buffer', () {
+    var now = DateTime(2026, 1, 1);
+    final channel = chat.channelFor('test')!;
+    final clocked = ModerationHub(
+      chat: chat,
+      session: session,
+      isModerationActive: (_) => false,
+      onSystemMessage: (c, t) => channel.messages.addSystem(t),
+      onSelfTimeoutArmed: (c, until) => armed[c] = until,
+      onSelfTimeoutCleared: (c) => cleared.add(c),
+      now: () => now,
+    );
+    void ban() => clocked.onIrcBan(channel: 'test', user: 'spammer', isTimeout: false, duration: null);
+    ban();
+    channel.messages.removeWhere((_) => true);
+    expect(channel.messages.items, isEmpty);
+    now = now.add(const Duration(seconds: 5));
+    ban();
+    expect(channel.messages.items, hasLength(1), reason: 'stacked ban whose first row is gone must post again');
+    now = now.add(const Duration(seconds: 11));
+    ban();
+    expect(channel.messages.items.first.text, isNot(contains('2')));
+  });
 
   test('IRC ban and clear are suppressed while moderate covers them', () {
     moderationActive = true;
-    hub.onIrcBan(
-      channel: 'test',
-      user: 'spammer',
-      isTimeout: false,
-      duration: null,
-    );
+    hub.onIrcBan(channel: 'test', user: 'spammer', isTimeout: false, duration: null);
     hub.onIrcClear('test');
     expect(lines, isEmpty);
   });

@@ -32,21 +32,11 @@ class HighlightState {
   /// when every match notifies without tinting.
   final Set<HighlightType>? tinting;
 
-  const HighlightState({
-    required this.types,
-    this.customColor,
-    this.notify = false,
-    this.tinting,
-  });
+  const HighlightState({required this.types, this.customColor, this.notify = false, this.tinting});
 
   bool get tinted => (tinting ?? types).isNotEmpty;
 
-  static const _mentionTypes = {
-    HighlightType.username,
-    HighlightType.reply,
-    HighlightType.custom,
-    HighlightType.user,
-  };
+  static const _mentionTypes = {HighlightType.username, HighlightType.reply, HighlightType.custom, HighlightType.user};
 
   bool get hasMention => types.any(_mentionTypes.contains);
 

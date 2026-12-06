@@ -26,10 +26,7 @@ Map<String, dynamic> _moderate({
   String moderatorName = 'moduser',
   String? moderatorUserId,
 }) => <String, dynamic>{
-  'metadata': <String, dynamic>{
-    'message_type': 'notification',
-    'subscription_type': type,
-  },
+  'metadata': <String, dynamic>{'message_type': 'notification', 'subscription_type': type},
   'payload': <String, dynamic>{
     'subscription': <String, dynamic>{
       'condition': <String, dynamic>{'broadcaster_user_id': broadcaster},
@@ -66,20 +63,14 @@ void main() {
       expect(msg.customRewardId, isNull);
       expect(msg.pinnedPaidAmount, isNull);
 
-      final a = RecentMessagesService.parseIrcLine(
-        '@display-name=forsen;id=a;$ts $user :one',
-      )!;
-      final b = RecentMessagesService.parseIrcLine(
-        '@display-name=forsen;id=b;$ts $user :two',
-      )!;
+      final a = RecentMessagesService.parseIrcLine('@display-name=forsen;id=a;$ts $user :one')!;
+      final b = RecentMessagesService.parseIrcLine('@display-name=forsen;id=b;$ts $user :two')!;
       expect(a.color, startsWith('#'));
       expect(a.color, b.color, reason: 'palette color is stable per user');
     });
 
     test('tag values keep surrogate pairs and drop lone halves', () {
-      final msg = parseIrcMessage(
-        '@display-name=A😀B;login=x\uDC00y $user :hi',
-      )!;
+      final msg = parseIrcMessage('@display-name=A😀B;login=x\uDC00y $user :hi')!;
       expect(msg.tags['display-name'], 'A😀B', reason: 'emoji pair stripped');
       expect(msg.tags['login'], 'xy');
     });
@@ -109,35 +100,19 @@ void main() {
       final approved = RecentMessagesService.parseIrcLine(
         '@custom-reward-id=;msg-id=;display-name=x;id=a1 $user :SCHIZO',
       )!;
-      expect(
-        approved.isAutomodApproved,
-        isFalse,
-        reason: 'history never infers approval',
-      );
+      expect(approved.isAutomodApproved, isFalse, reason: 'history never infers approval');
 
-      final plain = RecentMessagesService.parseIrcLine(
-        '@display-name=x;id=a2 $user :hello',
-      )!;
+      final plain = RecentMessagesService.parseIrcLine('@display-name=x;id=a2 $user :hello')!;
       expect(plain.isAutomodApproved, isFalse);
     });
 
     test('live automod release is the empty custom-reward-id tag', () {
-      TwitchMessage live(String tags) => parseIrcChatMessage(
-        parseIrcMessage('@$tags;display-name=x;id=a1 $user :SCHIZO')!,
-        channel: 'xqc',
-      );
+      TwitchMessage live(String tags) =>
+          parseIrcChatMessage(parseIrcMessage('@$tags;display-name=x;id=a1 $user :SCHIZO')!, channel: 'xqc');
 
       expect(live('custom-reward-id=').isAutomodApproved, isTrue);
-      expect(
-        live('flags=0-5:A.6/I.6').isAutomodApproved,
-        isFalse,
-        reason: 'flagged but let through',
-      );
-      expect(
-        live('custom-reward-id=abc-123').isAutomodApproved,
-        isFalse,
-        reason: 'a real reward is not an approval',
-      );
+      expect(live('flags=0-5:A.6/I.6').isAutomodApproved, isFalse, reason: 'flagged but let through');
+      expect(live('custom-reward-id=abc-123').isAutomodApproved, isFalse, reason: 'a real reward is not an approval');
     });
 
     test('replies unescape bodies and shift emote offsets past the mention', () {
@@ -152,11 +127,7 @@ void main() {
       final bad = RecentMessagesService.parseIrcLine(
         '@display-name=forsen;id=r2;$ts;reply-parent-msg-id=p1;reply-parent-display-name=Prev;reply-parent-msg-body=unknown\\qescape $user :@Prev hi',
       )!;
-      expect(
-        bad.replyToText,
-        r'unknown\qescape',
-        reason: 'unknown escapes stay verbatim',
-      );
+      expect(bad.replyToText, r'unknown\qescape', reason: 'unknown escapes stay verbatim');
 
       // Offsets index the original text; stripping '@SomeUser ' must not
       // push the range past the end of the shortened text.
@@ -165,10 +136,7 @@ void main() {
       )!;
       expect(reply.text, 'hello forsenE');
       final p = reply.emotePositions!.single;
-      expect(
-        (p.emoteId, p.emoteCode, p.startIndex, p.endIndex),
-        ('123456', 'forsenE', 6, 13),
-      );
+      expect((p.emoteId, p.emoteCode, p.startIndex, p.endIndex), ('123456', 'forsenE', 6, 13));
 
       final plain = RecentMessagesService.parseIrcLine(
         '@display-name=t;id=e2;$ts;emotes=123456:6-12 $user :hello forsenE',
@@ -180,18 +148,9 @@ void main() {
     test('returns null for lines that are not chat', () {
       for (final (name, raw) in [
         ('JOIN', '@display-name=forsen :tmi.twitch.tv JOIN #xqc'),
-        (
-          'empty display-name and text',
-          '@display-name=;id=z :user!user@user.tmi.twitch.tv PRIVMSG #xqc :',
-        ),
-        (
-          'CLEARCHAT without trailing',
-          '@ban-duration=300;$ts :tmi.twitch.tv CLEARCHAT #ermugo2',
-        ),
-        (
-          'USERNOTICE without msg-id',
-          '@login=ronni;display-name=ronni;$ts :tmi.twitch.tv USERNOTICE #xqc :hello',
-        ),
+        ('empty display-name and text', '@display-name=;id=z :user!user@user.tmi.twitch.tv PRIVMSG #xqc :'),
+        ('CLEARCHAT without trailing', '@ban-duration=300;$ts :tmi.twitch.tv CLEARCHAT #ermugo2'),
+        ('USERNOTICE without msg-id', '@login=ronni;display-name=ronni;$ts :tmi.twitch.tv USERNOTICE #xqc :hello'),
         ('NOTICE without text', ':tmi.twitch.tv NOTICE #xqc'),
       ]) {
         printOnFailure(name);
@@ -236,20 +195,10 @@ void main() {
           null,
           null,
         ),
-        (
-          'channel parameter',
-          '@ban-duration=1;$ts :tmi.twitch.tv CLEARCHAT #ermugo2 :ermugo1',
-          null,
-          'ermugo2',
-          null,
-        ),
+        ('channel parameter', '@ban-duration=1;$ts :tmi.twitch.tv CLEARCHAT #ermugo2 :ermugo1', null, 'ermugo2', null),
       ]) {
         printOnFailure(name);
-        final msg = RecentMessagesService.parseIrcLine(
-          raw,
-          channel: channel,
-          ownLogin: own,
-        )!;
+        final msg = RecentMessagesService.parseIrcLine(raw, channel: channel, ownLogin: own)!;
         expect(msg.isSystem, isTrue);
         expect(msg.isHistory, isTrue);
         expect(msg.isBanNotice, isTrue);
@@ -335,13 +284,8 @@ void main() {
       expect(msg.text, 'This room is now in slow mode.');
       expect(msg.isHistory, isTrue);
 
-      final live = RecentMessagesService.parseIrcLine(
-        '@msg-id=slow_on :tmi.twitch.tv NOTICE #xqc :slow',
-      )!;
-      expect(
-        DateTime.now().difference(live.timestamp).abs(),
-        lessThan(const Duration(seconds: 5)),
-      );
+      final live = RecentMessagesService.parseIrcLine('@msg-id=slow_on :tmi.twitch.tv NOTICE #xqc :slow')!;
+      expect(DateTime.now().difference(live.timestamp).abs(), lessThan(const Duration(seconds: 5)));
     });
   });
 
@@ -363,10 +307,7 @@ void main() {
       expect(child.badges!.single.setId, 'broadcaster');
       expect(child.systemAccent, const Color(0xFF1F69FF));
       expect(child.isHistory, isTrue);
-      expect(
-        child.timestamp,
-        DateTime.fromMillisecondsSinceEpoch(1700000000000),
-      );
+      expect(child.timestamp, DateTime.fromMillisecondsSinceEpoch(1700000000000));
       final e = child.emotePositions!.single;
       expect((e.emoteCode, e.startIndex, e.endIndex), ('PogChamp', 0, 8));
     });
@@ -411,16 +352,8 @@ void main() {
           parseSub,
           '@msg-id=announcement;msg-param-color=BLUE;login=mm2pl;$ts :tmi.twitch.tv USERNOTICE #xqc :hello',
         ),
-        (
-          'sub child rejects textless resub',
-          parseSub,
-          '@msg-id=resub;login=ronni;$ts :tmi.twitch.tv USERNOTICE #xqc',
-        ),
-        (
-          'sub child rejects PRIVMSG',
-          parseSub,
-          '@display-name=forsen :f!f@f.tmi.twitch.tv PRIVMSG #xqc :hi',
-        ),
+        ('sub child rejects textless resub', parseSub, '@msg-id=resub;login=ronni;$ts :tmi.twitch.tv USERNOTICE #xqc'),
+        ('sub child rejects PRIVMSG', parseSub, '@display-name=forsen :f!f@f.tmi.twitch.tv PRIVMSG #xqc :hi'),
       ]) {
         printOnFailure(name);
         expect(parse(raw), isNull);
@@ -447,10 +380,7 @@ void main() {
           'system-msg=ronni\\shas\\ssubscribed!;msg-id=resub;'
           'badge-info;login=ronni;flags;badges=subscriber/6;emotes;'
           'display-name=ronni :tmi.twitch.tv USERNOTICE #xqc hello';
-      expect(
-        RecentMessagesService.parseIrcLine(resub)!.text,
-        'ronni has subscribed!',
-      );
+      expect(RecentMessagesService.parseIrcLine(resub)!.text, 'ronni has subscribed!');
       final sub = RecentMessagesService.parseSubChild(resub)!;
       expect((sub.text, sub.login), ('hello', 'ronni'));
 
@@ -460,10 +390,7 @@ void main() {
           'msg-id=modiversary;badge-info;login=bluelava;flags;'
           'badges=moderator/1;emotes;display-name=BlueLava '
           ':tmi.twitch.tv USERNOTICE #xqc hello';
-      expect(
-        RecentMessagesService.parseIrcLine(modiversary)!.text,
-        'BlueLava has been a moderator for 24 months!',
-      );
+      expect(RecentMessagesService.parseIrcLine(modiversary)!.text, 'BlueLava has been a moderator for 24 months!');
       final mod = RecentMessagesService.parseSubChild(modiversary)!;
       expect((mod.text, mod.login), ('hello', 'bluelava'));
     });
@@ -479,12 +406,7 @@ void main() {
       channel: 'xqc',
     );
 
-    TwitchMessage system(
-      String text,
-      String login,
-      int sec, {
-      bool ban = false,
-    }) => TwitchMessage(
+    TwitchMessage system(String text, String login, int sec, {bool ban = false}) => TwitchMessage(
       login: login,
       text: text,
       messageId: 'sys-$text',
@@ -503,13 +425,7 @@ void main() {
         system('Announcement: hi', 'mm2pl', 6),
       ];
       RecentMessagesService.applyBanSweep(messages);
-      expect(messages.map((m) => m.deleted), [
-        false,
-        true,
-        false,
-        false,
-        false,
-      ]);
+      expect(messages.map((m) => m.deleted), [false, true, false, false, false]);
     });
 
     test('repeat bans reach back from the latest one', () {
@@ -531,18 +447,8 @@ void main() {
         ),
         '8c41deb9',
       );
-      expect(
-        RecentMessagesService.clearMsgTargetId(
-          ':tmi.twitch.tv CLEARMSG #xqc :kuh',
-        ),
-        isNull,
-      );
-      expect(
-        RecentMessagesService.clearMsgTargetId(
-          '@display-name=f :f!f@f.tmi.twitch.tv PRIVMSG #xqc :hi',
-        ),
-        isNull,
-      );
+      expect(RecentMessagesService.clearMsgTargetId(':tmi.twitch.tv CLEARMSG #xqc :kuh'), isNull);
+      expect(RecentMessagesService.clearMsgTargetId('@display-name=f :f!f@f.tmi.twitch.tv PRIVMSG #xqc :hi'), isNull);
 
       final messages = [message('m1', 'a', 0), message('m2', 'b', 0)];
       RecentMessagesService.applyMessageDeletions(messages, ['m2']);
@@ -567,31 +473,15 @@ void main() {
             ':$room USERNOTICE #xqc :thanks',
         'not an irc line',
       ];
-      final bytes = Uint8List.fromList(
-        utf8.encode(jsonEncode({'messages': lines})),
-      );
+      final bytes = Uint8List.fromList(utf8.encode(jsonEncode({'messages': lines})));
       final l = englishStrings();
-      final inline = await RecentMessagesService.parseBody(
-        bytes,
-        'xqc',
-        l,
-        'user9',
-        threshold: 1 << 30,
-      );
-      final isolated = await RecentMessagesService.parseBody(
-        bytes,
-        'xqc',
-        l,
-        'user9',
-        threshold: 0,
-      );
+      final inline = await RecentMessagesService.parseBody(bytes, 'xqc', l, 'user9', threshold: 1 << 30);
+      final isolated = await RecentMessagesService.parseBody(bytes, 'xqc', l, 'user9', threshold: 0);
 
       expect(inline.messages.length, greaterThan(40));
       expect(inline.messages.any((m) => m.deleted), isTrue);
       expect(inline.joined, isolated.joined);
-      expect(isolated.messages.map((m) => m.toJson()).toList(), [
-        for (final m in inline.messages) m.toJson(),
-      ]);
+      expect(isolated.messages.map((m) => m.toJson()).toList(), [for (final m in inline.messages) m.toJson()]);
     });
   });
   late TwitchAuth auth;
@@ -601,10 +491,7 @@ void main() {
     auth.accessToken = 'test-token';
   });
 
-  TwitchApi createApi(
-    void Function(http.Request request) onRequest, {
-    http.Response Function()? respond,
-  }) {
+  TwitchApi createApi(void Function(http.Request request) onRequest, {http.Response Function()? respond}) {
     return TwitchApi(
       client: MockClient((request) async {
         onRequest(request);
@@ -623,11 +510,7 @@ void main() {
     TwitchApi api, {
     Map<String, String> channels = const {'testchannel': 'broadcaster1'},
     String? moderatorId = 'mod1',
-  }) => ModActions(
-    twitchApi: api,
-    getChannelUserIds: () => channels,
-    getCurrentUserId: () => moderatorId,
-  );
+  }) => ModActions(twitchApi: api, getChannelUserIds: () => channels, getCurrentUserId: () => moderatorId);
 
   TwitchApi stubApi(
     List<http.BaseRequest> seen, {
@@ -637,10 +520,7 @@ void main() {
     client: MockClient((request) async {
       seen.add(request);
       if (request.url.path == '/helix/users') {
-        return http.Response(
-          '{"data": [{"id": "$loginId", "login": "target"}]}',
-          200,
-        );
+        return http.Response('{"data": [{"id": "$loginId", "login": "target"}]}', 200);
       }
       final key = '${request.method} ${request.url.path}';
       return routes[key] ?? http.Response('', 200);
@@ -673,21 +553,15 @@ void main() {
       client: MockClient((request) async {
         streamRequests.add(request.url);
         final data = [
-          for (final id in request.url.queryParametersAll['user_id']!)
-            {'user_id': id, 'type': 'live'},
+          for (final id in request.url.queryParametersAll['user_id']!) {'user_id': id, 'type': 'live'},
         ];
         return http.Response(jsonEncode({'data': data}), 200);
       }),
     );
-    final live = await streamApi.getStreams(auth, [
-      for (var i = 0; i < 150; i++) '$i',
-    ]);
+    final live = await streamApi.getStreams(auth, [for (var i = 0; i < 150; i++) '$i']);
     expect(live.length, 150, reason: 'streams');
     expect(streamRequests.length, 2, reason: 'streams');
-    expect(streamRequests.map((u) => u.queryParameters['first']), [
-      '100',
-      '100',
-    ], reason: 'streams');
+    expect(streamRequests.map((u) => u.queryParameters['first']), ['100', '100'], reason: 'streams');
 
     final loginRequests = <String>[];
     final loginApi = TwitchApi(
@@ -719,10 +593,7 @@ void main() {
         client: MockClient((request) async {
           call++;
           if (call == 1) return http.Response('Error', 500);
-          return http.Response(
-            '{"data": [{"id": "target2", "login": "beta"}]}',
-            200,
-          );
+          return http.Response('{"data": [{"id": "target2", "login": "beta"}]}', 200);
         }),
       );
       // 101 distinct ids: the first chunk (100 ids) fails, the second carries
@@ -739,10 +610,7 @@ void main() {
   group('createEventSubSubscription', () {
     test('posts the subscription body and maps status codes', () async {
       late http.Request captured;
-      final api = createApi(
-        (req) => captured = req,
-        respond: () => http.Response('Accepted', 202),
-      );
+      final api = createApi((req) => captured = req, respond: () => http.Response('Accepted', 202));
 
       expect(
         await api.createEventSubSubscription(
@@ -757,11 +625,7 @@ void main() {
       );
 
       expect(captured.method, 'POST', reason: 'request shape');
-      expect(
-        captured.url.toString(),
-        'https://api.twitch.tv/helix/eventsub/subscriptions',
-        reason: 'request shape',
-      );
+      expect(captured.url.toString(), 'https://api.twitch.tv/helix/eventsub/subscriptions', reason: 'request shape');
       expectAuthHeaders(captured);
       expect(jsonDecode(captured.body), {
         'type': 'channel.moderate',
@@ -774,10 +638,7 @@ void main() {
         ('returns true on 409 (already exists)', 409, true),
         ('returns false on other HTTP error', 403, false),
       ]) {
-        final repeat = createApi(
-          (_) {},
-          respond: () => http.Response('err', status),
-        );
+        final repeat = createApi((_) {}, respond: () => http.Response('err', status));
         expect(
           await repeat.createEventSubSubscription(
             auth: auth,
@@ -798,16 +659,10 @@ void main() {
       late http.Request captured;
       final api = createApi(
         (req) => captured = req,
-        respond: () => http.Response(
-          '{"data": [{"message_id": "abc123", "is_sent": true}]}',
-          200,
-        ),
+        respond: () => http.Response('{"data": [{"message_id": "abc123", "is_sent": true}]}', 200),
       );
       for (final (name, replyId) in [
-        (
-          'sends POST /helix/chat/messages with message body and returns id',
-          null,
-        ),
+        ('sends POST /helix/chat/messages with message body and returns id', null),
         ('includes reply_parent_message_id when replying', 'parent1'),
       ]) {
         final id = await api.sendChatMessage(
@@ -835,12 +690,7 @@ void main() {
       );
 
       expect(
-        await dropped.sendChatMessage(
-          auth,
-          broadcasterId: 'b1',
-          senderId: 's1',
-          message: 'hello',
-        ),
+        await dropped.sendChatMessage(auth, broadcasterId: 'b1', senderId: 's1', message: 'hello'),
         isNull,
         reason: 'dropped',
       );
@@ -851,9 +701,7 @@ void main() {
   TwitchApi twoPageApi(List<String> pages, List<String> seen) => TwitchApi(
     client: MockClient((request) async {
       seen.add(request.url.toString());
-      final page = request.url.queryParameters.containsKey('after')
-          ? pages[1]
-          : pages[0];
+      final page = request.url.queryParameters.containsKey('after') ? pages[1] : pages[0];
       return http.Response(page, 200);
     }),
   );
@@ -872,22 +720,10 @@ void main() {
 
     expect(blocked, {'baduser', 'zuck', 'another'}, reason: 'blocked users');
     expect(blockedRequests, hasLength(2), reason: 'blocked users');
-    expect(
-      blockedRequests[0],
-      contains('broadcaster_id=me123'),
-      reason: 'blocked users',
-    );
+    expect(blockedRequests[0], contains('broadcaster_id=me123'), reason: 'blocked users');
     expect(blockedRequests[0], contains('first=100'), reason: 'blocked users');
-    expect(
-      blockedRequests[0],
-      isNot(contains('after=')),
-      reason: 'blocked users',
-    );
-    expect(
-      blockedRequests[1],
-      contains('after=next-page'),
-      reason: 'blocked users',
-    );
+    expect(blockedRequests[0], isNot(contains('after=')), reason: 'blocked users');
+    expect(blockedRequests[1], contains('after=next-page'), reason: 'blocked users');
 
     final modRequests = <String>[];
     final modApi = twoPageApi([
@@ -906,13 +742,9 @@ void main() {
     test('timeoutUser resolves login and posts duration plus reason', () async {
       final seen = <http.BaseRequest>[];
       final api = stubApi(seen);
-      final result = await modActions(api).timeoutUser(
-        auth,
-        'testchannel',
-        login: 'target',
-        duration: 600,
-        reason: 'spam',
-      );
+      final result = await modActions(
+        api,
+      ).timeoutUser(auth, 'testchannel', login: 'target', duration: 600, reason: 'spam');
       expect(result.ok, isTrue);
       expect(seen, hasLength(2));
       final post = seen[1] as http.Request;
@@ -920,27 +752,17 @@ void main() {
       expect(post.url.path, '/helix/moderation/bans');
       expect(post.url.queryParameters['broadcaster_id'], 'broadcaster1');
       expect(post.url.queryParameters['moderator_id'], 'mod1');
-      expect(jsonDecode(post.body)['data'], {
-        'user_id': 'target1',
-        'duration': 600,
-        'reason': 'spam',
-      });
+      expect(jsonDecode(post.body)['data'], {'user_id': 'target1', 'duration': 600, 'reason': 'spam'});
     });
 
     test('guard clauses fail before the mod call', () async {
       for (final (name, loginId, failure) in [
         ('refuses self targets', 'mod1', ModFailure.selfTarget),
-        (
-          'refuses broadcaster targets',
-          'broadcaster1',
-          ModFailure.broadcasterTarget,
-        ),
+        ('refuses broadcaster targets', 'broadcaster1', ModFailure.broadcasterTarget),
       ]) {
         final seen = <http.BaseRequest>[];
         final api = stubApi(seen, loginId: loginId);
-        final result = await modActions(
-          api,
-        ).timeoutUser(auth, 'testchannel', login: 'x', duration: 60);
+        final result = await modActions(api).timeoutUser(auth, 'testchannel', login: 'x', duration: 60);
         expect(result.ok, isFalse, reason: name);
         expect(result.failure, failure, reason: name);
         expect(seen, hasLength(1), reason: 'no mod call after guard');
@@ -953,24 +775,16 @@ void main() {
           return http.Response('{"data": []}', 200);
         }),
       );
-      final unknown = await modActions(
-        unknownApi,
-      ).banUser(auth, 'testchannel', login: 'ghost');
+      final unknown = await modActions(unknownApi).banUser(auth, 'testchannel', login: 'ghost');
       expect(unknown.ok, isFalse, reason: 'unknown login');
       expect(unknown.failure, ModFailure.unknownUser, reason: 'unknown login');
       expect(unknownSeen, hasLength(1), reason: 'unknown login');
 
       final missingSeen = <http.BaseRequest>[];
       final missingApi = stubApi(missingSeen);
-      final noChannel = await modActions(
-        missingApi,
-        channels: const {},
-      ).clearChat(auth, 'testchannel');
+      final noChannel = await modActions(missingApi, channels: const {}).clearChat(auth, 'testchannel');
       expect(noChannel.failure, ModFailure.notJoined, reason: 'no channel');
-      final noMod = await modActions(
-        missingApi,
-        moderatorId: null,
-      ).clearChat(auth, 'testchannel');
+      final noMod = await modActions(missingApi, moderatorId: null).clearChat(auth, 'testchannel');
       expect(noMod.failure, ModFailure.notJoined, reason: 'no moderator');
       expect(missingSeen, isEmpty, reason: 'no HTTP without ids');
     });
@@ -978,15 +792,9 @@ void main() {
     test('failureReason maps 401, 403, 429, and Helix messages', () async {
       final seen = <http.BaseRequest>[];
       Future<ModResult> banWith(int status, String body) => modActions(
-        stubApi(
-          seen,
-          routes: {'POST /helix/moderation/bans': http.Response(body, status)},
-        ),
+        stubApi(seen, routes: {'POST /helix/moderation/bans': http.Response(body, status)}),
       ).banUser(auth, 'testchannel', login: 'target');
-      expect(
-        (await banWith(401, 'Unauthorized')).reason,
-        contains('Missing required scope'),
-      );
+      expect((await banWith(401, 'Unauthorized')).reason, contains('Missing required scope'));
       // Shipped bug: a mod's /mod read as an expired login.
       expect(
         (await banWith(
@@ -996,47 +804,25 @@ void main() {
         )).reason,
         'Only the broadcaster can do that.',
       );
+      expect((await banWith(401, '{"message": "Invalid OAuth token"}')).reason, contains('login expired'));
       expect(
-        (await banWith(401, '{"message": "Invalid OAuth token"}')).reason,
-        contains('login expired'),
-      );
-      expect(
-        (await banWith(
-          403,
-          '{"message": "The user is not a moderator."}',
-        )).reason,
+        (await banWith(403, '{"message": "The user is not a moderator."}')).reason,
         'The user is not a moderator.',
         reason: "Twitch's own 403 reason beats the generic line",
       );
-      expect(
-        (await banWith(429, 'slow down')).reason,
-        contains('rate-limited'),
-      );
-      expect(
-        (await banWith(400, '{"message": "You are timed out."}')).reason,
-        'You are timed out.',
-      );
+      expect((await banWith(429, 'slow down')).reason, contains('rate-limited'));
+      expect((await banWith(400, '{"message": "You are timed out."}')).reason, 'You are timed out.');
       final forbidden = await banWith(403, '{"message": "forbidden"}');
       expect(forbidden.ok, isFalse, reason: 'bare forbidden body');
       expect(forbidden.failure, ModFailure.apiError, reason: 'bare forbidden');
-      expect(
-        forbidden.reason,
-        contains("don't have permission"),
-        reason: 'bare forbidden body',
-      );
+      expect(forbidden.reason, contains("don't have permission"), reason: 'bare forbidden body');
     });
 
     test('deleteMessage targets one id, clearChat targets none', () async {
       final seen = <http.BaseRequest>[];
-      final api = stubApi(
-        seen,
-        routes: {'DELETE /helix/moderation/chat': http.Response('', 204)},
-      );
+      final api = stubApi(seen, routes: {'DELETE /helix/moderation/chat': http.Response('', 204)});
       final actions = modActions(api);
-      expect(
-        (await actions.deleteMessage(auth, 'testchannel', 'msg-1')).ok,
-        isTrue,
-      );
+      expect((await actions.deleteMessage(auth, 'testchannel', 'msg-1')).ok, isTrue);
       final del = seen[0] as http.Request;
       expect(del.method, 'DELETE');
       expect(
@@ -1052,28 +838,18 @@ void main() {
       );
     });
 
-    test(
-      'decideHeldMessage: notJoined without ids, apiError on rejection',
-      () async {
-        final seen = <http.BaseRequest>[];
-        final api = stubApi(
-          seen,
-          routes: {
-            'POST /helix/moderation/automod/message': http.Response('', 403),
-          },
-        );
-        final noIds = await modActions(
-          api,
-          moderatorId: null,
-        ).decideHeldMessage(auth, 'testchannel', messageId: 'm', allow: false);
-        expect(noIds.failure, ModFailure.notJoined);
-        final denied = await modActions(
-          api,
-        ).decideHeldMessage(auth, 'testchannel', messageId: 'm', allow: false);
-        expect(denied.failure, ModFailure.apiError);
-        expect(seen, hasLength(1));
-      },
-    );
+    test('decideHeldMessage: notJoined without ids, apiError on rejection', () async {
+      final seen = <http.BaseRequest>[];
+      final api = stubApi(seen, routes: {'POST /helix/moderation/automod/message': http.Response('', 403)});
+      final noIds = await modActions(
+        api,
+        moderatorId: null,
+      ).decideHeldMessage(auth, 'testchannel', messageId: 'm', allow: false);
+      expect(noIds.failure, ModFailure.notJoined);
+      final denied = await modActions(api).decideHeldMessage(auth, 'testchannel', messageId: 'm', allow: false);
+      expect(denied.failure, ModFailure.apiError);
+      expect(seen, hasLength(1));
+    });
   });
 
   late EventSubDecoder service;
@@ -1090,14 +866,7 @@ void main() {
   group('notification (channel.moderate)', () {
     test('emits a ModerationEvent per action', () {
       for (final (name, action, meta, check)
-          in <
-            (
-              String,
-              String,
-              Map<String, dynamic>,
-              void Function(ModerationEvent),
-            )
-          >[
+          in <(String, String, Map<String, dynamic>, void Function(ModerationEvent))>[
             (
               'ban',
               'ban',
@@ -1122,11 +891,7 @@ void main() {
               'warn keeps login separate from display name',
               'warn',
               {
-                'warn': {
-                  'user_login': 'spammer',
-                  'user_name': 'LocalizedSpammer',
-                  'reason': 'spam',
-                },
+                'warn': {'user_login': 'spammer', 'user_name': 'LocalizedSpammer', 'reason': 'spam'},
               },
               (e) {
                 expect(e.action, ModerationAction.warn);
@@ -1142,10 +907,7 @@ void main() {
                 'shared_chat_timeout': {
                   'user_login': 'spammer',
                   'user_name': 'LocalizedSpammer',
-                  'expires_at': DateTime.now()
-                      .toUtc()
-                      .add(const Duration(seconds: 300))
-                      .toIso8601String(),
+                  'expires_at': DateTime.now().toUtc().add(const Duration(seconds: 300)).toIso8601String(),
                 },
               },
               (e) {
@@ -1159,10 +921,7 @@ void main() {
               'shared_chat_ban maps to ban',
               'shared_chat_ban',
               {
-                'shared_chat_ban': {
-                  'user_login': 'targetuser',
-                  'user_name': 'LocalizedTarget',
-                },
+                'shared_chat_ban': {'user_login': 'targetuser', 'user_name': 'LocalizedTarget'},
               },
               (e) {
                 expect(e.action, ModerationAction.ban);
@@ -1262,10 +1021,8 @@ void main() {
 
     test('timeout duration follows the injected clock', () {
       final clock = DateTime.utc(2030, 1, 1);
-      final decoder = EventSubDecoder(
-        Stream<Map<String, dynamic>>.empty(),
-        now: () => clock,
-      )..setChannelMapping('broadcaster1', 'testchannel');
+      final decoder = EventSubDecoder(Stream<Map<String, dynamic>>.empty(), now: () => clock)
+        ..setChannelMapping('broadcaster1', 'testchannel');
       addTearDown(decoder.dispose);
       final events = <ModerationEvent>[];
       decoder.onModeration.listen(events.add);
@@ -1276,9 +1033,7 @@ void main() {
             'timeout': {
               'user_login': 'targetuser',
               'user_name': 'LocalizedTarget',
-              'expires_at': clock
-                  .add(const Duration(seconds: 120))
-                  .toIso8601String(),
+              'expires_at': clock.add(const Duration(seconds: 120)).toIso8601String(),
             },
           },
         ),
@@ -1292,65 +1047,34 @@ void main() {
 
     test('ignores unknown types, unmapped channels, and left channels', () {
       for (final (name, type, broadcaster, forget) in [
-        (
-          'ignores notifications for unknown subscription types',
-          'channel.chat.message',
-          'broadcaster1',
-          false,
-        ),
-        (
-          'drops events without a channel mapping',
-          'channel.moderate',
-          'unknown_broadcaster',
-          false,
-        ),
-        (
-          'late events for a left channel drop',
-          'channel.moderate',
-          'broadcaster1',
-          true,
-        ),
+        ('ignores notifications for unknown subscription types', 'channel.chat.message', 'broadcaster1', false),
+        ('drops events without a channel mapping', 'channel.moderate', 'unknown_broadcaster', false),
+        ('late events for a left channel drop', 'channel.moderate', 'broadcaster1', true),
       ]) {
         if (forget) service.forgetChannel('testchannel');
         final events = <ModerationEvent>[];
         service.onModeration.listen(events.add);
-        service.feed(
-          _moderate(action: 'clear', type: type, broadcaster: broadcaster),
-        );
+        service.feed(_moderate(action: 'clear', type: type, broadcaster: broadcaster));
         expect(events, isEmpty, reason: name);
       }
     });
   });
 
-  Map<String, dynamic> widget(
-    String type,
-    Map<String, dynamic> event, {
-    String broadcaster = 'broadcaster1',
-  }) => <String, dynamic>{
-    'metadata': <String, dynamic>{
-      'message_type': 'notification',
-      'subscription_type': type,
-    },
-    'payload': <String, dynamic>{
-      'subscription': <String, dynamic>{
-        'condition': <String, dynamic>{'broadcaster_user_id': broadcaster},
-      },
-      'event': event,
-    },
-  };
+  Map<String, dynamic> widget(String type, Map<String, dynamic> event, {String broadcaster = 'broadcaster1'}) =>
+      <String, dynamic>{
+        'metadata': <String, dynamic>{'message_type': 'notification', 'subscription_type': type},
+        'payload': <String, dynamic>{
+          'subscription': <String, dynamic>{
+            'condition': <String, dynamic>{'broadcaster_user_id': broadcaster},
+          },
+          'event': event,
+        },
+      };
 
   group('notification (shield/shoutout/warning feed)', () {
     test('decodes feed notifications', () {
       for (final (name, type, event, stream, check)
-          in <
-            (
-              String,
-              String,
-              Map<String, dynamic>,
-              Stream<Object> Function(),
-              void Function(dynamic),
-            )
-          >[
+          in <(String, String, Map<String, dynamic>, Stream<Object> Function(), void Function(dynamic))>[
             (
               'shield begin activates',
               'channel.shield_mode.begin',
@@ -1402,11 +1126,7 @@ void main() {
             (
               'warning send',
               'channel.warning.send',
-              {
-                'moderator_user_name': 'moduser',
-                'user_login': 'spammer',
-                'reason': 'spam',
-              },
+              {'moderator_user_name': 'moduser', 'user_login': 'spammer', 'reason': 'spam'},
               () => service.onWarning,
               (e) {
                 expect(e.kind, WarningKind.send);
@@ -1436,11 +1156,7 @@ void main() {
             (
               'unban request resolve',
               'channel.unban_request.resolve',
-              {
-                'user_login': 'spammer',
-                'moderator_user_name': 'moduser',
-                'resolution_text': 'second chance',
-              },
+              {'user_login': 'spammer', 'moderator_user_name': 'moduser', 'resolution_text': 'second chance'},
               () => service.onUnbanRequest,
               (e) {
                 expect(e.kind, UnbanRequestKind.resolve);
@@ -1513,11 +1229,7 @@ void main() {
             (
               'suspicious update',
               'channel.suspicious_user.update',
-              {
-                'user_login': 'spammer',
-                'low_trust_status': 'monitored',
-                'moderator_user_name': 'moduser',
-              },
+              {'user_login': 'spammer', 'low_trust_status': 'monitored', 'moderator_user_name': 'moduser'},
               () => service.onSuspiciousUser,
               (e) {
                 expect(e.kind, SuspiciousUserKind.update);
@@ -1527,20 +1239,11 @@ void main() {
             (
               'points reward add',
               'channel.channel_points_custom_reward.add',
-              {
-                'id': 'reward1',
-                'title': 'Hydrate',
-                'cost': 500,
-                'is_enabled': true,
-                'is_paused': false,
-              },
+              {'id': 'reward1', 'title': 'Hydrate', 'cost': 500, 'is_enabled': true, 'is_paused': false},
               () => service.onPointReward,
               (e) {
                 expect(e.kind, PointRewardKind.add);
-                expect(
-                  (e.reward.id, e.reward.title, e.reward.cost),
-                  ('reward1', 'Hydrate', 500),
-                );
+                expect((e.reward.id, e.reward.title, e.reward.cost), ('reward1', 'Hydrate', 500));
               },
             ),
             (
@@ -1574,10 +1277,7 @@ void main() {
               () => service.onPointRedemption,
               (e) {
                 expect(e.kind, PointRedemptionKind.update);
-                expect(
-                  (e.redemption.id, e.redemption.status),
-                  ('red1', 'FULFILLED'),
-                );
+                expect((e.redemption.id, e.redemption.status), ('red1', 'FULFILLED'));
               },
             ),
           ]) {
@@ -1629,11 +1329,7 @@ void main() {
 
       final blocked = heldEvent(category: null)..['reason'] = 'blocked_term';
       service.feed(widget('automod.message.hold', blocked));
-      expect(
-        events[1].category,
-        'blocked_term',
-        reason: 'falls back to reason',
-      );
+      expect(events[1].category, 'blocked_term', reason: 'falls back to reason');
 
       service.feed(
         widget('automod.message.hold', {
@@ -1650,20 +1346,12 @@ void main() {
       expect(events[2].text, 'v1 bad text', reason: 'v1 bare message string');
       expect(events[2].category, 'swearing', reason: 'v1 top-level category');
 
-      service.feed(
-        widget('automod.message.update', heldEvent(status: 'Approved')),
-      );
+      service.feed(widget('automod.message.update', heldEvent(status: 'Approved')));
       expect(events, hasLength(4));
       expect(events[3].status, 'approved', reason: 'status reads lowercased');
 
       service.feed(widget('automod.message.hold', heldEvent(messageId: '')));
-      service.feed(
-        widget(
-          'automod.message.hold',
-          heldEvent(),
-          broadcaster: 'unknown_broadcaster',
-        ),
-      );
+      service.feed(widget('automod.message.hold', heldEvent(), broadcaster: 'unknown_broadcaster'));
       expect(events, hasLength(4), reason: 'missing id or mapping drops');
     });
   });
@@ -1671,46 +1359,22 @@ void main() {
   group('manageHeldAutoModMessages', () {
     test('posts ALLOW or DENY and fails on non-204', () async {
       late http.Request captured;
-      final api = createApi(
-        (req) => captured = req,
-        respond: () => http.Response('', 204),
-      );
-      for (final (name, allow, action) in [
-        ('ALLOW', true, 'ALLOW'),
-        ('DENY', false, 'DENY'),
-      ]) {
+      final api = createApi((req) => captured = req, respond: () => http.Response('', 204));
+      for (final (name, allow, action) in [('ALLOW', true, 'ALLOW'), ('DENY', false, 'DENY')]) {
         expect(
-          await api.manageHeldAutoModMessages(
-            auth,
-            moderatorId: 'mod1',
-            messageId: 'msg-1',
-            allow: allow,
-          ),
+          await api.manageHeldAutoModMessages(auth, moderatorId: 'mod1', messageId: 'msg-1', allow: allow),
           isTrue,
           reason: name,
         );
         expect(captured.method, 'POST', reason: name);
-        expect(
-          captured.url.toString(),
-          'https://api.twitch.tv/helix/moderation/automod/message',
-          reason: name,
-        );
-        expect(jsonDecode(captured.body), {
-          'user_id': 'mod1',
-          'msg_id': 'msg-1',
-          'action': action,
-        }, reason: name);
+        expect(captured.url.toString(), 'https://api.twitch.tv/helix/moderation/automod/message', reason: name);
+        expect(jsonDecode(captured.body), {'user_id': 'mod1', 'msg_id': 'msg-1', 'action': action}, reason: name);
         expectAuthHeaders(captured);
       }
 
       final failing = createApi((_) {}, respond: () => http.Response('', 400));
       expect(
-        await failing.manageHeldAutoModMessages(
-          auth,
-          moderatorId: 'mod1',
-          messageId: 'msg-1',
-          allow: true,
-        ),
+        await failing.manageHeldAutoModMessages(auth, moderatorId: 'mod1', messageId: 'msg-1', allow: true),
         isFalse,
         reason: 'non-204 fails',
       );
@@ -1719,46 +1383,41 @@ void main() {
   });
 
   group('notification (channel.hype_train)', () {
-    test(
-      'begin emits level, goal and contributors; unknown kinds keep the raw wire',
-      () async {
-        final events = <HypeTrainEvent>[];
-        service.onHypeTrain.listen(events.add);
+    test('begin emits level, goal and contributors; unknown kinds keep the raw wire', () async {
+      final events = <HypeTrainEvent>[];
+      service.onHypeTrain.listen(events.add);
 
-        service.feed(
-          widget('channel.hype_train.begin', <String, dynamic>{
-            'level': 2,
-            'progress': 30,
-            'goal': 100,
-            'total': 450,
-            'expires_at': '2030-01-01T00:00:00Z',
-            'top_contributions': <Map<String, dynamic>>[
-              {'user_name': 'bitsuser', 'type': 'BITS', 'total': 2000},
-              {'user_name': 'subuser', 'type': 'SUBS', 'total': 5},
-            ],
-          }),
-        );
+      service.feed(
+        widget('channel.hype_train.begin', <String, dynamic>{
+          'level': 2,
+          'progress': 30,
+          'goal': 100,
+          'total': 450,
+          'expires_at': '2030-01-01T00:00:00Z',
+          'top_contributions': <Map<String, dynamic>>[
+            {'user_name': 'bitsuser', 'type': 'BITS', 'total': 2000},
+            {'user_name': 'subuser', 'type': 'SUBS', 'total': 5},
+          ],
+        }),
+      );
 
-        expect(events, hasLength(1));
-        final e = events[0];
-        expect(e.channel, 'testchannel');
-        expect(e.kind, HypeTrainKind.begin);
-        expect(e.level, 2);
-        expect(e.progress, 30);
-        expect(e.goal, 100, reason: 'the bar fills toward the level goal');
-        expect(e.total, 450);
-        expect(e.expiresAt, isNotNull);
-        expect(e.topContributions, hasLength(2));
-        expect(e.topContributions[0].userName, 'bitsuser');
-        expect(e.topContributions[0].type, 'BITS');
+      expect(events, hasLength(1));
+      final e = events[0];
+      expect(e.channel, 'testchannel');
+      expect(e.kind, HypeTrainKind.begin);
+      expect(e.level, 2);
+      expect(e.progress, 30);
+      expect(e.goal, 100, reason: 'the bar fills toward the level goal');
+      expect(e.total, 450);
+      expect(e.expiresAt, isNotNull);
+      expect(e.topContributions, hasLength(2));
+      expect(e.topContributions[0].userName, 'bitsuser');
+      expect(e.topContributions[0].type, 'BITS');
 
-        service.feed(
-          widget('channel.hype_train.pause', <String, dynamic>{'level': 1}),
-        );
-        expect(events[1].kind, HypeTrainKind.unknown);
-        expect(events[1].rawKind, 'pause');
-      },
-    );
+      service.feed(widget('channel.hype_train.pause', <String, dynamic>{'level': 1}));
+      expect(events[1].kind, HypeTrainKind.unknown);
+      expect(events[1].rawKind, 'pause');
+    });
   });
 
   group('parseIrcMessage', () {
@@ -1801,47 +1460,19 @@ void main() {
       // '🙂' is a single codepoint occupying 2 UTF-16 units; the tag offset
       // counts it as 1, so later emotes shift forward by 1 in Dart indexing.
       for (final (name, tag, text, code, starts) in [
-        (
-          'single emote past one supplementary char',
-          'emotesv2_2:6-8',
-          '🙂 hey LUL',
-          'LUL',
-          [7],
-        ),
-        (
-          'out-of-order positions sort past supplementary chars',
-          '25:6-6,2-2,4-4',
-          '🙂 K K K',
-          'K',
-          [3, 5, 7],
-        ),
+        ('single emote past one supplementary char', 'emotesv2_2:6-8', '🙂 hey LUL', 'LUL', [7]),
+        ('out-of-order positions sort past supplementary chars', '25:6-6,2-2,4-4', '🙂 K K K', 'K', [3, 5, 7]),
       ]) {
-        final positions = parseIrcEmotePositions(
-          tag,
-          originalText: text,
-          strippedText: text,
-        );
+        final positions = parseIrcEmotePositions(tag, originalText: text, strippedText: text);
         expect(positions, hasLength(starts.length), reason: name);
-        expect(
-          [for (final p in positions!) p.startIndex],
-          starts,
-          reason: name,
-        );
+        expect([for (final p in positions!) p.startIndex], starts, reason: name);
         expect(positions.map((p) => p.emoteCode).toSet(), {code}, reason: name);
       }
     });
 
     test('ACTION messages adjust emote positions', () {
       for (final (name, tag, original, stripped, prefix, start, end) in [
-        (
-          'ACTION messages use body-relative positions',
-          '25:0-4',
-          '\x01ACTION Kappa\x01',
-          'Kappa',
-          0,
-          0,
-          5,
-        ),
+        ('ACTION messages use body-relative positions', '25:0-4', '\x01ACTION Kappa\x01', 'Kappa', 0, 0, 5),
         (
           'ACTION messages with reply prefix adjust by reply length only',
           '25:9-13',
@@ -1869,11 +1500,7 @@ void main() {
   group('shared chat', () {
     (String?, String?, String?) source(String raw) {
       final msg = RecentMessagesService.parseIrcLine(raw)!;
-      return (
-        msg.sourceBroadcasterId,
-        msg.sourceMessageId,
-        msg.sharedChatChannelId,
-      );
+      return (msg.sourceBroadcasterId, msg.sourceMessageId, msg.sharedChatChannelId);
     }
 
     test('the origin channel follows the shared-chat tags', () {
@@ -1964,19 +1591,13 @@ void main() {
           MessageBadge(
             setId: 'subscriber',
             versionId: '12',
-            drawn: BadgeVersion(
-              imageUrl: 'https://example.test/badge.png',
-              title: '12-Month Subscriber',
-            ),
+            drawn: BadgeVersion(imageUrl: 'https://example.test/badge.png', title: '12-Month Subscriber'),
           ),
         ],
       );
       final revived = TwitchMessage.fromJson(deleted.toJson());
       expect(revived.deletedAt!.isAtSameMomentAs(at), isTrue);
-      expect(
-        revived.badges!.single.drawn?.imageUrl,
-        'https://example.test/badge.png',
-      );
+      expect(revived.badges!.single.drawn?.imageUrl, 'https://example.test/badge.png');
       expect(revived.badges!.single.drawn?.title, '12-Month Subscriber');
     });
   });

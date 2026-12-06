@@ -6,8 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart'
-    show HttpExceptionWithStatus;
+import 'package:flutter_cache_manager/flutter_cache_manager.dart' show HttpExceptionWithStatus;
 
 import '../emotes/emote.dart';
 import '../util/log.dart';
@@ -60,9 +59,7 @@ class EmoteLoadBackoff {
     final delay = permanent
         ? permanentDelay
         : Duration(
-            seconds:
-                (transientBase.inSeconds * (1 << (strikes - 1).clamp(0, 16)))
-                    .clamp(0, transientCap.inSeconds),
+            seconds: (transientBase.inSeconds * (1 << (strikes - 1).clamp(0, 16))).clamp(0, transientCap.inSeconds),
           );
     _entries[url] = (until: clock.now().add(delay), strikes: strikes);
     while (_entries.length > maxEntries) {
@@ -114,14 +111,10 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   static final EmoteLoadBackoff loadBackoff = EmoteLoadBackoff();
 
   @override
-  Future<EmoteUrlProvider> obtainKey(ImageConfiguration configuration) =>
-      SynchronousFuture(this);
+  Future<EmoteUrlProvider> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
 
   @override
-  ImageStreamCompleter loadImage(
-    EmoteUrlProvider key,
-    ImageDecoderCallback decode,
-  ) {
+  ImageStreamCompleter loadImage(EmoteUrlProvider key, ImageDecoderCallback decode) {
     // A cache miss must not start a second playback for a URL that still has
     // rows attached: hand back the playing completer so they share one clock.
     final live = _liveByUrl[key.url];
@@ -132,12 +125,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
         identical(live.images, key.images)) {
       return live;
     }
-    return _EmoteImageCompleter(
-      url: key.url,
-      images: key.images,
-      engineDecode: decode,
-      exactTiming: key.exactTiming,
-    );
+    return _EmoteImageCompleter(url: key.url, images: key.images, engineDecode: decode, exactTiming: key.exactTiming);
   }
 
   /// Seeds queued by target URL for the next completer.
@@ -257,10 +245,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
 
   static Timer _runOnDecodeDeadline(Duration delay, void Function() f) {
     final zone = Zone.current;
-    final queue = _decodeDeadlineQueues.putIfAbsent(
-      zone,
-      () => _DecodeDeadlineQueue(zone),
-    );
+    final queue = _decodeDeadlineQueues.putIfAbsent(zone, () => _DecodeDeadlineQueue(zone));
     return queue.add(delay, f);
   }
 
@@ -274,14 +259,11 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   static int get liveCount => _liveByUrl.length;
 
   /// Visible completers decoding per tick, for the perf probe.
-  static int get streamingCount => _liveByUrl.values
-      .where((c) => c._visible && c._frames == null && c._codec != null)
-      .length;
+  static int get streamingCount =>
+      _liveByUrl.values.where((c) => c._visible && c._frames == null && c._codec != null).length;
 
   /// Visible completers replaying captured frames, for the perf probe.
-  static int get arrayCount => _liveByUrl.values
-      .where((c) => c._visible && (c._frames?.frames.length ?? 0) > 1)
-      .length;
+  static int get arrayCount => _liveByUrl.values.where((c) => c._visible && (c._frames?.frames.length ?? 0) > 1).length;
 
   /// Fresh completers built this session. A shared URL keeps this at one;
   /// growth means a second playback clock was created. Exposed for tests.
@@ -337,8 +319,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   static void _touchCaptured(String url) {
     _capturedOrder.remove(url);
     _capturedOrder[url] = ++_capturedSeq;
-    while (_capturedOrder.length > maxCapturedEmotes ||
-        _capturedFrameTotal() > maxCapturedFrames) {
+    while (_capturedOrder.length > maxCapturedEmotes || _capturedFrameTotal() > maxCapturedFrames) {
       String? victim;
       for (final candidate in _capturedOrder.keys) {
         final live = _liveByUrl[candidate];
@@ -352,11 +333,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
       _capturedOrder.remove(victim);
       if (live != null && !live._disposed && !live._dropCapture()) {
         PaintingBinding.instance.imageCache.evict(
-          EmoteUrlProvider(
-            victim,
-            images: live.images,
-            exactTiming: live.exactTiming,
-          ),
+          EmoteUrlProvider(victim, images: live.images, exactTiming: live.exactTiming),
         );
       }
     }
@@ -395,8 +372,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
 
   /// Captured-emote urls ordered oldest first. Exposed for tests.
   @visibleForTesting
-  static List<String> get debugCapturedEmotes =>
-      List<String>.unmodifiable(_capturedOrder.keys);
+  static List<String> get debugCapturedEmotes => List<String>.unmodifiable(_capturedOrder.keys);
 
   /// Clears the capture registries. Exposed for tests.
   @visibleForTesting
@@ -449,10 +425,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   static _EmoteImageCompleter? _completerFor(String url, EmoteImages images) {
     final live = _liveByUrl[url];
     if (live != null && !live._disposed) return live;
-    final stream = EmoteUrlProvider(
-      url,
-      images: images,
-    ).resolve(ImageConfiguration.empty);
+    final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
     final completer = stream.completer;
     if (completer is _EmoteImageCompleter && !completer._disposed) {
       return completer;
@@ -461,10 +434,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   }
 
   @override
-  bool operator ==(Object other) =>
-      other is EmoteUrlProvider &&
-      other.url == url &&
-      other.exactTiming == exactTiming;
+  bool operator ==(Object other) => other is EmoteUrlProvider && other.url == url && other.exactTiming == exactTiming;
 
   @override
   int get hashCode => Object.hash(url, exactTiming);
@@ -498,9 +468,8 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// Whether this completer advances frames. Paints ignore the emote idle
   /// rate and freeze only through their own setting; the animate toggle gates
   /// both.
-  bool get _animating => exactTiming
-      ? EmoteUrlProvider.gifsEnabled && !EmoteUrlProvider.paintsFrozen
-      : EmoteUrlProvider.animating;
+  bool get _animating =>
+      exactTiming ? EmoteUrlProvider.gifsEnabled && !EmoteUrlProvider.paintsFrozen : EmoteUrlProvider.animating;
 
   /// Materialized frames: frozen GIF, and statics. Also the captured cycle
   /// once streaming has retained every frame.
@@ -590,9 +559,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
         // crash-only fallback installed mid-loop in _onStreamAppFrame.
         await _startStreaming(
           bytes,
-          durations: [
-            for (final f in meta.frames) Duration(milliseconds: f.durationMs),
-          ],
+          durations: [for (final f in meta.frames) Duration(milliseconds: f.durationMs)],
           isWebp: true,
         );
       } else if (format == EmoteFormat.gif) {
@@ -609,14 +576,9 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       if (error is! _BackedOff && (!_disposed || !fetched)) {
         // A gone URL or bytes that will not decode never recover; a stalled
         // decode, timeout, socket error or 5xx might.
-        final gone =
-            error is HttpExceptionWithStatus &&
-            (error.statusCode == 404 || error.statusCode == 410);
+        final gone = error is HttpExceptionWithStatus && (error.statusCode == 404 || error.statusCode == 410);
         final undecodable = fetched && error is! TimeoutException;
-        EmoteUrlProvider.loadBackoff.record(
-          url,
-          permanent: gone || undecodable,
-        );
+        EmoteUrlProvider.loadBackoff.record(url, permanent: gone || undecodable);
       }
       // Evict on error: ImageCache keeps stale errors forever otherwise, and
       // drop the live entry so a retry builds a fresh completer instead of
@@ -624,9 +586,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       if (EmoteUrlProvider._liveByUrl[url] == this) {
         EmoteUrlProvider._liveByUrl.remove(url);
       }
-      PaintingBinding.instance.imageCache.evict(
-        EmoteUrlProvider(url, images: images, exactTiming: exactTiming),
-      );
+      PaintingBinding.instance.imageCache.evict(EmoteUrlProvider(url, images: images, exactTiming: exactTiming));
       // Drop the seed too: a target that never loads must not pin the map.
       EmoteUrlProvider._pendingSeeds.remove(url);
     }
@@ -663,20 +623,14 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
 
   /// Opens a codec and streams its frames one at a time. [durations] overrides
   /// the engine frame durations (used for animated WebP, whose are unreliable).
-  Future<void> _startStreaming(
-    Uint8List bytes, {
-    List<Duration>? durations,
-    bool isWebp = false,
-  }) async {
+  Future<void> _startStreaming(Uint8List bytes, {List<Duration>? durations, bool isWebp = false}) async {
     final ui.Codec codec;
     try {
       codec = await _withDecodeTimeout(EmoteUrlProvider._openCodec(bytes));
     } on Object catch (error) {
       if (_disposed) return;
       if (isWebp) {
-        logDebug(
-          '[emote] engine WebP open stall, lazy fallback: $url ($error)',
-        );
+        logDebug('[emote] engine WebP open stall, lazy fallback: $url ($error)');
         await _switchToLazyWebp(bytes: bytes);
         return;
       }
@@ -690,10 +644,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     _streamDurations = durations;
     _streamIsWebp = isWebp;
     if (codec.frameCount > 0) _expectedFrameCount = codec.frameCount;
-    if (isWebp &&
-        durations != null &&
-        codec.frameCount > 1 &&
-        durations.length != codec.frameCount) {
+    if (isWebp && durations != null && codec.frameCount > 1 && durations.length != codec.frameCount) {
       // Engine frame count disagrees with the ANMF count: scheduling stays on
       // ANMF durations, but the mismatch is worth seeing in logs.
       logDebug(
@@ -743,9 +694,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     final totalUs = frames.totalDuration.inMicroseconds;
     if (totalUs <= 0) return;
     if (source._frames != null) {
-      _cyclePosition = Duration(
-        microseconds: source._cyclePosition.inMicroseconds % totalUs,
-      );
+      _cyclePosition = Duration(microseconds: source._cyclePosition.inMicroseconds % totalUs);
       _frameIndex = _frameForOffset(frames, _cyclePosition.inMicroseconds);
     } else {
       // Streaming source: mirror its frame index. Seed at the END of that
@@ -769,10 +718,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
 
   /// Whether the playback loop is running or a pending timer will restart it.
   bool get _isPlaying =>
-      _frameCallbackId != null ||
-      (_frameTimer?.isActive ?? false) ||
-      _awaitingSlot ||
-      _streamDecoding;
+      _frameCallbackId != null || (_frameTimer?.isActive ?? false) || _awaitingSlot || _streamDecoding;
 
   /// Current frame index (self-driven, 0 when not loaded).
   int get currentFrameIndex {
@@ -835,9 +781,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       if (frame == null) return false;
       frames.add(frame);
       final d = _capturedDurations[i];
-      durations.add(
-        d > Duration.zero ? d : const Duration(microseconds: 16000),
-      );
+      durations.add(d > Duration.zero ? d : const Duration(microseconds: 16000));
     }
     _frames = EmoteFrameData(frames: frames, durations: durations);
     _captured.clear();
@@ -984,9 +928,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     if (_disposed || !hasListeners || _isPlaying) return;
     final frames = _frames;
     if (frames == null || frames.frames.isEmpty) return;
-    _frameCallbackId = SchedulerBinding.instance.scheduleFrameCallback(
-      _onAppFrame,
-    );
+    _frameCallbackId = SchedulerBinding.instance.scheduleFrameCallback(_onAppFrame);
   }
 
   void _onAppFrame(Duration timeStamp) {
@@ -1091,9 +1033,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       final duration = durations == null || durations.isEmpty
           ? frame.duration
           : durations[_streamEmitted % durations.length];
-      final index = codec.frameCount > 0
-          ? _streamEmitted % codec.frameCount
-          : _streamEmitted;
+      final index = codec.frameCount > 0 ? _streamEmitted % codec.frameCount : _streamEmitted;
       // A single frame has no loop to capture; the emitted frame is enough.
       if (codec.frameCount > 1) _captureFrame(index, frame.image, duration);
       // Drop frames whose window already elapsed so playback tracks the wall
@@ -1196,9 +1136,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     if (!_animating) return;
     final windowUs = _safeStreamDuration(window).inMicroseconds;
     final nowUs = DateTime.now().microsecondsSinceEpoch;
-    var dueUs = _streamDueUs < 0
-        ? nowUs + _emotesStartStaggerUs(url)
-        : _streamDueUs;
+    var dueUs = _streamDueUs < 0 ? nowUs + _emotesStartStaggerUs(url) : _streamDueUs;
     // A stall longer than a few frames (backgrounding, VM freeze) leaves the
     // grid far behind wall clock; stepping through the backlog replays missed
     // frames back-to-back at super speed, so drop it and resume from now.
@@ -1207,11 +1145,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     var waitUs = _streamDueUs - DateTime.now().microsecondsSinceEpoch;
     if (waitUs < 0) waitUs = 0;
     // Late frames past their window are skipped at decode, not slowed.
-    _frameTimer = EmoteUrlProvider.runOnTick(
-      waitUs,
-      _onStreamTick,
-      align: !exactTiming,
-    );
+    _frameTimer = EmoteUrlProvider.runOnTick(waitUs, _onStreamTick, align: !exactTiming);
   }
 
   /// Fires when a streamed frame is due. Decodes immediately while the app is
@@ -1261,8 +1195,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// Wakes queued completers until the free slots are taken. A waker that
   /// skips its decode (paused, disposed) leaves the slot to the next one.
   static void _wakeSlotWaiter() {
-    while (_slotWaiters.isNotEmpty &&
-        _inFlightDecodes < _maxConcurrentDecodes) {
+    while (_slotWaiters.isNotEmpty && _inFlightDecodes < _maxConcurrentDecodes) {
       final next = _slotWaiters.removeFirst();
       if (!next._awaitingSlot) continue;
       next._awaitingSlot = false;
@@ -1276,17 +1209,12 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   Future<T> _withDecodeTimeout<T>(Future<T> future) {
     final completer = Completer<T>();
     var timedOut = false;
-    final timer = EmoteUrlProvider._runOnDecodeDeadline(
-      _streamFrameTimeout,
-      () {
-        timedOut = true;
-        if (!completer.isCompleted) {
-          completer.completeError(
-            TimeoutException('emote decode stalled', _streamFrameTimeout),
-          );
-        }
-      },
-    );
+    final timer = EmoteUrlProvider._runOnDecodeDeadline(_streamFrameTimeout, () {
+      timedOut = true;
+      if (!completer.isCompleted) {
+        completer.completeError(TimeoutException('emote decode stalled', _streamFrameTimeout));
+      }
+    });
     _streamTimeoutHandle = timer;
     future.then(
       (value) {
@@ -1321,8 +1249,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   }
 
   /// Awaits the next engine frame under the decode watchdog.
-  Future<ui.FrameInfo> _nextStreamFrame(ui.Codec codec) =>
-      _withDecodeTimeout(codec.getNextFrame());
+  Future<ui.FrameInfo> _nextStreamFrame(ui.Codec codec) => _withDecodeTimeout(codec.getNextFrame());
 
   /// Cancels the engine decode watchdog so it never outlives the completer.
   void _cancelStreamDecode() {
@@ -1593,8 +1520,7 @@ class _DecodeDeadlineQueue {
   _DecodeDeadlineQueue(this.zone);
 
   final Zone zone;
-  final SplayTreeMap<int, Set<_DecodeDeadlineHandle>> _deadlines =
-      SplayTreeMap<int, Set<_DecodeDeadlineHandle>>();
+  final SplayTreeMap<int, Set<_DecodeDeadlineHandle>> _deadlines = SplayTreeMap<int, Set<_DecodeDeadlineHandle>>();
   Timer? _timer;
   int _dueUs = 0;
   bool _firing = false;
@@ -1641,8 +1567,7 @@ class _DecodeDeadlineQueue {
     _timer = null;
     _firing = true;
     try {
-      while (_deadlines.isNotEmpty &&
-          _deadlines.firstKey()! <= clock.now().microsecondsSinceEpoch) {
+      while (_deadlines.isNotEmpty && _deadlines.firstKey()! <= clock.now().microsecondsSinceEpoch) {
         final dueUs = _deadlines.firstKey()!;
         final handles = _deadlines.remove(dueUs)!.toList();
         for (final handle in handles) {

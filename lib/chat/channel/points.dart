@@ -22,10 +22,8 @@ class Points {
   // rather than a flat drop-oldest cap; uncommon enough to defer.
   static const maxRedemptionsPerChannel = 200;
 
-  UnmodifiableListView<PointReward> get rewards =>
-      UnmodifiableListView(_rewards);
-  UnmodifiableListView<PointRedemption> get redemptions =>
-      UnmodifiableListView(_redemptions);
+  UnmodifiableListView<PointReward> get rewards => UnmodifiableListView(_rewards);
+  UnmodifiableListView<PointRedemption> get redemptions => UnmodifiableListView(_redemptions);
 
   void setRewards(List<PointReward> rewards) {
     _rewards = List.of(rewards);
@@ -38,10 +36,7 @@ class Points {
     _redemptions.add(redemption);
     _redemptions.sort((a, b) => a.redeemedAt.compareTo(b.redeemedAt));
     if (_redemptions.length > maxRedemptionsPerChannel) {
-      _redemptions.removeRange(
-        0,
-        _redemptions.length - maxRedemptionsPerChannel,
-      );
+      _redemptions.removeRange(0, _redemptions.length - maxRedemptionsPerChannel);
     }
     version.value++;
   }

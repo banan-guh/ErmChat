@@ -140,20 +140,14 @@ class ChatHistoryController {
   static const _gapOverlap = Duration(seconds: 5);
 
   /// Fills the gap when [newest] falls short and it likely fits the buffer.
-  Future<List<TwitchMessage>> fillGap(
-    String channel,
-    List<TwitchMessage> newest, {
-    bool full = false,
-  }) async {
+  Future<List<TwitchMessage>> fillGap(String channel, List<TwitchMessage> newest, {bool full = false}) async {
     if (full) {
       try {
         await Prefs.load();
         if (!Settings.dynamicFetchOn) return newest;
         return await recentMessages.fetchRecent(channel, limit: robottyBuffer);
       } catch (e) {
-        logDebug(
-          '[ChatHistoryController] full gap fill failed for $channel: $e',
-        );
+        logDebug('[ChatHistoryController] full gap fill failed for $channel: $e');
         return newest;
       }
     }
@@ -180,9 +174,7 @@ class ChatHistoryController {
         oldestFetched: oldest,
         recentRate: chatRows.length / (span < 1 ? 1 : span),
         archiveRate: await _archiveRate(channel, lastSeen),
-        liveSince: await liveSince
-            ?.call(channel)
-            .then<DateTime?>((t) => t, onError: (_) => null),
+        liveSince: await liveSince?.call(channel).then<DateTime?>((t) => t, onError: (_) => null),
       );
       if (!shouldFetchGap(newest.length, expected)) return newest;
       final sw = Stopwatch()..start();
@@ -191,9 +183,7 @@ class ChatHistoryController {
         limit: robottyBuffer,
         after: lastSeen.subtract(_gapOverlap),
       );
-      final filled = gap.any(
-        (m) => !m.isSystem && !m.timestamp.isAfter(lastSeen),
-      );
+      final filled = gap.any((m) => !m.isSystem && !m.timestamp.isAfter(lastSeen));
       if (sw.elapsedMilliseconds >= 1500) {
         logDebug(
           '[history] gap fetch $channel ${sw.elapsedMilliseconds}ms '
@@ -216,11 +206,7 @@ class ChatHistoryController {
     if (reader == null) return null;
     final List<MinuteCount> counts;
     try {
-      counts = await reader.minuteCounts(
-        channel,
-        until.subtract(const Duration(days: 1)),
-        until,
-      );
+      counts = await reader.minuteCounts(channel, until.subtract(const Duration(days: 1)), until);
     } catch (e) {
       logDebug('[history] archive rate failed for $channel: $e');
       return null;
@@ -264,13 +250,7 @@ class ChatHistoryController {
       if (rows.isEmpty || !chat.contains(channel)) return;
       final prepared = _prepare(channel, rows);
       final prepMs = sw.elapsedMilliseconds - readMs;
-      chat.receiveHistory(
-        channel,
-        prepared,
-        rawHistory: rows,
-        maxMessages: maxMessages(),
-        ownLogin: session.login,
-      );
+      chat.receiveHistory(channel, prepared, rawHistory: rows, maxMessages: maxMessages(), ownLogin: session.login);
       if (debugLogEnabled) {
         JankLog.note('restore $channel ${rows.length} rows');
       }
@@ -313,24 +293,14 @@ class ChatHistoryController {
   }
 
   /// Shared-chat rows resolve against the source channel.
-  ({List<EmoteToken>? tokens, bool complete}) _parseForChannel(
-    TwitchMessage msg,
-    String channel,
-  ) {
+  ({List<EmoteToken>? tokens, bool complete}) _parseForChannel(TwitchMessage msg, String channel) {
     final source = msg.sourceBroadcasterId;
-    final sourceLogin = source == null
-        ? null
-        : badgeService.resolveChannelLogin(source);
+    final sourceLogin = source == null ? null : badgeService.resolveChannelLogin(source);
     final lookupChannel = sourceLogin ?? channel;
     return (
-      tokens: emoteManager.parseMessageEmotes(
-        msg,
-        lookupChannel: lookupChannel,
-      ),
+      tokens: emoteManager.parseMessageEmotes(msg, lookupChannel: lookupChannel),
       // Unresolved source parses locally and heals once its set lands.
-      complete:
-          (source == null || sourceLogin != null) &&
-          emoteManager.catalogComplete(lookupChannel),
+      complete: (source == null || sourceLogin != null) && emoteManager.catalogComplete(lookupChannel),
     );
   }
 
@@ -338,11 +308,8 @@ class ChatHistoryController {
   int restampChannelEmotes(String channel) {
     final channelState = chat.channelFor(channel);
     if (channelState == null) return 0;
-    ({List<EmoteToken>? tokens, bool complete}) resolve(TwitchMessage msg) =>
-        _parseForChannel(msg, channel);
-    return _healAll
-        ? channelState.restampAllEmotes(resolve)
-        : channelState.restampPartialEmotes(resolve);
+    ({List<EmoteToken>? tokens, bool complete}) resolve(TwitchMessage msg) => _parseForChannel(msg, channel);
+    return _healAll ? channelState.restampAllEmotes(resolve) : channelState.restampPartialEmotes(resolve);
   }
 
   /// Restamps every joined channel after a global change; an unjoined channel's
@@ -388,14 +355,7 @@ class ChatHistoryController {
   void _onPersonalSendersChanged(Set<String> twitchIds) {
     var healed = 0;
     for (final name in List.of(chat.names)) {
-      healed +=
-          chat
-              .channelFor(name)
-              ?.restampSenderEmotes(
-                twitchIds,
-                (msg) => _parseForChannel(msg, name).tokens,
-              ) ??
-          0;
+      healed += chat.channelFor(name)?.restampSenderEmotes(twitchIds, (msg) => _parseForChannel(msg, name).tokens) ?? 0;
     }
     if (healed > 0) chat.touchAllMentions();
   }
@@ -460,10 +420,7 @@ class ChatHistoryController {
     _refetchingChannels.add(channel);
     final at = now();
     try {
-      final history = await fillGap(
-        channel,
-        await recentMessages.fetchRecent(channel, limit: recentMessagesLimit()),
-      );
+      final history = await fillGap(channel, await recentMessages.fetchRecent(channel, limit: recentMessagesLimit()));
       if (!chat.contains(channel)) return;
       final existing = chat.channelFor(channel)?.messages;
       if (existing == null || history.isEmpty) return;
@@ -473,9 +430,7 @@ class ChatHistoryController {
       }
       mergeHistory(channel, history);
     } catch (e) {
-      logDebug(
-        '[ChatHistoryController] history re-fetch failed for $channel: $e',
-      );
+      logDebug('[ChatHistoryController] history re-fetch failed for $channel: $e');
       noteFetchFailed(channel, at);
     } finally {
       _refetchingChannels.remove(channel);

@@ -15,52 +15,43 @@ void main() {
 
   const channel = MethodChannel('ermchat/apns');
   void mockNative(Future<Object?>? Function(MethodCall) handler) {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, handler);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, handler);
     addTearDown(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null),
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null),
     );
   }
 
   Future<void> emitNative(MethodCall call, {bool pump = true}) async {
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          channel.name,
-          const StandardMethodCodec().encodeMethodCall(call),
-          (_) {},
-        );
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+      channel.name,
+      const StandardMethodCodec().encodeMethodCall(call),
+      (_) {},
+    );
     if (pump) await pumpEventQueue();
   }
 
-  test(
-    'turning push on asks for permission after a quiet token fetch',
-    () async {
-      final prompts = <bool>[];
-      mockNative((call) async {
-        if (call.method != 'token') return null;
-        prompts.add((call.arguments as Map)['prompt'] as bool);
-        return 'a' * 64;
-      });
+  test('turning push on asks for permission after a quiet token fetch', () async {
+    final prompts = <bool>[];
+    mockNative((call) async {
+      if (call.method != 'token') return null;
+      prompts.add((call.arguments as Map)['prompt'] as bool);
+      return 'a' * 64;
+    });
 
-      final push = ApnsPush(
-        active: true,
-        endpoint: 'https://example.test',
-        registration: () async => null,
-        retryDelays: const [],
-        client: MockClient((_) async => http.Response('', 500)),
-      );
-      addTearDown(push.dispose);
+    final push = ApnsPush(
+      active: true,
+      endpoint: 'https://example.test',
+      registration: () async => null,
+      retryDelays: const [],
+      client: MockClient((_) async => http.Response('', 500)),
+    );
+    addTearDown(push.dispose);
 
-      await push.sync(push: false);
-      await push.sync(push: true);
+    await push.sync(push: false);
+    await push.sync(push: true);
 
-      expect(prompts, [
-        false,
-        true,
-      ], reason: 'the cached token skipped the ask');
-    },
-  );
+    expect(prompts, [false, true], reason: 'the cached token skipped the ask');
+  });
 
   test('resuming registers again even when nothing changed', () async {
     mockNative((call) async => call.method == 'token' ? 'a' * 64 : null);
@@ -81,56 +72,19 @@ void main() {
     push.resumed();
     await pumpEventQueue();
 
-    expect(
-      registers,
-      2,
-      reason: 'a restarted server holds nothing until the app registers again',
-    );
+    expect(registers, 2, reason: 'a restarted server holds nothing until the app registers again');
   });
 
   test('the push server gets only the rules that notify', () {
     final rules = ApnsPush.rules(
       pingRules: const [
-        PingRule(
-          id: 'n',
-          kind: PingRuleKind.message,
-          type: 'username',
-          notify: true,
-        ),
-        PingRule(
-          id: 'r',
-          kind: PingRuleKind.message,
-          type: 'reply',
-          notify: false,
-        ),
-        PingRule(
-          id: 't',
-          kind: PingRuleKind.message,
-          type: 'thread',
-          notify: true,
-          enabled: false,
-        ),
-        PingRule(
-          id: 'w',
-          kind: PingRuleKind.message,
-          pattern: 'Fruit',
-          wordBoundary: true,
-          notify: true,
-        ),
+        PingRule(id: 'n', kind: PingRuleKind.message, type: 'username', notify: true),
+        PingRule(id: 'r', kind: PingRuleKind.message, type: 'reply', notify: false),
+        PingRule(id: 't', kind: PingRuleKind.message, type: 'thread', notify: true, enabled: false),
+        PingRule(id: 'w', kind: PingRuleKind.message, pattern: 'Fruit', wordBoundary: true, notify: true),
         PingRule(id: 'tint', kind: PingRuleKind.message, pattern: 'tintonly'),
-        PingRule(
-          id: 'u',
-          kind: PingRuleKind.user,
-          pattern: 'Alice',
-          notify: true,
-        ),
-        PingRule(
-          id: 'm',
-          kind: PingRuleKind.user,
-          pattern: 'bob',
-          notify: true,
-          mention: false,
-        ),
+        PingRule(id: 'u', kind: PingRuleKind.user, pattern: 'Alice', notify: true),
+        PingRule(id: 'm', kind: PingRuleKind.user, pattern: 'bob', notify: true, mention: false),
         PingRule(id: 'b', kind: PingRuleKind.blacklist, pattern: 'Spammer'),
       ],
       channels: ['chan'],
@@ -171,33 +125,30 @@ void main() {
     }
   });
 
-  test(
-    'an account switch replaces the bearer token for identical rules',
-    () async {
-      mockNative((call) async => call.method == 'token' ? 'device' : null);
-      var token = 'account-a';
-      final paths = <String>[];
-      final auth = <String?>[];
-      final push = ApnsPush(
-        active: true,
-        endpoint: 'https://example.test',
-        registration: () async => (token: token, rules: <String, Object?>{}),
-        client: MockClient((request) async {
-          paths.add(request.url.pathSegments.last);
-          auth.add(request.headers['authorization']);
-          return http.Response('', 204);
-        }),
-      );
-      addTearDown(push.dispose);
+  test('an account switch replaces the bearer token for identical rules', () async {
+    mockNative((call) async => call.method == 'token' ? 'device' : null);
+    var token = 'account-a';
+    final paths = <String>[];
+    final auth = <String?>[];
+    final push = ApnsPush(
+      active: true,
+      endpoint: 'https://example.test',
+      registration: () async => (token: token, rules: <String, Object?>{}),
+      client: MockClient((request) async {
+        paths.add(request.url.pathSegments.last);
+        auth.add(request.headers['authorization']);
+        return http.Response('', 204);
+      }),
+    );
+    addTearDown(push.dispose);
 
-      await push.sync(push: true);
-      token = 'account-b';
-      await push.sync(push: true);
+    await push.sync(push: true);
+    token = 'account-b';
+    await push.sync(push: true);
 
-      expect(paths, ['register', 'unregister', 'register']);
-      expect(auth, ['Bearer account-a', null, 'Bearer account-b']);
-    },
-  );
+    expect(paths, ['register', 'unregister', 'register']);
+    expect(auth, ['Bearer account-a', null, 'Bearer account-b']);
+  });
 
   test('logging out unregisters the device', () async {
     mockNative((call) async => call.method == 'token' ? 'device' : null);
@@ -222,36 +173,32 @@ void main() {
     expect(push.failed.value, isFalse);
   });
 
-  test(
-    'the latest enable or disable wins across overlapping requests',
-    () async {
-      mockNative((call) async => call.method == 'token' ? 'device' : null);
-      final gate = Completer<void>();
-      final paths = <String>[];
-      final push = ApnsPush(
-        active: true,
-        endpoint: 'https://example.test',
-        registration: () async =>
-            (token: 'account', rules: <String, Object?>{}),
-        client: MockClient((request) async {
-          paths.add(request.url.pathSegments.last);
-          if (paths.length == 1) await gate.future;
-          return http.Response('', 204);
-        }),
-      );
-      addTearDown(push.dispose);
+  test('the latest enable or disable wins across overlapping requests', () async {
+    mockNative((call) async => call.method == 'token' ? 'device' : null);
+    final gate = Completer<void>();
+    final paths = <String>[];
+    final push = ApnsPush(
+      active: true,
+      endpoint: 'https://example.test',
+      registration: () async => (token: 'account', rules: <String, Object?>{}),
+      client: MockClient((request) async {
+        paths.add(request.url.pathSegments.last);
+        if (paths.length == 1) await gate.future;
+        return http.Response('', 204);
+      }),
+    );
+    addTearDown(push.dispose);
 
-      final enabling = push.sync(push: true);
-      await pumpEventQueue();
-      final disabling = push.sync(push: false);
-      await pumpEventQueue();
-      gate.complete();
-      await Future.wait([enabling, disabling]);
+    final enabling = push.sync(push: true);
+    await pumpEventQueue();
+    final disabling = push.sync(push: false);
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([enabling, disabling]);
 
-      expect(paths, ['register', 'unregister']);
-      expect(push.failed.value, isFalse);
-    },
-  );
+    expect(paths, ['register', 'unregister']);
+    expect(push.failed.value, isFalse);
+  });
 
   test('a stale rule snapshot cannot overwrite a newer registration', () async {
     mockNative((call) async => call.method == 'token' ? 'device' : null);
@@ -305,8 +252,7 @@ void main() {
       final push = ApnsPush(
         active: true,
         endpoint: 'https://example.test',
-        registration: () async =>
-            (token: 'account', rules: <String, Object?>{}),
+        registration: () async => (token: 'account', rules: <String, Object?>{}),
         retryDelays: [const Duration(seconds: 1)],
         client: MockClient((request) async {
           attempts++;
@@ -358,9 +304,7 @@ void main() {
 
   test('a nil token result never uploads the previous token', () async {
     final tokens = ['old-device', null, 'new-device'];
-    mockNative(
-      (call) async => call.method == 'token' ? tokens.removeAt(0) : null,
-    );
+    mockNative((call) async => call.method == 'token' ? tokens.removeAt(0) : null);
     final devices = <String>[];
     final push = ApnsPush(
       active: true,
@@ -399,12 +343,7 @@ void main() {
     addTearDown(push.dispose);
 
     await push.sync(push: true);
-    await emitNative(
-      const MethodCall('token', {
-        'token': 'new-device',
-        'previous': 'old-device',
-      }),
-    );
+    await emitNative(const MethodCall('token', {'token': 'new-device', 'previous': 'old-device'}));
 
     expect(paths, ['register', 'unregister', 'register']);
     expect(devices, ['old-device', 'old-device', 'new-device']);
@@ -423,8 +362,7 @@ void main() {
           return Completer<String?>().future;
         },
         tokenTimeout: const Duration(seconds: 1),
-        registration: () async =>
-            (token: 'account', rules: <String, Object?>{}),
+        registration: () async => (token: 'account', rules: <String, Object?>{}),
         client: MockClient((request) async {
           posts++;
           return http.Response('', 204);
@@ -445,81 +383,67 @@ void main() {
     });
   });
 
-  test(
-    'a failed disable stays retryable until the device is removed',
-    () async {
-      String? token = 'old-device';
-      mockNative((call) async => call.method == 'token' ? token : null);
-      var unregisters = 0;
-      final devices = <String>[];
-      final push = ApnsPush(
-        active: true,
-        endpoint: 'https://example.test',
-        registration: () async =>
-            (token: 'account', rules: <String, Object?>{}),
-        retryDelays: const [],
-        client: MockClient((request) async {
-          if (request.url.path.endsWith('/unregister')) {
-            unregisters++;
-            devices.add((jsonDecode(request.body) as Map)['device'] as String);
-          }
-          return http.Response('', 204);
-        }),
-      );
-      addTearDown(push.dispose);
-
-      await push.sync(push: true);
-      token = null;
-      await emitNative(const MethodCall('tokenError'));
-      await push.sync(push: false);
-      expect(push.failed.value, isTrue);
-      expect(unregisters, 0);
-
-      token = 'old-device';
-      push.retry();
-      await pumpEventQueue();
-      expect(unregisters, 1);
-      expect(devices, ['old-device']);
-      expect(push.failed.value, isFalse);
-    },
-  );
-
-  test(
-    'token rotation overlapping logout removes both device tokens',
-    () async {
-      var token = 'old-device';
-      mockNative((call) async => call.method == 'token' ? token : null);
-      final paths = <String>[];
-      final devices = <String>[];
-      final push = ApnsPush(
-        active: true,
-        endpoint: 'https://example.test',
-        registration: () async =>
-            (token: 'account', rules: <String, Object?>{}),
-        client: MockClient((request) async {
-          paths.add(request.url.pathSegments.last);
+  test('a failed disable stays retryable until the device is removed', () async {
+    String? token = 'old-device';
+    mockNative((call) async => call.method == 'token' ? token : null);
+    var unregisters = 0;
+    final devices = <String>[];
+    final push = ApnsPush(
+      active: true,
+      endpoint: 'https://example.test',
+      registration: () async => (token: 'account', rules: <String, Object?>{}),
+      retryDelays: const [],
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/unregister')) {
+          unregisters++;
           devices.add((jsonDecode(request.body) as Map)['device'] as String);
-          return http.Response('', 204);
-        }),
-      );
-      addTearDown(push.dispose);
+        }
+        return http.Response('', 204);
+      }),
+    );
+    addTearDown(push.dispose);
 
-      await push.sync(push: true);
-      token = 'new-device';
-      await emitNative(
-        const MethodCall('token', {
-          'token': 'new-device',
-          'previous': 'old-device',
-        }),
-        pump: false,
-      );
-      await push.sync(push: false);
+    await push.sync(push: true);
+    token = null;
+    await emitNative(const MethodCall('tokenError'));
+    await push.sync(push: false);
+    expect(push.failed.value, isTrue);
+    expect(unregisters, 0);
 
-      expect(paths, ['register', 'unregister', 'unregister']);
-      expect(devices, ['old-device', 'new-device', 'old-device']);
-      expect(push.failed.value, isFalse);
-    },
-  );
+    token = 'old-device';
+    push.retry();
+    await pumpEventQueue();
+    expect(unregisters, 1);
+    expect(devices, ['old-device']);
+    expect(push.failed.value, isFalse);
+  });
+
+  test('token rotation overlapping logout removes both device tokens', () async {
+    var token = 'old-device';
+    mockNative((call) async => call.method == 'token' ? token : null);
+    final paths = <String>[];
+    final devices = <String>[];
+    final push = ApnsPush(
+      active: true,
+      endpoint: 'https://example.test',
+      registration: () async => (token: 'account', rules: <String, Object?>{}),
+      client: MockClient((request) async {
+        paths.add(request.url.pathSegments.last);
+        devices.add((jsonDecode(request.body) as Map)['device'] as String);
+        return http.Response('', 204);
+      }),
+    );
+    addTearDown(push.dispose);
+
+    await push.sync(push: true);
+    token = 'new-device';
+    await emitNative(const MethodCall('token', {'token': 'new-device', 'previous': 'old-device'}), pump: false);
+    await push.sync(push: false);
+
+    expect(paths, ['register', 'unregister', 'unregister']);
+    expect(devices, ['old-device', 'new-device', 'old-device']);
+    expect(push.failed.value, isFalse);
+  });
 
   test('registration waits for account data to be ready', () async {
     mockNative((call) async => call.method == 'token' ? 'device' : null);

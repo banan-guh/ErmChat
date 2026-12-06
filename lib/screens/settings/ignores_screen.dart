@@ -40,11 +40,7 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
                 ),
               SettingsAddTile(
                 context.l10n.addUser,
-                onTap: () => _edit(
-                  const IgnoreEntry(id: '', pattern: ''),
-                  keyword: false,
-                  isNew: true,
-                ),
+                onTap: () => _edit(const IgnoreEntry(id: '', pattern: ''), keyword: false, isNew: true),
               ),
               SettingsSectionHeader(context.l10n.ignoresKeywordsSection),
               SettingsPageIntro(context.l10n.ignoresKeywordsHint),
@@ -57,11 +53,7 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
                 ),
               SettingsAddTile(
                 context.l10n.addKeyword,
-                onTap: () => _edit(
-                  const IgnoreEntry(id: '', pattern: ''),
-                  keyword: true,
-                  isNew: true,
-                ),
+                onTap: () => _edit(const IgnoreEntry(id: '', pattern: ''), keyword: true, isNew: true),
               ),
             ],
           );
@@ -70,17 +62,12 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
     );
   }
 
-  Future<void> _edit(
-    IgnoreEntry entry, {
-    required bool keyword,
-    required bool isNew,
-  }) async {
+  Future<void> _edit(IgnoreEntry entry, {required bool keyword, required bool isNew}) async {
     final updated = await Navigator.push<IgnoreEntry>(
       context,
       MaterialPageRoute(
         fullscreenDialog: isNew,
-        builder: (_) =>
-            _IgnoreEditor(entry: entry, keyword: keyword, isNew: isNew),
+        builder: (_) => _IgnoreEditor(entry: entry, keyword: keyword, isNew: isNew),
       ),
     );
     if (!mounted || updated == null) return;
@@ -135,12 +122,7 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
 /// One rule: its pattern, the matching flags as badges, and delete. Tapping
 /// anywhere else opens the editor.
 class _IgnoreTile extends StatelessWidget {
-  const _IgnoreTile({
-    required this.entry,
-    required this.keyword,
-    required this.onEdit,
-    required this.onDelete,
-  });
+  const _IgnoreTile({required this.entry, required this.keyword, required this.onEdit, required this.onDelete});
 
   final IgnoreEntry entry;
   final bool keyword;
@@ -176,17 +158,10 @@ class _IgnoreTile extends StatelessWidget {
               child: Wrap(
                 spacing: 6,
                 runSpacing: 4,
-                children: [
-                  if (mode != null) _Flag(mode),
-                  for (final flag in flags) _Flag(flag),
-                ],
+                children: [if (mode != null) _Flag(mode), for (final flag in flags) _Flag(flag)],
               ),
             ),
-      trailing: IconButton(
-        icon: const Icon(Icons.delete_outline),
-        tooltip: l.delete,
-        onPressed: onDelete,
-      ),
+      trailing: IconButton(icon: const Icon(Icons.delete_outline), tooltip: l.delete, onPressed: onDelete),
       onTap: onEdit,
     );
   }
@@ -209,11 +184,7 @@ class _Flag extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: scheme.onSurfaceVariant,
-        ),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant),
       ),
     );
   }
@@ -223,11 +194,7 @@ class _Flag extends StatelessWidget {
 /// fold into Advanced. A page instead of a dialog leaves room for the
 /// keyboard and the error line.
 class _IgnoreEditor extends StatefulWidget {
-  const _IgnoreEditor({
-    required this.entry,
-    required this.keyword,
-    required this.isNew,
-  });
+  const _IgnoreEditor({required this.entry, required this.keyword, required this.isNew});
 
   final IgnoreEntry entry;
   final bool keyword;
@@ -239,9 +206,7 @@ class _IgnoreEditor extends StatefulWidget {
 
 class _IgnoreEditorState extends State<_IgnoreEditor> {
   late final _patternCtrl = TextEditingController(text: widget.entry.pattern);
-  late final _replacementCtrl = TextEditingController(
-    text: widget.entry.replacement ?? '***',
-  );
+  late final _replacementCtrl = TextEditingController(text: widget.entry.replacement ?? '***');
   late bool _isRegex = widget.entry.isRegex;
   late bool _caseSensitive = widget.entry.caseSensitive;
   late bool _wholeWord = widget.entry.wordBoundary;
@@ -264,9 +229,7 @@ class _IgnoreEditorState extends State<_IgnoreEditor> {
 
   String get _patternLabel {
     if (_isRegex) {
-      return _keyword
-          ? context.l10n.keywordOrRegex
-          : context.l10n.usernameOrRegex;
+      return _keyword ? context.l10n.keywordOrRegex : context.l10n.usernameOrRegex;
     }
     return _keyword ? context.l10n.wordOrPhrase : context.l10n.username;
   }
@@ -290,9 +253,7 @@ class _IgnoreEditorState extends State<_IgnoreEditor> {
     Navigator.pop(
       context,
       IgnoreEntry(
-        id: widget.isNew
-            ? DateTime.now().microsecondsSinceEpoch.toString()
-            : widget.entry.id,
+        id: widget.isNew ? DateTime.now().microsecondsSinceEpoch.toString() : widget.entry.id,
         pattern: _pattern,
         isRegex: _isRegex,
         caseSensitive: _caseSensitive,
@@ -340,10 +301,7 @@ class _IgnoreEditorState extends State<_IgnoreEditor> {
               SegmentedButton<bool>(
                 showSelectedIcon: false,
                 segments: [
-                  ButtonSegment(
-                    value: false,
-                    label: Text(context.l10n.ignoreModeReplace),
-                  ),
+                  ButtonSegment(value: false, label: Text(context.l10n.ignoreModeReplace)),
                   ButtonSegment(value: true, label: Text(context.l10n.block)),
                 ],
                 selected: {_block},
@@ -353,9 +311,7 @@ class _IgnoreEditorState extends State<_IgnoreEditor> {
               if (_block)
                 Text(
                   context.l10n.blockMessageHint,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 )
               else
                 TextField(
@@ -374,22 +330,10 @@ class _IgnoreEditorState extends State<_IgnoreEditor> {
               childrenPadding: EdgeInsets.zero,
               initiallyExpanded: _isRegex || _caseSensitive || _wholeWord,
               children: [
-                _toggle(
-                  context.l10n.regularExpression,
-                  _isRegex,
-                  (v) => setState(() => _isRegex = v),
-                ),
-                _toggle(
-                  context.l10n.caseSensitive,
-                  _caseSensitive,
-                  (v) => setState(() => _caseSensitive = v),
-                ),
+                _toggle(context.l10n.regularExpression, _isRegex, (v) => setState(() => _isRegex = v)),
+                _toggle(context.l10n.caseSensitive, _caseSensitive, (v) => setState(() => _caseSensitive = v)),
                 if (_keyword && !_isRegex)
-                  _toggle(
-                    context.l10n.wholeWord,
-                    _wholeWord,
-                    (v) => setState(() => _wholeWord = v),
-                  ),
+                  _toggle(context.l10n.wholeWord, _wholeWord, (v) => setState(() => _wholeWord = v)),
               ],
             ),
           ],
@@ -398,12 +342,11 @@ class _IgnoreEditorState extends State<_IgnoreEditor> {
     );
   }
 
-  Widget _toggle(String title, bool value, ValueChanged<bool> onChanged) =>
-      SwitchListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: Text(title),
-        value: value,
-        onChanged: onChanged,
-      );
+  Widget _toggle(String title, bool value, ValueChanged<bool> onChanged) => SwitchListTile(
+    dense: true,
+    contentPadding: EdgeInsets.zero,
+    title: Text(title),
+    value: value,
+    onChanged: onChanged,
+  );
 }

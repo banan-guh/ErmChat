@@ -9,9 +9,7 @@ class NukeOverlay extends StatefulWidget {
   /// Shows the overlay and returns a future that completes when it is removed.
   static Future<void> show(BuildContext context) async {
     final completer = Completer<void>();
-    final entry = OverlayEntry(
-      builder: (_) => NukeOverlay(onDone: completer.complete),
-    );
+    final entry = OverlayEntry(builder: (_) => NukeOverlay(onDone: completer.complete));
     Overlay.of(context).insert(entry);
     await completer.future;
     entry.remove();
@@ -47,13 +45,7 @@ class _NukeOverlayState extends State<NukeOverlay> {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: Colors.black54,
-      child: Center(
-        child: Image.asset(
-          'assets/WAYTOOERM.webp',
-          gaplessPlayback: false,
-          fit: BoxFit.contain,
-        ),
-      ),
+      child: Center(child: Image.asset('assets/WAYTOOERM.webp', gaplessPlayback: false, fit: BoxFit.contain)),
     );
   }
 }

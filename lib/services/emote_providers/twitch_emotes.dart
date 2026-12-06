@@ -8,11 +8,7 @@ import 'emote_http.dart';
 
 class TwitchEmoteProvider {
   static Future<List<Emote>> fetchGlobal({String? accessToken}) {
-    return _get(
-      Uri.parse('https://api.twitch.tv/helix/chat/emotes/global'),
-      channel: false,
-      accessToken: accessToken,
-    );
+    return _get(Uri.parse('https://api.twitch.tv/helix/chat/emotes/global'), channel: false, accessToken: accessToken);
   }
 
   /// Global unlockable catalogue (Prime, Turbo, 2FA, Hype Train,
@@ -22,9 +18,7 @@ class TwitchEmoteProvider {
   /// Twitch also returns follower emotes of followed channels here. They only
   /// work in their home channel, so they are dropped before this list becomes
   /// the global catalogue.
-  static Future<List<Emote>> fetchGlobalUnlockable({
-    String? accessToken,
-  }) async {
+  static Future<List<Emote>> fetchGlobalUnlockable({String? accessToken}) async {
     final emotes = await _get(
       Uri.parse('https://api.twitch.tv/helix/chat/emotes?broadcaster_id=0'),
       channel: false,
@@ -33,27 +27,16 @@ class TwitchEmoteProvider {
     return emotes.where((e) => !isTwitchFollower(e)).toList();
   }
 
-  static Future<List<Emote>> fetchChannel(
-    String broadcasterId, {
-    String? accessToken,
-    String? channelName,
-  }) {
+  static Future<List<Emote>> fetchChannel(String broadcasterId, {String? accessToken, String? channelName}) {
     return _get(
-      Uri.parse(
-        'https://api.twitch.tv/helix/chat/emotes?broadcaster_id=$broadcasterId',
-      ),
+      Uri.parse('https://api.twitch.tv/helix/chat/emotes?broadcaster_id=$broadcasterId'),
       channel: true,
       channelName: channelName,
       accessToken: accessToken,
     );
   }
 
-  static Future<List<Emote>> _get(
-    Uri uri, {
-    required bool channel,
-    String? channelName,
-    String? accessToken,
-  }) async {
+  static Future<List<Emote>> _get(Uri uri, {required bool channel, String? channelName, String? accessToken}) async {
     final headers = <String, String>{'Client-ID': TwitchConfig.clientId};
     if (accessToken != null) {
       headers['Authorization'] = 'Bearer $accessToken';
@@ -67,11 +50,7 @@ class TwitchEmoteProvider {
     }
     return Isolate.run(() {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
-      return _parseEmotes(
-        data['data'] as List<dynamic>? ?? [],
-        channel: channel,
-        channelName: channelName,
-      );
+      return _parseEmotes(data['data'] as List<dynamic>? ?? [], channel: channel, channelName: channelName);
     });
   }
 
@@ -79,10 +58,7 @@ class TwitchEmoteProvider {
   /// `user:read:emotes`), keyed by owner id. Unlocks with no channel owner
   /// (Prime, Turbo, Hype Train, limited-time globals) key under ''. The
   /// global set itself is skipped: the global catalog already has it.
-  static Future<Map<String, List<Emote>>> fetchUserEmotes(
-    String userId, {
-    String? accessToken,
-  }) async {
+  static Future<Map<String, List<Emote>>> fetchUserEmotes(String userId, {String? accessToken}) async {
     final headers = <String, String>{'Client-ID': TwitchConfig.clientId};
     if (accessToken != null) {
       headers['Authorization'] = 'Bearer $accessToken';
@@ -117,15 +93,11 @@ class TwitchEmoteProvider {
           if (id == null || name == null) continue;
           if (item['emote_set_id'] == '0') continue;
           final rawOwner = item['owner_id'] as String?;
-          final ownerId = rawOwner == '0' || rawOwner == 'twitch'
-              ? null
-              : rawOwner;
-          final formats =
-              (item['format'] as List<dynamic>?)?.cast<String>() ?? [];
+          final ownerId = rawOwner == '0' || rawOwner == 'twitch' ? null : rawOwner;
+          final formats = (item['format'] as List<dynamic>?)?.cast<String>() ?? [];
           final isAnimated = formats.contains('animated');
           final format = isAnimated ? 'animated' : 'static';
-          final scales =
-              (item['scale'] as List<dynamic>?)?.cast<String>() ?? [];
+          final scales = (item['scale'] as List<dynamic>?)?.cast<String>() ?? [];
           final theme = _themeOf(item);
           result
               .putIfAbsent(ownerId ?? '', () => [])
@@ -133,16 +105,10 @@ class TwitchEmoteProvider {
                 Emote(
                   id: id,
                   code: name,
-                  meta: _metaFor(
-                    item: item,
-                    ownerChannel: null,
-                    ownerId: ownerId,
-                  ),
+                  meta: _metaFor(item: item, ownerChannel: null, ownerId: ownerId),
                   scales: _scalesFor(id, format, theme, scales),
                   isAnimated: isAnimated,
-                  scope: ownerId != null && ownerId.isNotEmpty
-                      ? EmoteScope.channel
-                      : EmoteScope.global,
+                  scope: ownerId != null && ownerId.isNotEmpty ? EmoteScope.channel : EmoteScope.global,
                 ),
               );
         }
@@ -151,11 +117,7 @@ class TwitchEmoteProvider {
     });
   }
 
-  static List<Emote> _parseEmotes(
-    List<dynamic> items, {
-    bool channel = false,
-    String? channelName,
-  }) {
+  static List<Emote> _parseEmotes(List<dynamic> items, {bool channel = false, String? channelName}) {
     final emotes = <Emote>[];
     for (final item in items) {
       final id = item['id'] as String?;
@@ -170,11 +132,7 @@ class TwitchEmoteProvider {
         Emote(
           id: id,
           code: name,
-          meta: _metaFor(
-            item: item,
-            ownerChannel: channel ? channelName : null,
-            ownerId: item['owner_id'] as String?,
-          ),
+          meta: _metaFor(item: item, ownerChannel: channel ? channelName : null, ownerId: item['owner_id'] as String?),
           scales: _scalesFor(id, format, theme, scales),
           isAnimated: isAnimated,
           scope: channel ? EmoteScope.channel : EmoteScope.global,
@@ -185,14 +143,8 @@ class TwitchEmoteProvider {
   }
 
   /// Render URL for each scale the API lists, keyed by quality role.
-  static Map<EmoteScale, String> _scalesFor(
-    String id,
-    String format,
-    String theme,
-    List<String> scales,
-  ) {
-    String url(String scale) =>
-        'https://static-cdn.jtvnw.net/emoticons/v2/$id/$format/$theme/$scale';
+  static Map<EmoteScale, String> _scalesFor(String id, String format, String theme, List<String> scales) {
+    String url(String scale) => 'https://static-cdn.jtvnw.net/emoticons/v2/$id/$format/$theme/$scale';
     return {
       if (scales.contains('1.0')) EmoteScale.small: url('1.0'),
       if (scales.contains('2.0')) EmoteScale.medium: url('2.0'),
@@ -203,11 +155,7 @@ class TwitchEmoteProvider {
   /// Builds Twitch render metadata. Explicit emote_type wins over tier so
   /// followers and Bits grants cannot become subs. Blank tiers are no tier;
   /// unparseable nonblank tiers stay locked.
-  static TwitchMeta _metaFor({
-    required Map<String, dynamic> item,
-    String? ownerChannel,
-    String? ownerId,
-  }) {
+  static TwitchMeta _metaFor({required Map<String, dynamic> item, String? ownerChannel, String? ownerId}) {
     final tier = (item['tier'] as String?)?.trim();
     final hasTier = tier != null && tier.isNotEmpty;
     final emoteType = (item['emote_type'] ?? item['emoteType']) as String?;
@@ -223,9 +171,7 @@ class TwitchEmoteProvider {
     }
     return TwitchMeta(
       kind: kind,
-      subTier: kind == TwitchEmoteKind.sub && hasTier
-          ? int.tryParse(tier)
-          : null,
+      subTier: kind == TwitchEmoteKind.sub && hasTier ? int.tryParse(tier) : null,
       ownerChannel: ownerChannel,
       ownerId: ownerId,
       hypeTrain: emoteType == 'hypetrain',

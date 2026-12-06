@@ -47,25 +47,16 @@ class DataSettingsScreen extends StatelessWidget {
               icon: Icons.bar_chart,
               subtitle: l.dataUsageSummary(
                 formatBytes(usage.totalFor(period: UsagePeriod.all)),
-                formatBytes(
-                  usage.totalFor(mobileOnly: true, period: UsagePeriod.all),
-                ),
+                formatBytes(usage.totalFor(mobileOnly: true, period: UsagePeriod.all)),
               ),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const DataUsageScreen()),
-              ),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DataUsageScreen())),
             ),
             EmoteQualitySection(
               mobileNotifier: mobileNotifier,
               onTierChanged: onEmoteTierChanged,
               onAutoModeChanged: onEmoteAutoModeChanged,
             ),
-            EmoteCacheSection(
-              images: images,
-              onCacheMaxChanged: onEmoteCacheMaxChanged,
-              onNuke: onNukeEmotes,
-            ),
+            EmoteCacheSection(images: images, onCacheMaxChanged: onEmoteCacheMaxChanged, onNuke: onNukeEmotes),
             SettingsSectionHeader(l.pageHistory),
             const HistoryFetchTiles(),
             SettingsSectionHeader(l.inlineEmbedsTitle),

@@ -55,10 +55,7 @@ class IslandMetrics {
 
   /// Chat list bottom padding: clearance plus visual gap, or fixed docked gap.
   double listGap({String? page}) =>
-      (floating
-          ? clearance(page: page) + kFloatingComposerGap
-          : kOpaqueComposerGap) +
-      _extra;
+      (floating ? clearance(page: page) + kFloatingComposerGap : kOpaqueComposerGap) + _extra;
 
   /// Called by ChatBody's layout only. [footer] is the status plus footer
   /// height; [trim] is empty room above the island the lists may overlap.
@@ -102,12 +99,10 @@ class IslandScope extends InheritedWidget {
 
   final IslandMetrics metrics;
 
-  static IslandScope? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<IslandScope>();
+  static IslandScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<IslandScope>();
 
   @override
-  bool updateShouldNotify(IslandScope oldWidget) =>
-      metrics != oldWidget.metrics;
+  bool updateShouldNotify(IslandScope oldWidget) => metrics != oldWidget.metrics;
 }
 
 /// Render object that reads [IslandMetrics] in layout and re-lays out on change.
@@ -145,10 +140,7 @@ mixin _IslandReader on RenderObject {
 
 /// Bottom padding clearing the island for a sheet list. Read in build for a
 /// stable viewport; overlays above the island are not included.
-EdgeInsets islandListPadding(
-  BuildContext context, [
-  EdgeInsets base = EdgeInsets.zero,
-]) {
+EdgeInsets islandListPadding(BuildContext context, [EdgeInsets base = EdgeInsets.zero]) {
   final metrics = IslandScope.maybeOf(context)?.metrics;
   if (metrics == null) return base;
   return base.copyWith(bottom: base.bottom + metrics.clearance());
@@ -166,8 +158,7 @@ class IslandSpacer extends LeafRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderIslandSpacer(chat)
-        .._bind(IslandScope.maybeOf(context)?.metrics, page);
+      _RenderIslandSpacer(chat).._bind(IslandScope.maybeOf(context)?.metrics, page);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
@@ -190,14 +181,11 @@ class _RenderIslandSpacer extends RenderBox with _IslandReader {
   double get _extent {
     final metrics = _metrics;
     if (metrics == null) return _chat ? kOpaqueComposerGap : 0;
-    return _chat
-        ? metrics.listGap(page: _page)
-        : metrics.clearance(page: _page) + metrics.extra;
+    return _chat ? metrics.listGap(page: _page) : metrics.clearance(page: _page) + metrics.extra;
   }
 
   @override
-  Size computeDryLayout(BoxConstraints constraints) =>
-      constraints.constrain(Size(0, _extent));
+  Size computeDryLayout(BoxConstraints constraints) => constraints.constrain(Size(0, _extent));
 
   @override
   double computeMinIntrinsicHeight(double width) => _extent;
@@ -223,10 +211,7 @@ class IslandInset extends SingleChildRenderObjectWidget {
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderIslandInset)._bind(
-        IslandScope.maybeOf(context)?.metrics,
-        page,
-      );
+      (renderObject as _RenderIslandInset)._bind(IslandScope.maybeOf(context)?.metrics, page);
 }
 
 class _RenderIslandInset extends RenderShiftedBox with _IslandReader {
@@ -240,13 +225,8 @@ class _RenderIslandInset extends RenderShiftedBox with _IslandReader {
       size = constraints.constrain(Size(0, bottom));
       return;
     }
-    child.layout(
-      constraints.deflate(EdgeInsets.only(bottom: bottom)),
-      parentUsesSize: true,
-    );
+    child.layout(constraints.deflate(EdgeInsets.only(bottom: bottom)), parentUsesSize: true);
     (child.parentData! as BoxParentData).offset = Offset.zero;
-    size = constraints.constrain(
-      Size(child.size.width, child.size.height + bottom),
-    );
+    size = constraints.constrain(Size(child.size.width, child.size.height + bottom));
   }
 }

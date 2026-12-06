@@ -41,8 +41,7 @@ class ChatLiveness {
   bool _disposed = false;
 
   /// Anonymous IRC nick: Twitch accepts a justinfan login without credentials.
-  String anonymousNick(int seed) =>
-      'justinfan${(_now().millisecondsSinceEpoch + seed) % 80000 + 1000}';
+  String anonymousNick(int seed) => 'justinfan${(_now().millisecondsSinceEpoch + seed) % 80000 + 1000}';
 
   /// Foreground liveness watchdog: periodically re-arms any socket no loop
   /// is retrying (a fatal stop, a socket never started) and tears down
@@ -74,8 +73,7 @@ class ChatLiveness {
   /// PING, and one waiting out a backoff dials at once. Without it (the
   /// watchdog), a socket its loop is already retrying is left alone.
   void reconnectIfNecessary({bool probe = true}) {
-    bool needsDial(bool connected, bool reconnecting) =>
-        !connected && (probe || !reconnecting);
+    bool needsDial(bool connected, bool reconnecting) => !connected && (probe || !reconnecting);
 
     final login = session.login;
     final token = twitchAuth.accessToken;
@@ -89,9 +87,7 @@ class ChatLiveness {
     // backgrounding). When it looks connected, verify with a PING/PONG
     // round-trip instead of trusting isConnected; force a reconnect if the
     // PONG never comes back.
-    if (!irc.hasFatalAuth &&
-        !irc.isDialing &&
-        needsDial(irc.isConnected, irc.isReconnecting)) {
+    if (!irc.hasFatalAuth && !irc.isDialing && needsDial(irc.isConnected, irc.isReconnecting)) {
       unawaited(irc.connect(username: username, accessToken: accessToken));
     } else if (irc.isConnected && probe) {
       final probed = irc.channel;
@@ -106,9 +102,7 @@ class ChatLiveness {
         }),
       );
     }
-    if (!ircRead.hasFatalAuth &&
-        !ircRead.isDialing &&
-        needsDial(ircRead.isConnected, ircRead.isReconnecting)) {
+    if (!ircRead.hasFatalAuth && !ircRead.isDialing && needsDial(ircRead.isConnected, ircRead.isReconnecting)) {
       unawaited(
         ircRead.connect(
           username: anonymous ? anonymousNick(2) : username,
@@ -132,14 +126,11 @@ class ChatLiveness {
     }
     // EventSub/7TV have no PING/PONG equivalent, so `isConnected` alone can't
     // spot a zombie socket; a stale session is torn down and re-established.
-    if (needsDial(eventSub.isConnected, eventSub.isReconnecting) ||
-        eventSub.isStale) {
+    if (needsDial(eventSub.isConnected, eventSub.isReconnecting) || eventSub.isStale) {
       unawaited(eventSub.forceReconnect());
     }
     final points = pubSub;
-    if (points != null &&
-        (needsDial(points.isConnected, points.isReconnecting) ||
-            points.isStale)) {
+    if (points != null && (needsDial(points.isConnected, points.isReconnecting) || points.isStale)) {
       unawaited(points.forceReconnect());
     }
     final sevenTv = sevenTvClient;

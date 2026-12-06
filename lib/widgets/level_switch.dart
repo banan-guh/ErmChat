@@ -88,9 +88,7 @@ class _LevelSwitchState extends State<LevelSwitch> {
     next = next.clamp(0, _levels - 1);
     if (next == _level) return;
     final blockedFrom = widget.blockedFrom;
-    if (blockedFrom != null &&
-        next >= blockedFrom &&
-        widget.onBlocked != null) {
+    if (blockedFrom != null && next >= blockedFrom && widget.onBlocked != null) {
       if (!dragging || !_blockedShown) widget.onBlocked!();
       _blockedShown = dragging;
       return;
@@ -100,8 +98,7 @@ class _LevelSwitchState extends State<LevelSwitch> {
     _showBubble(linger: dragging ? null : const Duration(milliseconds: 900));
   }
 
-  int _stopAt(double dx) =>
-      (dx / _width * _levels).floor().clamp(0, _levels - 1);
+  int _stopAt(double dx) => (dx / _width * _levels).floor().clamp(0, _levels - 1);
 
   /// Thumb center as a fraction of the track, for anchoring the bubble.
   static const _inset = _pad + _border + (_thumb - 4) / 2;
@@ -121,9 +118,7 @@ class _LevelSwitchState extends State<LevelSwitch> {
     final anchor = last ? Alignment.bottomRight : Alignment.bottomCenter;
     return CompositedTransformFollower(
       link: _link,
-      targetAnchor: last
-          ? Alignment.topRight
-          : Alignment(_thumbAlign(_level), -1),
+      targetAnchor: last ? Alignment.topRight : Alignment(_thumbAlign(_level), -1),
       followerAnchor: anchor,
       offset: const Offset(0, -2),
       child: Align(
@@ -131,9 +126,7 @@ class _LevelSwitchState extends State<LevelSwitch> {
         child: IgnorePointer(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: last
-                ? CrossAxisAlignment.end
-                : CrossAxisAlignment.center,
+            crossAxisAlignment: last ? CrossAxisAlignment.end : CrossAxisAlignment.center,
             children: [
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -141,25 +134,17 @@ class _LevelSwitchState extends State<LevelSwitch> {
                   borderRadius: BorderRadius.circular(Radii.medium),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   child: Text(
                     _name,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: scheme.onInverseSurface,
-                    ),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onInverseSurface),
                   ),
                 ),
               ),
               Padding(
                 // Keeps the point under the thumb when right-aligned.
                 padding: EdgeInsets.only(right: last ? _inset - 5 : 0),
-                child: CustomPaint(
-                  size: const Size(10, 5),
-                  painter: _TailPainter(scheme.inverseSurface),
-                ),
+                child: CustomPaint(size: const Size(10, 5), painter: _TailPainter(scheme.inverseSurface)),
               ),
             ],
           ),
@@ -174,8 +159,7 @@ class _LevelSwitchState extends State<LevelSwitch> {
     final plain = _level == widget.plainLevel;
     final color = plain ? scheme.surfaceContainerHighest : widget.color;
     final on = _level > 0;
-    final onDark =
-        ThemeData.estimateBrightnessForColor(color) == Brightness.dark;
+    final onDark = ThemeData.estimateBrightnessForColor(color) == Brightness.dark;
     final thumbColor = !on
         ? scheme.outline
         : plain
@@ -203,14 +187,12 @@ class _LevelSwitchState extends State<LevelSwitch> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           // Two stops toggle on any tap, like a plain switch.
-          onTapUp: (d) =>
-              _pick(three ? _stopAt(d.localPosition.dx) : (on ? 0 : 1)),
+          onTapUp: (d) => _pick(three ? _stopAt(d.localPosition.dx) : (on ? 0 : 1)),
           onHorizontalDragStart: (_) {
             _blockedShown = false;
             _showBubble(linger: null);
           },
-          onHorizontalDragUpdate: (d) =>
-              _pick(_stopAt(d.localPosition.dx), dragging: true),
+          onHorizontalDragUpdate: (d) => _pick(_stopAt(d.localPosition.dx), dragging: true),
           onHorizontalDragEnd: (_) => _showBubble(),
           onHorizontalDragCancel: _showBubble,
           child: SizedBox(
@@ -227,10 +209,7 @@ class _LevelSwitchState extends State<LevelSwitch> {
                   decoration: BoxDecoration(
                     color: on ? color : scheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(_height / 2),
-                    border: Border.all(
-                      color: on && !plain ? color : scheme.outline,
-                      width: _border,
-                    ),
+                    border: Border.all(color: on && !plain ? color : scheme.outline, width: _border),
                   ),
                   child: Stack(
                     children: [
@@ -239,10 +218,7 @@ class _LevelSwitchState extends State<LevelSwitch> {
                         for (var i = 0; i < _levels; i++)
                           if (i != _level)
                             Align(
-                              alignment: Alignment(
-                                i / (_levels - 1) * 2 - 1,
-                                0,
-                              ),
+                              alignment: Alignment(i / (_levels - 1) * 2 - 1, 0),
                               child: SizedBox(
                                 width: _thumb - 4,
                                 child: Center(
@@ -271,10 +247,7 @@ class _LevelSwitchState extends State<LevelSwitch> {
                               duration: _duration,
                               width: thumbSize,
                               height: thumbSize,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: thumbColor,
-                              ),
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: thumbColor),
                               child: widget.thumbIcon?.call(_level, color),
                             ),
                           ),

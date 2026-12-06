@@ -22,11 +22,7 @@ class ChatSettingsScreen extends StatefulWidget {
   /// re-applied from a prefs re-read, so it stays a callback.
   final ValueChanged<bool>? onBackgroundServiceChanged;
 
-  const ChatSettingsScreen({
-    super.key,
-    required this.twitchAuth,
-    this.onBackgroundServiceChanged,
-  });
+  const ChatSettingsScreen({super.key, required this.twitchAuth, this.onBackgroundServiceChanged});
 
   @override
   State<ChatSettingsScreen> createState() => _ChatSettingsScreenState();
@@ -135,16 +131,8 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
       title: Settings.messageTapBehavior.titleOf(l),
       value: current,
       options: [
-        (
-          MessageTapBehavior.doubleTap,
-          l.messageGestureDoubleTap,
-          l.messageGestureDoubleTapHint,
-        ),
-        (
-          MessageTapBehavior.longPress,
-          l.messageGestureLongPress,
-          l.messageGestureLongPressHint,
-        ),
+        (MessageTapBehavior.doubleTap, l.messageGestureDoubleTap, l.messageGestureDoubleTapHint),
+        (MessageTapBehavior.longPress, l.messageGestureLongPress, l.messageGestureLongPressHint),
       ],
     );
     if (selected == null || !mounted || selected == current) return;
@@ -161,34 +149,22 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
   }
 
   /// A nav row for [setting] that opens the page [page] builds.
-  Widget _nav(
-    Setting<Object?> setting,
-    IconData icon,
-    Widget Function() page, {
-    String? subtitle,
-  }) {
+  Widget _nav(Setting<Object?> setting, IconData icon, Widget Function() page, {String? subtitle}) {
     return SettingNavTile(
       setting,
       icon: icon,
       subtitle: subtitle,
-      onTap: () =>
-          Navigator.push(context, MaterialPageRoute(builder: (_) => page())),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => page())),
     );
   }
 
   /// The same row for a [row] that stores nothing.
-  Widget _navRow(
-    SettingsRow row,
-    IconData icon,
-    Widget Function() page, {
-    String? subtitle,
-  }) {
+  Widget _navRow(SettingsRow row, IconData icon, Widget Function() page, {String? subtitle}) {
     return SettingNavTile.row(
       row,
       icon: icon,
       subtitle: subtitle,
-      onTap: () =>
-          Navigator.push(context, MaterialPageRoute(builder: (_) => page())),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => page())),
     );
   }
 
@@ -229,10 +205,7 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
                 write: (v) => Settings.compactRepeats.set(v),
               ),
             ),
-            SettingSwitch(
-              Settings.automodInChat,
-              secondary: const Icon(Icons.shield_outlined),
-            ),
+            SettingSwitch(Settings.automodInChat, secondary: const Icon(Icons.shield_outlined)),
             SettingNavTile(
               Settings.messageTapBehavior,
               icon: Icons.touch_app,
@@ -245,27 +218,12 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
               () => const InlineEmbedsScreen(),
               subtitle: _inlineEmbedsSubtitle,
             ),
-            _nav(
-              Settings.linkWhitelistEnabled,
-              Icons.link,
-              () => const LinkWhitelistSettingsScreen(),
-            ),
+            _nav(Settings.linkWhitelistEnabled, Icons.link, () => const LinkWhitelistSettingsScreen()),
             SettingsSectionHeader(context.l10n.sectionEmotes),
-            SettingNavTile(
-              Settings.emoteSortOrder,
-              icon: Icons.sort,
-              subtitle: _emoteSortLabel,
-              onTap: _pickEmoteSort,
-            ),
+            SettingNavTile(Settings.emoteSortOrder, icon: Icons.sort, subtitle: _emoteSortLabel, onTap: _pickEmoteSort),
             SettingsSectionHeader(context.l10n.sectionTyping),
-            SettingSwitch(
-              Settings.preferEmotesFirst,
-              secondary: const Icon(Icons.sentiment_very_satisfied),
-            ),
-            SettingSwitch(
-              Settings.replyToThreadRoot,
-              secondary: const Icon(Icons.reply),
-            ),
+            SettingSwitch(Settings.preferEmotesFirst, secondary: const Icon(Icons.sentiment_very_satisfied)),
+            SettingSwitch(Settings.replyToThreadRoot, secondary: const Icon(Icons.reply)),
             SettingSwitch(
               Settings.sendSwipeMenu,
               secondary: const Icon(Icons.repeat),
@@ -273,14 +231,9 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
             ),
             ValueListenableBuilder(
               valueListenable: Settings.sendSwipeMenu,
-              builder: (context, on, _) =>
-                  on ? const _SpamSpeedTile() : const SizedBox.shrink(),
+              builder: (context, on, _) => on ? const _SpamSpeedTile() : const SizedBox.shrink(),
             ),
-            _navRow(
-              SettingsRow.macros,
-              Icons.bolt,
-              () => MacrosScreen(twitchAuth: widget.twitchAuth),
-            ),
+            _navRow(SettingsRow.macros, Icons.bolt, () => MacrosScreen(twitchAuth: widget.twitchAuth)),
             SettingsSectionHeader(context.l10n.sectionUsers),
             const _MentionFormatTile(),
             SettingNavTile(
@@ -292,8 +245,7 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
             SettingSwitch(
               Settings.nameGestureInserts,
               secondary: const Icon(Icons.input),
-              enabled:
-                  Settings.copyUsernameGesture.value != NameCopyGesture.off,
+              enabled: Settings.copyUsernameGesture.value != NameCopyGesture.off,
             ),
             SettingsSectionHeader(context.l10n.sectionConnection),
             ValueListenableBuilder(
@@ -301,9 +253,7 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
               builder: (context, archived, _) => SettingSwitch(
                 Settings.lazyChannels,
                 secondary: const Icon(Icons.link_off),
-                subtitle: archived
-                    ? context.l10n.lazyChannelsArchiveHint
-                    : context.l10n.lazyChannelsHint,
+                subtitle: archived ? context.l10n.lazyChannelsArchiveHint : context.l10n.lazyChannelsHint,
                 enabled: !archived,
               ),
             ),
@@ -312,9 +262,7 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
               Settings.proxyEnabled,
               Icons.cloud,
               () => const ProxySettingsScreen(),
-              subtitle: Settings.proxyEnabled.value
-                  ? context.l10n.on
-                  : context.l10n.off,
+              subtitle: Settings.proxyEnabled.value ? context.l10n.on : context.l10n.off,
             ),
           ],
         ),
@@ -334,20 +282,14 @@ class _SpamSpeedTile extends StatelessWidget {
     await showSettingsSheet<void>(
       context,
       dragHandle: true,
-      (_) => const Padding(
-        padding: EdgeInsets.only(bottom: 8),
-        child: _SpamSpeedSliders(),
-      ),
+      (_) => const Padding(padding: EdgeInsets.only(bottom: 8), child: _SpamSpeedSliders()),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        Settings.spamIntervalMs,
-        Settings.spamIntervalModMs,
-      ]),
+      listenable: Listenable.merge([Settings.spamIntervalMs, Settings.spamIntervalModMs]),
       builder: (context, _) {
         final l = context.l10n;
         final subtitle =
@@ -355,12 +297,7 @@ class _SpamSpeedTile extends StatelessWidget {
             '${_SpamSpeedSliders._value(l, Settings.spamIntervalMs.value, ChatSender.plainRepeatGap)} · '
             '${l.spamSpeedMod}: '
             '${_SpamSpeedSliders._value(l, Settings.spamIntervalModMs.value, ChatSender.privilegedRepeatGap)}';
-        return SettingsNavTile(
-          icon: Icons.speed,
-          title: l.spamSpeed,
-          subtitle: subtitle,
-          onTap: () => _open(context),
-        );
+        return SettingsNavTile(icon: Icons.speed, title: l.spamSpeed, subtitle: subtitle, onTap: () => _open(context));
       },
     );
   }
@@ -370,28 +307,14 @@ class _SpamSpeedSliders extends StatelessWidget {
   const _SpamSpeedSliders();
 
   // 0 is Auto.
-  static const _steps = [
-    0,
-    100,
-    200,
-    300,
-    400,
-    500,
-    750,
-    1000,
-    1250,
-    1500,
-    2000,
-    3000,
-  ];
+  static const _steps = [0, 100, 200, 300, 400, 500, 750, 1000, 1250, 1500, 2000, 3000];
 
   static int _stepOf(int ms) {
     final i = _steps.indexOf(ms);
     return i < 0 ? 0 : i;
   }
 
-  static bool _over(int ms, Duration limit) =>
-      ms > 0 && ms < limit.inMilliseconds;
+  static bool _over(int ms, Duration limit) => ms > 0 && ms < limit.inMilliseconds;
 
   static String _value(AppLocalizations l, int ms, Duration limit) {
     if (ms <= 0) return l.spamSpeedAuto;
@@ -447,22 +370,14 @@ class _SpamSpeedSliders extends StatelessWidget {
         ],
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [plain, mod],
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [plain, mod]);
   }
 }
 
 class _MentionFormatTile extends StatelessWidget {
   const _MentionFormatTile();
 
-  static const formats = <String, String>{
-    '@name': '@name',
-    '@name,': '@name,',
-    'name': 'name',
-    'name,': 'name,',
-  };
+  static const formats = <String, String>{'@name': '@name', '@name,': '@name,', 'name': 'name', 'name,': 'name,'};
 
   Future<void> _pick(BuildContext context) async {
     final current = Settings.mentionFormat.value;
@@ -470,9 +385,7 @@ class _MentionFormatTile extends StatelessWidget {
       context,
       title: context.l10n.mentionFormatTitle,
       value: current,
-      options: [
-        for (final entry in formats.entries) (entry.key, entry.value, ''),
-      ],
+      options: [for (final entry in formats.entries) (entry.key, entry.value, '')],
     );
     if (selected == null || selected == current) return;
     await Settings.mentionFormat.set(selected);

@@ -31,13 +31,8 @@ Emote sevenTv(String id, String code) => Emote(
   scope: EmoteScope.channel,
 );
 
-TwitchMessage historyRow(String id, String text) => TwitchMessage(
-  login: 'alice',
-  text: text,
-  messageId: id,
-  channel: 'ch',
-  isHistory: true,
-);
+TwitchMessage historyRow(String id, String text) =>
+    TwitchMessage(login: 'alice', text: text, messageId: id, channel: 'ch', isHistory: true);
 
 ChatHistoryController _controller(
   Chat chat,
@@ -102,9 +97,7 @@ void main() {
     addTearDown(controller.dispose);
 
     chat.remove('test');
-    controller.mergeHistory('test', [
-      TwitchMessage(login: 'a', text: 'hi', messageId: 'm1', channel: 'test'),
-    ]);
+    controller.mergeHistory('test', [TwitchMessage(login: 'a', text: 'hi', messageId: 'm1', channel: 'test')]);
 
     expect(chat.contains('test'), isFalse);
     expect(chat.names, isEmpty);
@@ -173,9 +166,7 @@ void main() {
 
     final row = historyRow('h1', 'VO');
     controller.mergeHistory('ch', [row]);
-    row.emoteTokens = [
-      EmoteToken(emote: sevenTv('old', 'VO'), text: 'VO', start: 0, end: 2),
-    ];
+    row.emoteTokens = [EmoteToken(emote: sevenTv('old', 'VO'), text: 'VO', start: 0, end: 2)];
 
     emotes.store.markDead(['old']);
 
@@ -193,31 +184,16 @@ void main() {
 
     controller.mergeHistory('ch', [historyRow('h1', 'Alpha')]);
     expect(chat.channelFor('ch')!.messages.byId('h1')!.emoteTokens, isEmpty);
-    final live = TwitchMessage(
-      login: 'bob',
-      text: 'Alpha',
-      messageId: 'live',
-      channel: 'ch',
-    )..emoteTokens = const [];
+    final live = TwitchMessage(login: 'bob', text: 'Alpha', messageId: 'live', channel: 'ch')..emoteTokens = const [];
     // Baked live before the channel set landed (the bug: never healed).
-    final early =
-        TwitchMessage(
-            login: 'carol',
-            text: 'Alpha',
-            messageId: 'early',
-            channel: 'ch',
-          )
-          ..emoteTokens = const []
-          ..emotesPartial = true;
+    final early = TwitchMessage(login: 'carol', text: 'Alpha', messageId: 'early', channel: 'ch')
+      ..emoteTokens = const []
+      ..emotesPartial = true;
     for (final m in [live, early]) {
       chat.receive('ch', m, maxMessages: 500, isSelected: true, ownLogin: null);
     }
 
-    emotes.store.seedChannelFromCache(
-      'ch',
-      EmoteCatalog(sevenTvChannel: [sevenTv('a', 'Alpha')]),
-      const [],
-    );
+    emotes.store.seedChannelFromCache('ch', EmoteCatalog(sevenTvChannel: [sevenTv('a', 'Alpha')]), const []);
 
     final healed = chat.channelFor('ch')!.messages.byId('h1')!.emoteTokens!;
     expect(healed.map((t) => t.emote!.code).toList(), ['Alpha']);
@@ -236,26 +212,11 @@ void main() {
     final reloading = ChatSignal<bool>();
     final controller = _controller(chat, emotes, emoteReloading: reloading);
     addTearDown(controller.dispose);
-    final baked = TwitchMessage(
-      login: 'bob',
-      text: 'Alpha',
-      messageId: 'baked',
-      channel: 'ch',
-    )..emoteTokens = const [];
-    chat.receive(
-      'ch',
-      baked,
-      maxMessages: 500,
-      isSelected: true,
-      ownLogin: null,
-    );
+    final baked = TwitchMessage(login: 'bob', text: 'Alpha', messageId: 'baked', channel: 'ch')..emoteTokens = const [];
+    chat.receive('ch', baked, maxMessages: 500, isSelected: true, ownLogin: null);
 
     reloading.emit(true);
-    emotes.store.seedChannelFromCache(
-      'ch',
-      EmoteCatalog(sevenTvChannel: [sevenTv('a', 'Alpha')]),
-      const [],
-    );
+    emotes.store.seedChannelFromCache('ch', EmoteCatalog(sevenTvChannel: [sevenTv('a', 'Alpha')]), const []);
     expect(baked.emoteTokens!.map((t) => t.emote!.code).toList(), [
       'Alpha',
     ], reason: 'each catalog landing mid-reload heals every row');
@@ -272,13 +233,9 @@ void main() {
     addTearDown(controller.dispose);
 
     // The message that triggers the sender's 7TV presence lands first.
-    TwitchMessage row(String id, String userId) => TwitchMessage(
-      login: userId,
-      userId: userId,
-      text: 'hi Mine',
-      messageId: id,
-      channel: 'ch',
-    )..emoteTokens = const [];
+    TwitchMessage row(String id, String userId) =>
+        TwitchMessage(login: userId, userId: userId, text: 'hi Mine', messageId: id, channel: 'ch')
+          ..emoteTokens = const [];
     final sender = row('m1', 'u1');
     final other = row('m2', 'u2');
     for (final m in [sender, other]) {
@@ -296,11 +253,7 @@ void main() {
     await emotes.trackForeignPersonalGrant(['u1'], 'set');
 
     expect(sender.emoteTokens!.map((t) => t.emote!.code), ['Mine']);
-    expect(
-      other.emoteTokens,
-      isEmpty,
-      reason: 'personal emotes are sender-scoped',
-    );
+    expect(other.emoteTokens, isEmpty, reason: 'personal emotes are sender-scoped');
   });
 
   test('a reconnect gap reaches the archive and survives a cold start', () async {
@@ -313,15 +266,12 @@ void main() {
     TwitchMessage row(int minute) => TwitchMessage(
       login: 'alice',
       text: 'm$minute',
-      messageId:
-          '0000${minute.toString().padLeft(4, '0')}-0b7d-4c55-9a10-6d2e8f4b7a01',
+      messageId: '0000${minute.toString().padLeft(4, '0')}-0b7d-4c55-9a10-6d2e8f4b7a01',
       channel: 'ch',
       userId: '42',
       timestamp: DateTime.utc(2026, 10, 15, 12, minute),
     );
-    List<TwitchMessage> rows(int from, int to) => [
-      for (var i = from; i < to; i++) row(i),
-    ];
+    List<TwitchMessage> rows(int from, int to) => [for (var i = from; i < to; i++) row(i)];
     List<TwitchMessage> gaps(Chat chat) => [
       for (final m in chat.channelFor('ch')!.messages.items)
         if (m.messageId?.startsWith(Messages.historyGapIdPrefix) ?? false) m,
@@ -384,19 +334,13 @@ void main() {
       final chat = Chat()..ensure('ch');
       final emotes = EmoteManager();
       final afters = <DateTime?>[];
-      final recent = _RecordingRecentMessages(afters, [
-        for (var s = 0; s <= start + 100; s++) row(s),
-      ]);
+      final recent = _RecordingRecentMessages(afters, [for (var s = 0; s <= start + 100; s++) row(s)]);
       final controller = _controller(chat, emotes, recent: recent);
       controller.mergeHistory('ch', [row(0)]);
 
       final newest = [for (var s = start; s < start + 100; s++) row(s)];
       final got = await controller.fillGap('ch', newest);
-      expect(
-        got.any((m) => m.messageId == 'r0'),
-        reaches,
-        reason: '${on ? 'on' : 'off'} missing $start seconds',
-      );
+      expect(got.any((m) => m.messageId == 'r0'), reaches, reason: '${on ? 'on' : 'off'} missing $start seconds');
       if (reaches) {
         expect(afters.single!.isBefore(lastSeen), isTrue);
         controller.mergeHistory('ch', got);
@@ -405,11 +349,7 @@ void main() {
               .channelFor('ch')!
               .messages
               .items
-              .where(
-                (m) =>
-                    m.messageId?.startsWith(Messages.historyGapIdPrefix) ??
-                    false,
-              ),
+              .where((m) => m.messageId?.startsWith(Messages.historyGapIdPrefix) ?? false),
           isEmpty,
           reason: 'a filled gap leaves no note',
         );
@@ -469,15 +409,12 @@ void main() {
     TwitchMessage row(int minute) => TwitchMessage(
       login: 'alice',
       text: 'm$minute',
-      messageId:
-          '0000${minute.toString().padLeft(4, '0')}-0b7d-4c55-9a10-6d2e8f4b7a01',
+      messageId: '0000${minute.toString().padLeft(4, '0')}-0b7d-4c55-9a10-6d2e8f4b7a01',
       channel: 'ch',
       userId: '42',
       timestamp: DateTime.utc(2026, 10, 15, 12, minute),
     );
-    List<TwitchMessage> rows(int from, int to) => [
-      for (var i = from; i < to; i++) row(i),
-    ];
+    List<TwitchMessage> rows(int from, int to) => [for (var i = from; i < to; i++) row(i)];
     List<TwitchMessage> gaps(Chat chat) => [
       for (final m in chat.channelFor('ch')!.messages.items)
         if (m.messageId?.startsWith(Messages.historyGapIdPrefix) ?? false) m,
@@ -518,10 +455,7 @@ void main() {
     sqfliteFfiInit();
     final dir = await Directory.systemTemp.createTemp('gapfail');
     addTearDown(() => dir.delete(recursive: true));
-    final store = await ArchiveStore.open(
-      '${dir.path}/archive.db',
-      factory: databaseFactoryFfi,
-    );
+    final store = await ArchiveStore.open('${dir.path}/archive.db', factory: databaseFactoryFfi);
     addTearDown(store.close);
     final archive = Archive(Future.value(store));
     final emotes = EmoteManager();
@@ -536,9 +470,7 @@ void main() {
       archive: archive,
       now: () => clockNow,
       // Every provider is down.
-      recent: RecentMessagesService(
-        client: MockClient((_) async => http.Response('down', 503)),
-      ),
+      recent: RecentMessagesService(client: MockClient((_) async => http.Response('down', 503))),
     );
     addTearDown(controller.dispose);
     controller.mergeHistory('ch', [
@@ -559,42 +491,34 @@ void main() {
       await controller.refetchHistory('ch');
       clockNow = clockNow.add(const Duration(minutes: 1));
     }
-    bool isGap(TwitchMessage m) =>
-        m.messageId?.startsWith(Messages.historyGapIdPrefix) ?? false;
+    bool isGap(TwitchMessage m) => m.messageId?.startsWith(Messages.historyGapIdPrefix) ?? false;
     final notes = channel.messages.items.where(isGap).toList();
     expect(notes, hasLength(1), reason: 'one place, one note');
     expect(notes.single.timestamp, DateTime.utc(2026, 10, 15, 12, 10));
     await archive.writer.flush();
     final stored = await archive.reader.newestRows('ch', 100);
-    expect(
-      stored.where(isGap),
-      hasLength(1),
-      reason: 'history must still show the gap after the buffer trims it',
-    );
+    expect(stored.where(isGap), hasLength(1), reason: 'history must still show the gap after the buffer trims it');
   });
 
-  test(
-    'a reconnect during the first load runs once history is ready',
-    () async {
-      final chat = Chat()..ensure('ch');
-      addTearDown(chat.dispose);
-      final emotes = EmoteManager();
-      addTearDown(emotes.dispose);
-      final afters = <DateTime?>[];
-      final recent = _RecordingRecentMessages(afters, []);
-      final controller = _controller(chat, emotes, recent: recent);
-      addTearDown(controller.dispose);
+  test('a reconnect during the first load runs once history is ready', () async {
+    final chat = Chat()..ensure('ch');
+    addTearDown(chat.dispose);
+    final emotes = EmoteManager();
+    addTearDown(emotes.dispose);
+    final afters = <DateTime?>[];
+    final recent = _RecordingRecentMessages(afters, []);
+    final controller = _controller(chat, emotes, recent: recent);
+    addTearDown(controller.dispose);
 
-      await controller.refetchHistory('ch');
-      expect(afters, isEmpty, reason: 'the first load still owns the fetch');
+    await controller.refetchHistory('ch');
+    expect(afters, isEmpty, reason: 'the first load still owns the fetch');
 
-      chat.channelFor('ch')!.setHistoryLoaded(true);
-      controller.onHistoryLoaded('ch');
-      await pumpEventQueue();
+    chat.channelFor('ch')!.setHistoryLoaded(true);
+    controller.onHistoryLoaded('ch');
+    await pumpEventQueue();
 
-      expect(afters, [null], reason: 'the reconnect refetch was lost');
-    },
-  );
+    expect(afters, [null], reason: 'the reconnect refetch was lost');
+  });
 
   test('a refetch during an in-flight one runs again', () async {
     final chat = Chat();
@@ -616,11 +540,7 @@ void main() {
     recent.releaseNext();
     await first;
     await Future<void>.delayed(Duration.zero);
-    expect(
-      recent.calls,
-      hasLength(2),
-      reason: 'the queued run starts after the first',
-    );
+    expect(recent.calls, hasLength(2), reason: 'the queued run starts after the first');
 
     recent.releaseNext();
     await Future<void>.delayed(Duration.zero);
@@ -644,28 +564,20 @@ void main() {
       channel: channel,
       timestamp: timestamp,
     );
-    controller.mergeHistory('quiet', [
-      row('quiet', at.subtract(const Duration(minutes: 5))),
-    ]);
+    controller.mergeHistory('quiet', [row('quiet', at.subtract(const Duration(minutes: 5)))]);
     controller.mergeHistory('live', [row('live', at)]);
 
     controller.refetchAll();
     await pumpEventQueue();
 
-    expect(recent.channels, [
-      'quiet',
-      'live',
-    ], reason: 'server row times cannot be compared to the local clock');
+    expect(recent.channels, ['quiet', 'live'], reason: 'server row times cannot be compared to the local clock');
   });
 
   test('a cold start keeps the emotes rows were archived with', () async {
     sqfliteFfiInit();
     final dir = await Directory.systemTemp.createTemp('tokens');
     addTearDown(() => dir.delete(recursive: true));
-    final store = await ArchiveStore.open(
-      '${dir.path}/archive.db',
-      factory: databaseFactoryFfi,
-    );
+    final store = await ArchiveStore.open('${dir.path}/archive.db', factory: databaseFactoryFfi);
     addTearDown(store.close);
     final archive = Archive(Future.value(store));
     await archive.sets.observeEmotes('ch', EmoteType.sevenTv, [
@@ -674,21 +586,13 @@ void main() {
     archive.writer.add(
       'ch',
       TwitchMessage(
-          login: 'alice',
-          text: 'catJAM',
-          messageId: '00000001-0b7d-4c55-9a10-6d2e8f4b7a01',
-          channel: 'ch',
-          userId: '42',
-          timestamp: DateTime.utc(2026, 10, 15, 12),
-        )
-        ..emoteTokens = [
-          EmoteToken(
-            emote: sevenTv('01F6', 'catJAM'),
-            text: 'catJAM',
-            start: 0,
-            end: 6,
-          ),
-        ],
+        login: 'alice',
+        text: 'catJAM',
+        messageId: '00000001-0b7d-4c55-9a10-6d2e8f4b7a01',
+        channel: 'ch',
+        userId: '42',
+        timestamp: DateTime.utc(2026, 10, 15, 12),
+      )..emoteTokens = [EmoteToken(emote: sevenTv('01F6', 'catJAM'), text: 'catJAM', start: 0, end: 6)],
     );
     await archive.writer.flush();
     // The app starts with no catalog yet: a fresh parse would find nothing.
@@ -701,19 +605,14 @@ void main() {
     addTearDown(controller.dispose);
     await controller.restoreFromArchive('ch');
     final row = chat.channelFor('ch')!.messages.items.single;
-    expect(row.emoteTokens?.map((t) => t.emote?.id), [
-      '01F6',
-    ], reason: 'the restore re-parsed over the stored emotes');
+    expect(row.emoteTokens?.map((t) => t.emote?.id), ['01F6'], reason: 'the restore re-parsed over the stored emotes');
   });
 
   test('archive reads skip an emote confirmed dead', () async {
     sqfliteFfiInit();
     final dir = await Directory.systemTemp.createTemp('dead');
     addTearDown(() => dir.delete(recursive: true));
-    final store = await ArchiveStore.open(
-      '${dir.path}/archive.db',
-      factory: databaseFactoryFfi,
-    );
+    final store = await ArchiveStore.open('${dir.path}/archive.db', factory: databaseFactoryFfi);
     addTearDown(store.close);
     final archive = Archive(Future.value(store));
     await archive.sets.observeEmotes('ch', EmoteType.sevenTv, [
@@ -722,15 +621,12 @@ void main() {
     archive.writer.add(
       'ch',
       TwitchMessage(
-          login: 'alice',
-          text: 'VO',
-          messageId: '00000001-0b7d-4c55-9a10-6d2e8f4b7a02',
-          channel: 'ch',
-          timestamp: DateTime.utc(2026, 10, 15, 12),
-        )
-        ..emoteTokens = [
-          EmoteToken(emote: sevenTv('old', 'VO'), text: 'VO', start: 0, end: 2),
-        ],
+        login: 'alice',
+        text: 'VO',
+        messageId: '00000001-0b7d-4c55-9a10-6d2e8f4b7a02',
+        channel: 'ch',
+        timestamp: DateTime.utc(2026, 10, 15, 12),
+      )..emoteTokens = [EmoteToken(emote: sevenTv('old', 'VO'), text: 'VO', start: 0, end: 2)],
     );
     await archive.writer.flush();
     archive.reader.deadIds = () => {'old'};
@@ -758,11 +654,7 @@ void main() {
     controller.mergeHistory('ch', [historyRow('h1', 'Alpha')]);
     controller.dispose();
 
-    emotes.store.seedChannelFromCache(
-      'ch',
-      EmoteCatalog(sevenTvChannel: [sevenTv('a', 'Alpha')]),
-      const [],
-    );
+    emotes.store.seedChannelFromCache('ch', EmoteCatalog(sevenTvChannel: [sevenTv('a', 'Alpha')]), const []);
 
     expect(chat.channelFor('ch')!.messages.byId('h1')!.emoteTokens, isEmpty);
   });
@@ -779,11 +671,7 @@ class _RecordingRecentMessages extends RecentMessagesService {
   final channels = <String>[];
 
   @override
-  Future<List<TwitchMessage>> fetchRecent(
-    String channel, {
-    int limit = 100,
-    DateTime? after,
-  }) async {
+  Future<List<TwitchMessage>> fetchRecent(String channel, {int limit = 100, DateTime? after}) async {
     afters.add(after);
     channels.add(channel);
     if (after != null && gapRows != null) return gapRows!;
@@ -801,11 +689,7 @@ class _BlockingRecentMessages extends RecentMessagesService {
   final _gates = <Completer<void>>[];
 
   @override
-  Future<List<TwitchMessage>> fetchRecent(
-    String channel, {
-    int limit = 100,
-    DateTime? after,
-  }) async {
+  Future<List<TwitchMessage>> fetchRecent(String channel, {int limit = 100, DateTime? after}) async {
     calls.add(after);
     final gate = Completer<void>();
     _gates.add(gate);

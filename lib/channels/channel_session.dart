@@ -78,8 +78,7 @@ class ChannelSession extends ChangeNotifier {
 
   /// Saved channels not yet restored, so the chrome opens compact instead
   /// of showing the welcome bar until they join.
-  bool get channelsPending =>
-      !_channelsRestored && (Prefs.loaded?.channels.isNotEmpty ?? false);
+  bool get channelsPending => !_channelsRestored && (Prefs.loaded?.channels.isNotEmpty ?? false);
   final _generations = <String, int>{};
   final _leaving = <String>{};
   bool _mentionScanDone = false;
@@ -87,9 +86,8 @@ class ChannelSession extends ChangeNotifier {
   /// Channel names as the UI should render them: the registry order minus any
   /// channel pending deferred disposal, so a leaving channel unmounts before
   /// the kernel drops it.
-  List<String> get channelNames => _leaving.isEmpty
-      ? chat.names
-      : List.unmodifiable(chat.names.where((c) => !_leaving.contains(c)));
+  List<String> get channelNames =>
+      _leaving.isEmpty ? chat.names : List.unmodifiable(chat.names.where((c) => !_leaving.contains(c)));
 
   late RecentMessagesService recentMessages;
   RecentMessagesConfig recentMessagesConfig = RecentMessagesConfig();
@@ -144,9 +142,7 @@ class ChannelSession extends ChangeNotifier {
     }
     final last = prefs.lastChannel;
     setSelectedChannel(
-      Settings.reopenLastChannel.value && last != null && chat.contains(last)
-          ? last
-          : chat.names.first,
+      Settings.reopenLastChannel.value && last != null && chat.contains(last) ? last : chat.names.first,
     );
     notifyListeners();
     final launch = selectedChannel();
@@ -176,8 +172,7 @@ class ChannelSession extends ChangeNotifier {
 
   /// Whether saved channels stay unjoined until their page opens. The archive
   /// needs every channel joined, so it overrides the preference.
-  bool get _lazy =>
-      Settings.lazyChannels.value && !Settings.archiveEnabled.value;
+  bool get _lazy => Settings.lazyChannels.value && !Settings.archiveEnabled.value;
 
   /// Starts [channel]'s history the first time its page is shown, joining it
   /// too in lazy mode.
@@ -221,9 +216,7 @@ class ChannelSession extends ChangeNotifier {
   }
 
   void _scheduleStartupBackfill() {
-    if (_disposed ||
-        _startupBackfillQueue.isEmpty ||
-        _startupBackfillTimer != null) {
+    if (_disposed || _startupBackfillQueue.isEmpty || _startupBackfillTimer != null) {
       return;
     }
     _startupBackfillTimer = Timer(startupBackfillStagger, () {
@@ -234,8 +227,7 @@ class ChannelSession extends ChangeNotifier {
 
   void _pumpStartupBackfills() {
     if (_disposed) return;
-    while (_startupBackfillsRunning < _startupBackfillConcurrency &&
-        _startupBackfillQueue.isNotEmpty) {
+    while (_startupBackfillsRunning < _startupBackfillConcurrency && _startupBackfillQueue.isNotEmpty) {
       final name = _startupBackfillQueue.removeAt(0);
       if (!chat.contains(name) || _leaving.contains(name)) continue;
       _startupBackfillTimer?.cancel();
@@ -260,10 +252,7 @@ class ChannelSession extends ChangeNotifier {
   /// Archived rows first (when an archive is wired), then the network history, which
   /// dedups against them by id.
   Future<List<TwitchMessage>> _fetchHistory(String name) async {
-    Future<List<TwitchMessage>> fetch() => recentMessages.fetchRecentPreferWarm(
-      name,
-      limit: recentMessagesLimit(),
-    );
+    Future<List<TwitchMessage>> fetch() => recentMessages.fetchRecentPreferWarm(name, limit: recentMessagesLimit());
     if (history.archive == null) return fetch();
     final generation = _generations[name] ?? 0;
     // Both start now; the network rows wait for the archived ones only so the
@@ -326,17 +315,12 @@ class ChannelSession extends ChangeNotifier {
   }
 
   bool _isCurrent(String name, int generation) =>
-      !_disposed &&
-      chat.contains(name) &&
-      (_generations[name] ?? 0) == generation;
+      !_disposed && chat.contains(name) && (_generations[name] ?? 0) == generation;
 
   /// Backfills [name]'s history: merges the rows once they resolve, or notes
   /// the failure. [hasLoadingRow] says [name] shows a loading row that the
   /// result clears; only that caller repaints on failure.
-  Future<void> _startHistoryBackfill(
-    String name, {
-    required bool hasLoadingRow,
-  }) {
+  Future<void> _startHistoryBackfill(String name, {required bool hasLoadingRow}) {
     final at = history.now();
     final generation = _generations[name] ?? 0;
     return _fetchHistory(name)
@@ -358,12 +342,7 @@ class ChannelSession extends ChangeNotifier {
           chat.channelFor(name)?.setHistoryLoaded(true);
           if (hasLoadingRow) removeLoadingHistoryMessage(name);
           history.noteFetchFailed(name, at);
-          _addSystemMessage(
-            name,
-            e is RecentMessagesException
-                ? e.message
-                : strings().historyLoadFailed,
-          );
+          _addSystemMessage(name, e is RecentMessagesException ? e.message : strings().historyLoadFailed);
           history.onHistoryLoaded(name);
           // The load path's failure needs no repaint of its own; the add path
           // does, having just replaced its loading row.
@@ -460,9 +439,7 @@ class ChannelSession extends ChangeNotifier {
       // toward the leaving tab's old index. Keep the tab position: the next
       // channel slides into the deleted slot, or the previous one when the
       // last tab went.
-      final next = remaining.isEmpty
-          ? null
-          : remaining[index.clamp(0, remaining.length - 1)];
+      final next = remaining.isEmpty ? null : remaining[index.clamp(0, remaining.length - 1)];
       setSelectedChannel(next);
       if (next != null) unawaited(_startBackfillOnce(next));
       notifyListeners();
@@ -494,34 +471,22 @@ class ChannelSession extends ChangeNotifier {
     } catch (e) {
       logDebug('Failed to load recent-messages config: $e');
     }
-    recentMessages =
-        recentMessagesService ??
-        RecentMessagesService(strings: strings, ownLogin: () => session.login);
+    recentMessages = recentMessagesService ?? RecentMessagesService(strings: strings, ownLogin: () => session.login);
     recentMessages.config = recentMessagesConfig;
     _removeRecentNotices?.call();
-    _removeRecentNotices = recentMessages.fallbackNotices.add(
-      _onRecentFallback,
-    );
+    _removeRecentNotices = recentMessages.fallbackNotices.add(_onRecentFallback);
     _removeRecentRecovery?.call();
-    _removeRecentRecovery = recentMessages.recoveryNotices.add(
-      _onRecentRecovery,
-    );
+    _removeRecentRecovery = recentMessages.recoveryNotices.add(_onRecentRecovery);
   }
 
   void _onRecentFallback(RecentMessagesFallback notice) {
     if (_disposed || !chat.contains(notice.channel)) return;
-    _addSystemMessage(
-      notice.channel,
-      strings().historyProviderFallback(notice.provider),
-    );
+    _addSystemMessage(notice.channel, strings().historyProviderFallback(notice.provider));
   }
 
   void _onRecentRecovery(RecentMessagesRecovery notice) {
     if (_disposed || !chat.contains(notice.channel)) return;
-    _addSystemMessage(
-      notice.channel,
-      strings().historyProviderRecovering(notice.provider),
-    );
+    _addSystemMessage(notice.channel, strings().historyProviderRecovering(notice.provider));
   }
 
   /// Applies a new source setting from the next fetch.
@@ -537,9 +502,7 @@ class ChannelSession extends ChangeNotifier {
   // TODO: mark a likely gap when the newest restored row is older than
   // robotty's retention window, without adding a row on every launch.
   void _noteEmptyHistory(String channel) {
-    final restored =
-        chat.channelFor(channel)?.messages.items.any((m) => !m.isSystem) ??
-        false;
+    final restored = chat.channelFor(channel)?.messages.items.any((m) => !m.isSystem) ?? false;
     if (!restored) _addSystemMessage(channel, strings().noChatHistory);
   }
 

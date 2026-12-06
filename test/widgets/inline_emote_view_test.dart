@@ -18,10 +18,7 @@ final _images = EmoteImages();
 /// the resolver synchronously instead of waiting on cache probes.
 class _ResolvingEmoteImages extends EmoteImages {
   @override
-  Future<({String url, String? placeholder})?> resolve(
-    Emote emote,
-    EmoteSurface surface,
-  ) async {
+  Future<({String url, String? placeholder})?> resolve(Emote emote, EmoteSurface surface) async {
     final url = emote.urlFor(EmoteScale.medium) ?? emote.scales.values.first;
     return (url: url, placeholder: null);
   }
@@ -29,23 +26,14 @@ class _ResolvingEmoteImages extends EmoteImages {
 
 Uint8List _pngBytes([int width = 2, int height = 2]) {
   final image = img.Image(width: width, height: height);
-  img.fillRect(
-    image,
-    x1: 0,
-    y1: 0,
-    x2: width,
-    y2: height,
-    color: img.ColorRgba8(255, 0, 0, 255),
-  );
+  img.fillRect(image, x1: 0, y1: 0, x2: width, y2: height, color: img.ColorRgba8(255, 0, 0, 255));
   return Uint8List.fromList(img.encodePng(image));
 }
 
 // The fetch is stubbed above; the engine decode still needs a short real
 // async flush.
 Future<void> _pumpUntilLoaded(WidgetTester tester) async {
-  await tester.runAsync(
-    () => Future<void>.delayed(const Duration(milliseconds: 50)),
-  );
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
   await tester.pump();
   await tester.pump();
 }
@@ -61,9 +49,7 @@ void main() {
     EmoteUrlProvider.loadBackoff.clear();
   });
 
-  testWidgets('failed urls back off and rebuilt rows do not refetch', (
-    tester,
-  ) async {
+  testWidgets('failed urls back off and rebuilt rows do not refetch', (tester) async {
     var t = DateTime(2026, 1, 1);
     withClock(Clock(() => t), () {
       final backoff = EmoteLoadBackoff();
@@ -73,33 +59,17 @@ void main() {
       expect(backoff.isBlocked('other'), isFalse);
 
       t = t.add(const Duration(minutes: 1));
-      expect(
-        backoff.isBlocked('flaky'),
-        isFalse,
-        reason: 'a transient failure retries after the short base delay',
-      );
-      expect(
-        backoff.isBlocked('gone'),
-        isTrue,
-        reason: 'a permanent failure waits far longer than a transient one',
-      );
+      expect(backoff.isBlocked('flaky'), isFalse, reason: 'a transient failure retries after the short base delay');
+      expect(backoff.isBlocked('gone'), isTrue, reason: 'a permanent failure waits far longer than a transient one');
 
       backoff.record('flaky', permanent: false);
       t = t.add(const Duration(seconds: 60));
-      expect(
-        backoff.isBlocked('flaky'),
-        isTrue,
-        reason: 'the second consecutive failure doubles the delay',
-      );
+      expect(backoff.isBlocked('flaky'), isTrue, reason: 'the second consecutive failure doubles the delay');
       for (var i = 0; i < 10; i++) {
         backoff.record('flaky', permanent: false);
       }
       t = t.add(EmoteLoadBackoff.transientCap);
-      expect(
-        backoff.isBlocked('flaky'),
-        isFalse,
-        reason: 'transient delay never exceeds the cap',
-      );
+      expect(backoff.isBlocked('flaky'), isFalse, reason: 'transient delay never exceeds the cap');
 
       t = t.add(EmoteLoadBackoff.permanentDelay);
       expect(backoff.isBlocked('gone'), isFalse);
@@ -107,11 +77,7 @@ void main() {
       for (var i = 0; i < EmoteLoadBackoff.maxEntries + 5; i++) {
         backoff.record('u$i', permanent: true);
       }
-      expect(
-        backoff.isBlocked('u0'),
-        isFalse,
-        reason: 'the oldest records drop once the map is full',
-      );
+      expect(backoff.isBlocked('u0'), isFalse, reason: 'the oldest records drop once the map is full');
       expect(backoff.isBlocked('u${EmoteLoadBackoff.maxEntries + 4}'), isTrue);
     });
 
@@ -125,12 +91,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           key: UniqueKey(),
-          home: InlineEmoteView(
-            url: url,
-            width: 28,
-            height: 28,
-            images: _images,
-          ),
+          home: InlineEmoteView(url: url, width: 28, height: 28, images: _images),
         ),
       );
       await _pumpUntilLoaded(tester);
@@ -154,12 +115,7 @@ void main() {
     const firstUrl = 'https://inline.test/a.png';
     await tester.pumpWidget(
       MaterialApp(
-        home: InlineEmoteView(
-          url: firstUrl,
-          width: 28,
-          height: 28,
-          images: _images,
-        ),
+        home: InlineEmoteView(url: firstUrl, width: 28, height: 28, images: _images),
       ),
     );
     await tester.pump();
@@ -171,17 +127,11 @@ void main() {
     expect(_renderOf(tester).debugFrame, isNotNull);
 
     final secondGate = Completer<Uint8List>();
-    EmoteUrlProvider.debugFetchOverride = (url) =>
-        url == firstUrl ? Future.value(_pngBytes()) : secondGate.future;
+    EmoteUrlProvider.debugFetchOverride = (url) => url == firstUrl ? Future.value(_pngBytes()) : secondGate.future;
     const secondUrl = 'https://inline.test/b.png';
     await tester.pumpWidget(
       MaterialApp(
-        home: InlineEmoteView(
-          url: secondUrl,
-          width: 28,
-          height: 28,
-          images: _images,
-        ),
+        home: InlineEmoteView(url: secondUrl, width: 28, height: 28, images: _images),
       ),
     );
     await tester.pump();
@@ -196,8 +146,7 @@ void main() {
 
     // Transparent-frame WebPs fail engine decode routinely; failures must
     // degrade to the loading band without reporting through FlutterError.
-    EmoteUrlProvider.debugFetchOverride = (_) async =>
-        Uint8List.fromList('definitely not an image'.codeUnits);
+    EmoteUrlProvider.debugFetchOverride = (_) async => Uint8List.fromList('definitely not an image'.codeUnits);
     const brokenUrl = 'https://inline.test/broken.png';
     await tester.pumpWidget(
       MaterialApp(
@@ -206,12 +155,7 @@ void main() {
           child: SizedBox(
             width: 28,
             height: 28,
-            child: InlineEmoteView(
-              url: brokenUrl,
-              width: 28,
-              height: 28,
-              images: _images,
-            ),
+            child: InlineEmoteView(url: brokenUrl, width: 28, height: 28, images: _images),
           ),
         ),
       ),
@@ -222,9 +166,7 @@ void main() {
     expect(_renderOf(tester).debugShowsBand, isTrue);
   });
 
-  testWidgets('shared live urls keep independent frames and one decoder', (
-    tester,
-  ) async {
+  testWidgets('shared live urls keep independent frames and one decoder', (tester) async {
     EmoteUrlProvider.debugFetchOverride = (_) async => _pngBytes();
     const url = 'https://inline.test/shared.png';
     Widget row(int count) => MaterialApp(
@@ -237,12 +179,7 @@ void main() {
               SizedBox(
                 width: 28,
                 height: 28,
-                child: InlineEmoteView(
-                  url: url,
-                  width: 28,
-                  height: 28,
-                  images: _images,
-                ),
+                child: InlineEmoteView(url: url, width: 28, height: 28, images: _images),
               ),
           ],
         ),
@@ -256,9 +193,7 @@ void main() {
     await tester.pumpWidget(row(2));
     await _pumpUntilLoaded(tester);
 
-    final renderObjects = tester
-        .renderObjectList<RenderInlineEmote>(find.byType(InlineEmoteView))
-        .toList();
+    final renderObjects = tester.renderObjectList<RenderInlineEmote>(find.byType(InlineEmoteView)).toList();
     expect(renderObjects, hasLength(2));
     for (final ro in renderObjects) {
       expect(ro.debugFrame, isNotNull);
@@ -274,9 +209,7 @@ void main() {
 
     // Drop the cache bookmark while the row still holds the playing completer,
     // mimicking the capture cleanup and the load-error eviction.
-    PaintingBinding.instance.imageCache.evict(
-      EmoteUrlProvider(url, images: _images),
-    );
+    PaintingBinding.instance.imageCache.evict(EmoteUrlProvider(url, images: _images));
     await tester.pump();
 
     // A second row for the same url must attach to the same completer instead
@@ -285,17 +218,10 @@ void main() {
     await _pumpUntilLoaded(tester);
 
     expect(EmoteUrlProvider.debugCompleterBuilds, buildsAfterFirst);
-    expect(
-      tester
-          .renderObject<RenderInlineEmote>(find.byType(InlineEmoteView).first)
-          .debugFrame,
-      isNotNull,
-    );
+    expect(tester.renderObject<RenderInlineEmote>(find.byType(InlineEmoteView).first).debugFrame, isNotNull);
   });
 
-  testWidgets('a disabled TickerMode defers the decode until enabled', (
-    tester,
-  ) async {
+  testWidgets('a disabled TickerMode defers the decode until enabled', (tester) async {
     var fetches = 0;
     EmoteUrlProvider.debugFetchOverride = (_) async {
       fetches++;
@@ -308,12 +234,7 @@ void main() {
         key: UniqueKey(),
         home: TickerMode(
           enabled: enabled,
-          child: InlineEmoteView(
-            url: url,
-            width: 28,
-            height: 28,
-            images: _images,
-          ),
+          child: InlineEmoteView(url: url, width: 28, height: 28, images: _images),
         ),
       ),
     );
@@ -347,9 +268,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a stock Twitch GIF pauses while emotes are frozen', (
-    tester,
-  ) async {
+  testWidgets('a stock Twitch GIF pauses while emotes are frozen', (tester) async {
     addTearDown(() => EmoteUrlProvider.applyFrameRate(60));
     // (case, emote): a catalog GIF, and a sub emote known only from the
     // message tag, which reads as static but serves its GIF.
@@ -394,8 +313,7 @@ void main() {
 
       // Playing Twitch GIFs take the stock path, which only TickerMode pauses.
       expect(find.byType(InlineEmoteView), findsNothing, reason: name);
-      bool ticking() =>
-          TickerMode.valuesOf(tester.element(find.byType(Image))).enabled;
+      bool ticking() => TickerMode.valuesOf(tester.element(find.byType(Image))).enabled;
       expect(ticking(), isTrue, reason: name);
 
       EmoteUrlProvider.applyFrameRate(0);

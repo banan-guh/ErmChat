@@ -6,8 +6,7 @@ import '../l10n/l10n.dart';
 Future<void> requestForegroundPermissions() async {
   if (!Platform.isAndroid) return;
 
-  final notificationPermission =
-      await FlutterForegroundTask.checkNotificationPermission();
+  final notificationPermission = await FlutterForegroundTask.checkNotificationPermission();
   if (notificationPermission != NotificationPermission.granted) {
     await FlutterForegroundTask.requestNotificationPermission();
   }
@@ -29,10 +28,7 @@ void initForegroundService([AppLocalizations? l]) {
       channelImportance: NotificationChannelImportance.LOW,
       onlyAlertOnce: true,
     ),
-    iosNotificationOptions: const IOSNotificationOptions(
-      showNotification: false,
-      playSound: false,
-    ),
+    iosNotificationOptions: const IOSNotificationOptions(showNotification: false, playSound: false),
     foregroundTaskOptions: ForegroundTaskOptions(
       eventAction: ForegroundTaskEventAction.nothing(),
       autoRunOnBoot: false,
@@ -43,10 +39,7 @@ void initForegroundService([AppLocalizations? l]) {
   );
 }
 
-Future<ServiceRequestResult> startForegroundService(
-  List<String> channelNames, [
-  AppLocalizations? l,
-]) async {
+Future<ServiceRequestResult> startForegroundService(List<String> channelNames, [AppLocalizations? l]) async {
   if (!Platform.isAndroid) return const ServiceRequestSuccess();
   if (channelNames.isEmpty) {
     return const ServiceRequestFailure(error: 'no channels');
@@ -57,10 +50,7 @@ Future<ServiceRequestResult> startForegroundService(
   final text = (l ?? englishStrings()).fgAliasOf('glorpKaraoke');
 
   if (await FlutterForegroundTask.isRunningService) {
-    return FlutterForegroundTask.updateService(
-      notificationTitle: title,
-      notificationText: text,
-    );
+    return FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text);
   }
 
   return FlutterForegroundTask.startService(

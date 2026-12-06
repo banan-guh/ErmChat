@@ -6,12 +6,7 @@ import 'design_tokens.dart';
 
 /// An AutoMod-held message; Allow and Deny resolve it, and the row leaves on resolution.
 class HeldMessageRow extends StatefulWidget {
-  const HeldMessageRow({
-    super.key,
-    required this.message,
-    required this.onDecide,
-    this.timestamp,
-  });
+  const HeldMessageRow({super.key, required this.message, required this.onDecide, this.timestamp});
 
   final TwitchMessage message;
   final Future<void> Function(bool allow) onDecide;
@@ -56,36 +51,19 @@ class _HeldMessageRowState extends State<HeldMessageRow> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.shield_outlined,
-                    size: 16,
-                    color: scheme.onErrorContainer,
-                  ),
+                  Icon(Icons.shield_outlined, size: 16, color: scheme.onErrorContainer),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      [
-                        l.automodHeldInChat,
-                        if (category != null && category.isNotEmpty) category,
-                      ].join(' · '),
+                      [l.automodHeldInChat, if (category != null && category.isNotEmpty) category].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: scheme.onErrorContainer,
-                      ),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onErrorContainer),
                     ),
                   ),
                   if (widget.timestamp case final time?) ...[
                     const SizedBox(width: 8),
-                    Text(
-                      time,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
+                    Text(time, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
                   ],
                 ],
               ),
@@ -109,10 +87,7 @@ class _HeldMessageRowState extends State<HeldMessageRow> {
                   if (_busy)
                     const Padding(
                       padding: EdgeInsets.all(12),
-                      child: SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                      child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                     )
                   else ...[
                     TextButton.icon(

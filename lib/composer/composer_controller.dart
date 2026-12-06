@@ -93,10 +93,7 @@ class ComposerController {
   /// chat the viewer is not reading.
   final bool Function() replayingVod;
 
-  bool get _vodBlocks =>
-      replayingVod() &&
-      activePanel() == OverlayPanel.closed &&
-      !isWhispersTabActive();
+  bool get _vodBlocks => replayingVod() && activePanel() == OverlayPanel.closed && !isWhispersTabActive();
   final void Function(String text) showNotice;
   final AppLocalizations Function() strings;
   final bool Function() emoteSheetOpen;
@@ -237,8 +234,7 @@ class ComposerController {
       // into typing because foreignFor(viewer) is always null by design.
       final emotes = isMention
           ? <Emote>[]
-          : emoteSource.lookup(channel, session.userId)?.suggestions ??
-                const <Emote>[];
+          : emoteSource.lookup(channel, session.userId)?.suggestions ?? const <Emote>[];
       filtered = filterSuggestions(
         word: filterWord,
         emotes: emotes,
@@ -259,26 +255,14 @@ class ComposerController {
 
     final textBefore = messageController.text;
     final cursorBefore = messageController.selection.baseOffset;
-    final wordBefore = getCurrentWord(
-      textBefore,
-      cursorBefore,
-      extendRight: false,
-    );
+    final wordBefore = getCurrentWord(textBefore, cursorBefore, extendRight: false);
 
     if (suggestion is UserSuggestion) {
       if (wordBefore.text.startsWith('@')) replacement = '@$replacement';
     }
 
-    final inserted = replaceCurrentWord(
-      messageController,
-      replacement,
-      extendRight: false,
-    );
-    autocompleteRevert.markReplaced(
-      start: wordBefore.start,
-      original: wordBefore.text,
-      replacement: inserted,
-    );
+    final inserted = replaceCurrentWord(messageController, replacement, extendRight: false);
+    autocompleteRevert.markReplaced(start: wordBefore.start, original: wordBefore.text, replacement: inserted);
 
     if (suggestion is EmoteSuggestion) {
       emoteUsage.markEmoteUsed(suggestion.emote);
@@ -310,10 +294,7 @@ class ComposerController {
     // handler, a leading @name addresses that user, and plain text replies
     // to the latest whisper partner.
     if (isWhispersTabActive()) {
-      final addressed = RegExp(
-        r'^@(\w+)\s+(\S.*)$',
-        dotAll: true,
-      ).firstMatch(text);
+      final addressed = RegExp(r'^@(\w+)\s+(\S.*)$', dotAll: true).firstMatch(text);
       final target = addressed?.group(1) ?? whisperTarget();
       final body = addressed?.group(2) ?? text;
       if (text.startsWith('/')) {
@@ -325,9 +306,7 @@ class ComposerController {
         _remember(text);
         autocompleteRevert.clear();
         messageController.clear();
-        unawaited(
-          commandHandler.handle('/w $target $body', channel, twitchAuth),
-        );
+        unawaited(commandHandler.handle('/w $target $body', channel, twitchAuth));
       } else {
         showNotice(strings().whisperUsageNotice);
       }
@@ -340,8 +319,7 @@ class ComposerController {
     // borrows it for new terms.
     if (activePanel() == OverlayPanel.mentions) return;
     if (activePanel() == OverlayPanel.modView) return;
-    if (activePanel() == OverlayPanel.thread &&
-        (threadsTabIndex() != 0 || openThreadRoot() == null)) {
+    if (activePanel() == OverlayPanel.thread && (threadsTabIndex() != 0 || openThreadRoot() == null)) {
       return;
     }
     if (_threadClosed) {
@@ -373,8 +351,7 @@ class ComposerController {
     }
   }
 
-  bool get _canSpam =>
-      enabled && activePanel() == OverlayPanel.closed && !isWhispersTabActive();
+  bool get _canSpam => enabled && activePanel() == OverlayPanel.closed && !isWhispersTabActive();
 
   /// Re-sends the field's text, or the last sent text when the field is
   /// empty, to the selected channel at the pace Twitch accepts, until
@@ -389,11 +366,7 @@ class ComposerController {
     _spamText = text;
     _spamChannel = channel;
     _spamTimer = Timer(
-      chatConn.repeatDelay(
-        channel,
-        gap: _gapOf(spamIntervalMs()),
-        privilegedGap: _gapOf(spamIntervalModMs()),
-      ),
+      chatConn.repeatDelay(channel, gap: _gapOf(spamIntervalMs()), privilegedGap: _gapOf(spamIntervalModMs())),
       _spamTick,
     );
   }
@@ -491,11 +464,8 @@ class ComposerController {
     final pos = messageController.selection.baseOffset;
     final insertPos = pos.clamp(0, text.length);
     autocompleteRevert.clear();
-    messageController.text =
-        '${text.substring(0, insertPos)}$insert${text.substring(insertPos)}';
-    messageController.selection = TextSelection.collapsed(
-      offset: insertPos + insert.length,
-    );
+    messageController.text = '${text.substring(0, insertPos)}$insert${text.substring(insertPos)}';
+    messageController.selection = TextSelection.collapsed(offset: insertPos + insert.length);
   }
 
   // Input-box send gate ("Slow mode: 12s" / "Timed out: 5s"). Your own
@@ -560,27 +530,16 @@ class ComposerController {
       (_vodBlocks ? strings().vodReplayHint : cooldownLabel.value) ??
       (!twitchAuth.isConfigured
           ? strings().connectToChat
-          : switch ((
-              chatConn.connectPhase,
-              activePanel(),
-              isWhispersTabActive(),
-              channelChatReady(),
-            )) {
+          : switch ((chatConn.connectPhase, activePanel(), isWhispersTabActive(), channelChatReady())) {
               (ChatPhase.connecting, _, _, _) => strings().connectingHint,
               (ChatPhase.reconnecting, _, _, _) => strings().reconnectingHint,
-              (ChatPhase.online, _, false, false)
-                  when getSelectedChannel() != null =>
-                strings().disconnectedHint,
-              (_, OverlayPanel.thread, _, _) when _threadClosed =>
-                strings().threadRepliesClosed,
-              (_, OverlayPanel.thread, _, _) when threadsTabIndex() == 0 =>
-                strings().replyToThreadHint,
+              (ChatPhase.online, _, false, false) when getSelectedChannel() != null => strings().disconnectedHint,
+              (_, OverlayPanel.thread, _, _) when _threadClosed => strings().threadRepliesClosed,
+              (_, OverlayPanel.thread, _, _) when threadsTabIndex() == 0 => strings().replyToThreadHint,
               (_, OverlayPanel.thread, _, _) => strings().selectThreadHint,
               (_, OverlayPanel.modView, _, _) => strings().modViewOpenHint,
               (_, _, true, _) =>
-                whisperTarget() != null
-                    ? strings().whisperToHint(whisperTarget()!)
-                    : strings().whisperUsageHint,
+                whisperTarget() != null ? strings().whisperToHint(whisperTarget()!) : strings().whisperUsageHint,
               (_, OverlayPanel.mentions, _, _) => strings().typeMessageHint,
               // Stream and room status ("Live with … · Slow (30s)") fills an
               // otherwise generic hint, so it costs no height of its own.

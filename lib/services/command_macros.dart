@@ -35,9 +35,7 @@ Future<List<CommandMacro>> loadMacros(String login) async {
   final macros = raw
       .map((entry) {
         try {
-          return CommandMacro.fromJson(
-            jsonDecode(entry) as Map<String, dynamic>,
-          );
+          return CommandMacro.fromJson(jsonDecode(entry) as Map<String, dynamic>);
         } catch (_) {
           // A malformed macro is skipped.
           return null;
@@ -53,9 +51,7 @@ Future<List<CommandMacro>> loadMacros(String login) async {
 Future<void> saveMacros(String login, List<CommandMacro> macros) async {
   final key = login.toLowerCase();
   final prefs = await Prefs.load();
-  await prefs.setMacroEntries(login, [
-    for (final m in macros) jsonEncode(m.toJson()),
-  ]);
+  await prefs.setMacroEntries(login, [for (final m in macros) jsonEncode(m.toJson())]);
   _cache[key] = List.of(macros);
 }
 
@@ -68,9 +64,7 @@ Map<String, String>? cachedMacroLookup(String login) {
 }
 
 /// Trigger -> body lookup, names matched case-insensitively.
-Map<String, String> macroLookup(List<CommandMacro> macros) => {
-  for (final m in macros) m.name.toLowerCase(): m.body,
-};
+Map<String, String> macroLookup(List<CommandMacro> macros) => {for (final m in macros) m.name.toLowerCase(): m.body};
 
 /// Expands a macro trigger at the start of [text]. Returns null when no
 /// trigger matches, so callers can fall through to the normal send path.

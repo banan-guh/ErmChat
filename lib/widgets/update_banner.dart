@@ -62,10 +62,7 @@ class _UpdateBannerState extends State<UpdateBanner> {
     final version = _update;
     if (version == null) return const SizedBox.shrink();
     return ListTile(
-      leading: Icon(
-        Icons.system_update,
-        color: Theme.of(context).colorScheme.primary,
-      ),
+      leading: Icon(Icons.system_update, color: Theme.of(context).colorScheme.primary),
       title: Text(context.l10n.updateBanner),
       subtitle: Text(version),
       trailing: IconButton(

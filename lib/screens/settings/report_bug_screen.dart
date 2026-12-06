@@ -56,21 +56,14 @@ class _ReportBugScreenState extends ConsumerState<ReportBugScreen> {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(
-                  context.l10n.reportsEmpty,
-                  textAlign: TextAlign.center,
-                ),
+                child: Text(context.l10n.reportsEmpty, textAlign: TextAlign.center),
               ),
             )
           : ListView(
               padding: const EdgeInsets.only(bottom: 88),
               children: [
                 for (final r in reports)
-                  _ReportTile(
-                    report: r,
-                    onTap: () => _open(context, outbox, r),
-                    onDelete: () => outbox.delete(r.id),
-                  ),
+                  _ReportTile(report: r, onTap: () => _open(context, outbox, r), onDelete: () => outbox.delete(r.id)),
               ],
             ),
     );
@@ -80,10 +73,7 @@ class _ReportBugScreenState extends ConsumerState<ReportBugScreen> {
     final diagnostics = await collectDiagnostics(context);
     if (!context.mounted) return;
     final draft = outbox.newDraft(diagnostics: diagnostics);
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => ReportEditorScreen(report: draft)),
-    );
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => ReportEditorScreen(report: draft)));
   }
 
   void _open(BuildContext context, BugReportOutbox outbox, BugReport r) {
@@ -95,19 +85,12 @@ class _ReportBugScreenState extends ConsumerState<ReportBugScreen> {
       }
       return;
     }
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => ReportEditorScreen(report: r)),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (_) => ReportEditorScreen(report: r)));
   }
 }
 
 class _ReportTile extends StatelessWidget {
-  const _ReportTile({
-    required this.report,
-    required this.onTap,
-    required this.onDelete,
-  });
+  const _ReportTile({required this.report, required this.onTap, required this.onDelete});
 
   final BugReport report;
   final VoidCallback onTap;
@@ -117,16 +100,8 @@ class _ReportTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final (IconData icon, Color color, String status) = switch (report.status) {
-      BugReportStatus.draft => (
-        Icons.edit_note,
-        scheme.onSurfaceVariant,
-        context.l10n.reportDraft,
-      ),
-      BugReportStatus.queued => (
-        Icons.schedule_send,
-        scheme.tertiary,
-        report.lastError ?? context.l10n.reportWaiting,
-      ),
+      BugReportStatus.draft => (Icons.edit_note, scheme.onSurfaceVariant, context.l10n.reportDraft),
+      BugReportStatus.queued => (Icons.schedule_send, scheme.tertiary, report.lastError ?? context.l10n.reportWaiting),
       BugReportStatus.sent => (
         switch (report.issueStatus) {
           'planned' => Icons.event_note,
@@ -134,13 +109,9 @@ class _ReportTile extends StatelessWidget {
           'wontfix' => Icons.do_not_disturb_on_outlined,
           _ => Icons.check_circle,
         },
-        report.issueStatus == 'wontfix'
-            ? scheme.onSurfaceVariant
-            : scheme.primary,
+        report.issueStatus == 'wontfix' ? scheme.onSurfaceVariant : scheme.primary,
         [
-          report.issueNumber == null
-              ? context.l10n.reportSent
-              : context.l10n.reportSentAs(report.issueNumber!),
+          report.issueNumber == null ? context.l10n.reportSent : context.l10n.reportSentAs(report.issueNumber!),
           ?_issueStatusLabel(context.l10n, report.issueStatus),
           if (report.replies > 0) context.l10n.reportReplies(report.replies),
         ].join(' · '),
@@ -148,9 +119,7 @@ class _ReportTile extends StatelessWidget {
       BugReportStatus.failed => (
         Icons.error,
         scheme.error,
-        context.l10n.reportNotSent(
-          report.lastError ?? context.l10n.reportRejected,
-        ),
+        context.l10n.reportNotSent(report.lastError ?? context.l10n.reportRejected),
       ),
     };
     return ListTile(
@@ -164,11 +133,7 @@ class _ReportTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text('$status · ${formatYmd(report.createdAt)}'),
-      trailing: IconButton(
-        icon: const Icon(Icons.delete_outline),
-        tooltip: context.l10n.delete,
-        onPressed: onDelete,
-      ),
+      trailing: IconButton(icon: const Icon(Icons.delete_outline), tooltip: context.l10n.delete, onPressed: onDelete),
       onTap: onTap,
     );
   }
@@ -283,9 +248,7 @@ class _ReportEditorScreenState extends ConsumerState<ReportEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final caption = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final caption = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final diagnostics = widget.report.diagnostics.trim();
     final canSend = _summary.text.trim().isNotEmpty && !_uploading;
     final isBug = _kind == BugReportKind.bug;
@@ -300,10 +263,7 @@ class _ReportEditorScreenState extends ConsumerState<ReportEditorScreen> {
               controller: _summary,
               maxLength: kBugReportMaxTitle,
               textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: context.l10n.reportTitle,
-                border: const OutlineInputBorder(),
-              ),
+              decoration: InputDecoration(labelText: context.l10n.reportTitle, border: const OutlineInputBorder()),
             ),
             Wrap(
               spacing: 8,
@@ -325,10 +285,7 @@ class _ReportEditorScreenState extends ConsumerState<ReportEditorScreen> {
               const SizedBox(height: 16),
               _multiline(_steps, context.l10n.reportSteps),
               const SizedBox(height: 16),
-              Text(
-                context.l10n.reportScreenshots,
-                style: theme.textTheme.titleSmall,
-              ),
+              Text(context.l10n.reportScreenshots, style: theme.textTheme.titleSmall),
               const SizedBox(height: 4),
               Text(context.l10n.reportScreenshotsHint, style: caption),
               const SizedBox(height: 8),
@@ -340,17 +297,11 @@ class _ReportEditorScreenState extends ConsumerState<ReportEditorScreen> {
                   for (final url in _screenshots)
                     InputChip(
                       avatar: const Icon(Icons.image_outlined),
-                      label: Text(
-                        Uri.tryParse(url)?.pathSegments.lastOrNull ?? url,
-                      ),
+                      label: Text(Uri.tryParse(url)?.pathSegments.lastOrNull ?? url),
                       onDeleted: () => setState(() => _screenshots.remove(url)),
                     ),
                   if (_uploading)
-                    const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                    const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
                   else
                     OutlinedButton.icon(
                       onPressed: _addScreenshot,
@@ -366,17 +317,9 @@ class _ReportEditorScreenState extends ConsumerState<ReportEditorScreen> {
                 // The exact text that gets sent.
                 subtitle: diagnostics.isEmpty
                     ? null
-                    : Text(
-                        diagnostics,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                        ),
-                      ),
+                    : Text(diagnostics, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
                 value: _includeDiagnostics,
-                onChanged: diagnostics.isEmpty
-                    ? null
-                    : (v) => setState(() => _includeDiagnostics = v),
+                onChanged: diagnostics.isEmpty ? null : (v) => setState(() => _includeDiagnostics = v),
               ),
             ],
             const SizedBox(height: 24),
@@ -386,44 +329,31 @@ class _ReportEditorScreenState extends ConsumerState<ReportEditorScreen> {
               label: Text(context.l10n.send),
             ),
             const SizedBox(height: 8),
-            Text(
-              context.l10n.reportPublicNote,
-              style: theme.textTheme.bodySmall,
-              textAlign: TextAlign.center,
-            ),
+            Text(context.l10n.reportPublicNote, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
           ],
         ),
       ),
     );
   }
 
-  Widget _multiline(
-    TextEditingController c,
-    String label, {
-    int minLines = 2,
-  }) => TextField(
+  Widget _multiline(TextEditingController c, String label, {int minLines = 2}) => TextField(
     controller: c,
     minLines: minLines,
     maxLines: null,
     keyboardType: TextInputType.multiline,
     textCapitalization: TextCapitalization.sentences,
-    decoration: InputDecoration(
-      labelText: label,
-      alignLabelWithHint: true,
-      border: const OutlineInputBorder(),
-    ),
+    decoration: InputDecoration(labelText: label, alignLabelWithHint: true, border: const OutlineInputBorder()),
   );
 }
 
 /// Null for "open" (the plain sent state) and for values this build
 /// does not know.
-String? _issueStatusLabel(AppLocalizations l, String? status) =>
-    switch (status) {
-      'planned' => l.issuePlanned,
-      'fixed' => l.issueFixed,
-      'wontfix' => l.issueWontFix,
-      _ => null,
-    };
+String? _issueStatusLabel(AppLocalizations l, String? status) => switch (status) {
+  'planned' => l.issuePlanned,
+  'fixed' => l.issueFixed,
+  'wontfix' => l.issueWontFix,
+  _ => null,
+};
 
 String _kindLabel(AppLocalizations l, BugReportKind k) => switch (k) {
   BugReportKind.bug => l.kindBug,
@@ -449,9 +379,7 @@ Future<String> collectDiagnostics(BuildContext context) async {
   } catch (_) {
     lines.add('App: unknown version');
   }
-  lines.add(
-    'OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
-  );
+  lines.add('OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}');
   if (Platform.isAndroid) {
     try {
       final model = await _deviceChannel.invokeMethod<String>('deviceModel');

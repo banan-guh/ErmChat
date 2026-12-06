@@ -58,10 +58,7 @@ class ChatQuery {
       return s != null && msg.text.toLowerCase().contains(s);
     }
     final u = user;
-    final inUser =
-        u != null &&
-        (msg.login.toLowerCase().contains(u) ||
-            msg.displayName.toLowerCase().contains(u));
+    final inUser = u != null && (msg.login.toLowerCase().contains(u) || msg.displayName.toLowerCase().contains(u));
     final inText = text.isNotEmpty && msg.text.toLowerCase().contains(text);
     if (either) return inText || inUser;
     return (u == null || inUser) && (text.isEmpty || inText);

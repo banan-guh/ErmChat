@@ -41,12 +41,7 @@ void main() {
     await pings.load();
     users = UserStore();
     session = Session();
-    policy = ChatMessagePolicy(
-      ignoreManager: ignores,
-      pingManager: pings,
-      userStore: users,
-      session: session,
-    );
+    policy = ChatMessagePolicy(ignoreManager: ignores, pingManager: pings, userStore: users, session: session);
     addTearDown(() {
       ignores.dispose();
       pings.dispose();
@@ -56,9 +51,7 @@ void main() {
 
   test('the hide rule covers blocks, ignores, phrases, shared hide, ready', () {
     ignores.upsertUser(const IgnoreEntry(id: 'u1', pattern: 'baduser'));
-    ignores.upsertKeyword(
-      const IgnoreEntry(id: 'k1', pattern: 'banme', block: true),
-    );
+    ignores.upsertKeyword(const IgnoreEntry(id: 'k1', pattern: 'banme', block: true));
     var ready = true;
     var mode = 'spotlight';
     final hides = ChatHideRule(
@@ -67,11 +60,7 @@ void main() {
       ignoreManager: ignores,
       sharedChatMode: () => mode,
     );
-    final foreign = TwitchMessage(
-      login: 'guest',
-      text: 'hi',
-      sourceBroadcasterId: '42',
-    );
+    final foreign = TwitchMessage(login: 'guest', text: 'hi', sourceBroadcasterId: '42');
     expect(hides(msg('hi', login: 'BadUser')), isTrue, reason: 'ignored');
     expect(hides(msg('hi', login: 'blockeduser')), isTrue, reason: 'blocked');
     expect(hides(msg('please banme now')), isTrue, reason: 'block phrase');
@@ -83,10 +72,7 @@ void main() {
     expect(hides(foreign), isFalse, reason: 'pings survive hide mode');
     ready = false;
     expect(hides(msg('early')), isTrue, reason: 'live rows wait for ready');
-    expect(
-      hides(TwitchMessage(login: 'x', text: 'old', isHistory: true)),
-      isFalse,
-    );
+    expect(hides(TwitchMessage(login: 'x', text: 'old', isHistory: true)), isFalse);
   });
 
   group('ping highlight', () {

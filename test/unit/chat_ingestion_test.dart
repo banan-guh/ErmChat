@@ -84,12 +84,7 @@ void main() {
 
     // Live message with unknown words: no listing fetch.
     ingestion.onMessage(
-      TwitchMessage(
-        login: 'someone',
-        text: 'SomeUnknownWord hello',
-        userId: 'sender-1',
-        channel: 'ch',
-      ),
+      TwitchMessage(login: 'someone', text: 'SomeUnknownWord hello', userId: 'sender-1', channel: 'ch'),
     );
     // History message: same.
     ingestion.onMessage(
@@ -112,18 +107,8 @@ void main() {
     manager.updateSevenTvEmotes(
       'ch',
       added: [
-        makeTestEmote(
-          id: 'e1',
-          code: 'Alpha',
-          type: EmoteType.sevenTv,
-          scope: EmoteScope.channel,
-        ),
-        makeTestEmote(
-          id: 'e2',
-          code: 'Bravo',
-          type: EmoteType.sevenTv,
-          scope: EmoteScope.channel,
-        ),
+        makeTestEmote(id: 'e1', code: 'Alpha', type: EmoteType.sevenTv, scope: EmoteScope.channel),
+        makeTestEmote(id: 'e2', code: 'Bravo', type: EmoteType.sevenTv, scope: EmoteScope.channel),
       ],
     );
     final ingestion = makeIngestion(manager);
@@ -142,14 +127,7 @@ void main() {
 
     // Another viewer's message never feeds recents, even when it carries an
     // emote the viewer can send.
-    ingestion.onMessage(
-      TwitchMessage(
-        login: 'someone',
-        text: 'Bravo',
-        channel: 'ch',
-        userId: 'other-1',
-      ),
-    );
+    ingestion.onMessage(TwitchMessage(login: 'someone', text: 'Bravo', channel: 'ch', userId: 'other-1'));
     await pumpEventQueue();
     expect(manager.recentEmoteIds, contains('e1'));
     expect(manager.recentEmoteIds, isNot(contains('e2')));

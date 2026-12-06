@@ -9,13 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-TwitchMessage _msg(int i) => TwitchMessage(
-  login: 'user$i',
-  text: 'message $i',
-  channel: 'test',
-  messageId: 'msg-$i',
-  userId: 'u$i',
-);
+TwitchMessage _msg(int i) =>
+    TwitchMessage(login: 'user$i', text: 'message $i', channel: 'test', messageId: 'msg-$i', userId: 'u$i');
 
 MessageBuilder _builder(EmoteManager em) => MessageBuilder(
   emoteSource: em,
@@ -25,9 +20,7 @@ MessageBuilder _builder(EmoteManager em) => MessageBuilder(
 );
 
 void main() {
-  testWidgets('tile cache reuses rows and keeps the newest past the cap', (
-    tester,
-  ) async {
+  testWidgets('tile cache reuses rows and keeps the newest past the cap', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -82,11 +75,7 @@ void main() {
         final churned = tileCache['test']!;
         expect(churned.length, lessThanOrEqualTo(300));
         const newestId = 'msg-1339';
-        expect(
-          churned.containsKey(newestId),
-          isTrue,
-          reason: 'the visible newest row must not be evicted',
-        );
+        expect(churned.containsKey(newestId), isTrue, reason: 'the visible newest row must not be evicted');
         final newest = churned[newestId];
         messageNotifier.value++;
         await tester.pump();
@@ -113,9 +102,7 @@ void main() {
     }
   });
 
-  testWidgets('a non-kept-alive page restores its scroll offset', (
-    tester,
-  ) async {
+  testWidgets('a non-kept-alive page restores its scroll offset', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -191,8 +178,7 @@ void main() {
       channel: 'test',
       messageBuilder: builder,
       showTimestamp: false,
-      onShowUserProfile: (ctx, login, userId, {displayName}) =>
-          check(ctx, 'user:$login'),
+      onShowUserProfile: (ctx, login, userId, {displayName}) => check(ctx, 'user:$login'),
       onShowMessageMenu: (ctx, msg) => check(ctx, 'menu'),
     );
     final msg = _msg(1);
@@ -205,13 +191,7 @@ void main() {
             alignment: Alignment.topLeft,
             child: Builder(
               builder: (context) {
-                tile = rows.tile(
-                  context,
-                  msg,
-                  alternate: false,
-                  scale: 1.0,
-                  surface: Colors.white,
-                );
+                tile = rows.tile(context, msg, alternate: false, scale: 1.0, surface: Colors.white);
                 return tile;
               },
             ),
@@ -230,9 +210,7 @@ void main() {
       ),
     );
 
-    final paragraph = tester.renderObject<RenderParagraph>(
-      find.byType(RichText).first,
-    );
+    final paragraph = tester.renderObject<RenderParagraph>(find.byType(RichText).first);
     final name = paragraph.localToGlobal(Offset.zero);
 
     await tester.tapAt(name + const Offset(20, 10));

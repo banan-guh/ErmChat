@@ -6,8 +6,7 @@ import 'emote_http.dart';
 
 class FfzEmoteProvider {
   @visibleForTesting
-  static Emote? parseEmote(dynamic item, {String? ownerChannel}) =>
-      _parseEmote(item, ownerChannel: ownerChannel);
+  static Emote? parseEmote(dynamic item, {String? ownerChannel}) => _parseEmote(item, ownerChannel: ownerChannel);
 
   static Future<List<Emote>> fetchGlobal() async {
     final uri = Uri.parse('https://api.frankerfacez.com/v1/set/global');
@@ -43,9 +42,7 @@ class FfzEmoteProvider {
         final setMap = setEntry as Map<String, dynamic>;
         final items = setMap['emoticons'] as List<dynamic>? ?? [];
         for (final item in items) {
-          final owner = item['owner'] is Map
-              ? (item['owner'] as Map)['display_name'] as String?
-              : null;
+          final owner = item['owner'] is Map ? (item['owner'] as Map)['display_name'] as String? : null;
           final parsed = _parseEmote(item, ownerChannel: owner);
           if (parsed != null) {
             emotes.add(parsed.copyWith(scope: EmoteScope.channel));
@@ -62,14 +59,9 @@ class FfzEmoteProvider {
     if (id == null || name == null) return null;
     // `animated` is a per-scale URL map when the emote animates, null
     // otherwise (never a bool on live data). Prefer animated art when set.
-    final animatedUrls = item['animated'] is Map
-        ? Map<String, dynamic>.from(item['animated'] as Map)
-        : null;
+    final animatedUrls = item['animated'] is Map ? Map<String, dynamic>.from(item['animated'] as Map) : null;
     final urls =
-        (animatedUrls != null && animatedUrls.isNotEmpty
-                ? animatedUrls
-                : item['urls'])
-            as Map<String, dynamic>?;
+        (animatedUrls != null && animatedUrls.isNotEmpty ? animatedUrls : item['urls']) as Map<String, dynamic>?;
     final url1 = urls?['1'] as String?;
     final url2 = urls?['2'] as String?;
     final url4 = urls?['4'] as String?;
@@ -100,9 +92,7 @@ class FfzEmoteProvider {
       scales: scales,
       isAnimated: isAnimated,
       isZeroWidth: isZeroWidth,
-      createdAtMs: DateTime.tryParse(
-        item['created_at'] as String? ?? '',
-      )?.millisecondsSinceEpoch,
+      createdAtMs: DateTime.tryParse(item['created_at'] as String? ?? '')?.millisecondsSinceEpoch,
     );
   }
 }

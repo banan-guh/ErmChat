@@ -5,12 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Hosts one overlay sheet in a stack whose height the test drives, the way
 /// the Scaffold resize shrinks the chat stack on keyboard ticks.
 class _Host extends StatefulWidget {
-  const _Host({
-    required this.height,
-    required this.offstage,
-    required this.body,
-    this.open = false,
-  });
+  const _Host({required this.height, required this.offstage, required this.body, this.open = false});
 
   final double height;
   final bool offstage;
@@ -22,11 +17,7 @@ class _Host extends StatefulWidget {
 }
 
 class _HostState extends State<_Host> with TickerProviderStateMixin {
-  late final PanelManager _panels = PanelManager(
-    vsync: this,
-    markDirty: () {},
-    isMounted: () => mounted,
-  );
+  late final PanelManager _panels = PanelManager(vsync: this, markDirty: () {}, isMounted: () => mounted);
 
   @override
   void initState() {
@@ -68,9 +59,7 @@ class _HostState extends State<_Host> with TickerProviderStateMixin {
 int hostBuilds = 0;
 
 void main() {
-  testWidgets('a hidden overlay sheet skips layout as the stack shrinks', (
-    tester,
-  ) async {
+  testWidgets('a hidden overlay sheet skips layout as the stack shrinks', (tester) async {
     var builds = 0;
     final body = LayoutBuilder(
       builder: (_, _) {
@@ -106,12 +95,7 @@ void main() {
     expect(hostBuilds, settledHosts);
 
     await tester.pumpWidget(host(600, offstage: false));
-    tester
-            .state<_HostState>(find.byType(_Host))
-            ._panels
-            .threadSheetRatio
-            .value =
-        0.5;
+    tester.state<_HostState>(find.byType(_Host))._panels.threadSheetRatio.value = 0.5;
     await tester.pump();
     expect(
       tester.getRect(find.byKey(const Key('body'))).bottom,

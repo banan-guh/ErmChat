@@ -6,15 +6,10 @@ class BadgeVersion {
 
   const BadgeVersion({required this.imageUrl, this.title});
 
-  Map<String, dynamic> toJson() => {
-    'imageUrl': imageUrl,
-    if (title != null) 'title': title,
-  };
+  Map<String, dynamic> toJson() => {'imageUrl': imageUrl, if (title != null) 'title': title};
 
-  factory BadgeVersion.fromJson(Map<String, dynamic> json) => BadgeVersion(
-    imageUrl: json['imageUrl'] as String? ?? '',
-    title: json['title'] as String?,
-  );
+  factory BadgeVersion.fromJson(Map<String, dynamic> json) =>
+      BadgeVersion(imageUrl: json['imageUrl'] as String? ?? '', title: json['title'] as String?);
 }
 
 class BadgeSet {
@@ -33,12 +28,7 @@ class MessageBadge {
   /// The image and title an archived row had; null draws today's.
   final BadgeVersion? drawn;
 
-  const MessageBadge({
-    required this.setId,
-    required this.versionId,
-    this.months,
-    this.drawn,
-  });
+  const MessageBadge({required this.setId, required this.versionId, this.months, this.drawn});
 }
 
 /// Badge resolved for non-chat surfaces (user card). Same order and
@@ -58,13 +48,7 @@ class CardBadge {
   final int? versionMonths;
   final bool circular;
 
-  const CardBadge({
-    required this.url,
-    required this.label,
-    this.months,
-    this.versionMonths,
-    this.circular = false,
-  });
+  const CardBadge({required this.url, required this.label, this.months, this.versionMonths, this.circular = false});
 
   bool get isSvg => Uri.tryParse(url)?.path.endsWith('.svg') ?? false;
 }

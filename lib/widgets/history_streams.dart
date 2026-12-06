@@ -35,9 +35,7 @@ class _HistoryStreamsPageState extends State<HistoryStreamsPage> {
   /// A row's height when its title fits one line, to start near [focus] before its row is built.
   static const _rowH = 88.0;
 
-  late final int _focusAt = widget.focus == null
-      ? -1
-      : widget.streams.indexWhere((s) => s.id == widget.focus!.id);
+  late final int _focusAt = widget.focus == null ? -1 : widget.streams.indexWhere((s) => s.id == widget.focus!.id);
   late final ScrollController _scroll = ScrollController(
     initialScrollOffset: _focusAt > 0 ? (_focusAt - 1) * _rowH : 0,
   );
@@ -74,29 +72,16 @@ class _HistoryStreamsPageState extends State<HistoryStreamsPage> {
                 final thumbs = snap.data ?? const {};
                 return ListView.builder(
                   controller: _scroll,
-                  padding: EdgeInsets.only(
-                    top: 4,
-                    bottom: 4 + MediaQuery.paddingOf(context).bottom,
-                  ),
+                  padding: EdgeInsets.only(top: 4, bottom: 4 + MediaQuery.paddingOf(context).bottom),
                   itemCount: streams.length,
-                  itemBuilder: (context, i) => _row(
-                    context,
-                    streams[i],
-                    thumbs[streams[i].id],
-                    focused: i == _focusAt,
-                  ),
+                  itemBuilder: (context, i) => _row(context, streams[i], thumbs[streams[i].id], focused: i == _focusAt),
                 );
               },
             ),
     );
   }
 
-  Widget _row(
-    BuildContext context,
-    HistoryStream stream,
-    String? thumb, {
-    required bool focused,
-  }) {
+  Widget _row(BuildContext context, HistoryStream stream, String? thumb, {required bool focused}) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = context.l10n;
@@ -142,28 +127,20 @@ class _HistoryStreamsPageState extends State<HistoryStreamsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    stream.title.isEmpty
-                        ? l10n.historyUntitledStream
-                        : stream.title,
+                    stream.title.isEmpty ? l10n.historyUntitledStream : stream.title,
                     style: theme.textTheme.titleSmall,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    stream.live
-                        ? '$date · ${l10n.historyLiveNow}'
-                        : '$date · $span',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    stream.live ? '$date · ${l10n.historyLiveNow}' : '$date · $span',
+                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   if (stream.game.isNotEmpty)
                     Text(
                       stream.game,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -174,11 +151,6 @@ class _HistoryStreamsPageState extends State<HistoryStreamsPage> {
         ),
       ),
     );
-    return focused
-        ? ColoredBox(
-            color: scheme.primaryContainer.withValues(alpha: 0.35),
-            child: row,
-          )
-        : row;
+    return focused ? ColoredBox(color: scheme.primaryContainer.withValues(alpha: 0.35), child: row) : row;
   }
 }

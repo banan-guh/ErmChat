@@ -19,12 +19,8 @@ class ReplyHeader extends StatefulWidget {
   State<ReplyHeader> createState() => _ReplyHeaderState();
 }
 
-class _ReplyHeaderState extends State<ReplyHeader>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: Motion.normal,
-  )..forward();
+class _ReplyHeaderState extends State<ReplyHeader> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: Motion.normal)..forward();
 
   // The framework flings the controller to 0 on a dismiss drag; clear the
   // reply once that settles so the collapse animation finishes first.
@@ -69,10 +65,7 @@ class _ReplyHeaderState extends State<ReplyHeader>
       clipper: const _BottomClipper(),
       child: AnimatedBuilder(
         animation: _controller,
-        builder: (context, child) => FractionalTranslation(
-          translation: Offset(0, 1 - _controller.value),
-          child: child,
-        ),
+        builder: (context, child) => FractionalTranslation(translation: Offset(0, 1 - _controller.value), child: child),
         child: BottomSheet(
           animationController: _controller,
           enableDrag: true,
@@ -90,28 +83,19 @@ class _ReplyHeaderState extends State<ReplyHeader>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 8, bottom: 8),
-                  child: const SheetGrabber(),
-                ),
+                Padding(padding: const EdgeInsets.only(top: 8, bottom: 8), child: const SheetGrabber()),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.reply,
-                        size: 20,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      Icon(Icons.reply, size: 20, color: theme.colorScheme.onSurfaceVariant),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text.rich(
                           TextSpan(
                             children: [
                               TextSpan(
-                                text: context.l10n.replyingTo(
-                                  widget.message.formattedUsername,
-                                ),
+                                text: context.l10n.replyingTo(widget.message.formattedUsername),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
@@ -119,12 +103,8 @@ class _ReplyHeaderState extends State<ReplyHeader>
                                 ),
                               ),
                               TextSpan(
-                                text:
-                                    ': ${formatReplyPreview(widget.message.text)}',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
+                                text: ': ${formatReplyPreview(widget.message.text)}',
+                                style: TextStyle(fontSize: 16, color: theme.colorScheme.onSurfaceVariant),
                               ),
                             ],
                           ),
@@ -149,8 +129,7 @@ class _BottomClipper extends CustomClipper<Rect> {
   const _BottomClipper();
 
   @override
-  Rect getClip(Size size) =>
-      Rect.fromLTRB(-1000, -1000, size.width + 1000, size.height);
+  Rect getClip(Size size) => Rect.fromLTRB(-1000, -1000, size.width + 1000, size.height);
 
   @override
   bool shouldReclip(_BottomClipper oldClipper) => false;

@@ -6,11 +6,7 @@ import 'history_timeline.dart';
 /// or trim at either end, so list items can key on them; [reset] starts a
 /// fresh run. Markers derive per position from the previous row's time.
 class HistoryWindow {
-  HistoryWindow({
-    required this.now,
-    LocalTime? local,
-    this.emptyStretches = true,
-  }) : _local = local ?? _deviceLocal;
+  HistoryWindow({required this.now, LocalTime? local, this.emptyStretches = true}) : _local = local ?? _deviceLocal;
 
   /// Marks whole days with nothing recorded. Off for search results, where
   /// a day without a match is not a day without chat.
@@ -49,8 +45,7 @@ class HistoryWindow {
   bool contains(int position) => position >= _base && position < end;
 
   TwitchMessage operator [](int position) => _rows[position - _base];
-  TwitchMessage? at(int position) =>
-      contains(position) ? _rows[position - _base] : null;
+  TwitchMessage? at(int position) => contains(position) ? _rows[position - _base] : null;
 
   List<HistoryMarker> markersAt(int position) => _markers[position] ?? const [];
 
@@ -177,12 +172,8 @@ class HistoryWindow {
   /// Whether the chat's own stream start or end row for [m] is held, which
   /// then stands in for the marker.
   bool _hasStreamRow(HistoryMarker m) => switch (m.kind) {
-    HistoryMarkerKind.streamStart => _keys.contains(
-      'sys_stream:${m.stream!.id}:start',
-    ),
-    HistoryMarkerKind.streamEnd => _keys.contains(
-      'sys_stream:${m.stream!.id}:end',
-    ),
+    HistoryMarkerKind.streamStart => _keys.contains('sys_stream:${m.stream!.id}:start'),
+    HistoryMarkerKind.streamEnd => _keys.contains('sys_stream:${m.stream!.id}:end'),
     _ => false,
   };
 }

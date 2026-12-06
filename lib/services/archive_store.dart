@@ -76,10 +76,7 @@ class StoredThreadMessage {
 }
 
 class _ChannelTables {
-  _ChannelTables(this.tables)
-    : whoSaved = tables.nextWho,
-      lookSaved = tables.nextLook,
-      stateSaved = tables.nextState;
+  _ChannelTables(this.tables) : whoSaved = tables.nextWho, lookSaved = tables.nextLook, stateSaved = tables.nextState;
 
   final UserTables tables;
   int whoSaved;
@@ -153,11 +150,7 @@ class ArchiveStore {
   bool _threadRefsSwept = false;
 
   /// Opens (creating if needed) the archive at [path] and prunes once.
-  static Future<ArchiveStore> open(
-    String path, {
-    DatabaseFactory? factory,
-    DateTime Function()? now,
-  }) async {
+  static Future<ArchiveStore> open(String path, {DatabaseFactory? factory, DateTime Function()? now}) async {
     final sw = Stopwatch()..start();
     final db = await (factory ?? databaseFactory).openDatabase(
       path,
@@ -229,10 +222,7 @@ class ArchiveStore {
         await store._backfillIndexes();
         await store._saveIndexedVersion();
       }
-      logDebug(
-        '[Archive] database $openMs, indexes ${sw.elapsedMilliseconds - openMs}ms',
-        persist: false,
-      );
+      logDebug('[Archive] database $openMs, indexes ${sw.elapsedMilliseconds - openMs}ms', persist: false);
       await store.pruneIfDue();
       return store;
     } catch (e, stack) {
@@ -272,14 +262,10 @@ class ArchiveStore {
         final value = row['value'] as String;
         if (key == 'last_prune') {
           final ms = int.tryParse(value);
-          _lastPrune = ms == null
-              ? null
-              : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+          _lastPrune = ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
         } else if (key == 'last_upkeep') {
           final ms = int.tryParse(value);
-          _lastUpkeep = ms == null
-              ? null
-              : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+          _lastUpkeep = ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
         } else if (key == 'upkeep_step') {
           _upkeepStep = int.tryParse(value) ?? 0;
         } else if (key == 'indexed_version') {
@@ -297,10 +283,7 @@ class ArchiveStore {
 
   Future<void> _saveMeta(String key, String value) async {
     try {
-      await _db.rawInsert(
-        'INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)',
-        [key, value],
-      );
+      await _db.rawInsert('INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)', [key, value]);
     } catch (e) {
       logDebug('[Archive] meta write failed: $e');
     }
@@ -319,13 +302,7 @@ class ArchiveStore {
         await txn.rawUpdate(
           'UPDATE observations SET added = ? '
           'WHERE kind = ? AND scope = ? AND source = ? AND at_ms = ?',
-          [
-            packSetJson(r['added']! as String),
-            r['kind'],
-            r['scope'],
-            r['source'],
-            r['at_ms'],
-          ],
+          [packSetJson(r['added']! as String), r['kind'], r['scope'], r['source'], r['at_ms']],
         );
       }
     });
@@ -341,14 +318,11 @@ class ArchiveStore {
     'SELECT 1 FROM blocks b WHERE b.id = thread_refs.block_id)',
   );
 
-  Future<void> _saveIndexedVersion() =>
-      _saveMeta('indexed_version', '$schemaVersion');
+  Future<void> _saveIndexedVersion() => _saveMeta('indexed_version', '$schemaVersion');
 
-  Future<void> _savePruneClock(DateTime now) =>
-      _saveMeta('last_prune', '${now.millisecondsSinceEpoch}');
+  Future<void> _savePruneClock(DateTime now) => _saveMeta('last_prune', '${now.millisecondsSinceEpoch}');
 
-  Future<void> _saveUpkeepClock(DateTime now) =>
-      _saveMeta('last_upkeep', '${now.millisecondsSinceEpoch}');
+  Future<void> _saveUpkeepClock(DateTime now) => _saveMeta('last_upkeep', '${now.millisecondsSinceEpoch}');
 
   static Future<void> _create(Database db) async {
     const statements = [
@@ -427,8 +401,7 @@ class ArchiveStore {
   /// Set history (see [SetLog]): what each fetch of a set returned, by
   /// kind (`emote`, `badge`), scope (a channel, or '' for global sets) and
   /// source (the provider).
-  static Future<void> _createObservations(Database db) =>
-      db.execute('''CREATE TABLE IF NOT EXISTS observations(
+  static Future<void> _createObservations(Database db) => db.execute('''CREATE TABLE IF NOT EXISTS observations(
          kind TEXT NOT NULL, scope TEXT NOT NULL, source TEXT NOT NULL,
          at_ms INTEGER NOT NULL, seen_ms INTEGER NOT NULL,
          full INTEGER NOT NULL, added TEXT NOT NULL, removed TEXT NOT NULL,
@@ -436,11 +409,7 @@ class ArchiveStore {
          PRIMARY KEY(kind, scope, source, at_ms)) WITHOUT ROWID''');
 
   /// Every observation of one set, oldest first.
-  Future<List<SetObservation>> observations(
-    String kind,
-    String scope,
-    String source,
-  ) async => [
+  Future<List<SetObservation>> observations(String kind, String scope, String source) async => [
     for (final r in await _db.rawQuery(
       'SELECT at_ms, seen_ms, full, added, removed, hash FROM observations '
       'WHERE kind = ? AND scope = ? AND source = ? ORDER BY at_ms',
@@ -452,17 +421,11 @@ class ArchiveStore {
   /// Observations of every requested set, oldest first within each set.
   /// Missing sets get an empty list. Requests chunk below SQLite's bound
   /// parameter limit, so the eight logs of one channel use one query.
-  Future<
-    Map<({String kind, String scope, String source}), List<SetObservation>>
-  >
-  observationsFor(
+  Future<Map<({String kind, String scope, String source}), List<SetObservation>>> observationsFor(
     Iterable<({String kind, String scope, String source})> sets,
   ) async {
     final keys = sets.toSet().toList();
-    final out =
-        <({String kind, String scope, String source}), List<SetObservation>>{
-          for (final key in keys) key: [],
-        };
+    final out = <({String kind, String scope, String source}), List<SetObservation>>{for (final key in keys) key: []};
     for (var i = 0; i < keys.length; i += 300) {
       final part = keys.skip(i).take(300);
       final matches = <String>[];
@@ -478,53 +441,38 @@ class ArchiveStore {
         args,
       );
       for (final row in rows) {
-        final key = (
-          kind: row['kind']! as String,
-          scope: row['scope']! as String,
-          source: row['source']! as String,
-        );
+        final key = (kind: row['kind']! as String, scope: row['scope']! as String, source: row['source']! as String);
         out[key]!.add(_observation(row));
       }
     }
     return out;
   }
 
-  static SetObservation _observation(Map<String, Object?> r) =>
-      SetObservation.fromStored(
-        atMs: r['at_ms']! as int,
-        seenMs: r['seen_ms']! as int,
-        full: r['full'] == 1,
-        added: r['added']!,
-        removed: r['removed']! as String,
-        hash: r['hash']! as String,
-      );
+  static SetObservation _observation(Map<String, Object?> r) => SetObservation.fromStored(
+    atMs: r['at_ms']! as int,
+    seenMs: r['seen_ms']! as int,
+    full: r['full'] == 1,
+    added: r['added']!,
+    removed: r['removed']! as String,
+    hash: r['hash']! as String,
+  );
 
   /// Stores [o] for one set; an observation already at its time is kept.
-  Future<void> addObservation(
-    String kind,
-    String scope,
-    String source,
-    SetObservation o,
-  ) => _db.insert('observations', {
-    'kind': kind,
-    'scope': scope,
-    'source': source,
-    'at_ms': o.atMs,
-    'seen_ms': o.seenMs,
-    'full': o.full ? 1 : 0,
-    'added': packSetJson(o.addedJson),
-    'removed': o.removedJson,
-    'hash': o.hash,
-  }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  Future<void> addObservation(String kind, String scope, String source, SetObservation o) =>
+      _db.insert('observations', {
+        'kind': kind,
+        'scope': scope,
+        'source': source,
+        'at_ms': o.atMs,
+        'seen_ms': o.seenMs,
+        'full': o.full ? 1 : 0,
+        'added': packSetJson(o.addedJson),
+        'removed': o.removedJson,
+        'hash': o.hash,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
   /// Moves the `seen_ms` of the observation at [atMs] to [seenMs].
-  Future<void> touchObservation(
-    String kind,
-    String scope,
-    String source,
-    int atMs,
-    int seenMs,
-  ) => _db.rawUpdate(
+  Future<void> touchObservation(String kind, String scope, String source, int atMs, int seenMs) => _db.rawUpdate(
     'UPDATE observations SET seen_ms = ? '
     'WHERE kind = ? AND scope = ? AND source = ? AND at_ms = ?',
     [seenMs, kind, scope, source, atMs],
@@ -535,9 +483,7 @@ class ArchiveStore {
   /// to it (`ts`), so the reference ages out with that reply.
   static Future<void> _addUpkeepColumns(Database db) async {
     await db.execute('ALTER TABLE blocks ADD COLUMN states BLOB');
-    await db.execute(
-      'ALTER TABLE ref_ids ADD COLUMN ts INTEGER NOT NULL DEFAULT 0',
-    );
+    await db.execute('ALTER TABLE ref_ids ADD COLUMN ts INTEGER NOT NULL DEFAULT 0');
   }
 
   /// Saved threads live in their own tables, so block retention never
@@ -570,9 +516,7 @@ class ArchiveStore {
          channel TEXT NOT NULL, root_id TEXT NOT NULL, block_id INTEGER NOT NULL,
          ts INTEGER NOT NULL, count INTEGER NOT NULL,
          PRIMARY KEY(channel, root_id, block_id)) WITHOUT ROWID''');
-    await db.execute(
-      'CREATE INDEX IF NOT EXISTS thread_refs_by_ts ON thread_refs(channel, ts)',
-    );
+    await db.execute('CREATE INDEX IF NOT EXISTS thread_refs_by_ts ON thread_refs(channel, ts)');
   }
 
   /// The root's own author and text, carried by its first direct reply. One
@@ -589,9 +533,7 @@ class ArchiveStore {
     await db.execute('''CREATE TABLE moderation(
            channel TEXT NOT NULL, login TEXT,
            from_ts INTEGER NOT NULL, to_ts INTEGER NOT NULL, at_ts INTEGER)''');
-    await db.execute(
-      'CREATE INDEX moderation_by_end ON moderation(channel, to_ts)',
-    );
+    await db.execute('CREATE INDEX moderation_by_end ON moderation(channel, to_ts)');
     await _createModerationIndex(db);
   }
 
@@ -606,20 +548,15 @@ class ArchiveStore {
   /// Third-party emotes as they were when first archived, so history shows
   /// an emote after its set drops or renames it. Written once per key
   /// ([ArchiveToken.key]) and never pruned: a channel uses thousands at most.
-  static Future<void> _createEmoteDefs(Database db) =>
-      db.execute('''CREATE TABLE emote_defs(
+  static Future<void> _createEmoteDefs(Database db) => db.execute('''CREATE TABLE emote_defs(
          channel TEXT NOT NULL, key TEXT NOT NULL, json TEXT NOT NULL,
          PRIMARY KEY(channel, key)) WITHOUT ROWID''');
 
   /// Per block: `refs` once its reply parent and root ids are in `ref_ids`
   /// (at seal), and `stripped` once its message ids are gone ([strip]).
   static Future<void> _addBlockFlags(Database db) async {
-    await db.execute(
-      'ALTER TABLE blocks ADD COLUMN refs INTEGER NOT NULL DEFAULT 0',
-    );
-    await db.execute(
-      'ALTER TABLE blocks ADD COLUMN stripped INTEGER NOT NULL DEFAULT 0',
-    );
+    await db.execute('ALTER TABLE blocks ADD COLUMN refs INTEGER NOT NULL DEFAULT 0');
+    await db.execute('ALTER TABLE blocks ADD COLUMN stripped INTEGER NOT NULL DEFAULT 0');
   }
 
   /// Per block: `threads` once its reply roots are in `thread_refs`, so
@@ -628,9 +565,7 @@ class ArchiveStore {
   static Future<void> _addThreadFlag(Database db) async {
     final columns = await db.rawQuery('PRAGMA table_info(blocks)');
     if (columns.any((c) => c['name'] == 'threads')) return;
-    await db.execute(
-      'ALTER TABLE blocks ADD COLUMN threads INTEGER NOT NULL DEFAULT 0',
-    );
+    await db.execute('ALTER TABLE blocks ADD COLUMN threads INTEGER NOT NULL DEFAULT 0');
   }
 
   /// The search index: a vocabulary shared by every channel, stored as
@@ -639,9 +574,7 @@ class ArchiveStore {
   /// users who wrote in it (`blocks.senders`, `users` ids), both null until
   /// indexed.
   static Future<void> _createSearchIndex(Database db) async {
-    await db.execute(
-      'CREATE TABLE vocab(first INTEGER PRIMARY KEY, words BLOB NOT NULL)',
-    );
+    await db.execute('CREATE TABLE vocab(first INTEGER PRIMARY KEY, words BLOB NOT NULL)');
     await db.execute('ALTER TABLE blocks ADD COLUMN words BLOB');
     await db.execute('ALTER TABLE blocks ADD COLUMN senders BLOB');
   }
@@ -649,17 +582,13 @@ class ArchiveStore {
   /// Edits for rows already sealed, keyed by channel and message id: `remove`
   /// drops the row, `deleted` sets its deleted flag. A read applies them on
   /// decode; upkeep bakes them into the blocks and clears them.
-  static Future<void> _createEdits(Database db) =>
-      db.execute('''CREATE TABLE edits(
+  static Future<void> _createEdits(Database db) => db.execute('''CREATE TABLE edits(
          channel TEXT NOT NULL, message_id TEXT NOT NULL, kind TEXT NOT NULL,
          PRIMARY KEY(channel, message_id)) WITHOUT ROWID''');
 
   /// Stored definitions of [keys] in [channel], as JSON by key. Missing keys
   /// are left out.
-  Future<Map<String, String>> emoteDefs(
-    String channel,
-    Iterable<String> keys,
-  ) async {
+  Future<Map<String, String>> emoteDefs(String channel, Iterable<String> keys) async {
     final all = keys.toList();
     final out = <String, String>{};
     // SQLite caps bound parameters; stay well under it.
@@ -706,9 +635,7 @@ class ArchiveStore {
       "SELECT name FROM sqlite_master WHERE type = 'table' "
       "AND name NOT LIKE 'sqlite_%'",
     );
-    final secureDelete = (await _db.rawQuery(
-      'PRAGMA secure_delete',
-    )).first.values.first;
+    final secureDelete = (await _db.rawQuery('PRAGMA secure_delete')).first.values.first;
     await _db.execute('PRAGMA secure_delete=ON');
     try {
       await _db.transaction((txn) async {
@@ -741,8 +668,7 @@ class ArchiveStore {
   }
 
   /// Lock wait in ms, exposed so tests can assert it is set.
-  Future<int> busyTimeout() async =>
-      (await _db.rawQuery('PRAGMA busy_timeout')).first.values.first as int;
+  Future<int> busyTimeout() async => (await _db.rawQuery('PRAGMA busy_timeout')).first.values.first as int;
 
   // ---- User tables ---------------------------------------------------------
 
@@ -821,9 +747,7 @@ class ArchiveStore {
           Who(
             userId: r['user_id']! as String,
             login: r['login']! as String,
-            displayName: r['no_name'] == 1
-                ? null
-                : r['display_name'] as String?,
+            displayName: r['no_name'] == 1 ? null : r['display_name'] as String?,
           ),
         );
       }
@@ -849,10 +773,7 @@ class ArchiveStore {
             badges: r['badges']! as String,
             extra: extra == null || extra.isEmpty
                 ? const []
-                : [
-                    for (final pair in jsonDecode(extra) as List)
-                      ((pair as List)[0] as String, pair[1] as String),
-                  ],
+                : [for (final pair in jsonDecode(extra) as List) ((pair as List)[0] as String, pair[1] as String)],
           ),
         );
       }
@@ -905,15 +826,9 @@ class ArchiveStore {
           "char(31) || badges || char(31) || ifnull(extra, '')",
     );
     t.mark('looks', 'parts=${looks.length}');
-    final states = await _joined(
-      channel,
-      'user_states',
-      'id || char(31) || who || char(31) || look',
-    );
+    final states = await _joined(channel, 'user_states', 'id || char(31) || who || char(31) || look');
     t.mark('states', 'parts=${states.length}');
-    final parsed = await Isolate.run(
-      () => parseJoinedTables(users, looks, states),
-    );
+    final parsed = await Isolate.run(() => parseJoinedTables(users, looks, states));
     t.end('whos=${parsed.whos.length} looks=${parsed.looks.length}');
     return _ChannelTables(parsed);
   }
@@ -922,11 +837,7 @@ class ArchiveStore {
   /// and rows by char 30, one string per [page] rows. Pages follow the rows
   /// themselves, so the id gaps pruning leaves cost no empty query each.
   /// Ranges keep each string far below Android's 2 MB cursor window.
-  Future<List<String>> _joined(
-    String channel,
-    String table,
-    String expr,
-  ) async {
+  Future<List<String>> _joined(String channel, String table, String expr) async {
     const page = 5000;
     final out = <String>[];
     var after = -1;
@@ -949,8 +860,7 @@ class ArchiveStore {
 
   /// Whether [e] is SQLite refusing a statement because another connection
   /// holds the lock, which a short wait clears.
-  static bool isLocked(Object e) =>
-      e is DatabaseException && '$e'.contains('is locked');
+  static bool isLocked(Object e) => e is DatabaseException && '$e'.contains('is locked');
 
   /// Stores one sealed block, any user rows not yet saved for [channel], and
   /// the per-minute counts, in one transaction. [minutes] maps epoch minute to
@@ -1001,11 +911,7 @@ class ArchiveStore {
         for (var i = saved.lookSaved; i < lookTo; i++) {
           final l = t.looks[i];
           if (l == null) continue;
-          b.insert(
-            'looks',
-            _lookRow(channel, i, l),
-            conflictAlgorithm: ConflictAlgorithm.ignore,
-          );
+          b.insert('looks', _lookRow(channel, i, l), conflictAlgorithm: ConflictAlgorithm.ignore);
         }
         for (var i = saved.stateSaved; i < stateTo; i++) {
           final s = t.states[i];
@@ -1039,14 +945,12 @@ class ArchiveStore {
           }, conflictAlgorithm: ConflictAlgorithm.ignore);
         }
         for (final e in minutes.entries) {
-          b.rawInsert(
-            'INSERT OR IGNORE INTO minute_counts(channel, minute, count) VALUES(?, ?, 0)',
-            [channel, e.key],
-          );
-          b.rawUpdate(
-            'UPDATE minute_counts SET count = count + ? WHERE channel = ? AND minute = ?',
-            [e.value, channel, e.key],
-          );
+          b.rawInsert('INSERT OR IGNORE INTO minute_counts(channel, minute, count) VALUES(?, ?, 0)', [channel, e.key]);
+          b.rawUpdate('UPDATE minute_counts SET count = count + ? WHERE channel = ? AND minute = ?', [
+            e.value,
+            channel,
+            e.key,
+          ]);
         }
         await b.commit(noResult: true);
       });
@@ -1065,12 +969,7 @@ class ArchiveStore {
 
   /// Records [refs] against [blockId]; the root row carries the author and
   /// preview when the reply had them.
-  static void _putThreadRefs(
-    Batch b,
-    String channel,
-    int blockId,
-    Map<String, ThreadRootRef> refs,
-  ) {
+  static void _putThreadRefs(Batch b, String channel, int blockId, Map<String, ThreadRootRef> refs) {
     for (final MapEntry(key: root, value: r) in refs.entries) {
       b.rawInsert(
         'INSERT OR IGNORE INTO thread_refs(channel, root_id, block_id, ts, '
@@ -1088,16 +987,9 @@ class ArchiveStore {
   }
 
   /// Records reply roots with the time of their newest reply.
-  static void _putRefs(
-    Batch b,
-    String channel,
-    Map<String, ThreadRootRef> refs,
-  ) {
+  static void _putRefs(Batch b, String channel, Map<String, ThreadRootRef> refs) {
     for (final MapEntry(key: id, value: r) in refs.entries) {
-      b.rawInsert(
-        'INSERT OR IGNORE INTO ref_ids(channel, message_id, ts) VALUES(?, ?, ?)',
-        [channel, id, r.ts],
-      );
+      b.rawInsert('INSERT OR IGNORE INTO ref_ids(channel, message_id, ts) VALUES(?, ?, ?)', [channel, id, r.ts]);
       b.rawUpdate(
         'UPDATE ref_ids SET ts = ? WHERE channel = ? AND message_id = ? '
         'AND ts < ?',
@@ -1128,16 +1020,11 @@ class ArchiveStore {
   }
 
   Future<_Vocab> _loadVocab() async {
-    final r = await _db.rawQuery(
-      'SELECT first, words FROM vocab ORDER BY first',
-    );
-    return _vocabOffIsolate([
-      for (final row in r) (row['first']! as int, row['words']! as Uint8List),
-    ]);
+    final r = await _db.rawQuery('SELECT first, words FROM vocab ORDER BY first');
+    return _vocabOffIsolate([for (final row in r) (row['first']! as int, row['words']! as Uint8List)]);
   }
 
-  static Future<_Vocab> _vocabOffIsolate(List<(int, Uint8List)> chunks) =>
-      Isolate.run(() => _Vocab.fromChunks(chunks));
+  static Future<_Vocab> _vocabOffIsolate(List<(int, Uint8List)> chunks) => Isolate.run(() => _Vocab.fromChunks(chunks));
 
   /// Indexes blocks sealed before the index existed, or whose lists are
   /// missing, and lists their user states. Returns blocks indexed.
@@ -1149,34 +1036,22 @@ class ArchiveStore {
         'WHERE words IS NULL OR senders IS NULL OR states IS NULL LIMIT 64',
       );
       if (blocks.isEmpty) return done;
-      final found = await _wordsOffIsolate([
-        for (final block in blocks) block['data']! as Uint8List,
-      ]);
+      final found = await _wordsOffIsolate([for (final block in blocks) block['data']! as Uint8List]);
       final senders = await _sendersOf(blocks, found);
       await _withVocab((vocab) async {
         final firstNew = vocab.length;
-        final words = [
-          for (final f in found) encodeWordList(vocab.assign(f.words)),
-        ];
+        final words = [for (final f in found) encodeWordList(vocab.assign(f.words))];
         try {
           await _db.transaction((txn) async {
             final batch = txn.batch();
             if (vocab.length > firstNew) {
-              batch.insert('vocab', {
-                'first': firstNew,
-                'words': encodeVocabChunk(vocab.from(firstNew)),
-              });
+              batch.insert('vocab', {'first': firstNew, 'words': encodeVocabChunk(vocab.from(firstNew))});
             }
             for (var i = 0; i < blocks.length; i++) {
               batch.rawUpdate(
                 'UPDATE blocks SET words = ?, senders = ?, states = ? '
                 'WHERE id = ?',
-                [
-                  words[i],
-                  senders[i],
-                  encodeWordList(found[i].all),
-                  blocks[i]['id'],
-                ],
+                [words[i], senders[i], encodeWordList(found[i].all), blocks[i]['id']],
               );
             }
             await batch.commit(noResult: true);
@@ -1195,13 +1070,9 @@ class ArchiveStore {
   Future<int> backfillThreads() async {
     var done = 0;
     while (true) {
-      final blocks = await _db.rawQuery(
-        'SELECT id, channel, data FROM blocks WHERE threads = 0 LIMIT 64',
-      );
+      final blocks = await _db.rawQuery('SELECT id, channel, data FROM blocks WHERE threads = 0 LIMIT 64');
       if (blocks.isEmpty) return done;
-      final found = await _threadRefsOffIsolate([
-        for (final b in blocks) b['data']! as Uint8List,
-      ]);
+      final found = await _threadRefsOffIsolate([for (final b in blocks) b['data']! as Uint8List]);
       await _db.transaction((txn) async {
         final batch = txn.batch();
         for (var i = 0; i < blocks.length; i++) {
@@ -1219,9 +1090,8 @@ class ArchiveStore {
     }
   }
 
-  static Future<List<Map<String, ThreadRootRef>>> _threadRefsOffIsolate(
-    List<Uint8List> blocks,
-  ) => Isolate.run(() => [for (final b in blocks) blockThreadRefs(b)]);
+  static Future<List<Map<String, ThreadRootRef>>> _threadRefsOffIsolate(List<Uint8List> blocks) =>
+      Isolate.run(() => [for (final b in blocks) blockThreadRefs(b)]);
 
   /// Drops thread previews no index row names any more, left by retention or
   /// a merge, and previews whose replies all left the window the Active list
@@ -1255,8 +1125,7 @@ class ArchiveStore {
     return senders;
   }
 
-  static Future<List<({Set<String> words, Set<int> states, Set<int> all})>>
-  _wordsOffIsolate(List<Uint8List> blocks) =>
+  static Future<List<({Set<String> words, Set<int> states, Set<int> all})>> _wordsOffIsolate(List<Uint8List> blocks) =>
       Isolate.run(() => blockWords(blocks));
 
   /// Vocabulary ids of every word containing each of [tokens].
@@ -1265,11 +1134,8 @@ class ArchiveStore {
     return _containingOffIsolate(joined, starts, tokens);
   }
 
-  static Future<List<Set<int>>> _containingOffIsolate(
-    String joined,
-    Int32List starts,
-    List<String> tokens,
-  ) => Isolate.run(() => wordsContaining(joined, starts, tokens));
+  static Future<List<Set<int>>> _containingOffIsolate(String joined, Int32List starts, List<String> tokens) =>
+      Isolate.run(() => wordsContaining(joined, starts, tokens));
 
   /// Blocks of [channels] that may hold a match: for one entry of [words],
   /// every set has an id in the block, or one of the channel's [senders]
@@ -1285,8 +1151,7 @@ class ArchiveStore {
     int? beforeTs,
     int? afterTs,
   }) async {
-    if (channels.isEmpty ||
-        words == null && senders.isEmpty && system == null) {
+    if (channels.isEmpty || words == null && senders.isEmpty && system == null) {
       return const [];
     }
     final hits = <({String channel, int id, int start, int end})>[];
@@ -1303,21 +1168,10 @@ class ArchiveStore {
         'WHERE $where',
         part,
       );
-      final index = await _indexOf(
-        part,
-        r,
-        whole: beforeTs == null && afterTs == null,
-      );
+      final index = await _indexOf(part, r, whole: beforeTs == null && afterTs == null);
       final want = [for (final row in r) senders[row['channel']]];
       final hit = await Isolate.run(
-        () => matchBlocks(
-          index.words,
-          index.senders,
-          words,
-          want,
-          both: both,
-          wantSystem: system,
-        ),
+        () => matchBlocks(index.words, index.senders, words, want, both: both, wantSystem: system),
       );
       hits.addAll([
         for (var j = 0; j < r.length; j++)
@@ -1386,9 +1240,7 @@ class ArchiveStore {
       );
     }
     if (whole) {
-      _searchIndex.removeWhere(
-        (id, e) => channels.contains(e.channel) && !have.containsKey(id),
-      );
+      _searchIndex.removeWhere((id, e) => channels.contains(e.channel) && !have.containsKey(id));
     }
     while (_searchIndex.length > searchIndexLimit) {
       _searchIndex.remove(_searchIndex.keys.first);
@@ -1404,8 +1256,7 @@ class ArchiveStore {
 
   /// Channels with archived blocks.
   Future<List<String>> channels() async => [
-    for (final r in await _db.rawQuery('SELECT DISTINCT channel FROM blocks'))
-      r['channel']! as String,
+    for (final r in await _db.rawQuery('SELECT DISTINCT channel FROM blocks')) r['channel']! as String,
   ];
 
   /// Blocks by key, in the order given; missing keys are skipped.
@@ -1428,47 +1279,34 @@ class ArchiveStore {
   }
 
   /// Keeps [startTs]..[endTs] (epoch ms, inclusive) out of retention pruning.
-  Future<void> addPin(String channel, int startTs, int endTs, String kind) =>
-      _db.insert('pins', {
-        'channel': channel,
-        'start_ts': startTs,
-        'end_ts': endTs,
-        'kind': kind,
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  Future<void> addPin(String channel, int startTs, int endTs, String kind) => _db.insert('pins', {
+    'channel': channel,
+    'start_ts': startTs,
+    'end_ts': endTs,
+    'kind': kind,
+  }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
   /// Releases the [kind] pins that start within [startTs] to [endTs], so
   /// retention covers them again. A day kept in another time zone has other
   /// bounds but still starts inside the day it shows on.
-  Future<void> removePin(String channel, int startTs, int endTs, String kind) =>
-      _db.delete(
-        'pins',
-        where: 'channel = ? AND kind = ? AND start_ts BETWEEN ? AND ?',
-        whereArgs: [channel, kind, startTs, endTs],
-      );
+  Future<void> removePin(String channel, int startTs, int endTs, String kind) => _db.delete(
+    'pins',
+    where: 'channel = ? AND kind = ? AND start_ts BETWEEN ? AND ?',
+    whereArgs: [channel, kind, startTs, endTs],
+  );
 
   /// The pins of [channel], as (start, end, kind).
-  Future<List<({int startTs, int endTs, String kind})>> pins(
-    String channel,
-  ) async {
-    final r = await _db.rawQuery(
-      'SELECT start_ts, end_ts, kind FROM pins WHERE channel = ?',
-      [channel],
-    );
+  Future<List<({int startTs, int endTs, String kind})>> pins(String channel) async {
+    final r = await _db.rawQuery('SELECT start_ts, end_ts, kind FROM pins WHERE channel = ?', [channel]);
     return [
       for (final row in r)
-        (
-          startTs: row['start_ts']! as int,
-          endTs: row['end_ts']! as int,
-          kind: row['kind']! as String,
-        ),
+        (startTs: row['start_ts']! as int, endTs: row['end_ts']! as int, kind: row['kind']! as String),
     ];
   }
 
   /// Remembers the video on demand of the broadcast [id].
-  Future<void> setVod(String id, String vodId) => _db.rawUpdate(
-    'UPDATE streams SET vod_id = ? WHERE stream_id = ?',
-    [vodId, id],
-  );
+  Future<void> setVod(String id, String vodId) =>
+      _db.rawUpdate('UPDATE streams SET vod_id = ? WHERE stream_id = ?', [vodId, id]);
 
   /// Records a broadcast seen live. A later call for the same [id] only
   /// clears its end, since Helix listing it live means it has not ended.
@@ -1480,16 +1318,10 @@ class ArchiveStore {
     String? title,
     String? game,
   }) async {
-    final held = await _db.rawQuery(
-      'SELECT ended_at FROM streams WHERE stream_id = ?',
-      [id],
-    );
+    final held = await _db.rawQuery('SELECT ended_at FROM streams WHERE stream_id = ?', [id]);
     if (held.isNotEmpty) {
       if (held.first['ended_at'] == null) return false;
-      await _db.rawUpdate(
-        'UPDATE streams SET ended_at = NULL WHERE stream_id = ?',
-        [id],
-      );
+      await _db.rawUpdate('UPDATE streams SET ended_at = NULL WHERE stream_id = ?', [id]);
       return true;
     }
     await _db.insert('streams', {
@@ -1599,13 +1431,7 @@ class ArchiveStore {
 
   /// Marks rows by [login] (every chatter when null) from [fromTs] to
   /// [toTs] (epoch ms, inclusive) deleted.
-  Future<void> addModeration(
-    String channel,
-    String? login,
-    int fromTs,
-    int toTs, {
-    int? atTs,
-  }) async {
+  Future<void> addModeration(String channel, String? login, int fromTs, int toTs, {int? atTs}) async {
     await _db.insert('moderation', {
       'channel': channel,
       'login': login,
@@ -1617,11 +1443,7 @@ class ArchiveStore {
   }
 
   /// Records an edit of every id in [messageIds] in one transaction.
-  Future<void> addEdits(
-    String channel,
-    Iterable<String> messageIds,
-    ArchiveEdit edit,
-  ) async {
+  Future<void> addEdits(String channel, Iterable<String> messageIds, ArchiveEdit edit) async {
     final ids = messageIds.toList();
     if (ids.isEmpty) return;
     await _db.transaction((txn) async {
@@ -1654,16 +1476,8 @@ class ArchiveStore {
         .rawQuery('SELECT 1 FROM edits WHERE channel = ? LIMIT 1', [channel])
         .then((r) => r.isNotEmpty));
     if (!any) return const {};
-    final r = await _db.rawQuery(
-      'SELECT message_id, kind FROM edits WHERE channel = ?',
-      [channel],
-    );
-    return {
-      for (final row in r)
-        row['message_id']! as String: ArchiveEdit.values.byName(
-          row['kind']! as String,
-        ),
-    };
+    final r = await _db.rawQuery('SELECT message_id, kind FROM edits WHERE channel = ?', [channel]);
+    return {for (final row in r) row['message_id']! as String: ArchiveEdit.values.byName(row['kind']! as String)};
   }
 
   /// Moderation ranges of [channel] overlapping [fromTs]..[toTs].
@@ -1673,9 +1487,7 @@ class ArchiveStore {
     int toTs,
   ) async {
     final any = await (_moderated[channel] ??= _db
-        .rawQuery('SELECT 1 FROM moderation WHERE channel = ? LIMIT 1', [
-          channel,
-        ])
+        .rawQuery('SELECT 1 FROM moderation WHERE channel = ? LIMIT 1', [channel])
         .then((r) => r.isNotEmpty));
     if (!any) return const [];
     final r = await _db.rawQuery(
@@ -1727,9 +1539,7 @@ class ArchiveStore {
     if (ids.isEmpty) {
       return const [];
     }
-    final found = await _db.rawQuery(
-      'SELECT $_cols FROM blocks WHERE id IN (${ids.join(',')})',
-    );
+    final found = await _db.rawQuery('SELECT $_cols FROM blocks WHERE id IN (${ids.join(',')})');
     final byId = {for (final r in found) r['id']! as int: _block(r)};
     return [
       for (final id in ids)
@@ -1755,12 +1565,11 @@ class ArchiveStore {
   /// block and is skipped. [author] and [preview] come from the thread's
   /// first direct reply. Single-reply roots are left out, matching the live
   /// Active list.
-  Future<
-    List<
-      ({String rootId, int lastTs, int replies, String author, String preview})
-    >
-  >
-  recentThreads(String channel, DateTime since, {int limit = 50}) async => [
+  Future<List<({String rootId, int lastTs, int replies, String author, String preview})>> recentThreads(
+    String channel,
+    DateTime since, {
+    int limit = 50,
+  }) async => [
     for (final r in await _db.rawQuery(
       'SELECT t.root_id, MAX(t.ts) AS last, SUM(t.count) AS replies, '
       'r.author AS author, r.preview AS preview '
@@ -1784,12 +1593,7 @@ class ArchiveStore {
   /// Up to [before] blocks older than the anchor, the anchor, and up to
   /// [after] newer, oldest first. The anchor is the last block starting at or
   /// before [timeMs], or the first block when [timeMs] precedes them all.
-  Future<List<StoredBlock>> blocksAround(
-    String channel,
-    int timeMs,
-    int before,
-    int after,
-  ) async {
+  Future<List<StoredBlock>> blocksAround(String channel, int timeMs, int before, int after) async {
     var anchor = await _db.rawQuery(
       'SELECT $_cols FROM blocks WHERE channel = ? AND start_ts <= ? '
       'ORDER BY start_ts DESC, id DESC LIMIT 1',
@@ -1833,10 +1637,7 @@ class ArchiveStore {
   Future<int> _spanOf(String channel) async {
     final known = _maxSpan[channel];
     if (known != null) return known;
-    final r = await _db.rawQuery(
-      'SELECT MAX(end_ts - start_ts) AS span FROM blocks WHERE channel = ?',
-      [channel],
-    );
+    final r = await _db.rawQuery('SELECT MAX(end_ts - start_ts) AS span FROM blocks WHERE channel = ?', [channel]);
     return _maxSpan[channel] = (r.first['span'] as int?) ?? 0;
   }
 
@@ -1859,12 +1660,7 @@ class ArchiveStore {
     );
     // Equal bounds would cut every row of the last block taken, so blocks
     // sharing the edge value join the take.
-    Future<(List<Map<String, Object?>>, int?)> side(
-      String where,
-      String order,
-      String edge,
-      int n,
-    ) async {
+    Future<(List<Map<String, Object?>>, int?)> side(String where, String order, String edge, int n) async {
       if (n <= 0) return (const <Map<String, Object?>>[], null);
       // Bounds first: the take usually drops most of the spare rows, whose
       // block data would only be read and thrown away.
@@ -1874,38 +1670,21 @@ class ArchiveStore {
         [channel, timeMs, n + 8],
       );
       var take = bounds.length < n ? bounds.length : n;
-      while (take < bounds.length &&
-          bounds[take][edge] == bounds[take - 1][edge]) {
+      while (take < bounds.length && bounds[take][edge] == bounds[take - 1][edge]) {
         take++;
       }
       final bound = take < bounds.length ? bounds[take][edge] as int : null;
       final ids = [for (var i = 0; i < take; i++) bounds[i]['id'] as int];
       if (ids.isEmpty) return (const <Map<String, Object?>>[], bound);
-      final rows = await _db.rawQuery(
-        'SELECT $_cols FROM blocks WHERE id IN (${ids.join(', ')})',
-      );
+      final rows = await _db.rawQuery('SELECT $_cols FROM blocks WHERE id IN (${ids.join(', ')})');
       // A prune between the two reads can drop a block; only taken ones join.
       final byId = {for (final r in rows) r['id'] as int: r};
       return ([for (final id in ids) ?byId[id]], bound);
     }
 
-    final (older, floor) = await side(
-      'end_ts < ?',
-      'end_ts DESC, id DESC',
-      'end_ts',
-      before,
-    );
-    final (newer, ceil) = await side(
-      'start_ts > ?',
-      'start_ts, id',
-      'start_ts',
-      after,
-    );
-    final blocks = [
-      ...older.reversed.map(_block),
-      ...spanning.map(_block),
-      ...newer.map(_block),
-    ];
+    final (older, floor) = await side('end_ts < ?', 'end_ts DESC, id DESC', 'end_ts', before);
+    final (newer, ceil) = await side('start_ts > ?', 'start_ts, id', 'start_ts', after);
+    final blocks = [...older.reversed.map(_block), ...spanning.map(_block), ...newer.map(_block)];
     // A block ending before [timeMs] may sit beyond the floor; with no older
     // block taken, everything older is unread.
     return (
@@ -1916,10 +1695,7 @@ class ArchiveStore {
   }
 
   Future<StoredBlock?> blockAt(String channel, int key) async {
-    final r = await _db.rawQuery(
-      'SELECT $_cols FROM blocks WHERE channel = ? AND id = ?',
-      [channel, key],
-    );
+    final r = await _db.rawQuery('SELECT $_cols FROM blocks WHERE channel = ? AND id = ?', [channel, key]);
     return r.isEmpty ? null : _block(r.first);
   }
 
@@ -1937,27 +1713,15 @@ class ArchiveStore {
       'GROUP BY minute / ? ORDER BY minute',
       [per, per, channel, fromMinute, toMinute, per],
     );
-    return [
-      for (final row in r)
-        (minute: row['minute']! as int, count: row['count']! as int),
-    ];
+    return [for (final row in r) (minute: row['minute']! as int, count: row['count']! as int)];
   }
 
   /// Broadcasts of [channel] still live or ended at or after [fromTs],
   /// oldest first. A live one has a null end.
-  Future<
-    List<
-      ({
-        String id,
-        int startedTs,
-        int? endedTs,
-        String? title,
-        String? game,
-        String? vodId,
-      })
-    >
-  >
-  streams(String channel, int fromTs) async {
+  Future<List<({String id, int startedTs, int? endedTs, String? title, String? game, String? vodId})>> streams(
+    String channel,
+    int fromTs,
+  ) async {
     final r = await _db.rawQuery(
       'SELECT stream_id, started_at, ended_at, title, game, vod_id FROM streams '
       'WHERE channel = ? AND (ended_at IS NULL OR ended_at >= ?) '
@@ -1999,10 +1763,7 @@ class ArchiveStore {
   }
 
   /// Message rows of one thread, newest first.
-  Future<List<StoredThreadMessage>> threadMessages(
-    String channel,
-    String rootId,
-  ) async {
+  Future<List<StoredThreadMessage>> threadMessages(String channel, String rootId) async {
     final r = await _db.rawQuery(
       'SELECT message_id, ts, data FROM thread_messages '
       'WHERE channel = ? AND root_id = ? ORDER BY ts DESC',
@@ -2040,53 +1801,43 @@ class ArchiveStore {
   });
 
   /// Deletes a thread's bookmark and all its message rows.
-  Future<void> deleteThread(String channel, String rootId) =>
-      _db.transaction((txn) async {
-        final b = txn.batch();
-        _deleteThread(b, channel, rootId);
-        await b.commit(noResult: true);
-      });
+  Future<void> deleteThread(String channel, String rootId) => _db.transaction((txn) async {
+    final b = txn.batch();
+    _deleteThread(b, channel, rootId);
+    await b.commit(noResult: true);
+  });
 
   /// Inserts new message rows in one transaction; an existing id is kept.
-  Future<void> appendThreadMessages(List<StoredThreadMessage> rows) =>
-      _db.transaction((txn) async {
-        final b = txn.batch();
-        for (final m in rows) {
-          _insertMessage(b, m);
-        }
-        await b.commit(noResult: true);
-      });
+  Future<void> appendThreadMessages(List<StoredThreadMessage> rows) => _db.transaction((txn) async {
+    final b = txn.batch();
+    for (final m in rows) {
+      _insertMessage(b, m);
+    }
+    await b.commit(noResult: true);
+  });
 
   static void _deleteThread(Batch b, String channel, String rootId) {
     final args = [channel, rootId];
-    b.rawDelete(
-      'DELETE FROM thread_messages WHERE channel = ? AND root_id = ?',
-      args,
-    );
-    b.rawDelete(
-      'DELETE FROM saved_threads WHERE channel = ? AND root_id = ?',
-      args,
-    );
+    b.rawDelete('DELETE FROM thread_messages WHERE channel = ? AND root_id = ?', args);
+    b.rawDelete('DELETE FROM saved_threads WHERE channel = ? AND root_id = ?', args);
   }
 
-  static void _insertThread(Batch b, StoredThread t, ConflictAlgorithm c) =>
-      b.insert('saved_threads', {
-        'channel': t.channel,
-        'root_id': t.rootId,
-        'login': t.login,
-        'author': t.author,
-        'preview': t.preview,
-        'saved_at': t.savedAtMs,
-      }, conflictAlgorithm: c);
+  static void _insertThread(Batch b, StoredThread t, ConflictAlgorithm c) => b.insert('saved_threads', {
+    'channel': t.channel,
+    'root_id': t.rootId,
+    'login': t.login,
+    'author': t.author,
+    'preview': t.preview,
+    'saved_at': t.savedAtMs,
+  }, conflictAlgorithm: c);
 
-  static void _insertMessage(Batch b, StoredThreadMessage m) =>
-      b.insert('thread_messages', {
-        'channel': m.channel,
-        'root_id': m.rootId,
-        'message_id': m.messageId,
-        'ts': m.ts,
-        'data': m.data,
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  static void _insertMessage(Batch b, StoredThreadMessage m) => b.insert('thread_messages', {
+    'channel': m.channel,
+    'root_id': m.rootId,
+    'message_id': m.messageId,
+    'ts': m.ts,
+    'data': m.data,
+  }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
   // ---- Retention -----------------------------------------------------------
 
@@ -2199,55 +1950,43 @@ class ArchiveStore {
   /// unsealed rows, [heldStates] by default) uses, then the whos and looks left unused. Runs under
   /// the write lock, so no block lands between the scan and the drop. A
   /// channel with blocks not yet listed waits. Returns states dropped.
-  Future<int> pruneUsers({Set<int> Function(String channel)? held}) =>
-      _withVocab((_) async {
-        var dropped = 0;
-        final channels = await _db.rawQuery(
-          'SELECT DISTINCT channel FROM user_states',
-        );
-        for (final c in channels) {
-          final channel = c['channel']! as String;
-          final r = await _db.rawQuery(
-            'SELECT states FROM blocks WHERE channel = ?',
-            [channel],
-          );
-          if (r.any((row) => row['states'] == null)) continue;
-          final live = await _statesOffIsolate([
-            for (final row in r) row['states']! as Uint8List,
-          ]);
-          final t = await tables(channel);
-          // Read now, after the last await: the writer may have registered
-          // or taken rows since the call.
-          live.addAll((held ?? heldStates)?.call(channel) ?? const {});
-          final dead = t.prune(live);
-          if (dead.states.isEmpty) {
-            _release(channel);
-            continue;
+  Future<int> pruneUsers({Set<int> Function(String channel)? held}) => _withVocab((_) async {
+    var dropped = 0;
+    final channels = await _db.rawQuery('SELECT DISTINCT channel FROM user_states');
+    for (final c in channels) {
+      final channel = c['channel']! as String;
+      final r = await _db.rawQuery('SELECT states FROM blocks WHERE channel = ?', [channel]);
+      if (r.any((row) => row['states'] == null)) continue;
+      final live = await _statesOffIsolate([for (final row in r) row['states']! as Uint8List]);
+      final t = await tables(channel);
+      // Read now, after the last await: the writer may have registered
+      // or taken rows since the call.
+      live.addAll((held ?? heldStates)?.call(channel) ?? const {});
+      final dead = t.prune(live);
+      if (dead.states.isEmpty) {
+        _release(channel);
+        continue;
+      }
+      dropped += dead.states.length;
+      await _db.transaction((txn) async {
+        final b = txn.batch();
+        for (final (table, ids) in [('user_states', dead.states), ('users', dead.whos), ('looks', dead.looks)]) {
+          for (var i = 0; i < ids.length; i += 500) {
+            final part = ids.skip(i).take(500);
+            b.rawDelete(
+              'DELETE FROM $table WHERE channel = ? AND id IN '
+              '(${part.join(',')})',
+              [channel],
+            );
           }
-          dropped += dead.states.length;
-          await _db.transaction((txn) async {
-            final b = txn.batch();
-            for (final (table, ids) in [
-              ('user_states', dead.states),
-              ('users', dead.whos),
-              ('looks', dead.looks),
-            ]) {
-              for (var i = 0; i < ids.length; i += 500) {
-                final part = ids.skip(i).take(500);
-                b.rawDelete(
-                  'DELETE FROM $table WHERE channel = ? AND id IN '
-                  '(${part.join(',')})',
-                  [channel],
-                );
-              }
-            }
-            await b.commit(noResult: true);
-          });
-          if (t.sparse) await _compactUsers(channel);
-          _release(channel);
         }
-        return dropped;
+        await b.commit(noResult: true);
       });
+      if (t.sparse) await _compactUsers(channel);
+      _release(channel);
+    }
+    return dropped;
+  });
 
   /// Drops [channel]'s user tables from memory unless the writer holds them
   /// or a read used them in the last [keepTablesAfterRead]. The next read
@@ -2289,10 +2028,9 @@ class ArchiveStore {
     int lookTo(int id) => plan.looks[id];
     final whoSaved = saved.whoSaved;
     final lookSaved = saved.lookSaved;
-    final blocks = await _db.rawQuery(
-      'SELECT id, senders FROM blocks WHERE channel = ? AND senders IS NOT NULL',
-      [channel],
-    );
+    final blocks = await _db.rawQuery('SELECT id, senders FROM blocks WHERE channel = ? AND senders IS NOT NULL', [
+      channel,
+    ]);
     await _db.transaction((txn) async {
       final b = txn.batch();
       for (final table in ['users', 'looks', 'user_states']) {
@@ -2314,12 +2052,7 @@ class ArchiveStore {
       }
       for (final (id, s) in t.states.entries) {
         if (id >= saved.stateSaved) continue;
-        b.insert('user_states', {
-          'channel': channel,
-          'id': id,
-          'who': whoTo(s.who),
-          'look': lookTo(s.look),
-        });
+        b.insert('user_states', {'channel': channel, 'id': id, 'who': whoTo(s.who), 'look': lookTo(s.look)});
       }
       for (final row in blocks) {
         final List<int> who;
@@ -2327,12 +2060,7 @@ class ArchiveStore {
           who = decodeWordList(row['senders']! as Uint8List);
         } on ArchiveFormatException {
           // Indexing builds a damaged list again.
-          b.update(
-            'blocks',
-            {'senders': null},
-            where: 'id = ?',
-            whereArgs: [row['id']],
-          );
+          b.update('blocks', {'senders': null}, where: 'id = ?', whereArgs: [row['id']]);
           continue;
         }
         b.update(
@@ -2381,9 +2109,7 @@ class ArchiveStore {
     if (v.length < 1000) return 0;
     if (checked != null && v.length < checked * 5 ~/ 4) return 0;
     _vocabChecked = v.length;
-    final r = await _db.rawQuery(
-      'SELECT id, words FROM blocks WHERE words IS NOT NULL',
-    );
+    final r = await _db.rawQuery('SELECT id, words FROM blocks WHERE words IS NOT NULL');
     final lists = [for (final row in r) row['words']! as Uint8List];
     final used = await _usedOffIsolate(lists);
     if (used.length * 2 > v.length) return 0;
@@ -2395,16 +2121,11 @@ class ArchiveStore {
       for (var i = 0; i < words.length; i += _vocabChunk) {
         b.insert('vocab', {
           'first': i,
-          'words': encodeVocabChunk(
-            words.sublist(i, min(i + _vocabChunk, words.length)),
-          ),
+          'words': encodeVocabChunk(words.sublist(i, min(i + _vocabChunk, words.length))),
         });
       }
       for (var i = 0; i < r.length; i++) {
-        b.rawUpdate('UPDATE blocks SET words = ? WHERE id = ?', [
-          remapped[i],
-          r[i]['id'],
-        ]);
+        b.rawUpdate('UPDATE blocks SET words = ? WHERE id = ?', [remapped[i], r[i]['id']]);
       }
       await b.commit(noResult: true);
     });
@@ -2414,13 +2135,10 @@ class ArchiveStore {
     return dropped;
   });
 
-  static Future<List<int>> _usedOffIsolate(List<Uint8List> lists) =>
-      Isolate.run(() => usedWords(lists));
+  static Future<List<int>> _usedOffIsolate(List<Uint8List> lists) => Isolate.run(() => usedWords(lists));
 
-  static Future<List<Uint8List?>> _renumberOffIsolate(
-    List<Uint8List> lists,
-    List<int> used,
-  ) => Isolate.run(() => renumberWords(lists, used));
+  static Future<List<Uint8List?>> _renumberOffIsolate(List<Uint8List> lists, List<int> used) =>
+      Isolate.run(() => renumberWords(lists, used));
 
   /// Words per vocabulary row a rebuild writes, so a row stays far below
   /// Android's 2 MB cursor window.
@@ -2436,8 +2154,7 @@ class ArchiveStore {
   /// Hands free pages back to the file system once they pass a quarter of
   /// the file or 4 MB, or always with [all]. Returns bytes freed.
   Future<int> reclaimSpace({bool all = false}) async {
-    Future<int> pragma(String name) async =>
-        (await _db.rawQuery('PRAGMA $name')).first.values.first as int? ?? 0;
+    Future<int> pragma(String name) async => (await _db.rawQuery('PRAGMA $name')).first.values.first as int? ?? 0;
     final pageSize = await pragma('page_size');
     final free = await pragma('freelist_count');
     final pages = await pragma('page_count');
@@ -2468,9 +2185,7 @@ class ArchiveStore {
   Future<int> strip([DateTime? now]) async {
     final recent = (now ?? _now()).subtract(keepIdAge).millisecondsSinceEpoch;
     var stripped = 0;
-    final channels = await _db.rawQuery(
-      'SELECT channel, MIN(refs) AS r FROM blocks GROUP BY channel',
-    );
+    final channels = await _db.rawQuery('SELECT channel, MIN(refs) AS r FROM blocks GROUP BY channel');
     for (final c in channels) {
       if (c['r'] != 1) continue;
       final channel = c['channel']! as String;
@@ -2483,34 +2198,24 @@ class ArchiveStore {
       var newer = 0;
       for (final b in blocks) {
         final young = (b['end_ts']! as int) >= recent;
-        if (newer >= keepIdRows &&
-            (!young || newer >= keepIdMaxRows) &&
-            b['stripped'] == 0) {
+        if (newer >= keepIdRows && (!young || newer >= keepIdMaxRows) && b['stripped'] == 0) {
           targets.add(b['id']! as int);
         }
         newer += b['count']! as int;
       }
       if (targets.isEmpty) continue;
       final keep = {
-        for (final r in await _db.rawQuery(
-          'SELECT message_id FROM ref_ids WHERE channel = ?',
-          [channel],
-        ))
+        for (final r in await _db.rawQuery('SELECT message_id FROM ref_ids WHERE channel = ?', [channel]))
           r['message_id']! as String,
       };
       for (var i = 0; i < targets.length; i += 64) {
-        final part = targets.sublist(
-          i,
-          i + 64 > targets.length ? targets.length : i + 64,
-        );
+        final part = targets.sublist(i, i + 64 > targets.length ? targets.length : i + 64);
         final r = await _db.rawQuery(
           'SELECT id, data FROM blocks WHERE id IN '
           '(${List.filled(part.length, '?').join(', ')})',
           part,
         );
-        final out = await _stripOffIsolate([
-          for (final row in r) row['data']! as Uint8List,
-        ], keep);
+        final out = await _stripOffIsolate([for (final row in r) row['data']! as Uint8List], keep);
         await _db.transaction((txn) async {
           final b = txn.batch();
           for (var k = 0; k < r.length; k++) {
@@ -2558,9 +2263,7 @@ class ArchiveStore {
       final applied = <String>{};
       final removedMinutes = <int, int>{};
       if (blocks.isNotEmpty) {
-        final results = await _bakeOffIsolate([
-          for (final b in blocks) b['data']! as Uint8List,
-        ], pending);
+        final results = await _bakeOffIsolate([for (final b in blocks) b['data']! as Uint8List], pending);
         await _db.transaction((txn) async {
           final b = txn.batch();
           for (var i = 0; i < blocks.length; i++) {
@@ -2569,32 +2272,24 @@ class ArchiveStore {
             var removed = 0;
             for (final e in r.removedMinutes.entries) {
               removed += e.value;
-              removedMinutes.update(
-                e.key,
-                (n) => n + e.value,
-                ifAbsent: () => e.value,
-              );
+              removedMinutes.update(e.key, (n) => n + e.value, ifAbsent: () => e.value);
             }
             if (r.data == null) continue;
             // A block left with no rows goes, so paging never lands on it.
             if (removed >= (blocks[i]['count']! as int)) {
               b.rawDelete('DELETE FROM blocks WHERE id = ?', [blocks[i]['id']]);
-              b.rawDelete(
-                'DELETE FROM thread_refs WHERE channel = ? AND block_id = ?',
-                [channel, blocks[i]['id']],
-              );
+              b.rawDelete('DELETE FROM thread_refs WHERE channel = ? AND block_id = ?', [channel, blocks[i]['id']]);
               continue;
             }
             // The words and users of a removed row stay in the block's search
             // lists, so a stale list only makes search decode the block. Its
             // reply roots are rebuilt, since a thread panel would list them.
-            b.rawUpdate(
-              'UPDATE blocks SET data = ?, count = count - ? WHERE id = ?',
-              [r.data, removed, blocks[i]['id']],
-            );
-            b.rawDelete('DELETE FROM thread_refs WHERE block_id = ?', [
+            b.rawUpdate('UPDATE blocks SET data = ?, count = count - ? WHERE id = ?', [
+              r.data,
+              removed,
               blocks[i]['id'],
             ]);
+            b.rawDelete('DELETE FROM thread_refs WHERE block_id = ?', [blocks[i]['id']]);
             _putThreadRefs(b, channel, blocks[i]['id'] as int, r.refs);
           }
           // A removed row leaves the block and its minute bucket, so the
@@ -2624,10 +2319,7 @@ class ArchiveStore {
       // rather than being dropped as gone.
       final keep = (held ?? heldEdits)?.call(channel) ?? const <String>{};
       final refs = {
-        for (final r in await _db.rawQuery(
-          'SELECT message_id FROM ref_ids WHERE channel = ?',
-          [channel],
-        ))
+        for (final r in await _db.rawQuery('SELECT message_id FROM ref_ids WHERE channel = ?', [channel]))
           r['message_id']! as String,
       };
       for (final id in pending.keys) {
@@ -2645,22 +2337,13 @@ class ArchiveStore {
   }
 
   static Future<
-    List<
-      ({
-        Uint8List? data,
-        Set<String> applied,
-        Map<int, int> removedMinutes,
-        Map<String, ThreadRootRef> refs,
-      })
-    >
+    List<({Uint8List? data, Set<String> applied, Map<int, int> removedMinutes, Map<String, ThreadRootRef> refs})>
   >
   _bakeOffIsolate(List<Uint8List> blocks, Map<String, ArchiveEdit> edits) =>
       Isolate.run(() => bakeBlocks(blocks, edits));
 
-  static Future<List<Uint8List?>> _stripOffIsolate(
-    List<Uint8List> blocks,
-    Set<String> keep,
-  ) => Isolate.run(() => stripBlocks(blocks, keep));
+  static Future<List<Uint8List?>> _stripOffIsolate(List<Uint8List> blocks, Set<String> keep) =>
+      Isolate.run(() => stripBlocks(blocks, keep));
 
   /// Blocks this old or older may merge; newer ones are still the writer's
   /// recent past and stay as sealed.
@@ -2670,9 +2353,7 @@ class ArchiveStore {
   static const int compactRows = 256;
 
   // Static, so the isolate's closure captures only the blocks, not the store.
-  static Future<List<MergedBlock>> _mergeOffIsolate(
-    List<List<Uint8List>> data,
-  ) => Isolate.run(() => mergeBlocks(data));
+  static Future<List<MergedBlock>> _mergeOffIsolate(List<List<Uint8List>> data) => Isolate.run(() => mergeBlocks(data));
 
   /// The sources' search lists for a merged block. A column with a missing or
   /// damaged source stays null, so the merged block is searched by decoding
@@ -2694,11 +2375,7 @@ class ArchiveStore {
       return encodeWordList(ids);
     }
 
-    return (
-      words: join('words'),
-      senders: join('senders'),
-      states: join('states'),
-    );
+    return (words: join('words'), senders: join('senders'), states: join('states'));
   }
 
   /// Merges runs of small blocks into blocks of up to [compactRows]. The 30 s
@@ -2791,10 +2468,7 @@ class ArchiveStore {
           'states': indexes[i].states,
         });
         // The merged rows are the same replies, under a new block id.
-        await txn.rawDelete(
-          'DELETE FROM thread_refs WHERE block_id IN ($marks)',
-          g,
-        );
+        await txn.rawDelete('DELETE FROM thread_refs WHERE block_id IN ($marks)', g);
         final b = txn.batch();
         _putThreadRefs(b, channel, blockId, m.refs);
         await b.commit(noResult: true);
@@ -2835,17 +2509,11 @@ class ArchiveStore {
     final cap = channelCapBytes;
     // With nothing past the cutoff the deletes only scan ref_ids and
     // minute_counts, seconds on a large archive. One index seek answers.
-    final stale = await _db.rawQuery(
-      'SELECT 1 FROM blocks WHERE end_ts < ? LIMIT 1',
-      [cutoff],
-    );
+    final stale = await _db.rawQuery('SELECT 1 FROM blocks WHERE end_ts < ? LIMIT 1', [cutoff]);
     if (stale.isEmpty && cap == null) {
       // Only broadcasts outlive their chat, so those rows age out even when
       // no block is old. The deletes below would scan seconds for nothing.
-      await _db.rawDelete(
-        'DELETE FROM streams WHERE ended_at < ? AND NOT EXISTS ($_pinnedStream)',
-        [cutoff],
-      );
+      await _db.rawDelete('DELETE FROM streams WHERE ended_at < ? AND NOT EXISTS ($_pinnedStream)', [cutoff]);
       return 0;
     }
     final minuteCutoff = cutoff ~/ 60000;
@@ -2856,17 +2524,13 @@ class ArchiveStore {
         // with the channel lets each index seek instead of scanning. A block
         // starting before the cutoff can hold older refs and minutes.
         final channels = [
-          for (final r in await txn.rawQuery(
-            'SELECT DISTINCT channel FROM blocks WHERE start_ts < ?',
-            [cutoff],
-          ))
+          for (final r in await txn.rawQuery('SELECT DISTINCT channel FROM blocks WHERE start_ts < ?', [cutoff]))
             r['channel']! as String,
         ];
         // SQLite caps bound parameters; stay well under it.
         for (var i = 0; i < channels.length; i += 500) {
           final part = channels.sublist(i, min(i + 500, channels.length));
-          final marks =
-              'channel IN (${List.filled(part.length, '?').join(', ')})';
+          final marks = 'channel IN (${List.filled(part.length, '?').join(', ')})';
           deleted += await txn.rawDelete(
             'DELETE FROM blocks WHERE $marks AND end_ts < ? '
             'AND NOT EXISTS ($_pinnedBlock)',
@@ -2904,10 +2568,7 @@ class ArchiveStore {
       }
       // Broadcasts outlive their chat in a quiet channel, so they prune even
       // when no block is old.
-      await txn.rawDelete(
-        'DELETE FROM streams WHERE ended_at < ? AND NOT EXISTS ($_pinnedStream)',
-        [cutoff],
-      );
+      await txn.rawDelete('DELETE FROM streams WHERE ended_at < ? AND NOT EXISTS ($_pinnedStream)', [cutoff]);
       if (cap == null) return deleted;
       // Kept days are the user's own and never count toward the cap.
       final over = await txn.rawQuery(
@@ -2931,9 +2592,7 @@ class ArchiveStore {
         }
         for (var i = 0; i < drop.length; i += 500) {
           final ids = drop.skip(i).take(500).toList();
-          deleted += await txn.rawDelete(
-            'DELETE FROM blocks WHERE id IN (${ids.join(',')})',
-          );
+          deleted += await txn.rawDelete('DELETE FROM blocks WHERE id IN (${ids.join(',')})');
           // A dropped block's refs go with it, so no lookup meets a dead id.
           await txn.rawDelete(
             'DELETE FROM thread_refs WHERE channel = ? AND block_id IN '
@@ -2974,11 +2633,7 @@ class ArchiveStore {
 
 /// Rebuilds the user tables from joined table strings, each entry at its
 /// saved id.
-UserTables parseJoinedTables(
-  List<String> users,
-  List<String> looks,
-  List<String> states,
-) {
+UserTables parseJoinedTables(List<String> users, List<String> looks, List<String> states) {
   Iterable<List<String>> rows(List<String> joined) => [
     for (final g in joined)
       for (final row in g.split('\u001e')) row.split('\u001f'),
@@ -2986,10 +2641,7 @@ UserTables parseJoinedTables(
 
   final t = UserTables();
   for (final r in rows(users)) {
-    t.putWho(
-      int.parse(r[0]),
-      Who(userId: r[1], login: r[2], displayName: r[4] == '1' ? null : r[3]),
-    );
+    t.putWho(int.parse(r[0]), Who(userId: r[1], login: r[2], displayName: r[4] == '1' ? null : r[3]));
   }
   for (final r in rows(looks)) {
     final extra = r[4];
@@ -3000,10 +2652,7 @@ UserTables parseJoinedTables(
         badges: r[3],
         extra: extra.isEmpty
             ? const []
-            : [
-                for (final pair in jsonDecode(extra) as List)
-                  ((pair as List)[0] as String, pair[1] as String),
-              ],
+            : [for (final pair in jsonDecode(extra) as List) ((pair as List)[0] as String, pair[1] as String)],
       ),
     );
   }
@@ -3018,11 +2667,7 @@ typedef MergedBlock = ({Uint8List? data, Map<String, ThreadRootRef> refs});
 
 /// The index lists one merged block inherits from its sources, null where a
 /// source has none.
-typedef _MergedIndex = ({
-  Uint8List? words,
-  Uint8List? senders,
-  Uint8List? states,
-});
+typedef _MergedIndex = ({Uint8List? words, Uint8List? senders, Uint8List? states});
 
 /// Each group of packed blocks merged into one block in the given order, or
 /// null for a group with a block that fails to decode.
@@ -3064,12 +2709,8 @@ Map<String, ThreadRootRef> replyRoots(Iterable<ArchiveRow> rows) {
     out[root] = (
       ts: held == null || ts > held.ts ? ts : held.ts,
       count: (held?.count ?? 0) + 1,
-      author: (held?.author.isNotEmpty ?? false)
-          ? held!.author
-          : (direct ? r.replyToUser ?? '' : ''),
-      preview: (held?.preview.isNotEmpty ?? false)
-          ? held!.preview
-          : (direct ? r.replyToText ?? '' : ''),
+      author: (held?.author.isNotEmpty ?? false) ? held!.author : (direct ? r.replyToUser ?? '' : ''),
+      preview: (held?.preview.isNotEmpty ?? false) ? held!.preview : (direct ? r.replyToText ?? '' : ''),
     );
   }
   return out;
@@ -3082,8 +2723,7 @@ List<Uint8List?> stripBlocks(List<Uint8List> blocks, Set<String> keep) => [
     () {
       try {
         return ArchiveBlock.encode([
-          for (final r in ArchiveBlock.decode(b))
-            r.withoutIds(keep: keep.contains(r.messageId)),
+          for (final r in ArchiveBlock.decode(b)) r.withoutIds(keep: keep.contains(r.messageId)),
         ]);
       } on ArchiveFormatException {
         return null;
@@ -3095,14 +2735,7 @@ List<Uint8List?> stripBlocks(List<Uint8List> blocks, Set<String> keep) => [
 /// to delete get the flag. Returns the new bytes (null when unchanged or
 /// damaged), the edit ids the block matched, removed rows per epoch minute,
 /// and the reply roots the remaining rows name.
-List<
-  ({
-    Uint8List? data,
-    Set<String> applied,
-    Map<int, int> removedMinutes,
-    Map<String, ThreadRootRef> refs,
-  })
->
+List<({Uint8List? data, Set<String> applied, Map<int, int> removedMinutes, Map<String, ThreadRootRef> refs})>
 bakeBlocks(List<Uint8List> blocks, Map<String, ArchiveEdit> edits) => [
   for (final b in blocks)
     () {
@@ -3171,14 +2804,10 @@ class _Vocab {
   int get length => table.length;
 
   /// Words from id [first] on, a gap as empty.
-  List<String> from(int first) => [
-    for (var id = first; id < table.length; id++) table[id] ?? '',
-  ];
+  List<String> from(int first) => [for (var id = first; id < table.length; id++) table[id] ?? ''];
 
   /// Ids of [ws], adding the new ones.
-  List<int> assign(Iterable<String> ws) => [
-    for (final w in ws) table.intern(w),
-  ];
+  List<int> assign(Iterable<String> ws) => [for (final w in ws) table.intern(w)];
 
   /// Swaps in [words], ids by position; an empty word is a gap.
   void replaceWith(List<String> words) {
@@ -3217,11 +2846,7 @@ class _Vocab {
 
 /// Per token (none holding a newline), the ids of the words in [joined]
 /// (see [_Vocab.joined]) that contain it.
-List<Set<int>> wordsContaining(
-  String joined,
-  Int32List starts,
-  List<String> tokens,
-) => [
+List<Set<int>> wordsContaining(String joined, Int32List starts, List<String> tokens) => [
   for (final t in tokens)
     () {
       final out = <int>{};
@@ -3278,9 +2903,7 @@ List<Uint8List?> renumberWords(List<Uint8List> lists, List<int> used) {
 
 /// Each block's distinct search words, the user states that wrote it, and
 /// every user state its rows name; empty for a damaged one.
-List<({Set<String> words, Set<int> states, Set<int> all})> blockWords(
-  List<Uint8List> blocks,
-) => [
+List<({Set<String> words, Set<int> states, Set<int> all})> blockWords(List<Uint8List> blocks) => [
   for (final b in blocks)
     () {
       try {
@@ -3368,8 +2991,7 @@ List<bool> matchBlocks(
   final senderBits = <Set<int>, Uint32List>{};
 
   bool hasWords(Int32List? list, List<List<Uint32List>>? want) =>
-      want != null &&
-      (list == null || want.any((all) => all.every((b) => any(list, b))));
+      want != null && (list == null || want.any((all) => all.every((b) => any(list, b))));
 
   bool bySender(int i) {
     final want = wantSenders[i];
@@ -3380,17 +3002,11 @@ List<bool> matchBlocks(
 
   return [
     for (var i = 0; i < words.length; i++)
-      if ((hasWords(words[i], textBits), bySender(i)) case (
-        final byWords,
-        final bySender,
-      ))
-        both
-            ? byWords && bySender
-            : byWords || bySender || hasWords(words[i], systemBits),
+      if ((hasWords(words[i], textBits), bySender(i)) case (final byWords, final bySender))
+        both ? byWords && bySender : byWords || bySender || hasWords(words[i], systemBits),
   ];
 }
 
 /// Releases [channel]'s cached tables after a leave. Declared here so the
 /// writer can drop them without widening the store's public API.
-Future<void> releaseChannelTables(ArchiveStore store, String channel) =>
-    store._forget(channel);
+Future<void> releaseChannelTables(ArchiveStore store, String channel) => store._forget(channel);

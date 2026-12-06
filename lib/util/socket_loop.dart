@@ -167,10 +167,7 @@ class SocketRun {
     }
 
     if (!_live) fail(StateError('${_loop.name} stopped'));
-    final timer = Timer(
-      _loop.connectTimeout,
-      () => fail(TimeoutException('${_loop.name} connect timed out')),
-    );
+    final timer = Timer(_loop.connectTimeout, () => fail(TimeoutException('${_loop.name} connect timed out')));
     channel.ready.then((_) {
       if (done.isCompleted) return;
       done.complete();

@@ -54,11 +54,7 @@ class _ManualTimer implements Timer {
 /// Store seam for startup tests: each phase waits on an explicit gate, so no
 /// test needs a timed delay or a real database load.
 class _StartupStore implements ArchiveStore {
-  _StartupStore({
-    bool holdTables = false,
-    bool holdState = false,
-    this.failChannel,
-  }) {
+  _StartupStore({bool holdTables = false, bool holdState = false, this.failChannel}) {
     if (!holdTables) tableGate.complete();
     if (!holdState) stateGate.complete();
   }
@@ -87,11 +83,9 @@ class _StartupStore implements ArchiveStore {
   @override
   bool Function(String channel)? writing;
 
-  Future<void> tableStarted(String channel) =>
-      _tableEntered.putIfAbsent(channel, Completer<void>.new).future;
+  Future<void> tableStarted(String channel) => _tableEntered.putIfAbsent(channel, Completer<void>.new).future;
 
-  Future<void> stateStarted(String channel) =>
-      _stateEntered.putIfAbsent(channel, Completer<void>.new).future;
+  Future<void> stateStarted(String channel) => _stateEntered.putIfAbsent(channel, Completer<void>.new).future;
 
   @override
   Future<UserTables> tables(String channel) async {
@@ -149,8 +143,7 @@ class _StartupStore implements ArchiveStore {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-String _id(int i) =>
-    '${i.toRadixString(16).padLeft(8, '0')}-0b7d-4c55-9a10-6d2e8f4b7a01';
+String _id(int i) => '${i.toRadixString(16).padLeft(8, '0')}-0b7d-4c55-9a10-6d2e8f4b7a01';
 
 TwitchMessage _msg(
   int i, {
@@ -168,9 +161,7 @@ TwitchMessage _msg(
   color: '#FF4500',
   replyToUser: replyToUser,
   replyToText: replyToText,
-  timestamp: tsMs == null
-      ? _t0.add(Duration(seconds: i))
-      : DateTime.fromMillisecondsSinceEpoch(tsMs, isUtc: true),
+  timestamp: tsMs == null ? _t0.add(Duration(seconds: i)) : DateTime.fromMillisecondsSinceEpoch(tsMs, isUtc: true),
 );
 
 late Directory _dir;
@@ -185,11 +176,7 @@ Future<ArchiveStore> _open(String path, {DateTime Function()? now}) =>
 /// once the wall clock passes the 30-day retention.
 DateTime _keptNow() => _t0.add(const Duration(days: 1));
 
-ArchiveWriter _writer(
-  ArchiveStore store, {
-  int sealCount = 256,
-  List<_ManualTimer>? timers,
-}) => ArchiveWriter(
+ArchiveWriter _writer(ArchiveStore store, {int sealCount = 256, List<_ManualTimer>? timers}) => ArchiveWriter(
   Future.value(store),
   sealCount: sealCount,
   createTimer: (d, cb) {
@@ -213,12 +200,11 @@ ArchiveWriter _startupWriter(_StartupStore store) => ArchiveWriter(
   encode: (rows) async => ArchiveBlock.encode(rows),
 );
 
-ArchiveReader _reader(ArchiveStore store, {ArchiveWriter? writer}) =>
-    ArchiveReader(
-      Future.value(store),
-      decode: (blocks, keep) async => decodeBlocks(blocks, keep),
-      unsealed: writer?.unsealed ?? (_) => const [],
-    );
+ArchiveReader _reader(ArchiveStore store, {ArchiveWriter? writer}) => ArchiveReader(
+  Future.value(store),
+  decode: (blocks, keep) async => decodeBlocks(blocks, keep),
+  unsealed: writer?.unsealed ?? (_) => const [],
+);
 
 TwitchMessage _reply(int i) => _msg(i)
   ..replyToParentId = _id(0)
@@ -243,10 +229,7 @@ Future<(ArchiveStore, ArchiveWriter)> _sealedReplies(
 /// Holds the database write lock, as a checkpoint or reader can, until the
 /// returned callback runs.
 Future<Future<void> Function()> _holdWriteLock(String path) async {
-  final blocker = await databaseFactoryFfi.openDatabase(
-    path,
-    options: OpenDatabaseOptions(singleInstance: false),
-  );
+  final blocker = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
   final ready = Completer<void>();
   final hold = Completer<void>();
   final holding = blocker.transaction((txn) async {
@@ -277,19 +260,12 @@ Future<List<Map<String, Object?>>> _orphanThreadRefs(String path) async {
 }
 
 /// The threads the live Active list shows, most replies first.
-Future<List<({String rootId, int replies, String author, String preview})>>
-_recent(ArchiveStore store, [int? limit]) async => [
-  for (final r in await store.recentThreads(
-    _channel,
-    _t0.subtract(const Duration(seconds: 1)),
-    limit: limit ?? 50,
-  ))
-    (
-      rootId: r.rootId,
-      replies: r.replies,
-      author: r.author,
-      preview: r.preview,
-    ),
+Future<List<({String rootId, int replies, String author, String preview})>> _recent(
+  ArchiveStore store, [
+  int? limit,
+]) async => [
+  for (final r in await store.recentThreads(_channel, _t0.subtract(const Duration(seconds: 1)), limit: limit ?? 50))
+    (rootId: r.rootId, replies: r.replies, author: r.author, preview: r.preview),
 ];
 
 void main() {
@@ -313,9 +289,7 @@ void main() {
     final reopened = await _open(path);
     await reopened.close();
     final check = await databaseFactoryFfi.openDatabase(path);
-    final version = (await check.rawQuery(
-      'PRAGMA user_version',
-    )).first.values.first;
+    final version = (await check.rawQuery('PRAGMA user_version')).first.values.first;
     await check.close();
     expect(version, ArchiveStore.schemaVersion);
   });
@@ -338,18 +312,8 @@ void main() {
         isFirstMessage: true,
         msgId: 'highlighted-message',
         emotePositions: const [
-          EmotePosition(
-            emoteId: '25',
-            startIndex: 6,
-            endIndex: 11,
-            emoteCode: 'Kappa',
-          ),
-          EmotePosition(
-            emoteId: '425618',
-            startIndex: 18,
-            endIndex: 21,
-            emoteCode: 'LUL',
-          ),
+          EmotePosition(emoteId: '25', startIndex: 6, endIndex: 11, emoteCode: 'Kappa'),
+          EmotePosition(emoteId: '425618', startIndex: 18, endIndex: 21, emoteCode: 'LUL'),
         ],
       ),
       TwitchMessage(
@@ -381,12 +345,7 @@ void main() {
         channel: _channel,
         timestamp: _t0.add(const Duration(seconds: 2)),
         gifAttachments: const [
-          GifAttachment(
-            gifId: 'g1',
-            url: 'https://media.example/g1.gif',
-            startIndex: 0,
-            endIndex: 5,
-          ),
+          GifAttachment(gifId: 'g1', url: 'https://media.example/g1.gif', startIndex: 0, endIndex: 5),
         ],
       ),
       TwitchMessage(
@@ -425,37 +384,20 @@ void main() {
       final back = adapter.fromRow(decoded[i], _channel);
       expect(back.toJson(), set[i].toJson(), reason: 'message $i');
     }
-    expect(
-      adapter.users.whos.length,
-      set.length,
-      reason: 'one who per distinct user',
-    );
-    expect(
-      adapter.fromRow(decoded[0], _channel, asHistory: true).isHistory,
-      true,
-    );
+    expect(adapter.users.whos.length, set.length, reason: 'one who per distinct user');
+    expect(adapter.fromRow(decoded[0], _channel, asHistory: true).isHistory, true);
   });
 
   test('fake chat rows never reach the archive', () async {
     // A feed that ran this session is what makes rows count as fake.
-    FakeChatFeed(
-        decoder: IrcChatDecoder(const Stream.empty()),
-        channel: () => null,
-        emotes: (_) => const [],
-      )
+    FakeChatFeed(decoder: IrcChatDecoder(const Stream.empty()), channel: () => null, emotes: (_) => const [])
       ..setRate(1)
       ..dispose();
     final store = await _open(_newPath());
     final writer = _writer(store, sealCount: 2);
     writer.add(
       _channel,
-      TwitchMessage(
-        login: 'fake_user7',
-        text: 'fake line',
-        messageId: 'fake-1-0',
-        channel: _channel,
-        timestamp: _t0,
-      ),
+      TwitchMessage(login: 'fake_user7', text: 'fake line', messageId: 'fake-1-0', channel: _channel, timestamp: _t0),
     );
     writer.add(_channel, _msg(1));
     writer.add(_channel, _msg(2));
@@ -492,24 +434,14 @@ void main() {
     writer.add(_channel, _msg(0));
     writer.add(_channel, _msg(1));
     await retry.future;
-    expect(
-      await store.newestBlocks(_channel, 10),
-      isEmpty,
-      reason: 'the locked transaction stored nothing',
-    );
+    expect(await store.newestBlocks(_channel, 10), isEmpty, reason: 'the locked transaction stored nothing');
 
     await releaseLock();
     timers.removeAt(0).fire();
     await writer.settled();
     final blocks = await store.newestBlocks(_channel, 10);
     expect(blocks.single.count, 2, reason: 'the retry stores the tail');
-    expect(
-      [
-        for (final r in await _reader(store).newestRows(_channel, 10))
-          r.messageId,
-      ],
-      [_id(0), _id(1)],
-    );
+    expect([for (final r in await _reader(store).newestRows(_channel, 10)) r.messageId], [_id(0), _id(1)]);
     await store.close();
   });
 
@@ -541,13 +473,7 @@ void main() {
     // The lost rows forgot their ids, so a re-fetch stores them again.
     writer.add(_channel, _msg(0));
     await writer.flush();
-    expect(
-      [
-        for (final r in await _reader(store).newestRows(_channel, 10))
-          r.messageId,
-      ],
-      [_id(0), _id(2), _id(3)],
-    );
+    expect([for (final r in await _reader(store).newestRows(_channel, 10)) r.messageId], [_id(0), _id(2), _id(3)]);
     await store.close();
   });
 
@@ -558,10 +484,7 @@ void main() {
     // The tables load off the empty store, so the writer's save pointers sit
     // behind the rows the next seal replays.
     writer.add(_channel, _msg(0));
-    final raw = await databaseFactoryFfi.openDatabase(
-      path,
-      options: OpenDatabaseOptions(singleInstance: false),
-    );
+    final raw = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
     // A write that committed but was reported failed leaves its rows in the
     // database while the pointers never advanced.
     await raw.insert('users', {
@@ -571,19 +494,8 @@ void main() {
       'login': 'alice',
       'display_name': null,
     });
-    await raw.insert('looks', {
-      'channel': _channel,
-      'id': 0,
-      'color': '#FF4500',
-      'badges': '',
-      'extra': null,
-    });
-    await raw.insert('user_states', {
-      'channel': _channel,
-      'id': 0,
-      'who': 0,
-      'look': 0,
-    });
+    await raw.insert('looks', {'channel': _channel, 'id': 0, 'color': '#FF4500', 'badges': '', 'extra': null});
+    await raw.insert('user_states', {'channel': _channel, 'id': 0, 'who': 0, 'look': 0});
 
     for (var i = 1; i < 4; i++) {
       writer.add(_channel, _msg(i));
@@ -592,10 +504,7 @@ void main() {
     final blocks = await store.newestBlocks(_channel, 10);
     expect(blocks.single.count, 4, reason: 'the replay stores its block');
     final rows = await _reader(store).newestRows(_channel, 10);
-    expect(
-      [for (final r in rows) r.messageId],
-      [for (var i = 0; i < 4; i++) _id(i)],
-    );
+    expect([for (final r in rows) r.messageId], [for (var i = 0; i < 4; i++) _id(i)]);
     expect(rows.every((r) => r.login == 'alice'), isTrue);
 
     // The next seal replays a vocabulary chunk too: the store's copy stopped
@@ -623,69 +532,52 @@ void main() {
     await reopened.close();
   });
 
-  test(
-    'writer seals on time and restarts the timer for the next tail',
-    () async {
-      final store = await _open(_newPath());
-      final timers = <_ManualTimer>[];
-      final writer = _writer(store, timers: timers);
-      for (var i = 0; i < 3; i++) {
-        writer.add(_channel, _msg(i));
-      }
-      await writer.settled();
-      expect(timers.length, 1, reason: 'one timer per tail, not per message');
-      expect(await store.newestBlocks(_channel, 10), isEmpty);
-      timers.single.fire();
-      await writer.settled();
-      expect((await store.newestBlocks(_channel, 10)).single.count, 3);
-      writer.add(_channel, _msg(3));
-      await writer.settled();
-      expect(timers.length, 2, reason: 'a new tail arms a new timer');
-      await store.close();
-    },
-  );
+  test('writer seals on time and restarts the timer for the next tail', () async {
+    final store = await _open(_newPath());
+    final timers = <_ManualTimer>[];
+    final writer = _writer(store, timers: timers);
+    for (var i = 0; i < 3; i++) {
+      writer.add(_channel, _msg(i));
+    }
+    await writer.settled();
+    expect(timers.length, 1, reason: 'one timer per tail, not per message');
+    expect(await store.newestBlocks(_channel, 10), isEmpty);
+    timers.single.fire();
+    await writer.settled();
+    expect((await store.newestBlocks(_channel, 10)).single.count, 3);
+    writer.add(_channel, _msg(3));
+    await writer.settled();
+    expect(timers.length, 2, reason: 'a new tail arms a new timer');
+    await store.close();
+  });
 
-  test(
-    'a kill loses only the unsealed tail and sealed blocks survive',
-    () async {
-      final path = _newPath();
-      var store = await _open(path, now: _keptNow);
-      expect(await store.journalMode(), 'wal');
-      var writer = _writer(store);
-      for (var i = 0; i < 300; i++) {
-        writer.add(_channel, _msg(i, login: i.isEven ? 'alice' : 'bobby'));
-      }
-      await writer.settled();
-      // Kill: no flush, no dispose, the 44-row tail is gone.
-      await store.close();
+  test('a kill loses only the unsealed tail and sealed blocks survive', () async {
+    final path = _newPath();
+    var store = await _open(path, now: _keptNow);
+    expect(await store.journalMode(), 'wal');
+    var writer = _writer(store);
+    for (var i = 0; i < 300; i++) {
+      writer.add(_channel, _msg(i, login: i.isEven ? 'alice' : 'bobby'));
+    }
+    await writer.settled();
+    // Kill: no flush, no dispose, the 44-row tail is gone.
+    await store.close();
 
-      store = await _open(path, now: _keptNow);
-      final rows = await _reader(store).newestRows(_channel, 1000);
-      expect(rows.length, 256, reason: 'only the sealed block remains');
-      expect(
-        [for (final r in rows) r.messageId],
-        [for (var i = 0; i < 256; i++) _id(i)],
-      );
-      expect(
-        rows[1].login,
-        'bobby',
-        reason: 'user rows survived with the block',
-      );
+    store = await _open(path, now: _keptNow);
+    final rows = await _reader(store).newestRows(_channel, 1000);
+    expect(rows.length, 256, reason: 'only the sealed block remains');
+    expect([for (final r in rows) r.messageId], [for (var i = 0; i < 256; i++) _id(i)]);
+    expect(rows[1].login, 'bobby', reason: 'user rows survived with the block');
 
-      writer = _writer(store);
-      writer.add(_channel, _msg(1000, login: 'carol'));
-      await writer.flush();
-      final all = await _reader(store).newestRows(_channel, 1000);
-      expect(all.length, 257);
-      expect(
-        all.last.login,
-        'carol',
-        reason: 'new users continue the saved table ids',
-      );
-      expect(all[255].login, 'bobby');
-      await store.close();
-    },
-  );
+    writer = _writer(store);
+    writer.add(_channel, _msg(1000, login: 'carol'));
+    await writer.flush();
+    final all = await _reader(store).newestRows(_channel, 1000);
+    expect(all.length, 257);
+    expect(all.last.login, 'carol', reason: 'new users continue the saved table ids');
+    expect(all[255].login, 'bobby');
+    await store.close();
+  });
 
   test('user tables load back across id pages after a restart', () async {
     final path = _newPath();
@@ -700,13 +592,9 @@ void main() {
       messageId: _id(i),
       channel: _channel,
       userId: '${5000000 + i}',
-      color: i % 4 == 0
-          ? null
-          : '#00FF${(i % 256).toRadixString(16).padLeft(2, '0')}',
+      color: i % 4 == 0 ? null : '#00FF${(i % 256).toRadixString(16).padLeft(2, '0')}',
       timestamp: _t0.add(Duration(seconds: i)),
-      badges: [
-        if (i.isEven) MessageBadge(setId: 'subscriber', versionId: '${i % 12}'),
-      ],
+      badges: [if (i.isEven) MessageBadge(setId: 'subscriber', versionId: '${i % 12}')],
     );
     const n = 12000;
     writer.add(_channel, msg(0));
@@ -740,54 +628,39 @@ void main() {
     final path = _newPath();
     var store = await _open(path);
     final writer = _writer(store);
-    Emote cat(String code, {double aspect = 1.0, bool personal = false}) =>
-        Emote(
-          id: '01F6',
-          code: code,
-          meta: SevenTvMeta(baseName: 'catJAM', aspectRatio: aspect),
-          scales: {EmoteScale.large: 'https://cdn.7tv.app/emote/01F6/4x.webp'},
-          scope: personal ? EmoteScope.personal : EmoteScope.channel,
-          isAnimated: true,
-        );
-    DateTime at(int s) => _t0.add(Duration(seconds: s));
-    TwitchMessage msg(int i, String text, [List<EmoteToken>? tokens]) =>
-        TwitchMessage(
-          login: 'alice',
-          text: text,
-          messageId: _id(i),
-          channel: _channel,
-          timestamp: at(i),
-          badges: const [MessageBadge(setId: 'subscriber', versionId: '0')],
-        )..emoteTokens = tokens ?? const [];
-    EmoteToken tok(Emote e, int start) => EmoteToken(
-      emote: e,
-      text: e.code,
-      start: start,
-      end: start + e.code.length,
+    Emote cat(String code, {double aspect = 1.0, bool personal = false}) => Emote(
+      id: '01F6',
+      code: code,
+      meta: SevenTvMeta(baseName: 'catJAM', aspectRatio: aspect),
+      scales: {EmoteScale.large: 'https://cdn.7tv.app/emote/01F6/4x.webp'},
+      scope: personal ? EmoteScope.personal : EmoteScope.channel,
+      isAnimated: true,
     );
+    DateTime at(int s) => _t0.add(Duration(seconds: s));
+    TwitchMessage msg(int i, String text, [List<EmoteToken>? tokens]) => TwitchMessage(
+      login: 'alice',
+      text: text,
+      messageId: _id(i),
+      channel: _channel,
+      timestamp: at(i),
+      badges: const [MessageBadge(setId: 'subscriber', versionId: '0')],
+    )..emoteTokens = tokens ?? const [];
+    EmoteToken tok(Emote e, int start) => EmoteToken(emote: e, text: e.code, start: start, end: start + e.code.length);
     final sets = SetHistory(Future.value(store));
     await sets.observeEmotes('', EmoteType.sevenTv, [
       Emote(id: 'g', code: 'EZ', meta: const SevenTvMeta(), scales: const {}),
     ], at: at(0));
-    await sets.observeEmotes(_channel, EmoteType.sevenTv, [
-      cat('catJAM', aspect: 1.5),
-    ], at: at(1));
+    await sets.observeEmotes(_channel, EmoteType.sevenTv, [cat('catJAM', aspect: 1.5)], at: at(1));
     // The channel renames the alias.
-    await sets.observeEmotes(_channel, EmoteType.sevenTv, [
-      cat('vibe'),
-    ], at: at(3));
-    BadgeSet sub(String url) =>
-        BadgeSet(versions: {'0': BadgeVersion(imageUrl: url)});
+    await sets.observeEmotes(_channel, EmoteType.sevenTv, [cat('vibe')], at: at(3));
+    BadgeSet sub(String url) => BadgeSet(versions: {'0': BadgeVersion(imageUrl: url)});
     await sets.observeBadges('', {'subscriber': sub('global')}, at: at(0));
     await sets.observeBadges(_channel, {'subscriber': sub('old')}, at: at(1));
     await sets.observeBadges(_channel, {'subscriber': sub('new')}, at: at(3));
     writer.add(_channel, msg(0, 'catJAM EZ'));
     writer.add(_channel, msg(2, 'catJAM hi catJAM'));
     writer.add(_channel, msg(4, 'vibe catJAM'));
-    writer.add(
-      _channel,
-      msg(5, 'pepe vibe', [tok(cat('pepe', personal: true), 0)]),
-    );
+    writer.add(_channel, msg(5, 'pepe vibe', [tok(cat('pepe', personal: true), 0)]));
     // A shared-chat row draws from another channel's sets: stored whole.
     writer.add(
       _channel,
@@ -812,8 +685,7 @@ void main() {
     );
     final rows = await read.newestRows(_channel, 10);
     List<(String, int, double)>? shape(TwitchMessage m) => [
-      for (final t in m.emoteTokens ?? const <EmoteToken>[])
-        (t.emote!.code, t.start, t.emote!.aspectRatio),
+      for (final t in m.emoteTokens ?? const <EmoteToken>[]) (t.emote!.code, t.start, t.emote!.aspectRatio),
     ];
     expect(shape(rows[0]), [
       ('catJAM', 0, 1.5),
@@ -840,8 +712,7 @@ void main() {
       reason: 'tokens from the sets are history, so no catalog restamps them',
     );
 
-    read.sets!.visibility = () =>
-        (disabled: {EmoteType.sevenTv}, allowUnlisted: false);
+    read.sets!.visibility = () => (disabled: {EmoteType.sevenTv}, allowUnlisted: false);
     final hidden = await read.newestRows(_channel, 10);
     expect(shape(hidden[1]), isEmpty, reason: 'today\'s provider toggles');
 
@@ -882,19 +753,13 @@ void main() {
 
   test('compaction merges old small blocks and keeps every row', () async {
     // The clock sits two hours after the first rows.
-    final store = await _open(
-      _newPath(),
-      now: () => _t0.add(const Duration(hours: 2)),
-    );
+    final store = await _open(_newPath(), now: () => _t0.add(const Duration(hours: 2)));
     final timers = <_ManualTimer>[];
     final writer = _writer(store, timers: timers);
     var i = 0;
     Future<void> seal(int rows, {Duration at = Duration.zero}) async {
       for (var k = 0; k < rows; k++, i++) {
-        writer.add(
-          _channel,
-          _msg(i, tsMs: _t0.add(at).millisecondsSinceEpoch + i * 1000),
-        );
+        writer.add(_channel, _msg(i, tsMs: _t0.add(at).millisecondsSinceEpoch + i * 1000));
       }
       await writer.settled();
       if (rows < 256) timers.last.fire();
@@ -912,19 +777,14 @@ void main() {
     // Recent: small, but under an hour old.
     await seal(5, at: const Duration(minutes: 90));
     Future<List<String?>> ids() async => [
-      for (final m in await _reader(store).newestRows(_channel, 10000))
-        m.messageId,
+      for (final m in await _reader(store).newestRows(_channel, 10000)) m.messageId,
     ];
-    Future<int> blocks() async =>
-        (await store.newestBlocks(_channel, 10000)).length;
-    Future<int> bytes() async => [
-      for (final b in await store.newestBlocks(_channel, 10000)) b.data.length,
-    ].fold<int>(0, (a, b) => a + b);
+    Future<int> blocks() async => (await store.newestBlocks(_channel, 10000)).length;
+    Future<int> bytes() async =>
+        [for (final b in await store.newestBlocks(_channel, 10000)) b.data.length].fold<int>(0, (a, b) => a + b);
     final rowsBefore = await ids();
     final bytesBefore = await bytes();
-    final minutesBefore = await _reader(
-      store,
-    ).minuteCounts(_channel, _t0, _t0.add(const Duration(hours: 3)));
+    final minutesBefore = await _reader(store).minuteCounts(_channel, _t0, _t0.add(const Duration(hours: 3)));
     expect(await blocks(), 35);
 
     // 30 small merge into one (29 gone); the full block stands apart; the
@@ -933,30 +793,21 @@ void main() {
     expect(await blocks(), 1 + 1 + 1 + 1);
     expect(await ids(), rowsBefore, reason: 'a row moved, went or doubled');
     expect(
-      (await _reader(store).minuteCounts(
-        _channel,
-        _t0,
-        _t0.add(const Duration(hours: 3)),
-      )).map((m) => (m.minute, m.count)),
+      (await _reader(
+        store,
+      ).minuteCounts(_channel, _t0, _t0.add(const Duration(hours: 3)))).map((m) => (m.minute, m.count)),
       minutesBefore.map((m) => (m.minute, m.count)),
     );
     expect(await bytes(), lessThan(bytesBefore));
     final rows = await _reader(store).newestRows(_channel, 10000);
     expect(rows.first.text, _msg(0).text);
     expect(rows.first.login, 'alice');
-    expect(
-      await store.compact(_t0.add(const Duration(hours: 2))),
-      0,
-      reason: 'a second pass finds nothing to merge',
-    );
+    expect(await store.compact(_t0.add(const Duration(hours: 2))), 0, reason: 'a second pass finds nothing to merge');
     await store.close();
   });
 
   test('a merge keeps its blocks indexed for search', () async {
-    final store = await _open(
-      _newPath(),
-      now: () => _t0.add(const Duration(hours: 2)),
-    );
+    final store = await _open(_newPath(), now: () => _t0.add(const Duration(hours: 2)));
     final timers = <_ManualTimer>[];
     final writer = _writer(store, timers: timers);
     for (var i = 0; i < 12; i++) {
@@ -968,19 +819,10 @@ void main() {
       }
     }
 
+    expect(await store.compact(_t0.add(const Duration(hours: 2))), 2, reason: 'three small blocks merge into one');
+    expect(await store.backfillWords(), 0, reason: 'a merge left a block unindexed');
     expect(
-      await store.compact(_t0.add(const Duration(hours: 2))),
-      2,
-      reason: 'three small blocks merge into one',
-    );
-    expect(
-      await store.backfillWords(),
-      0,
-      reason: 'a merge left a block unindexed',
-    );
-    expect(
-      [for (final m in await _reader(store).search(_channel, 'number')) m.text]
-        ..sort(),
+      [for (final m in await _reader(store).search(_channel, 'number')) m.text]..sort(),
       [for (var i = 0; i < 12; i++) 'message number $i']..sort(),
     );
     await store.close();
@@ -1006,22 +848,16 @@ void main() {
       return store;
     }
 
-    Future<List<TwitchMessage>> rows(ArchiveStore store) =>
-        _reader(store).newestRows(_channel, 10000);
+    Future<List<TwitchMessage>> rows(ArchiveStore store) => _reader(store).newestRows(_channel, 10000);
 
     test('drops ids past the newest 1000 rows, keeps reply parents', () async {
       final store = await fill(_newPath());
       final before = [
-        for (final b in await store.newestBlocks(_channel, 10000))
-          b.data.length,
+        for (final b in await store.newestBlocks(_channel, 10000)) b.data.length,
       ].fold<int>(0, (a, b) => a + b);
       // Blocks of 256 from the newest: 220, 256, 256, 256 keep (988 rows
       // newer than the next), so only the oldest block is wholly past 1000.
-      expect(
-        await store.strip(_t0.add(const Duration(hours: 23))),
-        0,
-        reason: 'rows from the last day keep their ids',
-      );
+      expect(await store.strip(_t0.add(const Duration(hours: 23))), 0, reason: 'rows from the last day keep their ids');
       expect(await store.strip(), 1);
       final all = await rows(store);
       expect(all, hasLength(1500), reason: 'stripping lost rows');
@@ -1031,8 +867,7 @@ void main() {
       }
       expect(all.last.replyToParentId, _id(10));
       final after = [
-        for (final b in await store.newestBlocks(_channel, 10000))
-          b.data.length,
+        for (final b in await store.newestBlocks(_channel, 10000)) b.data.length,
       ].fold<int>(0, (a, b) => a + b);
       expect(after, lessThan(before));
       expect(await store.strip(), 0, reason: 'stripping runs once per block');
@@ -1049,10 +884,7 @@ void main() {
       'just filler', 'filler', 'filler', 'filler',
     ];
 
-    Future<(ArchiveStore, ArchiveWriter)> fill(
-      String path, {
-      DateTime Function()? now,
-    }) async {
+    Future<(ArchiveStore, ArchiveWriter)> fill(String path, {DateTime Function()? now}) async {
       final store = await _open(path, now: now);
       final writer = _writer(store, sealCount: 4);
       for (var i = 0; i < texts.length; i++) {
@@ -1063,56 +895,44 @@ void main() {
       return (store, writer);
     }
 
-    List<String> textsOf(List<TwitchMessage> rows) => [
-      for (final m in rows) m.text,
-    ];
+    List<String> textsOf(List<TwitchMessage> rows) => [for (final m in rows) m.text];
 
-    test(
-      'finds substrings of words, newest first, decoding only hits',
-      () async {
-        final (store, writer) = await fill(_newPath());
-        var decoded = 0;
-        final reader = ArchiveReader(
-          Future.value(store),
-          decode: (blocks, keep) async {
-            decoded += blocks.length;
-            return decodeBlocks(blocks, keep);
-          },
-          unsealed: writer.unsealed,
-        );
-        expect(textsOf(await reader.search(_channel, 'CAT')), [
-          'catjam again',
-          'catJAM vibing',
-        ], reason: 'case-insensitive, inside a word, newest first');
-        expect(decoded, 2, reason: 'blocks without the word were decoded');
-        expect(textsOf(await reader.search(_channel, 'hello th')), [
-          'hello there',
-        ], reason: 'every word must be present, then the text must match');
-        expect(await reader.search(_channel, 'zebra'), isEmpty);
-        expect(await reader.search(_channel, '!!'), isEmpty);
-        // Paging: the next page starts below the oldest row shown.
-        final first = await reader.search(_channel, 'filler', limit: 3);
-        expect(first, hasLength(3));
-        final next = await reader.search(
-          _channel,
-          'filler',
-          before: first.last.timestamp,
-        );
-        expect(
-          [...first, ...next].map((m) => m.messageId).toSet(),
-          hasLength(8),
-          reason: 'pages overlapped or skipped a row',
-        );
-        // Rows still in the writer's tail are found too.
-        writer.add(_channel, _msg(100)..text = 'catJAM fresh');
-        await writer.settled();
-        expect(
-          textsOf(await reader.search(_channel, 'catjam')).first,
-          'catJAM fresh',
-        );
-        await store.close();
-      },
-    );
+    test('finds substrings of words, newest first, decoding only hits', () async {
+      final (store, writer) = await fill(_newPath());
+      var decoded = 0;
+      final reader = ArchiveReader(
+        Future.value(store),
+        decode: (blocks, keep) async {
+          decoded += blocks.length;
+          return decodeBlocks(blocks, keep);
+        },
+        unsealed: writer.unsealed,
+      );
+      expect(textsOf(await reader.search(_channel, 'CAT')), [
+        'catjam again',
+        'catJAM vibing',
+      ], reason: 'case-insensitive, inside a word, newest first');
+      expect(decoded, 2, reason: 'blocks without the word were decoded');
+      expect(textsOf(await reader.search(_channel, 'hello th')), [
+        'hello there',
+      ], reason: 'every word must be present, then the text must match');
+      expect(await reader.search(_channel, 'zebra'), isEmpty);
+      expect(await reader.search(_channel, '!!'), isEmpty);
+      // Paging: the next page starts below the oldest row shown.
+      final first = await reader.search(_channel, 'filler', limit: 3);
+      expect(first, hasLength(3));
+      final next = await reader.search(_channel, 'filler', before: first.last.timestamp);
+      expect(
+        [...first, ...next].map((m) => m.messageId).toSet(),
+        hasLength(8),
+        reason: 'pages overlapped or skipped a row',
+      );
+      // Rows still in the writer's tail are found too.
+      writer.add(_channel, _msg(100)..text = 'catJAM fresh');
+      await writer.settled();
+      expect(textsOf(await reader.search(_channel, 'catjam')).first, 'catJAM fresh');
+      await store.close();
+    });
 
     test('scopes match text, chatters or both; after pages forward', () async {
       final path = _newPath();
@@ -1132,40 +952,27 @@ void main() {
                   isSystem: true,
                   timestamp: _msg(i).timestamp,
                 )
-              : (_msg(i, login: login)
-                  ..text = i == 2 ? 'neuro is live' : 'chat $i'),
+              : (_msg(i, login: login)..text = i == 2 ? 'neuro is live' : 'chat $i'),
         );
         if (i == 0) await writer.settled();
       }
       await writer.flush();
       final reader = _reader(store);
-      Future<List<String>> find(
-        ChatSearchScope scope, [
-        String query = 'NEURO',
-      ]) async => [
-        for (final m in await reader.search(_channel, query, scope: scope))
-          '${m.login}: ${m.text}',
+      Future<List<String>> find(ChatSearchScope scope, [String query = 'NEURO']) async => [
+        for (final m in await reader.search(_channel, query, scope: scope)) '${m.login}: ${m.text}',
       ];
       expect(await find(ChatSearchScope.messages), ['alice: neuro is live']);
       expect(await find(ChatSearchScope.chatters), [
         ': alice timed out neurofan',
         'neurofan: chat 9',
       ], reason: 'a chatter search shows moderation lines naming them');
-      expect(await find(ChatSearchScope.all), [
-        'neurofan: chat 9',
-        'alice: neuro is live',
-      ]);
+      expect(await find(ChatSearchScope.all), ['neurofan: chat 9', 'alice: neuro is live']);
       expect(await find(ChatSearchScope.all, 'user:alice live'), [
         'alice: neuro is live',
       ], reason: 'user: needs both the chatter and the text');
       expect(await find(ChatSearchScope.messages, 'user:neurofan live'), []);
       // Forward from row 5: the oldest matches first, newest-first order.
-      final later = await reader.search(
-        _channel,
-        'chat',
-        after: _msg(5).timestamp,
-        limit: 3,
-      );
+      final later = await reader.search(_channel, 'chat', after: _msg(5).timestamp, limit: 3);
       expect([for (final m in later) m.text], ['chat 7', 'chat 6', 'chat 5']);
       await store.close();
     });
@@ -1199,12 +1006,7 @@ void main() {
         if (i == 0) await writer.settled();
       }
       await writer.flush();
-      final source = ArchiveFindSource.search(
-        _channel,
-        _reader(store),
-        query: 'pog',
-        scope: ChatSearchScope.messages,
-      );
+      final source = ArchiveFindSource.search(_channel, _reader(store), query: 'pog', scope: ChatSearchScope.messages);
       final w = HistoryWindow(now: source.now)..reset(await source.newest());
       expect(w.length, 100, reason: 'a page');
       while (w.prepend(await source.older(w[w.first].timestamp)) > 0) {}
@@ -1229,31 +1031,19 @@ void main() {
       // index but match nothing, and its matches sit at 150..187s.
       for (var s = 0; s < 300; s++) {
         if (s % 20 == 0) {
-          writer.add(
-            'other',
-            _msg(1000 + s, tsMs: t + s * 1000)..text = 'me $s',
-          );
+          writer.add('other', _msg(1000 + s, tsMs: t + s * 1000)..text = 'me $s');
         }
-        writer.add(
-          _channel,
-          _msg(s, tsMs: t + s * 1000)
-            ..text = s >= 150 && s <= 187 ? 'me $s' : 'meh',
-        );
+        writer.add(_channel, _msg(s, tsMs: t + s * 1000)..text = s >= 150 && s <= 187 ? 'me $s' : 'meh');
         if (s == 0) await writer.settled();
       }
       writer.add('other', _msg(1300, tsMs: t + 300 * 1000)..text = 'me 300');
       await writer.flush();
-      final found = await _reader(store).find(
-        const ArchiveTerms(texts: ['me']),
-        (m) => m.text.startsWith('me '),
-        limit: 10,
-      );
+      final found = await _reader(
+        store,
+      ).find(const ArchiveTerms(texts: ['me']), (m) => m.text.startsWith('me '), limit: 10);
       expect(
         [for (final m in found) m.text],
-        [
-          for (var s = 300; s >= 200; s -= 20) 'me $s',
-          for (var s = 187; s >= 184; s--) 'me $s',
-        ],
+        [for (var s = 300; s >= 200; s -= 20) 'me $s', for (var s = 187; s >= 184; s--) 'me $s'],
         reason: 'a newer match in an undecoded block was skipped',
       );
       await store.close();
@@ -1262,10 +1052,7 @@ void main() {
     test('unindexed blocks are searched, then indexed, then re-read', () async {
       final path = _newPath();
       final (store, _) = await fill(path);
-      final db = await databaseFactoryFfi.openDatabase(
-        path,
-        options: OpenDatabaseOptions(singleInstance: false),
-      );
+      final db = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
       await db.execute('UPDATE blocks SET words = NULL');
       await db.close();
       final reader = _reader(store);
@@ -1274,13 +1061,8 @@ void main() {
       expect(textsOf(await reader.search(_channel, 'neuro')), ['Neuro sama']);
 
       // A changed word list answers the next search, not a cached one.
-      final changed = await databaseFactoryFfi.openDatabase(
-        path,
-        options: OpenDatabaseOptions(singleInstance: false),
-      );
-      await changed.rawUpdate('UPDATE blocks SET words = ?', [
-        encodeWordList([]),
-      ]);
+      final changed = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+      await changed.rawUpdate('UPDATE blocks SET words = ?', [encodeWordList([])]);
       await changed.close();
       expect(
         await reader.search(_channel, 'neuro'),
@@ -1305,10 +1087,7 @@ void main() {
       final reader = _reader(again);
       expect(textsOf(await reader.search(_channel, 'neuro')), ['Neuro sama']);
       expect(await reader.search(_channel, 'pogchamp'), hasLength(4));
-      expect(textsOf(await reader.search(_channel, 'catjam')), [
-        'catjam again',
-        'catJAM vibing',
-      ]);
+      expect(textsOf(await reader.search(_channel, 'catjam')), ['catjam again', 'catJAM vibing']);
       await again.close();
     });
   });
@@ -1327,10 +1106,7 @@ void main() {
     writer.add(_channel, _msg(3));
     writer.add(_channel, _msg(5));
     await writer.flush();
-    final ids = [
-      for (final m in await _reader(store).newestRows(_channel, 100))
-        m.messageId,
-    ];
+    final ids = [for (final m in await _reader(store).newestRows(_channel, 100)) m.messageId];
     expect(ids, [
       for (final i in [1, 2, 3, 4, 5]) _id(i),
     ], reason: 'robotty repeat of 3');
@@ -1347,136 +1123,95 @@ void main() {
     gate.complete(store);
     await writer.flush();
     expect(
-      (await _reader(
-        store,
-      ).newestRows(_channel, ArchiveWriter.maxWaiting + 3)).length,
+      (await _reader(store).newestRows(_channel, ArchiveWriter.maxWaiting + 3)).length,
       ArchiveWriter.maxWaiting,
       reason: 'the park queue grew past its bound, or lost rows under it',
     );
     await store.close();
   });
 
-  test(
-    'writer bounds whole startup loads and drains them on dispose',
-    () async {
-      final store = _StartupStore(holdTables: true, holdState: true);
-      final writer = _startupWriter(store);
-      final channels = [for (var i = 0; i < 6; i++) 'startup$i'];
-      for (var i = 0; i < channels.length; i++) {
-        writer.add(channels[i], _msg(i, channel: channels[i]));
-      }
+  test('writer bounds whole startup loads and drains them on dispose', () async {
+    final store = _StartupStore(holdTables: true, holdState: true);
+    final writer = _startupWriter(store);
+    final channels = [for (var i = 0; i < 6; i++) 'startup$i'];
+    for (var i = 0; i < channels.length; i++) {
+      writer.add(channels[i], _msg(i, channel: channels[i]));
+    }
 
-      await store.tableStarted(channels[0]);
-      await store.tableStarted(channels[1]);
-      expect(
-        store.tableOrder,
-        channels.take(2),
-        reason: 'table scans fanned out',
-      );
+    await store.tableStarted(channels[0]);
+    await store.tableStarted(channels[1]);
+    expect(store.tableOrder, channels.take(2), reason: 'table scans fanned out');
 
-      store.tableGate.complete();
-      await store.stateStarted(channels[0]);
-      await store.stateStarted(channels[1]);
-      expect(
-        store.stateOrder,
-        channels.take(2),
-        reason: 'loads lost FIFO order',
-      );
-      expect(store.maxActiveTables, 2);
-      expect(store.maxActiveStates, 2, reason: 'the permit covered only SQL');
+    store.tableGate.complete();
+    await store.stateStarted(channels[0]);
+    await store.stateStarted(channels[1]);
+    expect(store.stateOrder, channels.take(2), reason: 'loads lost FIFO order');
+    expect(store.maxActiveTables, 2);
+    expect(store.maxActiveStates, 2, reason: 'the permit covered only SQL');
 
-      final disposed = writer.dispose();
-      expect(store.closed, isFalse, reason: 'dispose left queued loads behind');
-      store.stateGate.complete();
-      await disposed;
-      expect(store.closed, isTrue);
-      expect(store.tableOrder, channels);
-      expect(store.stateOrder, channels);
-      writer.add('late', _msg(10, channel: 'late'));
-      expect(
-        store.tableOrder,
-        channels,
-        reason: 'a disposed writer loaded again',
-      );
-    },
-  );
+    final disposed = writer.dispose();
+    expect(store.closed, isFalse, reason: 'dispose left queued loads behind');
+    store.stateGate.complete();
+    await disposed;
+    expect(store.closed, isTrue);
+    expect(store.tableOrder, channels);
+    expect(store.stateOrder, channels);
+    writer.add('late', _msg(10, channel: 'late'));
+    expect(store.tableOrder, channels, reason: 'a disposed writer loaded again');
+  });
 
-  test(
-    'a failed startup load releases its permit and retries in order',
-    () async {
-      final store = _StartupStore(failChannel: 'bad');
-      final writer = _startupWriter(store);
-      writer.add('bad', _msg(0, channel: 'bad'));
-      writer.add('good', _msg(1, channel: 'good'));
-      await writer.settled();
-      expect(store.tableOrder, ['bad', 'good']);
-      expect(store.stateOrder, ['bad', 'good']);
-      expect([for (final m in writer.unsealed('bad')) m.messageId], [_id(0)]);
+  test('a failed startup load releases its permit and retries in order', () async {
+    final store = _StartupStore(failChannel: 'bad');
+    final writer = _startupWriter(store);
+    writer.add('bad', _msg(0, channel: 'bad'));
+    writer.add('good', _msg(1, channel: 'good'));
+    await writer.settled();
+    expect(store.tableOrder, ['bad', 'good']);
+    expect(store.stateOrder, ['bad', 'good']);
+    expect([for (final m in writer.unsealed('bad')) m.messageId], [_id(0)]);
 
-      store.failChannel = null;
-      writer.add('bad', _msg(2, channel: 'bad'));
-      await writer.settled();
-      expect(store.tableOrder, ['bad', 'good']);
-      expect(store.stateOrder, ['bad', 'good', 'bad']);
-      expect(
-        [for (final m in writer.unsealed('bad')) m.messageId],
-        [_id(0), _id(2)],
-        reason: 'a retry lost or reordered parked rows',
-      );
+    store.failChannel = null;
+    writer.add('bad', _msg(2, channel: 'bad'));
+    await writer.settled();
+    expect(store.tableOrder, ['bad', 'good']);
+    expect(store.stateOrder, ['bad', 'good', 'bad']);
+    expect(
+      [for (final m in writer.unsealed('bad')) m.messageId],
+      [_id(0), _id(2)],
+      reason: 'a retry lost or reordered parked rows',
+    );
 
-      // A flush retries a failed load without waiting for another row.
-      store.failChannel = 'worse';
-      writer.add('worse', _msg(5, channel: 'worse'));
-      await writer.settled();
-      expect(store.appended['worse'], isNull);
-      store.failChannel = null;
-      await writer.flush();
-      expect(store.stateOrder, [
-        'bad',
-        'good',
-        'bad',
-        'worse',
-        'worse',
-      ], reason: 'flush retried the failed load once');
-      expect(
-        store.appended['worse'],
-        1,
-        reason: 'flush dropped the parked row',
-      );
-      await writer.dispose();
-      expect(store.closed, isTrue);
-    },
-  );
+    // A flush retries a failed load without waiting for another row.
+    store.failChannel = 'worse';
+    writer.add('worse', _msg(5, channel: 'worse'));
+    await writer.settled();
+    expect(store.appended['worse'], isNull);
+    store.failChannel = null;
+    await writer.flush();
+    expect(store.stateOrder, ['bad', 'good', 'bad', 'worse', 'worse'], reason: 'flush retried the failed load once');
+    expect(store.appended['worse'], 1, reason: 'flush dropped the parked row');
+    await writer.dispose();
+    expect(store.closed, isTrue);
+  });
 
-  test(
-    'leaving during a load keeps tables until the parked row seals',
-    () async {
-      final store = _StartupStore(holdTables: true, holdState: true);
-      final writer = _startupWriter(store);
-      writer.add(_channel, _msg(0));
-      await store.tableStarted(_channel);
+  test('leaving during a load keeps tables until the parked row seals', () async {
+    final store = _StartupStore(holdTables: true, holdState: true);
+    final writer = _startupWriter(store);
+    writer.add(_channel, _msg(0));
+    await store.tableStarted(_channel);
 
-      writer.forget(_channel);
-      expect(store.writing!(_channel), isTrue);
-      store.tableGate.complete();
-      await store.stateStarted(_channel);
-      expect(
-        store.writing!(_channel),
-        isTrue,
-        reason: 'load still owns the tables',
-      );
-      store.stateGate.complete();
-      await writer.settled();
+    writer.forget(_channel);
+    expect(store.writing!(_channel), isTrue);
+    store.tableGate.complete();
+    await store.stateStarted(_channel);
+    expect(store.writing!(_channel), isTrue, reason: 'load still owns the tables');
+    store.stateGate.complete();
+    await writer.settled();
 
-      expect(
-        store.appended[_channel],
-        1,
-        reason: 'leave dropped the parked row',
-      );
-      expect(store.writing!(_channel), isFalse);
-      await writer.dispose();
-    },
-  );
+    expect(store.appended[_channel], 1, reason: 'leave dropped the parked row');
+    expect(store.writing!(_channel), isFalse);
+    await writer.dispose();
+  });
 
   test('retention keeps pinned ranges and recent blocks', () async {
     var now = DateTime.utc(2026, 10, 1);
@@ -1523,52 +1258,28 @@ void main() {
       isEmpty,
       reason: 'a block over the cutoff kept a ref older than it',
     );
-    expect(
-      await store.minuteCounts(straddle, edge ~/ 60000 - 1, edge ~/ 60000),
-      [(minute: edge ~/ 60000, count: 1)],
-      reason: 'a block over the cutoff kept a minute older than it',
-    );
+    expect(await store.minuteCounts(straddle, edge ~/ 60000 - 1, edge ~/ 60000), [
+      (minute: edge ~/ 60000, count: 1),
+    ], reason: 'a block over the cutoff kept a minute older than it');
     expect(
       await store.moderation(straddle, edge - 60000, edge - 60000),
       isEmpty,
       reason: 'a block over the cutoff kept moderation older than it',
     );
     expect(
-      [
-        for (final b in await store.blocksAround(straddle, edge, 10, 10))
-          b.startTs,
-      ],
+      [for (final b in await store.blocksAround(straddle, edge, 10, 10)) b.startTs],
       [DateTime.utc(2026, 8, 31, 23).millisecondsSinceEpoch],
       reason: 'the block over the cutoff itself stays',
     );
-    final left = await store.blocksAround(
-      _channel,
-      DateTime.utc(2026, 9, 25).millisecondsSinceEpoch,
-      10,
-      10,
-    );
+    final left = await store.blocksAround(_channel, DateTime.utc(2026, 9, 25).millisecondsSinceEpoch, 10, 10);
     expect(
-      [
-        for (final b in left)
-          DateTime.fromMillisecondsSinceEpoch(b.startTs, isUtc: true),
-      ],
+      [for (final b in left) DateTime.fromMillisecondsSinceEpoch(b.startTs, isUtc: true)],
       [DateTime.utc(2026, 8, 5, 22), DateTime.utc(2026, 9, 25)],
       reason: 'the block overlapping the pinned day survives',
     );
-    await store.putStream(
-      channel: _channel,
-      id: 'old',
-      startedTs: DateTime.utc(2026, 8, 1).millisecondsSinceEpoch,
-    );
-    await store.endStream(
-      'old',
-      DateTime.utc(2026, 8, 1, 3).millisecondsSinceEpoch,
-    );
-    await store.putStream(
-      channel: _channel,
-      id: 'live',
-      startedTs: DateTime.utc(2026, 8, 1).millisecondsSinceEpoch,
-    );
+    await store.putStream(channel: _channel, id: 'old', startedTs: DateTime.utc(2026, 8, 1).millisecondsSinceEpoch);
+    await store.endStream('old', DateTime.utc(2026, 8, 1, 3).millisecondsSinceEpoch);
+    await store.putStream(channel: _channel, id: 'live', startedTs: DateTime.utc(2026, 8, 1).millisecondsSinceEpoch);
     await store.prune(now);
     expect(
       [for (final s in await store.streams(_channel, 0)) s.id],
@@ -1586,22 +1297,14 @@ void main() {
       isTrue,
       reason: 'a reopen is a change open pages must reload for',
     );
-    expect(
-      (await store.streams(_channel, 0)).single.endedTs,
-      isNull,
-      reason: 'an ended id seen live again reopens',
-    );
+    expect((await store.streams(_channel, 0)).single.endedTs, isNull, reason: 'an ended id seen live again reopens');
     expect(
       await store.putStream(channel: _channel, id: 'live', startedTs: 0),
       isFalse,
       reason: 'a poll of a live stream changes nothing',
     );
     final day = DateTime.utc(2026, 8, 6).millisecondsSinceEpoch;
-    expect(
-      [for (final p in await store.pins(_channel)) p.startTs],
-      [day],
-      reason: 'a pinned day reads back',
-    );
+    expect([for (final p in await store.pins(_channel)) p.startTs], [day], reason: 'a pinned day reads back');
     // Kept seven hours behind UTC, released from the day it shows on here.
     await store.addPin(
       _channel,
@@ -1617,16 +1320,8 @@ void main() {
         'day',
       );
     }
-    expect(
-      await store.pins(_channel),
-      isEmpty,
-      reason: 'a day kept in another time zone could never be released',
-    );
-    expect(
-      await store.prune(now),
-      1,
-      reason: 'an unpinned day is pruned like any other',
-    );
+    expect(await store.pins(_channel), isEmpty, reason: 'a day kept in another time zone could never be released');
+    expect(await store.prune(now), 1, reason: 'an unpinned day is pruned like any other');
     await put(DateTime.utc(2026, 8, 2), DateTime.utc(2026, 8, 2, 1));
     now = now.add(const Duration(minutes: 30));
     expect(await store.pruneIfDue(), 0, reason: 'at most hourly');
@@ -1634,8 +1329,7 @@ void main() {
     expect(await store.pruneIfDue(), 1);
 
     final hour = [
-      for (final h in [1, 2, 3])
-        DateTime.utc(2026, 9, 30, h).millisecondsSinceEpoch,
+      for (final h in [1, 2, 3]) DateTime.utc(2026, 9, 30, h).millisecondsSinceEpoch,
     ];
     for (final ts in hour) {
       await store.appendBlock(
@@ -1653,10 +1347,7 @@ void main() {
     addTearDown(() => ArchiveStore.channelCapBytes = null);
     expect(await store.prune(now), 1, reason: 'one block past the cap');
     expect(
-      [
-        for (final b in await store.blocksAround('busy', hour[1], 10, 10))
-          b.startTs,
-      ],
+      [for (final b in await store.blocksAround('busy', hour[1], 10, 10)) b.startTs],
       [hour[1], hour[2]],
       reason: 'a kept day stays and never counts toward the cap',
     );
@@ -1687,11 +1378,7 @@ void main() {
     expect(await store.prune(now), 1, reason: 'one block past the cap');
     await store.close();
 
-    expect(
-      await _orphanThreadRefs(path),
-      isEmpty,
-      reason: 'a block dropped by the cap left its refs in the index',
-    );
+    expect(await _orphanThreadRefs(path), isEmpty, reason: 'a block dropped by the cap left its refs in the index');
   });
 
   test('upkeep runs one idle step and the clocks survive a reopen', () async {
@@ -1706,31 +1393,15 @@ void main() {
     expect(await store.newestBlocks(_channel, 10), hasLength(3));
     // The open and the hourly prune leave upkeep to an idle call.
     expect(await store.pruneIfDue(), 0);
-    expect(
-      await store.newestBlocks(_channel, 10),
-      hasLength(3),
-      reason: 'opening the archive must not run upkeep',
-    );
+    expect(await store.newestBlocks(_channel, 10), hasLength(3), reason: 'opening the archive must not run upkeep');
     expect(store.upkeepDue, isTrue, reason: 'no upkeep has finished yet');
     await store.upkeepIfDue();
-    expect(
-      await store.newestBlocks(_channel, 10),
-      hasLength(1),
-      reason: 'one step per idle pass, not the whole queue',
-    );
-    expect(
-      store.upkeepDue,
-      isTrue,
-      reason: 'one step of the queue does not finish it',
-    );
+    expect(await store.newestBlocks(_channel, 10), hasLength(1), reason: 'one step per idle pass, not the whole queue');
+    expect(store.upkeepDue, isTrue, reason: 'one step of the queue does not finish it');
     await store.close();
 
     store = await _open(path, now: () => now);
-    expect(
-      store.upkeepDue,
-      isTrue,
-      reason: 'a pass stopped part way runs again at the next launch',
-    );
+    expect(store.upkeepDue, isTrue, reason: 'a pass stopped part way runs again at the next launch');
     await _upkeep(store);
     expect(store.upkeepDue, isFalse);
     now = now.add(const Duration(hours: 23));
@@ -1738,11 +1409,7 @@ void main() {
     await store.close();
 
     store = await _open(path, now: () => now);
-    expect(
-      store.upkeepDue,
-      isFalse,
-      reason: 'the upkeep clock survives a reopen',
-    );
+    expect(store.upkeepDue, isFalse, reason: 'the upkeep clock survives a reopen');
     now = now.add(const Duration(hours: 2));
     expect(store.upkeepDue, isTrue);
 
@@ -1761,25 +1428,13 @@ void main() {
 
     now = now.add(const Duration(minutes: 10));
     store = await _open(path, now: () => now);
-    expect(
-      await store.newestBlocks(_channel, 10),
-      hasLength(2),
-      reason: 'a relaunch within the hour keeps the row',
-    );
-    expect(
-      await store.pruneIfDue(),
-      0,
-      reason: 'at most hourly across launches',
-    );
+    expect(await store.newestBlocks(_channel, 10), hasLength(2), reason: 'a relaunch within the hour keeps the row');
+    expect(await store.pruneIfDue(), 0, reason: 'at most hourly across launches');
     await store.close();
 
     now = now.add(const Duration(hours: 2));
     store = await _open(path, now: () => now);
-    expect(
-      await store.newestBlocks(_channel, 10),
-      hasLength(1),
-      reason: 'an hour later the prune runs again',
-    );
+    expect(await store.newestBlocks(_channel, 10), hasLength(1), reason: 'an hour later the prune runs again');
     await store.close();
   });
 
@@ -1787,15 +1442,8 @@ void main() {
     // A live end past the cap clamps where twitch would end it.
     final start = DateTime.utc(2026, 10, 1, 9);
     final live = await _open(_newPath(), now: () => _t0);
-    await live.putStream(
-      channel: _channel,
-      id: 'long',
-      startedTs: start.millisecondsSinceEpoch,
-    );
-    await live.endStream(
-      'long',
-      start.add(const Duration(hours: 60)).millisecondsSinceEpoch,
-    );
+    await live.putStream(channel: _channel, id: 'long', startedTs: start.millisecondsSinceEpoch);
+    await live.endStream('long', start.add(const Duration(hours: 60)).millisecondsSinceEpoch);
     expect(
       (await live.streams(_channel, 0)).single.endedTs,
       start.add(const Duration(hours: 48)).millisecondsSinceEpoch,
@@ -1808,11 +1456,7 @@ void main() {
     for (final withChat in [false, true]) {
       final path = _newPath();
       var store = await _open(path, now: () => _t0);
-      await store.putStream(
-        channel: _channel,
-        id: 'long',
-        startedTs: start.millisecondsSinceEpoch,
-      );
+      await store.putStream(channel: _channel, id: 'long', startedTs: start.millisecondsSinceEpoch);
       if (withChat) {
         await store.appendBlock(
           channel: _channel,
@@ -1840,11 +1484,7 @@ void main() {
     // An end written past the cap, as an older build left it, clamps on open.
     final path = _newPath();
     var store = await _open(path, now: () => _t0);
-    await store.putStream(
-      channel: _channel,
-      id: 'long',
-      startedTs: start.millisecondsSinceEpoch,
-    );
+    await store.putStream(channel: _channel, id: 'long', startedTs: start.millisecondsSinceEpoch);
     await store.close();
 
     final db = await databaseFactoryFfi.openDatabase(path);
@@ -1870,16 +1510,8 @@ void main() {
     final startMinute = start.millisecondsSinceEpoch ~/ 60000;
     final next = start.add(const Duration(days: 2));
     var store = await _open(path, now: () => _t0);
-    await store.putStream(
-      channel: _channel,
-      id: 'old',
-      startedTs: start.millisecondsSinceEpoch,
-    );
-    await store.putStream(
-      channel: _channel,
-      id: 'new',
-      startedTs: next.millisecondsSinceEpoch,
-    );
+    await store.putStream(channel: _channel, id: 'old', startedTs: start.millisecondsSinceEpoch);
+    await store.putStream(channel: _channel, id: 'new', startedTs: next.millisecondsSinceEpoch);
     await store.appendBlock(
       channel: _channel,
       startTs: start.millisecondsSinceEpoch,
@@ -1908,11 +1540,7 @@ void main() {
       final start = DateTime.utc(2026, 10, 1, 9);
       final startMinute = start.millisecondsSinceEpoch ~/ 60000;
       var store = await _open(path, now: () => _t0);
-      await store.putStream(
-        channel: _channel,
-        id: 'latest',
-        startedTs: start.millisecondsSinceEpoch,
-      );
+      await store.putStream(channel: _channel, id: 'latest', startedTs: start.millisecondsSinceEpoch);
       await store.appendBlock(
         channel: _channel,
         startTs: start.millisecondsSinceEpoch,
@@ -1927,11 +1555,7 @@ void main() {
       final streams = await store.streams(_channel, 0);
       await store.close();
 
-      expect(
-        streams.single.endedTs,
-        (startMinute + 61) * 60000,
-        reason: 'the last archived minute bounds the end',
-      );
+      expect(streams.single.endedTs, (startMinute + 61) * 60000, reason: 'the last archived minute bounds the end');
     }
   });
 
@@ -1939,11 +1563,7 @@ void main() {
     final path = _newPath();
     final start = DateTime.utc(2026, 10, 1, 9);
     var store = await _open(path, now: () => _t0);
-    await store.putStream(
-      channel: _channel,
-      id: 'old',
-      startedTs: start.millisecondsSinceEpoch,
-    );
+    await store.putStream(channel: _channel, id: 'old', startedTs: start.millisecondsSinceEpoch);
     await store.putStream(
       channel: _channel,
       id: 'new',
@@ -1955,11 +1575,7 @@ void main() {
     final streams = await store.streams(_channel, 0);
     await store.close();
 
-    expect(
-      streams.first.endedTs,
-      isNull,
-      reason: 'nothing in the archive says when it ended',
-    );
+    expect(streams.first.endedTs, isNull, reason: 'nothing in the archive says when it ended');
   });
 
   test('an older database gains the read indexes on open', () async {
@@ -1982,14 +1598,8 @@ void main() {
       hasLength(1),
       reason: 'the index migration lost moderation rows',
     );
-    final check = await databaseFactoryFfi.openDatabase(
-      path,
-      options: OpenDatabaseOptions(singleInstance: false),
-    );
-    final plan = await check.rawQuery(
-      'EXPLAIN QUERY PLAN DELETE FROM blocks WHERE end_ts < ?',
-      [0],
-    );
+    final check = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+    final plan = await check.rawQuery('EXPLAIN QUERY PLAN DELETE FROM blocks WHERE end_ts < ?', [0]);
     final span = await check.rawQuery(
       'EXPLAIN QUERY PLAN SELECT MAX(end_ts - start_ts) FROM blocks '
       'WHERE channel = ?',
@@ -2000,9 +1610,7 @@ void main() {
       'WHERE channel = ? AND to_ts >= ? AND from_ts <= ?',
       [_channel, fromTs, fromTs + 1000],
     );
-    final columns = await check.rawQuery(
-      'PRAGMA index_info(moderation_by_range)',
-    );
+    final columns = await check.rawQuery('PRAGMA index_info(moderation_by_range)');
     await check.close();
     await again.close();
     expect(
@@ -2015,10 +1623,7 @@ void main() {
       contains(contains('blocks_by_span')),
       reason: 'a read scans every block row without the covering index',
     );
-    expect(
-      [for (final r in columns) r['name']],
-      ['channel', 'to_ts', 'from_ts', 'login', 'at_ts'],
-    );
+    expect([for (final r in columns) r['name']], ['channel', 'to_ts', 'from_ts', 'login', 'at_ts']);
     expect(
       [for (final r in moderation) r['detail']],
       contains(contains('USING COVERING INDEX moderation_by_range')),
@@ -2058,27 +1663,15 @@ void main() {
     await writer.dispose();
 
     store = await _open(path, now: () => now);
-    final logins = {
-      for (final (_, w) in (await store.tables(_channel)).whos.entries) w.login,
-    };
+    final logins = {for (final (_, w) in (await store.tables(_channel)).whos.entries) w.login};
     expect(logins, {'alice', 'carol'}, reason: 'held rows keep their user');
+    expect((await store.wordIds(['old'])).single, isEmpty, reason: 'words only pruned rows held are gone');
     expect(
-      (await store.wordIds(['old'])).single,
-      isEmpty,
-      reason: 'words only pruned rows held are gone',
-    );
-    expect(
-      [
-        for (final m in await _reader(store).search(_channel, 'freshword'))
-          m.text,
-      ],
+      [for (final m in await _reader(store).search(_channel, 'freshword')) m.text],
       ['freshword'],
       reason: 'kept words still find their rows after renumbering',
     );
-    final db = await databaseFactoryFfi.openDatabase(
-      path,
-      options: OpenDatabaseOptions(singleInstance: false),
-    );
+    final db = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
     expect(
       (await db.rawQuery('SELECT count(*) AS n FROM ref_ids')).first['n'],
       0,
@@ -2132,11 +1725,7 @@ void main() {
       (m) => m.login == 'kept',
       limit: 10,
     );
-    expect(
-      [for (final m in found) m.login],
-      ['kept'],
-      reason: 'the search index follows the new ids',
-    );
+    expect([for (final m in found) m.login], ['kept'], reason: 'the search index follows the new ids');
     await store.close();
   });
 
@@ -2154,21 +1743,13 @@ void main() {
     await _reader(store).newestRows(_channel, 10);
     final read = await store.tables(_channel);
     await store.pruneUsers();
-    expect(
-      await store.tables(_channel),
-      same(read),
-      reason: 'a read within the window keeps the tables cached',
-    );
+    expect(await store.tables(_channel), same(read), reason: 'a read within the window keeps the tables cached');
     // Stamp the prune clock so the reopen has no maintenance to run before
     // the reads build their partial cache.
     await store.pruneIfDue();
     now = now.add(ArchiveStore.keepTablesAfterRead);
     await store.pruneUsers();
-    expect(
-      await store.tables(_channel),
-      isNot(same(read)),
-      reason: 'a stale read leaves the tables to reload',
-    );
+    expect(await store.tables(_channel), isNot(same(read)), reason: 'a stale read leaves the tables to reload');
     now = now.add(const Duration(minutes: 10));
     await store.close();
 
@@ -2190,10 +1771,7 @@ void main() {
     final writer = _writer(store, sealCount: 4);
     for (var i = 0; i < 10; i++) {
       // Row 5 arrives with an older timestamp than row 4.
-      writer.add(
-        _channel,
-        _msg(i, tsMs: _t0.millisecondsSinceEpoch + (i == 5 ? 3500 : i * 1000)),
-      );
+      writer.add(_channel, _msg(i, tsMs: _t0.millisecondsSinceEpoch + (i == 5 ? 3500 : i * 1000)));
     }
     await writer.flush();
     final reader = _reader(store);
@@ -2208,12 +1786,7 @@ void main() {
     );
     expect(newest.every((m) => m.isHistory), true);
 
-    final around = await reader.blocksAround(
-      _channel,
-      _t0.add(const Duration(seconds: 5)),
-      before: 1,
-      after: 1,
-    );
+    final around = await reader.blocksAround(_channel, _t0.add(const Duration(seconds: 5)), before: 1, after: 1);
     expect(around.length, 3);
     expect([for (final b in around) b.rows.length], [4, 4, 2]);
     expect(around[1].rows.first.messageId, _id(5));
@@ -2234,64 +1807,53 @@ void main() {
     await store.close();
   });
 
-  test(
-    'paging the archive both ways yields every row once, in order',
-    () async {
-      final store = await _open(_newPath());
-      final writer = _writer(store, sealCount: 5);
-      // Rows 10-12 share one millisecond and straddle a block seam; row 21
-      // arrives late with an older timestamp, so two blocks overlap in time.
-      int ts(int i) =>
-          _t0.millisecondsSinceEpoch +
-          (i >= 10 && i <= 12 ? 10000 : (i == 21 ? 14500 : i * 1000));
-      for (var i = 0; i < 23; i++) {
-        writer.add(_channel, _msg(i, tsMs: ts(i)));
-      }
-      await writer.flush();
-      // Rows 23-25 stay in the writer's tail, not yet in any block.
-      for (var i = 23; i < 26; i++) {
-        writer.add(_channel, _msg(i, tsMs: ts(i)));
-      }
-      await writer.settled();
-      final source = ArchiveHistorySource(
-        _channel,
-        _reader(store, writer: writer),
-        now: () => _t0.add(const Duration(hours: 1)),
-      );
-      final expected = [
-        for (final i in [
-          for (var i = 0; i < 26; i++) i,
-        ]..sort((a, b) => ts(a).compareTo(ts(b))))
-          _id(i),
-      ];
-      // Rows sharing a millisecond may come in either order; the rest must
-      // be in time order.
-      List<int> times(HistoryWindow w) => [
-        for (var p = w.first; p < w.end; p++)
-          w[p].timestamp.millisecondsSinceEpoch,
-      ];
-      final sortedTimes = [for (var i = 0; i < 26; i++) ts(i)]..sort();
+  test('paging the archive both ways yields every row once, in order', () async {
+    final store = await _open(_newPath());
+    final writer = _writer(store, sealCount: 5);
+    // Rows 10-12 share one millisecond and straddle a block seam; row 21
+    // arrives late with an older timestamp, so two blocks overlap in time.
+    int ts(int i) => _t0.millisecondsSinceEpoch + (i >= 10 && i <= 12 ? 10000 : (i == 21 ? 14500 : i * 1000));
+    for (var i = 0; i < 23; i++) {
+      writer.add(_channel, _msg(i, tsMs: ts(i)));
+    }
+    await writer.flush();
+    // Rows 23-25 stay in the writer's tail, not yet in any block.
+    for (var i = 23; i < 26; i++) {
+      writer.add(_channel, _msg(i, tsMs: ts(i)));
+    }
+    await writer.settled();
+    final source = ArchiveHistorySource(
+      _channel,
+      _reader(store, writer: writer),
+      now: () => _t0.add(const Duration(hours: 1)),
+    );
+    final expected = [
+      for (final i in [for (var i = 0; i < 26; i++) i]..sort((a, b) => ts(a).compareTo(ts(b)))) _id(i),
+    ];
+    // Rows sharing a millisecond may come in either order; the rest must
+    // be in time order.
+    List<int> times(HistoryWindow w) => [for (var p = w.first; p < w.end; p++) w[p].timestamp.millisecondsSinceEpoch];
+    final sortedTimes = [for (var i = 0; i < 26; i++) ts(i)]..sort();
 
-      final w = HistoryWindow(now: source.now)..reset(await source.newest());
-      while (w.prepend(await source.older(w[w.first].timestamp)) > 0) {}
-      expect(
-        [for (var p = w.first; p < w.end; p++) w[p].messageId]..sort(),
-        [...expected]..sort(),
-        reason: 'walking older lost or repeated a row',
-      );
-      expect(times(w), sortedTimes, reason: 'walking older broke time order');
+    final w = HistoryWindow(now: source.now)..reset(await source.newest());
+    while (w.prepend(await source.older(w[w.first].timestamp)) > 0) {}
+    expect(
+      [for (var p = w.first; p < w.end; p++) w[p].messageId]..sort(),
+      [...expected]..sort(),
+      reason: 'walking older lost or repeated a row',
+    );
+    expect(times(w), sortedTimes, reason: 'walking older broke time order');
 
-      w.reset(await source.around(_t0));
-      while (w.append(await source.newer(w[w.end - 1].timestamp)) > 0) {}
-      expect(
-        [for (var p = w.first; p < w.end; p++) w[p].messageId]..sort(),
-        [...expected]..sort(),
-        reason: 'walking newer lost or repeated a row',
-      );
-      expect(times(w), sortedTimes, reason: 'walking newer broke time order');
-      await store.close();
-    },
-  );
+    w.reset(await source.around(_t0));
+    while (w.append(await source.newer(w[w.end - 1].timestamp)) > 0) {}
+    expect(
+      [for (var p = w.first; p < w.end; p++) w[p].messageId]..sort(),
+      [...expected]..sort(),
+      reason: 'walking newer lost or repeated a row',
+    );
+    expect(times(w), sortedTimes, reason: 'walking newer broke time order');
+    await store.close();
+  });
 
   test('a stream keeps its VOD through polls, and the rail buckets', () async {
     final store = await _open(_newPath());
@@ -2349,12 +1911,7 @@ void main() {
       data: ArchiveBlock.encode(const []),
       minutes: {old ~/ 60000: 1},
     );
-    await store.addPin(
-      _channel,
-      old,
-      old + Duration.millisecondsPerDay - 1,
-      ArchiveReader.dayPin,
-    );
+    await store.addPin(_channel, old, old + Duration.millisecondsPerDay - 1, ArchiveReader.dayPin);
     final kept = await ArchiveHistorySource(
       _channel,
       reader,
@@ -2390,9 +1947,7 @@ void main() {
       _t0.add(const Duration(seconds: 7)).millisecondsSinceEpoch,
       atTs: deletedAt.millisecondsSinceEpoch,
     );
-    final rows = await _reader(
-      store,
-    ).rowsNear(_channel, _t0, before: 0, after: 4);
+    final rows = await _reader(store).rowsNear(_channel, _t0, before: 0, after: 4);
     expect(
       [
         for (final m in rows)
@@ -2404,8 +1959,7 @@ void main() {
     expect(
       [for (final m in rows) ?m.deletedAt?.millisecondsSinceEpoch],
       [
-        for (var i = 0; i < 3; i++)
-          _t0.add(const Duration(seconds: 5)).millisecondsSinceEpoch,
+        for (var i = 0; i < 3; i++) _t0.add(const Duration(seconds: 5)).millisecondsSinceEpoch,
         deletedAt.millisecondsSinceEpoch,
       ],
       reason: 'a replay fades each row when its moderation happened',
@@ -2416,56 +1970,31 @@ void main() {
   test('set history records fetches, live changes and badges', () async {
     final store = await _open(_newPath());
     final archive = SetHistory(Future.value(store));
-    Emote seven(String id, String code) =>
-        Emote(id: id, code: code, meta: const SevenTvMeta(), scales: const {});
+    Emote seven(String id, String code) => Emote(id: id, code: code, meta: const SevenTvMeta(), scales: const {});
     final a = seven('1', 'catJAM');
     final b = seven('2', 'PogU');
     final c = seven('3', 'Clap');
     DateTime at(int s) => _t0.add(Duration(seconds: s));
     Future<List<String>> codesAt(int s) async => [
-      for (final k in (await archive.observedAt(
-        SetHistory.emoteKind,
-        'chan',
-        'sevenTv',
-        at(s),
-      )).keys)
-        k.split(':')[2],
+      for (final k in (await archive.observedAt(SetHistory.emoteKind, 'chan', 'sevenTv', at(s))).keys) k.split(':')[2],
     ]..sort();
-    Future<void> fetch(int s, List<Emote> set) =>
-        archive.observeEmotes('chan', EmoteType.sevenTv, set, at: at(s));
+    Future<void> fetch(int s, List<Emote> set) => archive.observeEmotes('chan', EmoteType.sevenTv, set, at: at(s));
 
     await archive.observeSevenTvDelta('chan', added: [c], at: at(5));
     expect(await codesAt(6), isEmpty, reason: 'a delta needs a base set');
     await fetch(10, [a, b]);
     await fetch(15, []); // a broken or cleared fetch records nothing
-    await archive.observeSevenTvDelta(
-      'chan',
-      added: [c],
-      removedIds: ['1'],
-      renamed: {'2': 'PogChamp'},
-      at: at(20),
-    );
+    await archive.observeSevenTvDelta('chan', added: [c], removedIds: ['1'], renamed: {'2': 'PogChamp'}, at: at(20));
     await fetch(30, [a, seven('2', 'PogChamp'), c]);
     expect(await codesAt(12), ['PogU', 'catJAM']);
-    expect(await codesAt(16), [
-      'PogU',
-      'catJAM',
-    ], reason: 'empty fetch skipped');
+    expect(await codesAt(16), ['PogU', 'catJAM'], reason: 'empty fetch skipped');
     expect(await codesAt(25), ['Clap', 'PogChamp']);
     expect(await codesAt(35), ['Clap', 'PogChamp', 'catJAM']);
 
     // A fresh archive reads the log back and diffs against it.
     final again = SetHistory(Future.value(store));
-    await again.observeEmotes('chan', EmoteType.sevenTv, [
-      a,
-      seven('2', 'PogChamp'),
-      c,
-    ], at: at(40));
-    final rows = await store.observations(
-      SetHistory.emoteKind,
-      'chan',
-      'sevenTv',
-    );
+    await again.observeEmotes('chan', EmoteType.sevenTv, [a, seven('2', 'PogChamp'), c], at: at(40));
+    final rows = await store.observations(SetHistory.emoteKind, 'chan', 'sevenTv');
     expect(rows, hasLength(3), reason: 'an unchanged fetch adds no row');
     expect(rows.last.seenMs, at(40).millisecondsSinceEpoch);
     expect(rows.first.added, {
@@ -2476,61 +2005,43 @@ void main() {
     // An emote fetch stores only the definitions it adds.
     final d = seven('4', 'DinoDance');
     await fetch(45, [a, seven('2', 'PogChamp'), c, d]);
-    final grown = await store.observations(
-      SetHistory.emoteKind,
-      'chan',
-      'sevenTv',
-    );
+    final grown = await store.observations(SetHistory.emoteKind, 'chan', 'sevenTv');
     expect(grown.last.full, isFalse);
     expect(grown.last.added, {
       SetHistory.emoteKey(d): jsonEncode(d.toJson()),
     }, reason: 'a diff stores only what it adds');
 
     // A redrawn badge keeps its set and version but is a new key.
-    BadgeSet sub(String url) =>
-        BadgeSet(versions: {'0': BadgeVersion(imageUrl: url)});
+    BadgeSet sub(String url) => BadgeSet(versions: {'0': BadgeVersion(imageUrl: url)});
     await archive.observeBadges('chan', {'subscriber': sub('old')}, at: at(10));
     await archive.observeBadges('chan', {'subscriber': sub('new')}, at: at(20));
-    final badges = await archive.observedAt(
-      SetHistory.badgeKind,
-      'chan',
-      'twitch',
-      at(15),
-    );
+    final badges = await archive.observedAt(SetHistory.badgeKind, 'chan', 'twitch', at(15));
     expect(badges.keys, ['subscriber/0/old']);
     await store.close();
   });
 
   test('observation pruning keeps the newest full snapshot', () async {
     final store = await _open(_newPath(), now: () => _t0);
-    Emote seven(String id, String code) =>
-        Emote(id: id, code: code, meta: const SevenTvMeta(), scales: const {});
+    Emote seven(String id, String code) => Emote(id: id, code: code, meta: const SevenTvMeta(), scales: const {});
     final cat = seven('1', 'catJAM');
     final pogs = seven('2', 'PogU');
     final clap = seven('3', 'Clap');
     final dino = seven('4', 'DinoDance');
-    int at(int daysAgo) =>
-        _t0.subtract(Duration(days: daysAgo)).millisecondsSinceEpoch;
-    Future<void> put(
-      int daysAgo, {
-      required bool full,
-      List<Emote> added = const [],
-      List<Emote> removed = const [],
-    }) => store.addObservation(
-      SetHistory.emoteKind,
-      'chan',
-      EmoteType.sevenTv.name,
-      SetObservation(
-        atMs: at(daysAgo),
-        seenMs: at(daysAgo),
-        full: full,
-        added: {
-          for (final e in added) SetHistory.emoteKey(e): jsonEncode(e.toJson()),
-        },
-        removed: [for (final e in removed) SetHistory.emoteKey(e)],
-        hash: 'h$daysAgo',
-      ),
-    );
+    int at(int daysAgo) => _t0.subtract(Duration(days: daysAgo)).millisecondsSinceEpoch;
+    Future<void> put(int daysAgo, {required bool full, List<Emote> added = const [], List<Emote> removed = const []}) =>
+        store.addObservation(
+          SetHistory.emoteKind,
+          'chan',
+          EmoteType.sevenTv.name,
+          SetObservation(
+            atMs: at(daysAgo),
+            seenMs: at(daysAgo),
+            full: full,
+            added: {for (final e in added) SetHistory.emoteKey(e): jsonEncode(e.toJson())},
+            removed: [for (final e in removed) SetHistory.emoteKey(e)],
+            hash: 'h$daysAgo',
+          ),
+        );
 
     await put(60, full: true, added: [cat]);
     await put(50, full: false, added: [pogs]);
@@ -2538,32 +2049,20 @@ void main() {
     await put(35, full: false, added: [dino], removed: [clap]);
 
     expect(
-      await store.observations(
-        SetHistory.emoteKind,
-        'chan',
-        EmoteType.sevenTv.name,
-      ),
+      await store.observations(SetHistory.emoteKind, 'chan', EmoteType.sevenTv.name),
       hasLength(4),
       reason: 'opening the archive must not prune observations',
     );
 
     // Retention runs in upkeep, not at open.
     await _upkeep(store);
-    final kept = await store.observations(
-      SetHistory.emoteKind,
-      'chan',
-      EmoteType.sevenTv.name,
-    );
+    final kept = await store.observations(SetHistory.emoteKind, 'chan', EmoteType.sevenTv.name);
     expect(
       [for (final row in kept) (row.atMs, row.full)],
       [(at(40), true), (at(35), false)],
       reason: 'a base older than retention stays with the rows after it',
     );
-    expect(
-      await store.pruneObservations(_t0),
-      0,
-      reason: 'a second pass finds nothing',
-    );
+    expect(await store.pruneObservations(_t0), 0, reason: 'a second pass finds nothing');
 
     final sets = await SetHistory(Future.value(store)).load('chan');
     expect(
@@ -2607,28 +2106,20 @@ void main() {
         reason: 'the deleted row keeps its place',
       );
 
-      final counts = [
-        for (final b in await store.newestBlocks(_channel, 100)) b.count,
-      ].fold<int>(0, (a, b) => a + b);
-      final minutes = await _reader(
-        store,
-      ).minuteCounts(_channel, _t0, _t0.add(const Duration(hours: 1)));
+      final counts = [for (final b in await store.newestBlocks(_channel, 100)) b.count].fold<int>(0, (a, b) => a + b);
+      final minutes = await _reader(store).minuteCounts(_channel, _t0, _t0.add(const Duration(hours: 1)));
       final minutesBefore = minutes.fold<int>(0, (n, m) => n + m.count);
       expect(await store.bakeEdits(), 2, reason: 'two ids were in blocks');
       expect(await store.edits(_channel), isEmpty, reason: 'the table cleared');
       expect(
-        [
-          for (final b in await store.newestBlocks(_channel, 100)) b.count,
-        ].fold<int>(0, (a, b) => a + b),
+        [for (final b in await store.newestBlocks(_channel, 100)) b.count].fold<int>(0, (a, b) => a + b),
         counts - 1,
         reason: 'the removed row left the block count',
       );
       expect(
-        (await _reader(store).minuteCounts(
-          _channel,
-          _t0,
-          _t0.add(const Duration(hours: 1)),
-        )).fold<int>(0, (n, m) => n + m.count),
+        (await _reader(
+          store,
+        ).minuteCounts(_channel, _t0, _t0.add(const Duration(hours: 1)))).fold<int>(0, (n, m) => n + m.count),
         minutesBefore - 1,
         reason: 'the removed row left its minute bucket',
       );
@@ -2638,15 +2129,9 @@ void main() {
       expect(rows.firstWhere((m) => m.messageId == _id(2)).deleted, isTrue);
       expect(await store.bakeEdits(), 0, reason: 'nothing left to bake');
 
-      await store.addEdits(_channel, [
-        for (var i = 4; i < 8; i++) _id(i),
-      ], ArchiveEdit.remove);
+      await store.addEdits(_channel, [for (var i = 4; i < 8; i++) _id(i)], ArchiveEdit.remove);
       await store.bakeEdits();
-      expect(
-        await store.newestBlocks(_channel, 100),
-        hasLength(1),
-        reason: 'a block emptied by edits is deleted',
-      );
+      expect(await store.newestBlocks(_channel, 100), hasLength(1), reason: 'a block emptied by edits is deleted');
       await store.close();
     });
 
@@ -2659,21 +2144,10 @@ void main() {
       await writer.flush();
       await store.addEdits(_channel, [_id(0)], ArchiveEdit.remove);
 
+      expect(await store.bakeEdits(), 0, reason: 'the edit sits in a block past the window');
+      expect(await store.edits(_channel), hasLength(1), reason: 'a bake dropped an edit it never read');
       expect(
-        await store.bakeEdits(),
-        0,
-        reason: 'the edit sits in a block past the window',
-      );
-      expect(
-        await store.edits(_channel),
-        hasLength(1),
-        reason: 'a bake dropped an edit it never read',
-      );
-      expect(
-        [
-          for (final m in await _reader(store).newestRows(_channel, 1000))
-            ?m.messageId,
-        ],
+        [for (final m in await _reader(store).newestRows(_channel, 1000)) ?m.messageId],
         isNot(contains(_id(0))),
         reason: 'a pending edit past the window still applies on read',
       );
@@ -2686,22 +2160,10 @@ void main() {
       writer.add(_channel, _msg(0));
       await writer.flush();
       await store.addEdits(_channel, [_id(99)], ArchiveEdit.deleted);
-      expect(
-        await store.bakeEdits(held: (_) => {_id(99)}),
-        0,
-        reason: 'a held id was baked',
-      );
-      expect(
-        await store.edits(_channel),
-        hasLength(1),
-        reason: 'a sealing id was cleared',
-      );
+      expect(await store.bakeEdits(held: (_) => {_id(99)}), 0, reason: 'a held id was baked');
+      expect(await store.edits(_channel), hasLength(1), reason: 'a sealing id was cleared');
       expect(await store.bakeEdits(held: (_) => const {}), 0);
-      expect(
-        await store.edits(_channel),
-        isEmpty,
-        reason: 'an unheld, absent id must clear',
-      );
+      expect(await store.edits(_channel), isEmpty, reason: 'an unheld, absent id must clear');
       await store.close();
     });
 
@@ -2723,11 +2185,7 @@ void main() {
       // Let the seal reach the encoder, so the rows live only in the seal.
       await Future<void>.delayed(Duration.zero);
       await writer.recordEdits(_channel, [_id(1)], ArchiveEdit.deleted);
-      expect(
-        await store.edits(_channel),
-        hasLength(1),
-        reason: 'a sealing row must take a store edit',
-      );
+      expect(await store.edits(_channel), hasLength(1), reason: 'a sealing row must take a store edit');
       await store.bakeEdits(held: writer.heldIds);
       expect(
         await store.edits(_channel),
@@ -2755,11 +2213,7 @@ void main() {
       );
       expect(writer.unsealed(_channel).last.deleted, isTrue);
       await writer.flush();
-      expect(
-        await store.edits(_channel),
-        isEmpty,
-        reason: 'a tail row needs no store edit',
-      );
+      expect(await store.edits(_channel), isEmpty, reason: 'a tail row needs no store edit');
       final rows = await _reader(store).newestRows(_channel, 10);
       expect([for (final m in rows) m.messageId], [_id(0), _id(2)]);
       expect(rows.last.deleted, isTrue);
@@ -2803,15 +2257,7 @@ void main() {
       reason: 'other chatters and the renamed login stay out',
     );
     expect(
-      [
-        for (final m in await reader.userRows(
-          _channel,
-          'alice',
-          userId: '999',
-          limit: 50,
-        ))
-          m.login,
-      ],
+      [for (final m in await reader.userRows(_channel, 'alice', userId: '999', limit: 50)) m.login],
       contains('renamed'),
       reason: 'the stable user id reaches a renamed login',
     );
@@ -2821,25 +2267,14 @@ void main() {
   group('thread index', () {
     test('a single reply thread still opens from the archive', () async {
       var now = _t0.add(const Duration(minutes: 1));
-      final (store, _) = await _sealedReplies(
-        _newPath(),
-        count: 1,
-        now: () => now,
-      );
-      expect(
-        await _recent(store),
-        isEmpty,
-        reason: 'the Active list hides one-reply roots',
-      );
+      final (store, _) = await _sealedReplies(_newPath(), count: 1, now: () => now);
+      expect(await _recent(store), isEmpty, reason: 'the Active list hides one-reply roots');
 
       // The Active list never read that preview, so pruning it is safe.
       now = now.add(threadReplyWindow * 2);
       await store.pruneThreadRoots();
       expect(
-        [
-          for (final m in await _reader(store).threadRows(_channel, _id(0)))
-            m.text,
-        ],
+        [for (final m in await _reader(store).threadRows(_channel, _id(0))) m.text],
         ['message number 1'],
         reason: 'the reply left the openable thread',
       );
@@ -2878,16 +2313,8 @@ void main() {
       now = now.add(threadReplyWindow * 2);
       await store.pruneThreadRoots();
       recent = await _recent(store);
-      expect(
-        recent.single.author,
-        isEmpty,
-        reason: 'a preview outside the window stayed',
-      );
-      expect(
-        await store.threadBlocks(_channel, _id(0)),
-        hasLength(1),
-        reason: 'the thread left the reply index',
-      );
+      expect(recent.single.author, isEmpty, reason: 'a preview outside the window stayed');
+      expect(await store.threadBlocks(_channel, _id(0)), hasLength(1), reason: 'the thread left the reply index');
       await store.close();
     });
 
@@ -2903,11 +2330,7 @@ void main() {
       }
       await writer.flush();
 
-      expect(
-        await store.threadBlocks(_channel, _id(0)),
-        hasLength(2),
-        reason: 'two blocks of four replies',
-      );
+      expect(await store.threadBlocks(_channel, _id(0)), hasLength(2), reason: 'two blocks of four replies');
       final recent = await _recent(store);
       expect(
         [for (final r in recent) (r.rootId, r.replies)],
@@ -2920,10 +2343,7 @@ void main() {
     });
 
     test('a merge carries the thread refs to the new block', () async {
-      final (store, _) = await _sealedReplies(
-        _newPath(),
-        now: () => _t0.add(const Duration(hours: 2)),
-      );
+      final (store, _) = await _sealedReplies(_newPath(), now: () => _t0.add(const Duration(hours: 2)));
       expect(await store.threadBlocks(_channel, _id(0)), hasLength(2));
 
       expect(await store.compact(_t0.add(const Duration(hours: 2))), 1);
@@ -2941,23 +2361,13 @@ void main() {
 
       await store.addEdits(_channel, [_id(3)], ArchiveEdit.remove);
       expect(await store.bakeEdits(), 1);
-      expect(
-        (await _recent(store)).single.replies,
-        3,
-        reason: 'a baked-away reply stayed counted',
-      );
-      expect(
-        await store.backfillWords(),
-        0,
-        reason: 'a bake left its block unindexed',
-      );
-      expect(
-        [
-          for (final m in await _reader(store).search(_channel, 'number'))
-            m.text,
-        ]..sort(),
-        ['message number 1', 'message number 2', 'message number 4'],
-      );
+      expect((await _recent(store)).single.replies, 3, reason: 'a baked-away reply stayed counted');
+      expect(await store.backfillWords(), 0, reason: 'a bake left its block unindexed');
+      expect([for (final m in await _reader(store).search(_channel, 'number')) m.text]..sort(), [
+        'message number 1',
+        'message number 2',
+        'message number 4',
+      ]);
       await store.close();
     });
 
@@ -2966,22 +2376,12 @@ void main() {
       final (store, _) = await _sealedReplies(path, count: 4);
       expect(await store.threadBlocks(_channel, _id(0)), hasLength(1));
 
-      await store.addEdits(_channel, [
-        for (var i = 1; i <= 4; i++) _id(i),
-      ], ArchiveEdit.remove);
+      await store.addEdits(_channel, [for (var i = 1; i <= 4; i++) _id(i)], ArchiveEdit.remove);
       expect(await store.bakeEdits(), 4);
-      expect(
-        await store.newestBlocks(_channel, 100),
-        isEmpty,
-        reason: 'a block emptied by edits is deleted',
-      );
+      expect(await store.newestBlocks(_channel, 100), isEmpty, reason: 'a block emptied by edits is deleted');
       await store.close();
 
-      expect(
-        await _orphanThreadRefs(path),
-        isEmpty,
-        reason: 'an emptied block left its refs in the index',
-      );
+      expect(await _orphanThreadRefs(path), isEmpty, reason: 'an emptied block left its refs in the index');
     });
 
     test('a pre-index database gains the thread tables on open', () async {
@@ -2997,27 +2397,12 @@ void main() {
       await db.close();
 
       final again = await _open(path);
-      final check = await databaseFactoryFfi.openDatabase(
-        path,
-        options: OpenDatabaseOptions(singleInstance: false),
-      );
-      final refs = [
-        for (final c in await check.rawQuery('PRAGMA table_info(thread_refs)'))
-          c['name'],
-      ];
-      final roots = [
-        for (final c in await check.rawQuery('PRAGMA table_info(thread_roots)'))
-          c['name'],
-      ];
-      final blocks = [
-        for (final c in await check.rawQuery('PRAGMA table_info(blocks)'))
-          c['name'],
-      ];
+      final check = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+      final refs = [for (final c in await check.rawQuery('PRAGMA table_info(thread_refs)')) c['name']];
+      final roots = [for (final c in await check.rawQuery('PRAGMA table_info(thread_roots)')) c['name']];
+      final blocks = [for (final c in await check.rawQuery('PRAGMA table_info(blocks)')) c['name']];
       await check.close();
-      expect(
-        refs,
-        containsAll(['channel', 'root_id', 'block_id', 'ts', 'count']),
-      );
+      expect(refs, containsAll(['channel', 'root_id', 'block_id', 'ts', 'count']));
       expect(roots, containsAll(['channel', 'root_id', 'author', 'preview']));
       expect(blocks, contains('threads'));
       await again.close();
@@ -3048,16 +2433,10 @@ void main() {
 
       Future<void> expectIndexed(String why) async {
         final check = await databaseFactoryFfi.openDatabase(path);
-        final refs = await check.rawQuery(
-          'SELECT root_id, count FROM thread_refs ORDER BY block_id',
-        );
+        final refs = await check.rawQuery('SELECT root_id, count FROM thread_refs ORDER BY block_id');
         final flags = await check.rawQuery('SELECT threads FROM blocks');
         await check.close();
-        expect(
-          [for (final r in refs) (r['root_id'], r['count'])],
-          [(_id(0), 4), (_id(0), 4)],
-          reason: why,
-        );
+        expect([for (final r in refs) (r['root_id'], r['count'])], [(_id(0), 4), (_id(0), 4)], reason: why);
         expect(flags.every((f) => f['threads'] == 1), isTrue);
       }
 
@@ -3101,12 +2480,7 @@ void main() {
       await second.close();
       final check = await databaseFactoryFfi.openDatabase(path);
       expect(
-        [
-          for (final r in await check.rawQuery(
-            'SELECT root_id FROM thread_refs',
-          ))
-            r['root_id'],
-        ],
+        [for (final r in await check.rawQuery('SELECT root_id FROM thread_refs')) r['root_id']],
         [_id(0)],
         reason: 'the orphan went and the live ref stayed',
       );
@@ -3150,28 +2524,14 @@ void main() {
       'emote',
       's',
       'src',
-      SetObservation(
-        atMs: 1,
-        seenMs: 1,
-        full: true,
-        added: {'k': '{"a":1}'},
-        removed: [],
-        hash: 'h',
-      ),
+      SetObservation(atMs: 1, seenMs: 1, full: true, added: {'k': '{"a":1}'}, removed: [], hash: 'h'),
     );
-    expect((await store.observations('emote', 's', 'src')).single.added, {
-      'k': '{"a":1}',
-    });
+    expect((await store.observations('emote', 's', 'src')).single.added, {'k': '{"a":1}'});
     await store.close();
 
     // A row written by an older build is text; the next open compresses it.
     final db = await databaseFactoryFfi.openDatabase(path);
-    expect(
-      (await db.rawQuery(
-        'SELECT typeof(added) AS t FROM observations',
-      )).single['t'],
-      'blob',
-    );
+    expect((await db.rawQuery('SELECT typeof(added) AS t FROM observations')).single['t'], 'blob');
     await db.rawInsert(
       'INSERT INTO observations(kind, scope, source, at_ms, seen_ms, full, '
       'added, removed, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -3198,14 +2558,7 @@ void main() {
       'badge',
       'global',
       'twitch',
-      SetObservation(
-        atMs: 3,
-        seenMs: 3,
-        full: true,
-        added: {'sub/0': '{"url":"badge"}'},
-        removed: [],
-        hash: 'h3',
-      ),
+      SetObservation(atMs: 3, seenMs: 3, full: true, added: {'sub/0': '{"url":"badge"}'}, removed: [], hash: 'h3'),
     );
     final emote = (kind: 'emote', scope: 's', source: 'src');
     final badge = (kind: 'badge', scope: 'global', source: 'twitch');
@@ -3217,9 +2570,7 @@ void main() {
     expect(await again.observationsFor(const []), isEmpty);
     await again.close();
     final check = await databaseFactoryFfi.openDatabase(path);
-    final types = await check.rawQuery(
-      'SELECT typeof(added) AS t FROM observations',
-    );
+    final types = await check.rawQuery('SELECT typeof(added) AS t FROM observations');
     expect(types.every((r) => r['t'] == 'blob'), isTrue);
     await check.close();
   });

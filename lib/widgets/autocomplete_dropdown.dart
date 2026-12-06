@@ -39,12 +39,7 @@ class _AutocompleteDropdownState extends State<AutocompleteDropdown> {
       switchOutCurve: Motion.exit,
       transitionBuilder: (child, animation) => FadeTransition(
         opacity: animation,
-        child: SizeTransition(
-          sizeFactor: animation,
-          axis: Axis.vertical,
-          alignment: Alignment.topCenter,
-          child: child,
-        ),
+        child: SizeTransition(sizeFactor: animation, axis: Axis.vertical, alignment: Alignment.topCenter, child: child),
       ),
       child: widget.suggestions.isEmpty
           ? const SizedBox.shrink()
@@ -71,9 +66,7 @@ class _AutocompleteDropdownState extends State<AutocompleteDropdown> {
         key: const Key('autocomplete_dropdown'),
         decoration: BoxDecoration(
           color: theme.scaffoldBackgroundColor,
-          border: Border(
-            top: BorderSide(color: theme.dividerColor.withValues(alpha: 0.3)),
-          ),
+          border: Border(top: BorderSide(color: theme.dividerColor.withValues(alpha: 0.3))),
         ),
         child: ListView.builder(
           padding: EdgeInsets.zero,
@@ -109,11 +102,7 @@ class _AutocompleteDropdownState extends State<AutocompleteDropdown> {
             child: Row(
               children: [
                 switch (suggestion) {
-                  UserSuggestion() => Icon(
-                    Icons.person,
-                    size: 28,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  UserSuggestion() => Icon(Icons.person, size: 28, color: theme.colorScheme.onSurfaceVariant),
                   EmoteSuggestion() => SizedBox(
                     width: _emoteSize,
                     height: _emoteSize,
@@ -127,11 +116,7 @@ class _AutocompleteDropdownState extends State<AutocompleteDropdown> {
                       errorWidget: const Icon(Icons.image, size: 16),
                     ),
                   ),
-                  CommandSuggestion() => Icon(
-                    Icons.tag,
-                    size: 28,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  CommandSuggestion() => Icon(Icons.tag, size: 28, color: theme.colorScheme.onSurfaceVariant),
                 },
                 const SizedBox(width: 8),
                 Expanded(

@@ -61,9 +61,7 @@ double? userSheetRestTarget(
   required double maxExtent,
 }) {
   if (size <= minExtent + 0.001) return null;
-  final target = (size - cardExtent).abs() <= (size - maxExtent).abs()
-      ? cardExtent
-      : maxExtent;
+  final target = (size - cardExtent).abs() <= (size - maxExtent).abs() ? cardExtent : maxExtent;
   return (target - size).abs() <= 0.001 ? null : target;
 }
 
@@ -81,30 +79,20 @@ double userSheetTargetDetent(
   if (velocityDy >= kUserSheetFlingVelocity) {
     return size <= cardExtent ? minExtent : cardExtent;
   }
-  return userSheetNearestDetent(
-    size,
-    minExtent: minExtent,
-    cardExtent: cardExtent,
-    maxExtent: maxExtent,
-  );
+  return userSheetNearestDetent(size, minExtent: minExtent, cardExtent: cardExtent, maxExtent: maxExtent);
 }
 
 /// [current] history plus [page] (newest first), oldest first and deduped by
 /// [HistoryWindow.keyOf]. An existing row wins, so live rows beat archived
 /// copies and id-less rows still collapse across page overlap.
-List<TwitchMessage> mergeUserHistory(
-  List<TwitchMessage> current,
-  List<TwitchMessage> page,
-  Set<String> seen,
-) {
+List<TwitchMessage> mergeUserHistory(List<TwitchMessage> current, List<TwitchMessage> page, Set<String> seen) {
   final fresh = <TwitchMessage>[];
   for (final m in page.reversed) {
     if (!seen.add(HistoryWindow.keyOf(m))) continue;
     fresh.add(m);
   }
   if (fresh.isEmpty) return current;
-  return [...current, ...fresh]
-    ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+  return [...current, ...fresh]..sort((a, b) => a.timestamp.compareTo(b.timestamp));
 }
 
 // User card modal with history, plus the per-message emote list sheet.
@@ -159,12 +147,7 @@ class UserSheets {
   // Card detent in sheet fractions, derived from the measured card height.
   double _cardExtent = 0.0;
 
-  Future<void> showUserProfile(
-    BuildContext context,
-    String username,
-    String? userId, {
-    String? displayName,
-  }) async {
+  Future<void> showUserProfile(BuildContext context, String username, String? userId, {String? displayName}) async {
     if (!context.mounted) return;
     final prefs = this.prefs;
     final channel = selectedChannel();
@@ -174,9 +157,7 @@ class UserSheets {
         ? const <TwitchMessage>[]
         : _recentMessagesFromUser(channel, username).reversed.toList();
     final history = ValueNotifier<List<TwitchMessage>>(buffered);
-    final historyKeys = <String>{
-      for (final m in buffered) HistoryWindow.keyOf(m),
-    };
+    final historyKeys = <String>{for (final m in buffered) HistoryWindow.keyOf(m)};
     // Pages of older archived rows, each loaded when the list nears its
     // oldest end.
     final reader = archiveReader;
@@ -237,12 +218,9 @@ class UserSheets {
     // Dismiss through the route for one continuous exit motion. Mod rows
     // show whenever the account moderates the channel, live or not, or
     // always under the dev override.
-    final canModerate =
-        channel != null &&
-        (Settings.forceModActions.value || chatConn.hasModRole(channel));
+    final canModerate = channel != null && (Settings.forceModActions.value || chatConn.hasModRole(channel));
     final login = session.login;
-    final isSelf =
-        login != null && username.toLowerCase() == login.toLowerCase();
+    final isSelf = login != null && username.toLowerCase() == login.toLowerCase();
     final screenH = MediaQuery.sizeOf(context).height;
     // Real sheet viewport height, captured during layout below. The card
     // detent divides by it so the divider lands on the sheet's bottom edge
@@ -264,17 +242,12 @@ class UserSheets {
     void seekToCard() {
       final target = _cardExtent;
       if (seekTarget == target) return;
-      if (seekTarget == null &&
-          (sheetController.size - target).abs() <= 0.002) {
+      if (seekTarget == null && (sheetController.size - target).abs() <= 0.002) {
         return;
       }
       seekTarget = target;
       autoSeek.value = target;
-      sheetController.animateTo(
-        target,
-        duration: PanelManager.sheetAnimDuration,
-        curve: Motion.enter,
-      );
+      sheetController.animateTo(target, duration: PanelManager.sheetAnimDuration, curve: Motion.enter);
     }
 
     var measured = false;
@@ -282,14 +255,9 @@ class UserSheets {
     // rests on the sheet's bottom edge and the history hides below the fold.
     void onCardMeasured(double naturalH) {
       // Window box fallback until the first layout reports.
-      final fallbackAvail =
-          screenH -
-          MediaQuery.paddingOf(context).top -
-          MediaQuery.paddingOf(context).bottom;
+      final fallbackAvail = screenH - MediaQuery.paddingOf(context).top - MediaQuery.paddingOf(context).bottom;
       final availH = sheetAvailH ?? fallbackAvail;
-      final target = (naturalH / availH)
-          .clamp(minExtent, maxChildSize)
-          .toDouble();
+      final target = (naturalH / availH).clamp(minExtent, maxChildSize).toDouble();
       // Never yank a sheet the user expanded above the card. Only retarget
       // when an auto-seek is already in flight (loading card to real card).
       final attached = sheetController.isAttached;
@@ -355,11 +323,7 @@ class UserSheets {
         maxExtent: maxChildSize,
       );
       if (target == null) return;
-      sheetController.animateTo(
-        target,
-        duration: PanelManager.sheetAnimDuration,
-        curve: Motion.enter,
-      );
+      sheetController.animateTo(target, duration: PanelManager.sheetAnimDuration, curve: Motion.enter);
     }
 
     sheetController.addListener(() {
@@ -392,9 +356,7 @@ class UserSheets {
               sheetDragging = true;
               autoSeek.value = null;
               seekTarget = null;
-              sizeAtDown = sheetController.isAttached
-                  ? sheetController.size
-                  : initialChildSize;
+              sizeAtDown = sheetController.isAttached ? sheetController.size : initialChildSize;
               tracker = VelocityTracker.withKind(PointerDeviceKind.touch);
               tracker.addPosition(e.timeStamp, e.position);
               listMoved = false;
@@ -411,8 +373,7 @@ class UserSheets {
               sheetDragging = false;
               if (!sheetController.isAttached) return;
               if (listController?.hasClients ?? false) {
-                listMoved =
-                    (listController!.offset - listOffsetAtDown).abs() > 4;
+                listMoved = (listController!.offset - listOffsetAtDown).abs() > 4;
               }
               final size = sheetController.size;
               final sizeMoved = (size - sizeAtDown).abs() > 0.001;
@@ -439,11 +400,7 @@ class UserSheets {
               }
               if (!sizeMoved) return;
               if ((target - size).abs() <= 0.001) return;
-              sheetController.animateTo(
-                target,
-                duration: PanelManager.sheetAnimDuration,
-                curve: Motion.enter,
-              );
+              sheetController.animateTo(target, duration: PanelManager.sheetAnimDuration, curve: Motion.enter);
             },
             child: LayoutBuilder(
               builder: (_, sheetConstraints) {
@@ -471,12 +428,8 @@ class UserSheets {
                         modActions: modActions,
                         channel: channel,
                         canModerate: canModerate,
-                        broadcasterUserId: channel == null
-                            ? null
-                            : chat.channelFor(channel)?.info.broadcasterId,
-                        moderation: channel == null
-                            ? null
-                            : chat.channelFor(channel)?.moderation,
+                        broadcasterUserId: channel == null ? null : chat.channelFor(channel)?.info.broadcasterId,
+                        moderation: channel == null ? null : chat.channelFor(channel)?.moderation,
                         isSelf: isSelf,
                         messageController: composer.messageController,
                         focusNode: composer.focusNode,
@@ -493,8 +446,7 @@ class UserSheets {
                         cardBadges: cardBadges,
                         userMessages: messages,
                         onLoadOlder: () => unawaited(loadOlder()),
-                        messageRowBuilder: (ctx, msg) =>
-                            userHistoryRow(ctx, msg, prefs),
+                        messageRowBuilder: (ctx, msg) => userHistoryRow(ctx, msg, prefs),
                         // Disposing on the route future would run before the
                         // sheet's exit animation and crash its controllers.
                         onDispose: () {
@@ -518,11 +470,7 @@ class UserSheets {
   }
 
   // Newest-first non-system messages from login.
-  List<TwitchMessage> _recentMessagesFromUser(
-    String channel,
-    String login, {
-    int limit = 200,
-  }) {
+  List<TwitchMessage> _recentMessagesFromUser(String channel, String login, {int limit = 200}) {
     final want = login.toLowerCase();
     if (want.isEmpty || limit <= 0) return [];
     final msgs = chat.channelFor(channel)?.messages.items;
@@ -551,20 +499,15 @@ class UserSheets {
         message: msg,
         channel: msg.channel ?? selectedChannel() ?? '',
         surface: surface,
-        textScale:
-            MediaQuery.textScalerOf(context).scale(1.0) *
-            Settings.chatFontSize.value /
-            14.0,
+        textScale: MediaQuery.textScalerOf(context).scale(1.0) * Settings.chatFontSize.value / 14.0,
         fontWeight: messageBuilder.fontWeight,
         buildBadgeSpans: messageBuilder.buildBadgeSpans,
         buildMessageSpans: messageBuilder.buildMessageSpans,
         bodyIsCached: messageBuilder.bodyIsCached,
-        onDoubleTap:
-            Settings.messageTapBehavior.value == MessageTapBehavior.longPress
+        onDoubleTap: Settings.messageTapBehavior.value == MessageTapBehavior.longPress
             ? (ctx) => menus.showPanelMessageMenu(ctx, msg)
             : (_) => copyMessage(msg),
-        onLongPress:
-            Settings.messageTapBehavior.value == MessageTapBehavior.longPress
+        onLongPress: Settings.messageTapBehavior.value == MessageTapBehavior.longPress
             ? (_) => copyMessage(msg)
             : (ctx) => menus.showPanelMessageMenu(ctx, msg),
         showTimestamp: Settings.showTimestamps.value,

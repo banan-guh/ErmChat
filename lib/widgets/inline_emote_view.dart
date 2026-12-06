@@ -41,10 +41,7 @@ class _InlineEmoteViewState extends State<InlineEmoteView> {
   bool _tickerEnabled = true;
 
   // Emote failures are expected (bad URLs, engine quirks); swallow silently.
-  late final ImageStreamListener _mainListener = ImageStreamListener(
-    _onMainFrame,
-    onError: (_, _) {},
-  );
+  late final ImageStreamListener _mainListener = ImageStreamListener(_onMainFrame, onError: (_, _) {});
 
   /// Buffered frame before render object exists. Ownership transfers on first build.
   ImageInfo? _bufferedMain;
@@ -55,10 +52,8 @@ class _InlineEmoteViewState extends State<InlineEmoteView> {
     return ro is RenderInlineEmote ? ro : null;
   }
 
-  ImageConfiguration get _configuration => createLocalImageConfiguration(
-    context,
-    size: Size(widget.width, widget.height),
-  );
+  ImageConfiguration get _configuration =>
+      createLocalImageConfiguration(context, size: Size(widget.width, widget.height));
 
   @override
   void didChangeDependencies() {
@@ -121,10 +116,7 @@ class _InlineEmoteViewState extends State<InlineEmoteView> {
     // Chat spans are the only surface that feeds the decoded-frame cache.
     _release();
     EmoteUrlProvider.markChatUse(widget.url);
-    final stream = EmoteUrlProvider(
-      widget.url,
-      images: widget.images,
-    ).resolve(_configuration);
+    final stream = EmoteUrlProvider(widget.url, images: widget.images).resolve(_configuration);
     _mainStream = stream..addListener(_mainListener);
     _subscribed = true;
   }
@@ -165,20 +157,12 @@ class _InlineEmoteViewState extends State<InlineEmoteView> {
 
   @override
   Widget build(BuildContext context) {
-    return _LeafEmoteBox(
-      width: widget.width,
-      height: widget.height,
-      initialImage: _takeBufferedMain(),
-    );
+    return _LeafEmoteBox(width: widget.width, height: widget.height, initialImage: _takeBufferedMain());
   }
 }
 
 class _LeafEmoteBox extends LeafRenderObjectWidget {
-  const _LeafEmoteBox({
-    required this.width,
-    required this.height,
-    this.initialImage,
-  });
+  const _LeafEmoteBox({required this.width, required this.height, this.initialImage});
 
   final double width;
   final double height;
@@ -187,14 +171,10 @@ class _LeafEmoteBox extends LeafRenderObjectWidget {
   final ImageInfo? initialImage;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      RenderInlineEmote(width, height, image: initialImage);
+  RenderObject createRenderObject(BuildContext context) => RenderInlineEmote(width, height, image: initialImage);
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    covariant RenderInlineEmote renderObject,
-  ) {
+  void updateRenderObject(BuildContext context, covariant RenderInlineEmote renderObject) {
     renderObject
       ..width = width
       ..height = height;
@@ -273,13 +253,7 @@ class RenderInlineEmote extends RenderBox {
     }
     // Static placeholder gray shared app-wide: no clock, no per-tick work.
     final paint = Paint()..color = kEmotePlaceholderGray;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        offset & size,
-        const Radius.circular(kEmotePlaceholderRadius),
-      ),
-      paint,
-    );
+    canvas.drawRRect(RRect.fromRectAndRadius(offset & size, const Radius.circular(kEmotePlaceholderRadius)), paint);
   }
 
   @override

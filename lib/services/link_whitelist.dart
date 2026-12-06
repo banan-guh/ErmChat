@@ -12,14 +12,7 @@ enum LinkType { tld, domain }
 class LinkWhitelist extends ChangeNotifier {
   static final LinkWhitelist instance = LinkWhitelist();
 
-  static const List<String> _defaults = [
-    'kappalol.com',
-    'kappa.lol',
-    'gachi.gay',
-    'i.nuuls.com',
-    'youtu.be',
-    'beauty',
-  ];
+  static const List<String> _defaults = ['kappalol.com', 'kappa.lol', 'gachi.gay', 'i.nuuls.com', 'youtu.be', 'beauty'];
 
   // Always unmodifiable and replaced on change.
   List<String> _entries = const [];
@@ -36,11 +29,9 @@ class LinkWhitelist extends ChangeNotifier {
   /// Bumped on every change, so render caches can key on one int.
   int get revision => _revision;
 
-  static String normalize(String raw) =>
-      raw.trim().toLowerCase().replaceAll(RegExp(r'^\.+|\.+$'), '').trim();
+  static String normalize(String raw) => raw.trim().toLowerCase().replaceAll(RegExp(r'^\.+|\.+$'), '').trim();
 
-  static LinkType classify(String entry) =>
-      entry.contains('.') ? LinkType.domain : LinkType.tld;
+  static LinkType classify(String entry) => entry.contains('.') ? LinkType.domain : LinkType.tld;
 
   Future<void> load() async {
     await Prefs.load();

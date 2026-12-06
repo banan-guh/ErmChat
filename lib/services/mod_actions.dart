@@ -7,13 +7,7 @@ import '../util/log.dart';
 
 /// Why a mod action failed. Both callers (slash commands, Mod View) map
 /// these to their own copy; the service never builds user-facing text.
-enum ModFailure {
-  unknownUser,
-  selfTarget,
-  broadcasterTarget,
-  notJoined,
-  apiError,
-}
+enum ModFailure { unknownUser, selfTarget, broadcasterTarget, notJoined, apiError }
 
 class ModResult {
   final bool ok;
@@ -25,11 +19,7 @@ class ModResult {
   /// HTTP status of the failed Helix call, when there was one.
   final int? status;
 
-  const ModResult.ok()
-    : ok = true,
-      failure = null,
-      reason = null,
-      status = null;
+  const ModResult.ok() : ok = true, failure = null, reason = null, status = null;
   const ModResult.fail(this.failure, [this.reason, this.status]) : ok = false;
 }
 
@@ -104,11 +94,7 @@ class ModActions {
         ok = false;
       }
       if (ok) return const ModResult.ok();
-      return ModResult.fail(
-        ModFailure.apiError,
-        failureReason(),
-        twitchApi.lastErrorStatus,
-      );
+      return ModResult.fail(ModFailure.apiError, failureReason(), twitchApi.lastErrorStatus);
     });
   }
 
@@ -120,36 +106,22 @@ class ModActions {
   }
 
   /// Resolves a login-or-id target to an id, or the failure to report.
-  Future<({String? userId, ModResult? error})> _target(
-    TwitchAuth auth, {
-    String? login,
-    String? userId,
-  }) async {
+  Future<({String? userId, ModResult? error})> _target(TwitchAuth auth, {String? login, String? userId}) async {
     if (userId != null && userId.isNotEmpty) {
       return (userId: userId, error: null);
     }
     if (login == null || login.isEmpty) {
-      return (
-        userId: null,
-        error: const ModResult.fail(ModFailure.unknownUser),
-      );
+      return (userId: null, error: const ModResult.fail(ModFailure.unknownUser));
     }
     final id = await resolveUserId(auth, login);
     if (id == null) {
-      return (
-        userId: null,
-        error: const ModResult.fail(ModFailure.unknownUser),
-      );
+      return (userId: null, error: const ModResult.fail(ModFailure.unknownUser));
     }
     return (userId: id, error: null);
   }
 
   /// Ban/timeout/warn refuse self and broadcaster targets, like Twitch does.
-  ModResult? _guardUserAction({
-    required String targetId,
-    required String moderatorId,
-    required String broadcasterId,
-  }) {
+  ModResult? _guardUserAction({required String targetId, required String moderatorId, required String broadcasterId}) {
     if (targetId == moderatorId) {
       return const ModResult.fail(ModFailure.selfTarget);
     }
@@ -192,29 +164,17 @@ class ModActions {
     String? login,
     String? userId,
     bool guard = false,
-    required Future<bool> Function(
-      String broadcasterId,
-      String moderatorId,
-      String targetId,
-    )
-    body,
+    required Future<bool> Function(String broadcasterId, String moderatorId, String targetId) body,
   }) async {
     final ids = _ids(channel);
     if (ids == null) return const ModResult.fail(ModFailure.notJoined);
     final t = await _target(auth, login: login, userId: userId);
     if (t.error != null) return t.error!;
     if (guard) {
-      final g = _guardUserAction(
-        targetId: t.userId!,
-        moderatorId: ids.moderatorId,
-        broadcasterId: ids.broadcasterId,
-      );
+      final g = _guardUserAction(targetId: t.userId!, moderatorId: ids.moderatorId, broadcasterId: ids.broadcasterId);
       if (g != null) return g;
     }
-    return _run(
-      action,
-      () => body(ids.broadcasterId, ids.moderatorId, t.userId!),
-    );
+    return _run(action, () => body(ids.broadcasterId, ids.moderatorId, t.userId!));
   }
 
   /// Broadcaster-only actions that still take a user target, so the moderator
@@ -262,13 +222,7 @@ class ModActions {
     );
   }
 
-  Future<ModResult> banUser(
-    TwitchAuth auth,
-    String channel, {
-    String? login,
-    String? userId,
-    String? reason,
-  }) async {
+  Future<ModResult> banUser(TwitchAuth auth, String channel, {String? login, String? userId, String? reason}) async {
     return _userAction(
       auth,
       channel,
@@ -286,33 +240,20 @@ class ModActions {
     );
   }
 
-  Future<ModResult> unbanUser(
-    TwitchAuth auth,
-    String channel, {
-    String? login,
-    String? userId,
-  }) async {
+  Future<ModResult> unbanUser(TwitchAuth auth, String channel, {String? login, String? userId}) async {
     return _userAction(
       auth,
       channel,
       'unban user',
       login: login,
       userId: userId,
-      body: (broadcasterId, moderatorId, targetId) => twitchApi.unbanUser(
-        auth,
-        broadcasterId: broadcasterId,
-        moderatorId: moderatorId,
-        userId: targetId,
-      ),
+      body: (broadcasterId, moderatorId, targetId) =>
+          twitchApi.unbanUser(auth, broadcasterId: broadcasterId, moderatorId: moderatorId, userId: targetId),
     );
   }
 
   /// Unban requests; empty on failure (check `twitchApi.lastErrorStatus`).
-  Future<List<UnbanRequest>> getUnbanRequests(
-    TwitchAuth auth,
-    String channel, {
-    String? status,
-  }) {
+  Future<List<UnbanRequest>> getUnbanRequests(TwitchAuth auth, String channel, {String? status}) {
     final ids = _ids(channel);
     if (ids == null) return Future.value(const []);
     return twitchApi.getUnbanRequests(
@@ -348,22 +289,11 @@ class ModActions {
   Future<List<BlockedTerm>> getBlockedTerms(TwitchAuth auth, String channel) {
     final ids = _ids(channel);
     if (ids == null) return Future.value(const []);
-    return twitchApi.getBlockedTerms(
-      auth,
-      broadcasterId: ids.broadcasterId,
-      moderatorId: ids.moderatorId,
-    );
+    return twitchApi.getBlockedTerms(auth, broadcasterId: ids.broadcasterId, moderatorId: ids.moderatorId);
   }
 
-  Future<ModResult> addBlockedTerm(
-    TwitchAuth auth,
-    String channel,
-    String text,
-  ) async {
-    return _idsAction(channel, 'add blocked term', (
-      broadcasterId,
-      moderatorId,
-    ) async {
+  Future<ModResult> addBlockedTerm(TwitchAuth auth, String channel, String text) async {
+    return _idsAction(channel, 'add blocked term', (broadcasterId, moderatorId) async {
       final created = await twitchApi.addBlockedTerm(
         auth,
         broadcasterId: broadcasterId,
@@ -374,20 +304,12 @@ class ModActions {
     });
   }
 
-  Future<ModResult> removeBlockedTerm(
-    TwitchAuth auth,
-    String channel,
-    String termId,
-  ) async {
+  Future<ModResult> removeBlockedTerm(TwitchAuth auth, String channel, String termId) async {
     return _idsAction(
       channel,
       'remove blocked term',
-      (broadcasterId, moderatorId) => twitchApi.removeBlockedTerm(
-        auth,
-        broadcasterId: broadcasterId,
-        moderatorId: moderatorId,
-        termId: termId,
-      ),
+      (broadcasterId, moderatorId) =>
+          twitchApi.removeBlockedTerm(auth, broadcasterId: broadcasterId, moderatorId: moderatorId, termId: termId),
     );
   }
 
@@ -396,22 +318,11 @@ class ModActions {
   Future<AutoModSettings?> getAutoModSettings(TwitchAuth auth, String channel) {
     final ids = _ids(channel);
     if (ids == null) return Future.value(null);
-    return twitchApi.getAutoModSettings(
-      auth,
-      broadcasterId: ids.broadcasterId,
-      moderatorId: ids.moderatorId,
-    );
+    return twitchApi.getAutoModSettings(auth, broadcasterId: ids.broadcasterId, moderatorId: ids.moderatorId);
   }
 
-  Future<ModResult> updateAutoModSettings(
-    TwitchAuth auth,
-    String channel,
-    Map<String, int> levels,
-  ) async {
-    return _idsAction(channel, 'update automod settings', (
-      broadcasterId,
-      moderatorId,
-    ) async {
+  Future<ModResult> updateAutoModSettings(TwitchAuth auth, String channel, Map<String, int> levels) async {
+    return _idsAction(channel, 'update automod settings', (broadcasterId, moderatorId) async {
       final applied = await twitchApi.updateAutoModSettings(
         auth,
         broadcasterId: broadcasterId,
@@ -435,36 +346,29 @@ class ModActions {
       restricted ? 'restrict user' : 'monitor user',
       login: login,
       userId: userId,
-      body: (broadcasterId, moderatorId, targetId) =>
-          twitchApi.addSuspiciousStatus(
-            auth,
-            broadcasterId: broadcasterId,
-            moderatorId: moderatorId,
-            userId: targetId,
-            restricted: restricted,
-          ),
+      body: (broadcasterId, moderatorId, targetId) => twitchApi.addSuspiciousStatus(
+        auth,
+        broadcasterId: broadcasterId,
+        moderatorId: moderatorId,
+        userId: targetId,
+        restricted: restricted,
+      ),
     );
   }
 
-  Future<ModResult> clearSuspiciousStatus(
-    TwitchAuth auth,
-    String channel, {
-    String? login,
-    String? userId,
-  }) async {
+  Future<ModResult> clearSuspiciousStatus(TwitchAuth auth, String channel, {String? login, String? userId}) async {
     return _userAction(
       auth,
       channel,
       'clear suspicious status',
       login: login,
       userId: userId,
-      body: (broadcasterId, moderatorId, targetId) =>
-          twitchApi.removeSuspiciousStatus(
-            auth,
-            broadcasterId: broadcasterId,
-            moderatorId: moderatorId,
-            userId: targetId,
-          ),
+      body: (broadcasterId, moderatorId, targetId) => twitchApi.removeSuspiciousStatus(
+        auth,
+        broadcasterId: broadcasterId,
+        moderatorId: moderatorId,
+        userId: targetId,
+      ),
     );
   }
 
@@ -478,35 +382,18 @@ class ModActions {
 
   /// UNFULFILLED redemptions for one reward; empty on failure (check
   /// lastErrorStatus). Rewards from other client ids 403 here.
-  Future<List<PointRedemption>> getPointRedemptions(
-    TwitchAuth auth,
-    String channel,
-    String rewardId,
-  ) {
+  Future<List<PointRedemption>> getPointRedemptions(TwitchAuth auth, String channel, String rewardId) {
     final broadcasterId = getChannelUserIds()[channel];
     if (broadcasterId == null) return Future.value(const []);
-    return twitchApi.getRedemptions(
-      auth,
-      broadcasterId: broadcasterId,
-      rewardId: rewardId,
-    );
+    return twitchApi.getRedemptions(auth, broadcasterId: broadcasterId, rewardId: rewardId);
   }
 
-  Future<ModResult> setRewardPaused(
-    TwitchAuth auth,
-    String channel,
-    String rewardId,
-    bool paused,
-  ) async {
+  Future<ModResult> setRewardPaused(TwitchAuth auth, String channel, String rewardId, bool paused) async {
     return _broadcasterAction(
       channel,
       paused ? 'pause reward' : 'resume reward',
-      (broadcasterId) => twitchApi.setRewardPaused(
-        auth,
-        broadcasterId: broadcasterId,
-        rewardId: rewardId,
-        paused: paused,
-      ),
+      (broadcasterId) =>
+          twitchApi.setRewardPaused(auth, broadcasterId: broadcasterId, rewardId: rewardId, paused: paused),
     );
   }
 
@@ -530,13 +417,7 @@ class ModActions {
     );
   }
 
-  Future<ModResult> warnUser(
-    TwitchAuth auth,
-    String channel, {
-    String? login,
-    String? userId,
-    String? reason,
-  }) async {
+  Future<ModResult> warnUser(TwitchAuth auth, String channel, {String? login, String? userId, String? reason}) async {
     return _userAction(
       auth,
       channel,
@@ -554,11 +435,7 @@ class ModActions {
     );
   }
 
-  Future<ModResult> deleteMessage(
-    TwitchAuth auth,
-    String channel,
-    String messageId,
-  ) async {
+  Future<ModResult> deleteMessage(TwitchAuth auth, String channel, String messageId) async {
     return _idsAction(
       channel,
       'delete chat messages',
@@ -571,45 +448,26 @@ class ModActions {
     );
   }
 
-  Future<ModResult> pinMessage(
-    TwitchAuth auth,
-    String channel,
-    String messageId,
-  ) => _idsAction(
+  Future<ModResult> pinMessage(TwitchAuth auth, String channel, String messageId) => _idsAction(
     channel,
     'pin chat messages',
-    (broadcasterId, moderatorId) => twitchApi.pinChatMessage(
-      auth,
-      broadcasterId: broadcasterId,
-      moderatorId: moderatorId,
-      messageId: messageId,
-    ),
+    (broadcasterId, moderatorId) =>
+        twitchApi.pinChatMessage(auth, broadcasterId: broadcasterId, moderatorId: moderatorId, messageId: messageId),
   );
 
-  Future<ModResult> unpinMessage(
-    TwitchAuth auth,
-    String channel,
-    String messageId,
-  ) => _idsAction(
+  Future<ModResult> unpinMessage(TwitchAuth auth, String channel, String messageId) => _idsAction(
     channel,
     'unpin chat messages',
-    (broadcasterId, moderatorId) => twitchApi.unpinChatMessage(
-      auth,
-      broadcasterId: broadcasterId,
-      moderatorId: moderatorId,
-      messageId: messageId,
-    ),
+    (broadcasterId, moderatorId) =>
+        twitchApi.unpinChatMessage(auth, broadcasterId: broadcasterId, moderatorId: moderatorId, messageId: messageId),
   );
 
   Future<ModResult> clearChat(TwitchAuth auth, String channel) async {
     return _idsAction(
       channel,
       'delete chat messages',
-      (broadcasterId, moderatorId) => twitchApi.deleteChatMessage(
-        auth,
-        broadcasterId: broadcasterId,
-        moderatorId: moderatorId,
-      ),
+      (broadcasterId, moderatorId) =>
+          twitchApi.deleteChatMessage(auth, broadcasterId: broadcasterId, moderatorId: moderatorId),
     );
   }
 
@@ -639,21 +497,11 @@ class ModActions {
     );
   }
 
-  Future<ModResult> endPoll(
-    TwitchAuth auth,
-    String channel, {
-    required String pollId,
-    required bool archive,
-  }) async {
+  Future<ModResult> endPoll(TwitchAuth auth, String channel, {required String pollId, required bool archive}) async {
     return _broadcasterAction(
       channel,
       archive ? 'cancel the poll' : 'end the poll',
-      (broadcasterId) => twitchApi.endPoll(
-        auth,
-        broadcasterId: broadcasterId,
-        pollId: pollId,
-        archive: archive,
-      ),
+      (broadcasterId) => twitchApi.endPoll(auth, broadcasterId: broadcasterId, pollId: pollId, archive: archive),
     );
   }
 
@@ -683,91 +531,51 @@ class ModActions {
     );
   }
 
-  Future<ModResult> _updateChatSettings(
-    TwitchAuth auth,
-    String channel,
-    Map<String, dynamic> body,
-  ) async {
+  Future<ModResult> _updateChatSettings(TwitchAuth auth, String channel, Map<String, dynamic> body) async {
     return _idsAction(
       channel,
       'update chat settings',
-      (broadcasterId, moderatorId) => twitchApi.updateChatSettings(
-        auth,
-        broadcasterId: broadcasterId,
-        moderatorId: moderatorId,
-        body: body,
-      ),
+      (broadcasterId, moderatorId) =>
+          twitchApi.updateChatSettings(auth, broadcasterId: broadcasterId, moderatorId: moderatorId, body: body),
     );
   }
 
-  Future<ModResult> setSlowMode(
-    TwitchAuth auth,
-    String channel, {
-    required bool enabled,
-    int seconds = 30,
-  }) => _updateChatSettings(
-    auth,
-    channel,
-    enabled
-        ? {'slow_mode': true, 'slow_mode_wait_time': seconds}
-        : {'slow_mode': false},
-  );
+  Future<ModResult> setSlowMode(TwitchAuth auth, String channel, {required bool enabled, int seconds = 30}) =>
+      _updateChatSettings(
+        auth,
+        channel,
+        enabled ? {'slow_mode': true, 'slow_mode_wait_time': seconds} : {'slow_mode': false},
+      );
 
   /// [minutes] null leaves the default (no minimum follow age).
-  Future<ModResult> setFollowersMode(
-    TwitchAuth auth,
-    String channel, {
-    required bool enabled,
-    int? minutes,
-  }) {
+  Future<ModResult> setFollowersMode(TwitchAuth auth, String channel, {required bool enabled, int? minutes}) {
     final body = <String, dynamic>{'follower_mode': enabled};
     if (enabled && minutes != null) body['follower_mode_duration'] = minutes;
     return _updateChatSettings(auth, channel, body);
   }
 
-  Future<ModResult> setEmoteOnly(
-    TwitchAuth auth,
-    String channel, {
-    required bool enabled,
-  }) => _updateChatSettings(auth, channel, {'emote_mode': enabled});
+  Future<ModResult> setEmoteOnly(TwitchAuth auth, String channel, {required bool enabled}) =>
+      _updateChatSettings(auth, channel, {'emote_mode': enabled});
 
-  Future<ModResult> setSubscribersOnly(
-    TwitchAuth auth,
-    String channel, {
-    required bool enabled,
-  }) => _updateChatSettings(auth, channel, {'subscriber_mode': enabled});
+  Future<ModResult> setSubscribersOnly(TwitchAuth auth, String channel, {required bool enabled}) =>
+      _updateChatSettings(auth, channel, {'subscriber_mode': enabled});
 
-  Future<ModResult> setUniqueChat(
-    TwitchAuth auth,
-    String channel, {
-    required bool enabled,
-  }) => _updateChatSettings(auth, channel, {'unique_chat_mode': enabled});
+  Future<ModResult> setUniqueChat(TwitchAuth auth, String channel, {required bool enabled}) =>
+      _updateChatSettings(auth, channel, {'unique_chat_mode': enabled});
 
   /// Shield Mode flag; null when unknown (not joined or request failed).
   Future<bool?> getShieldMode(TwitchAuth auth, String channel) {
     final ids = _ids(channel);
     if (ids == null) return Future.value(null);
-    return twitchApi.getShieldModeStatus(
-      auth,
-      broadcasterId: ids.broadcasterId,
-      moderatorId: ids.moderatorId,
-    );
+    return twitchApi.getShieldModeStatus(auth, broadcasterId: ids.broadcasterId, moderatorId: ids.moderatorId);
   }
 
-  Future<ModResult> setShieldMode(
-    TwitchAuth auth,
-    String channel, {
-    required bool active,
-  }) async {
+  Future<ModResult> setShieldMode(TwitchAuth auth, String channel, {required bool active}) async {
     return _idsAction(
       channel,
       'update shield mode',
-      (broadcasterId, moderatorId) => twitchApi.updateShieldMode(
-        auth,
-        broadcasterId: broadcasterId,
-        moderatorId: moderatorId,
-        active: active,
-      ),
+      (broadcasterId, moderatorId) =>
+          twitchApi.updateShieldMode(auth, broadcasterId: broadcasterId, moderatorId: moderatorId, active: active),
     );
   }
 
@@ -785,16 +593,8 @@ class ModActions {
       login: login,
       userId: userId,
       body: (broadcasterId, moderatorId, targetId) => add
-          ? twitchApi.addModerator(
-              auth,
-              broadcasterId: broadcasterId,
-              userId: targetId,
-            )
-          : twitchApi.removeModerator(
-              auth,
-              broadcasterId: broadcasterId,
-              userId: targetId,
-            ),
+          ? twitchApi.addModerator(auth, broadcasterId: broadcasterId, userId: targetId)
+          : twitchApi.removeModerator(auth, broadcasterId: broadcasterId, userId: targetId),
     );
   }
 
@@ -813,13 +613,7 @@ class ModActions {
     return twitchApi.getBannedUsers(auth, broadcasterId);
   }
 
-  Future<ModResult> setVip(
-    TwitchAuth auth,
-    String channel, {
-    String? login,
-    String? userId,
-    required bool add,
-  }) async {
+  Future<ModResult> setVip(TwitchAuth auth, String channel, {String? login, String? userId, required bool add}) async {
     return _userAction(
       auth,
       channel,
@@ -827,16 +621,8 @@ class ModActions {
       login: login,
       userId: userId,
       body: (broadcasterId, moderatorId, targetId) => add
-          ? twitchApi.addVip(
-              auth,
-              broadcasterId: broadcasterId,
-              userId: targetId,
-            )
-          : twitchApi.removeVip(
-              auth,
-              broadcasterId: broadcasterId,
-              userId: targetId,
-            ),
+          ? twitchApi.addVip(auth, broadcasterId: broadcasterId, userId: targetId)
+          : twitchApi.removeVip(auth, broadcasterId: broadcasterId, userId: targetId),
     );
   }
 
@@ -866,60 +652,35 @@ class ModActions {
     );
   }
 
-  Future<ModResult> sendShoutout(
-    TwitchAuth auth,
-    String channel, {
-    String? login,
-    String? userId,
-  }) async {
+  Future<ModResult> sendShoutout(TwitchAuth auth, String channel, {String? login, String? userId}) async {
     return _userAction(
       auth,
       channel,
       'send shoutout',
       login: login,
       userId: userId,
-      body: (broadcasterId, moderatorId, targetId) => twitchApi.sendShoutout(
-        auth,
-        broadcasterId: broadcasterId,
-        moderatorId: moderatorId,
-        targetUserId: targetId,
-      ),
+      body: (broadcasterId, moderatorId, targetId) =>
+          twitchApi.sendShoutout(auth, broadcasterId: broadcasterId, moderatorId: moderatorId, targetUserId: targetId),
     );
   }
 
-  Future<ModResult> startCommercial(
-    TwitchAuth auth,
-    String channel, {
-    required int length,
-  }) async {
+  Future<ModResult> startCommercial(TwitchAuth auth, String channel, {required int length}) async {
     return _broadcasterAction(
       channel,
       'start commercial',
-      (broadcasterId) => twitchApi.startCommercial(
-        auth,
-        broadcasterId: broadcasterId,
-        length: length,
-      ),
+      (broadcasterId) => twitchApi.startCommercial(auth, broadcasterId: broadcasterId, length: length),
     );
   }
 
-  Future<ModResult> startRaid(
-    TwitchAuth auth,
-    String channel, {
-    String? login,
-    String? userId,
-  }) async {
+  Future<ModResult> startRaid(TwitchAuth auth, String channel, {String? login, String? userId}) async {
     return _broadcasterUserAction(
       auth,
       channel,
       'start a raid',
       login: login,
       userId: userId,
-      body: (broadcasterId, targetId) => twitchApi.startRaid(
-        auth,
-        fromBroadcasterId: broadcasterId,
-        toBroadcasterId: targetId,
-      ),
+      body: (broadcasterId, targetId) =>
+          twitchApi.startRaid(auth, fromBroadcasterId: broadcasterId, toBroadcasterId: targetId),
     );
   }
 
@@ -927,8 +688,7 @@ class ModActions {
     return _broadcasterAction(
       channel,
       'cancel the raid',
-      (broadcasterId) =>
-          twitchApi.cancelRaid(auth, broadcasterId: broadcasterId),
+      (broadcasterId) => twitchApi.cancelRaid(auth, broadcasterId: broadcasterId),
     );
   }
 
@@ -944,21 +704,13 @@ class ModActions {
     return _idsAction(
       channel,
       allow ? 'allow held message' : 'deny held message',
-      (broadcasterId, moderatorId) => twitchApi.manageHeldAutoModMessages(
-        auth,
-        moderatorId: moderatorId,
-        messageId: messageId,
-        allow: allow,
-      ),
+      (broadcasterId, moderatorId) =>
+          twitchApi.manageHeldAutoModMessages(auth, moderatorId: moderatorId, messageId: messageId, allow: allow),
     );
   }
 
   /// Twitch caps marker descriptions at 140 chars; longer ones are trimmed.
-  Future<ModResult> createMarker(
-    TwitchAuth auth,
-    String channel, {
-    String? description,
-  }) async {
+  Future<ModResult> createMarker(TwitchAuth auth, String channel, {String? description}) async {
     return _broadcasterAction(channel, 'create stream marker', (broadcasterId) {
       var desc = description ?? '';
       if (desc.length > 140) {
@@ -966,11 +718,7 @@ class ModActions {
         final cut = (desc.codeUnitAt(139) & 0xFC00) == 0xD800 ? 139 : 140;
         desc = desc.substring(0, cut);
       }
-      return twitchApi.createMarker(
-        auth,
-        broadcasterId: broadcasterId,
-        description: desc.isEmpty ? null : desc,
-      );
+      return twitchApi.createMarker(auth, broadcasterId: broadcasterId, description: desc.isEmpty ? null : desc);
     });
   }
 }

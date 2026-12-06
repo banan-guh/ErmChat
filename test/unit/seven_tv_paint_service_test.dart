@@ -10,11 +10,11 @@ import 'package:ermchat/services/seven_tv_event_client.dart';
 import 'package:ermchat/widgets/seven_tv_paint_service.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 
-Map<String, dynamic> _paintItem(
-  String id,
-  String name,
-  Map<String, dynamic> data,
-) => {'id': id, 'name': name, 'data': data};
+Map<String, dynamic> _paintItem(String id, String name, Map<String, dynamic> data) => {
+  'id': id,
+  'name': name,
+  'data': data,
+};
 
 final _linearData = {
   'layers': [
@@ -74,14 +74,7 @@ void main() {
                 },
                 now: () => clock,
               )
-              ..addPaintForTesting(
-                const SevenTvPaint(
-                  id: 'p1',
-                  name: 'Known',
-                  layers: [],
-                  shadows: [],
-                ),
-              )
+              ..addPaintForTesting(const SevenTvPaint(id: 'p1', name: 'Known', layers: [], shadows: []))
               ..enabled = true;
         async.flushMicrotasks();
 
@@ -149,11 +142,7 @@ void main() {
 
         clock = clock.add(const Duration(minutes: 5));
         service.lookup('111');
-        expect(
-          service.lookup('111'),
-          isNull,
-          reason: 'the backoff did not expire',
-        );
+        expect(service.lookup('111'), isNull, reason: 'the backoff did not expire');
         unawaited(service.flushForTesting());
         async.flushMicrotasks();
         expect(userQueries, 2);
@@ -191,10 +180,7 @@ void main() {
     await first.saveUsersForTesting();
     first.dispose();
 
-    final second = SevenTvPaintService(
-      db: CacheDb.I,
-      gqlQuery: (_) async => null,
-    )..enabled = true;
+    final second = SevenTvPaintService(db: CacheDb.I, gqlQuery: (_) async => null)..enabled = true;
     await second.ensureCatalog();
     expect(second.lookup('111')?.name, 'Known');
     second.dispose();
@@ -280,9 +266,7 @@ void main() {
       fakeAsync((async) {
         final client = SevenTvEventClient();
         final service = SevenTvPaintService(gqlQuery: (_) async => null)
-          ..addPaintForTesting(
-            const SevenTvPaint(id: 'p9', name: 'Live', layers: [], shadows: []),
-          );
+          ..addPaintForTesting(const SevenTvPaint(id: 'p9', name: 'Live', layers: [], shadows: []));
         service.bindSevenTvEvents(client);
         client.handleRawMessage({
           'op': 0,
@@ -304,11 +288,7 @@ void main() {
         async.flushMicrotasks();
 
         service.enabled = true;
-        expect(
-          service.lookup('555'),
-          isNull,
-          reason: 'a disabled service applied an entitlement',
-        );
+        expect(service.lookup('555'), isNull, reason: 'a disabled service applied an entitlement');
         service.dispose();
         client.dispose();
       });
@@ -318,9 +298,7 @@ void main() {
       fakeAsync((async) {
         final client = SevenTvEventClient();
         final service = SevenTvPaintService(gqlQuery: (_) async => null)
-          ..addPaintForTesting(
-            const SevenTvPaint(id: 'p9', name: 'Live', layers: [], shadows: []),
-          )
+          ..addPaintForTesting(const SevenTvPaint(id: 'p9', name: 'Live', layers: [], shadows: []))
           ..enabled = true;
         service.bindSevenTvEvents(client);
         void send(String type) {
@@ -367,15 +345,10 @@ void main() {
 
   // An animated paint holds a frame, not its cycle, so it must stop decoding
   // once no name on screen follows it.
-  testWidgets('image paints stream while followed and pause after', (
-    tester,
-  ) async {
+  testWidgets('image paints stream while followed and pause after', (tester) async {
     final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
     EmoteUrlProvider.debugFetchOverride = (_) async => webp;
-    final service = SevenTvPaintService(
-      gqlQuery: (_) async => null,
-      images: EmoteImages(),
-    )..enabled = true;
+    final service = SevenTvPaintService(gqlQuery: (_) async => null, images: EmoteImages())..enabled = true;
     addTearDown(() {
       EmoteUrlProvider.debugFetchOverride = null;
       service.dispose();
@@ -388,14 +361,7 @@ void main() {
       name: 'p',
       layers: [
         SevenTvImagePaintLayer(
-          images: [
-            SevenTvPaintImage(
-              url: 'https://paint.test/p/2x.webp',
-              width: 128,
-              height: 128,
-              scale: 2,
-            ),
-          ],
+          images: [SevenTvPaintImage(url: 'https://paint.test/p/2x.webp', width: 128, height: 128, scale: 2)],
           opacity: 1,
         ),
       ],
@@ -406,9 +372,7 @@ void main() {
     Future<void> run(int ticks) async {
       for (var i = 0; i < ticks; i++) {
         await tester.pump(const Duration(milliseconds: 70));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 35)),
-        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
       }
     }
 
@@ -425,23 +389,14 @@ void main() {
     ticker.removeListener(onFrame);
     final paused = service.imageFor(layer);
     await run(10);
-    expect(
-      identical(service.imageFor(layer), paused),
-      isTrue,
-      reason: 'an unfollowed paint stops decoding',
-    );
+    expect(identical(service.imageFor(layer), paused), isTrue, reason: 'an unfollowed paint stops decoding');
   });
 
   // Freezing paints while idle must stop the decoder, not just hide frames.
-  testWidgets('a frozen paint holds its frame and stops decoding', (
-    tester,
-  ) async {
+  testWidgets('a frozen paint holds its frame and stops decoding', (tester) async {
     final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
     EmoteUrlProvider.debugFetchOverride = (_) async => webp;
-    final service = SevenTvPaintService(
-      gqlQuery: (_) async => null,
-      images: EmoteImages(),
-    )..enabled = true;
+    final service = SevenTvPaintService(gqlQuery: (_) async => null, images: EmoteImages())..enabled = true;
     addTearDown(() {
       EmoteUrlProvider.debugFetchOverride = null;
       EmoteUrlProvider.applyPaintFreeze(false);
@@ -455,14 +410,7 @@ void main() {
       name: 'f',
       layers: [
         SevenTvImagePaintLayer(
-          images: [
-            SevenTvPaintImage(
-              url: 'https://paint.test/f/2x.webp',
-              width: 128,
-              height: 128,
-              scale: 2,
-            ),
-          ],
+          images: [SevenTvPaintImage(url: 'https://paint.test/f/2x.webp', width: 128, height: 128, scale: 2)],
           opacity: 1,
         ),
       ],
@@ -473,9 +421,7 @@ void main() {
     Future<void> run(int ticks) async {
       for (var i = 0; i < ticks; i++) {
         await tester.pump(const Duration(milliseconds: 70));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 35)),
-        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
       }
     }
 
@@ -488,19 +434,11 @@ void main() {
 
     EmoteUrlProvider.applyPaintFreeze(true);
     await run(10);
-    expect(
-      identical(service.imageFor(layer), shown),
-      isTrue,
-      reason: 'a frozen paint holds its frame',
-    );
+    expect(identical(service.imageFor(layer), shown), isTrue, reason: 'a frozen paint holds its frame');
 
     EmoteUrlProvider.applyPaintFreeze(false);
     await run(10);
-    expect(
-      identical(service.imageFor(layer), shown),
-      isFalse,
-      reason: 'resuming advances the frame',
-    );
+    expect(identical(service.imageFor(layer), shown), isFalse, reason: 'resuming advances the frame');
     ticker.removeListener(keepAlive);
   });
 }

@@ -23,10 +23,7 @@ class SelectedChannelNotifier extends Notifier<String?> {
   }
 }
 
-final selectedChannelProvider =
-    NotifierProvider<SelectedChannelNotifier, String?>(
-      SelectedChannelNotifier.new,
-    );
+final selectedChannelProvider = NotifierProvider<SelectedChannelNotifier, String?>(SelectedChannelNotifier.new);
 
 class MaxMessagesNotifier extends Notifier<int> {
   // With the archive on, history past the buffer reads from disk. Both read
@@ -42,8 +39,7 @@ class MaxMessagesNotifier extends Notifier<int> {
   }
 }
 
-final maxMessagesPerChannelProvider =
-    NotifierProvider<MaxMessagesNotifier, int>(MaxMessagesNotifier.new);
+final maxMessagesPerChannelProvider = NotifierProvider<MaxMessagesNotifier, int>(MaxMessagesNotifier.new);
 
 class ReplyToNotifier extends Notifier<TwitchMessage?> {
   @override
@@ -52,9 +48,7 @@ class ReplyToNotifier extends Notifier<TwitchMessage?> {
   void set(TwitchMessage? value) => state = value;
 }
 
-final replyToProvider = NotifierProvider<ReplyToNotifier, TwitchMessage?>(
-  ReplyToNotifier.new,
-);
+final replyToProvider = NotifierProvider<ReplyToNotifier, TwitchMessage?>(ReplyToNotifier.new);
 
 class BlockedLoginsNotifier extends Notifier<Set<String>> {
   @override
@@ -69,10 +63,7 @@ class BlockedLoginsNotifier extends Notifier<Set<String>> {
   void clear() => state = <String>{};
 }
 
-final blockedLoginsProvider =
-    NotifierProvider<BlockedLoginsNotifier, Set<String>>(
-      BlockedLoginsNotifier.new,
-    );
+final blockedLoginsProvider = NotifierProvider<BlockedLoginsNotifier, Set<String>>(BlockedLoginsNotifier.new);
 
 class ChatReadyNotifier extends Notifier<bool> {
   @override
@@ -81,9 +72,7 @@ class ChatReadyNotifier extends Notifier<bool> {
   void set(bool value) => state = value;
 }
 
-final chatReadyProvider = NotifierProvider<ChatReadyNotifier, bool>(
-  ChatReadyNotifier.new,
-);
+final chatReadyProvider = NotifierProvider<ChatReadyNotifier, bool>(ChatReadyNotifier.new);
 
 /// The active account's macro trigger lookup. The store is warmed by
 /// [loadMacros]; callers invalidate this provider after a warm or after the
@@ -107,17 +96,14 @@ class MentionPushNotifier extends Notifier<bool> {
   }
 }
 
-final mentionPushProvider = NotifierProvider<MentionPushNotifier, bool>(
-  MentionPushNotifier.new,
-);
+final mentionPushProvider = NotifierProvider<MentionPushNotifier, bool>(MentionPushNotifier.new);
 
 /// Whether mentions notify while the app is open. Mirrors the pref;
 /// [HomeScreen] applies it on load and on every prefs change.
 /// When muted notifications come back, or null when they aren't muted.
 /// Rules keep their notify setting; a mute only silences them.
 class NotificationPauseNotifier extends Notifier<DateTime?> {
-  NotificationPauseNotifier({DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  NotificationPauseNotifier({DateTime Function()? now}) : _now = now ?? DateTime.now;
 
   final DateTime Function() _now;
 
@@ -137,27 +123,17 @@ class NotificationPauseNotifier extends Notifier<DateTime?> {
 
   /// Startup load from prefs; an expired pause loads as none.
   void restore(int? untilMs) {
-    final until = untilMs == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(untilMs, isUtc: true);
+    final until = untilMs == null ? null : DateTime.fromMillisecondsSinceEpoch(untilMs, isUtc: true);
     state = until != null && _now().isBefore(until) ? until : null;
   }
 
   void _set(DateTime? until) {
     state = until;
-    unawaited(
-      Prefs.load().then(
-        (prefs) =>
-            prefs.setNotificationsPausedUntil(until?.millisecondsSinceEpoch),
-      ),
-    );
+    unawaited(Prefs.load().then((prefs) => prefs.setNotificationsPausedUntil(until?.millisecondsSinceEpoch)));
   }
 }
 
-final notificationPauseProvider =
-    NotifierProvider<NotificationPauseNotifier, DateTime?>(
-      NotificationPauseNotifier.new,
-    );
+final notificationPauseProvider = NotifierProvider<NotificationPauseNotifier, DateTime?>(NotificationPauseNotifier.new);
 
 /// Whether the app is currently backgrounded. The mention notifier reads it
 /// to avoid buzzing while the user is already looking at chat.
@@ -168,6 +144,4 @@ class BackgroundedNotifier extends Notifier<bool> {
   void set(bool value) => state = value;
 }
 
-final backgroundedProvider = NotifierProvider<BackgroundedNotifier, bool>(
-  BackgroundedNotifier.new,
-);
+final backgroundedProvider = NotifierProvider<BackgroundedNotifier, bool>(BackgroundedNotifier.new);

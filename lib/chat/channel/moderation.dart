@@ -37,8 +37,7 @@ class Moderation {
   final ValueNotifier<int> version = ValueNotifier(0);
 
   UnmodifiableListView<HeldMessage> get held => UnmodifiableListView(_held);
-  UnmodifiableListView<WarnEntry> get warnings =>
-      UnmodifiableListView(_warnings);
+  UnmodifiableListView<WarnEntry> get warnings => UnmodifiableListView(_warnings);
 
   void touchInbox() => modInboxVersion.value++;
   void touchTerms() => modTermsVersion.value++;
@@ -153,11 +152,9 @@ class Moderation {
     return true;
   }
 
-  SuspiciousInfo? suspiciousFor(String login) =>
-      _suspicious[login.toLowerCase()];
+  SuspiciousInfo? suspiciousFor(String login) => _suspicious[login.toLowerCase()];
 
-  UnmodifiableMapView<String, SuspiciousInfo> get suspicious =>
-      UnmodifiableMapView(_suspicious);
+  UnmodifiableMapView<String, SuspiciousInfo> get suspicious => UnmodifiableMapView(_suspicious);
 
   /// Account switch reuses the channel: drop account-scoped moderation.
   void clearForAccountSwitch() {

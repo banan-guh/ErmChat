@@ -21,13 +21,7 @@ class IrcMessage {
   final List<String> params;
   final String? trailing;
 
-  IrcMessage({
-    required this.tags,
-    this.prefix,
-    required this.command,
-    required this.params,
-    this.trailing,
-  });
+  IrcMessage({required this.tags, this.prefix, required this.command, required this.params, this.trailing});
 }
 
 /// Parses one raw IRC line into an [IrcMessage]. Returns null when the line
@@ -61,9 +55,7 @@ IrcMessage? parseIrcMessage(String line) {
     if (trailingAt != -1) trailing = line.substring(trailingAt + 2);
     final firstSpace = head.indexOf(' ');
     final command = firstSpace == -1 ? head : head.substring(0, firstSpace);
-    final params = firstSpace == -1
-        ? const <String>[]
-        : head.substring(firstSpace + 1).split(' ');
+    final params = firstSpace == -1 ? const <String>[] : head.substring(firstSpace + 1).split(' ');
 
     final tagMap = <String, String>{};
     if (tags != null) {
@@ -84,13 +76,7 @@ IrcMessage? parseIrcMessage(String line) {
       }
     }
 
-    return IrcMessage(
-      tags: tagMap,
-      prefix: prefix,
-      command: command,
-      params: params,
-      trailing: trailing,
-    );
+    return IrcMessage(tags: tagMap, prefix: prefix, command: command, params: params, trailing: trailing);
   } catch (_) {
     logDebug('[parseIrcMessage] failed to parse line: $line');
     return null;

@@ -142,8 +142,7 @@ class TwitchAuth extends ChangeNotifier {
   // Serialized storage queue to prevent read/write races.
   Future<void> _storageQueue = Future<void>.value();
 
-  TwitchAuth({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+  TwitchAuth({FlutterSecureStorage? storage}) : _storage = storage ?? const FlutterSecureStorage();
 
   bool get isConfigured => TwitchConfig.isConfigured && accessToken != null;
 
@@ -163,14 +162,11 @@ class TwitchAuth extends ChangeNotifier {
     return result;
   }
 
-  Future<String?> _readKey(String key) =>
-      _enqueue(() => _storage.read(key: key));
+  Future<String?> _readKey(String key) => _enqueue(() => _storage.read(key: key));
 
-  Future<void> _writeKey(String key, String value) =>
-      _enqueue(() => _storage.write(key: key, value: value));
+  Future<void> _writeKey(String key, String value) => _enqueue(() => _storage.write(key: key, value: value));
 
-  Future<void> _deleteKey(String key) =>
-      _enqueue(() => _storage.delete(key: key));
+  Future<void> _deleteKey(String key) => _enqueue(() => _storage.delete(key: key));
 
   TwitchAccount? _byLogin(String login) {
     final needle = login.toLowerCase();
@@ -203,10 +199,7 @@ class TwitchAuth extends ChangeNotifier {
   }
 
   Future<void> _saveAccounts() {
-    return _writeKey(
-      _kAccounts,
-      jsonEncode([for (final account in accounts) account.toJson()]),
-    );
+    return _writeKey(_kAccounts, jsonEncode([for (final account in accounts) account.toJson()]));
   }
 
   void _applyAccount(TwitchAccount account) {
@@ -238,9 +231,7 @@ class TwitchAuth extends ChangeNotifier {
         _clearActive();
         return;
       }
-      var active = (activeLogin != null && activeLogin.isNotEmpty)
-          ? _byLogin(activeLogin)
-          : null;
+      var active = (activeLogin != null && activeLogin.isNotEmpty) ? _byLogin(activeLogin) : null;
       active ??= accounts.first;
       _applyAccount(active);
       return;
@@ -277,12 +268,7 @@ class TwitchAuth extends ChangeNotifier {
 
   /// Resolves Helix identity for the active account. Stale results (from a
   /// different token) are discarded to prevent registry corruption.
-  void setUser(
-    String? login,
-    String? userId, {
-    String? profileImageUrl,
-    String? resolvedWithToken,
-  }) {
+  void setUser(String? login, String? userId, {String? profileImageUrl, String? resolvedWithToken}) {
     if (resolvedWithToken != null && resolvedWithToken != accessToken) return;
     this.login = login;
     this.userId = userId;
@@ -338,9 +324,7 @@ class TwitchAuth extends ChangeNotifier {
   Future<void> clearWebCookies(String login) async {
     final account = _byLogin(login);
     if (account == null || account.webCookies == null) return;
-    accounts[accounts.indexOf(account)] = account.copyWith(
-      clearWebCookies: true,
-    );
+    accounts[accounts.indexOf(account)] = account.copyWith(clearWebCookies: true);
     await _saveAccounts();
   }
 
@@ -360,9 +344,7 @@ class TwitchAuth extends ChangeNotifier {
     _activeExpired = true;
     final current = login;
     if (current != null) {
-      final idx = accounts.indexWhere(
-        (a) => a.login.toLowerCase() == current.toLowerCase(),
-      );
+      final idx = accounts.indexWhere((a) => a.login.toLowerCase() == current.toLowerCase());
       if (idx >= 0) {
         accounts[idx] = accounts[idx].copyWith(expired: true);
         _saveAccounts();
@@ -389,10 +371,7 @@ class TwitchAuth extends ChangeNotifier {
     _scopeStale = false;
     notifyListeners();
     try {
-      await Future.wait([
-        _writeKey(_kActiveLogin, login),
-        _deleteKey(_kPendingToken),
-      ]);
+      await Future.wait([_writeKey(_kActiveLogin, login), _deleteKey(_kPendingToken)]);
     } catch (e) {
       // A newer switch superseded this one; its own save covers the store.
       if (accessToken != token) {
@@ -443,9 +422,7 @@ class TwitchAuth extends ChangeNotifier {
 
   Future<void> removeAccount(String login) async {
     final wasActive = login.toLowerCase() == this.login?.toLowerCase();
-    accounts.removeWhere(
-      (account) => account.login.toLowerCase() == login.toLowerCase(),
-    );
+    accounts.removeWhere((account) => account.login.toLowerCase() == login.toLowerCase());
     if (accounts.isEmpty) {
       _clearActive();
       await _writeKey(_kAccounts, '[]');
@@ -456,10 +433,7 @@ class TwitchAuth extends ChangeNotifier {
         // Fall back to the first remaining account.
         _applyAccount(accounts.first);
         _scopeStale = false;
-        await Future.wait([
-          _writeKey(_kActiveLogin, accounts.first.login),
-          _deleteKey(_kPendingToken),
-        ]);
+        await Future.wait([_writeKey(_kActiveLogin, accounts.first.login), _deleteKey(_kPendingToken)]);
       }
       await _saveAccounts();
     }

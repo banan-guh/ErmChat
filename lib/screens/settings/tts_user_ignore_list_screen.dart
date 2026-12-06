@@ -12,8 +12,7 @@ class TtsUserIgnoreListScreen extends StatefulWidget {
   const TtsUserIgnoreListScreen({super.key, this.ttsController});
 
   @override
-  State<TtsUserIgnoreListScreen> createState() =>
-      _TtsUserIgnoreListScreenState();
+  State<TtsUserIgnoreListScreen> createState() => _TtsUserIgnoreListScreenState();
 }
 
 class _TtsUserIgnoreListScreenState extends State<TtsUserIgnoreListScreen> {

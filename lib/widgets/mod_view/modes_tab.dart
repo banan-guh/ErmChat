@@ -10,12 +10,7 @@ import '../dialogs.dart';
 
 /// Chat mode toggles from ROOMSTATE, plus Shield mode from Helix.
 class ModesTab extends ModTabWidget {
-  const ModesTab({
-    super.key,
-    required super.mod,
-    required this.roomModes,
-    required this.moderationActive,
-  });
+  const ModesTab({super.key, required super.mod, required this.roomModes, required this.moderationActive});
 
   /// Merged ROOMSTATE tags (`slow`, `followers-only`, `emote-only`, ...).
   final Map<String, String> roomModes;
@@ -35,10 +30,7 @@ class _ModesTabState extends State<ModesTab> with ModTabState<ModesTab> {
   @override
   void initState() {
     super.initState();
-    _shield = loader(
-      (mod) => mod.actions.getShieldMode(mod.auth, mod.channel),
-      failure: mod.l10n.loadShieldFailed,
-    );
+    _shield = loader((mod) => mod.actions.getShieldMode(mod.auth, mod.channel), failure: mod.l10n.loadShieldFailed);
   }
 
   @override
@@ -67,10 +59,7 @@ class _ModesTabState extends State<ModesTab> with ModTabState<ModesTab> {
 
   Future<void> _toggleSlow(bool on) async {
     if (!on) {
-      await _apply(
-        'slow',
-        () => mod.actions.setSlowMode(mod.auth, mod.channel, enabled: false),
-      );
+      await _apply('slow', () => mod.actions.setSlowMode(mod.auth, mod.channel, enabled: false));
       return;
     }
     var seconds = await _pick(
@@ -94,24 +83,12 @@ class _ModesTabState extends State<ModesTab> with ModTabState<ModesTab> {
     }
     final delay = seconds;
     if (delay == null || delay < 0) return;
-    await _apply(
-      'slow',
-      () => mod.actions.setSlowMode(
-        mod.auth,
-        mod.channel,
-        enabled: true,
-        seconds: delay,
-      ),
-    );
+    await _apply('slow', () => mod.actions.setSlowMode(mod.auth, mod.channel, enabled: true, seconds: delay));
   }
 
   Future<void> _toggleFollowers(bool on) async {
     if (!on) {
-      await _apply(
-        'followers',
-        () =>
-            mod.actions.setFollowersMode(mod.auth, mod.channel, enabled: false),
-      );
+      await _apply('followers', () => mod.actions.setFollowersMode(mod.auth, mod.channel, enabled: false));
       return;
     }
     const custom = -2;
@@ -144,20 +121,12 @@ class _ModesTabState extends State<ModesTab> with ModTabState<ModesTab> {
     if (age == null || age < 0) return;
     await _apply(
       'followers',
-      () => mod.actions.setFollowersMode(
-        mod.auth,
-        mod.channel,
-        enabled: true,
-        minutes: age == 0 ? null : age,
-      ),
+      () => mod.actions.setFollowersMode(mod.auth, mod.channel, enabled: true, minutes: age == 0 ? null : age),
     );
   }
 
   Future<void> _toggleShield(bool on) async {
-    final ok = await _apply(
-      'shield',
-      () => mod.actions.setShieldMode(mod.auth, mod.channel, active: on),
-    );
+    final ok = await _apply('shield', () => mod.actions.setShieldMode(mod.auth, mod.channel, active: on));
     if (!ok || !mounted) return;
     // Optimistic flip: the status GET lags the PUT, so an immediate reload
     // can return the stale value and snap the tile back. Verify later.
@@ -187,10 +156,7 @@ class _ModesTabState extends State<ModesTab> with ModTabState<ModesTab> {
     );
   }
 
-  Future<void> Function(bool) _flag(
-    String key,
-    Future<ModResult> Function(bool on) call,
-  ) =>
+  Future<void> Function(bool) _flag(String key, Future<ModResult> Function(bool on) call) =>
       (on) => _apply(key, () => call(on));
 
   @override
@@ -207,10 +173,7 @@ class _ModesTabState extends State<ModesTab> with ModTabState<ModesTab> {
         final shield = _shield.value;
         final shieldError = _shield.error;
         return ListView(
-          padding: islandListPadding(
-            context,
-            const EdgeInsets.fromLTRB(12, 8, 12, 24),
-          ),
+          padding: islandListPadding(context, const EdgeInsets.fromLTRB(12, 8, 12, 24)),
           children: [
             if (!widget.moderationActive)
               ListTile(
@@ -222,10 +185,7 @@ class _ModesTabState extends State<ModesTab> with ModTabState<ModesTab> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 title: Text(mod.l10n.shieldLoadFailed),
                 subtitle: Text(shieldError),
-                trailing: TextButton(
-                  onPressed: _shield.load,
-                  child: Text(mod.l10n.retry),
-                ),
+                trailing: TextButton(onPressed: _shield.load, child: Text(mod.l10n.retry)),
               ),
             ModTileGrid(
               aspectRatio: 0.86,
@@ -256,14 +216,7 @@ class _ModesTabState extends State<ModesTab> with ModTabState<ModesTab> {
                   Icons.emoji_emotions_outlined,
                   on: tag('emote-only'),
                   status: onOff(tag('emote-only')),
-                  onToggle: _flag(
-                    'emote',
-                    (on) => mod.actions.setEmoteOnly(
-                      mod.auth,
-                      mod.channel,
-                      enabled: on,
-                    ),
-                  ),
+                  onToggle: _flag('emote', (on) => mod.actions.setEmoteOnly(mod.auth, mod.channel, enabled: on)),
                 ),
                 _toggle(
                   'subs',
@@ -271,14 +224,7 @@ class _ModesTabState extends State<ModesTab> with ModTabState<ModesTab> {
                   Icons.star_outline,
                   on: tag('subs-only'),
                   status: onOff(tag('subs-only')),
-                  onToggle: _flag(
-                    'subs',
-                    (on) => mod.actions.setSubscribersOnly(
-                      mod.auth,
-                      mod.channel,
-                      enabled: on,
-                    ),
-                  ),
+                  onToggle: _flag('subs', (on) => mod.actions.setSubscribersOnly(mod.auth, mod.channel, enabled: on)),
                 ),
                 _toggle(
                   'unique',
@@ -286,14 +232,7 @@ class _ModesTabState extends State<ModesTab> with ModTabState<ModesTab> {
                   Icons.person_outline,
                   on: tag('r9k'),
                   status: onOff(tag('r9k')),
-                  onToggle: _flag(
-                    'unique',
-                    (on) => mod.actions.setUniqueChat(
-                      mod.auth,
-                      mod.channel,
-                      enabled: on,
-                    ),
-                  ),
+                  onToggle: _flag('unique', (on) => mod.actions.setUniqueChat(mod.auth, mod.channel, enabled: on)),
                 ),
                 _toggle(
                   'shield',
@@ -302,9 +241,7 @@ class _ModesTabState extends State<ModesTab> with ModTabState<ModesTab> {
                   on: shield ?? false,
                   status: shield == null ? '...' : onOff(shield),
                   ready: shield != null,
-                  busy:
-                      isBusy('shield') ||
-                      (shield == null && shieldError == null),
+                  busy: isBusy('shield') || (shield == null && shieldError == null),
                   onToggle: _toggleShield,
                 ),
               ],

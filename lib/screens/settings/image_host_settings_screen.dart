@@ -12,8 +12,7 @@ class ImageHostSettingsScreen extends StatefulWidget {
   const ImageHostSettingsScreen({super.key});
 
   @override
-  State<ImageHostSettingsScreen> createState() =>
-      _ImageHostSettingsScreenState();
+  State<ImageHostSettingsScreen> createState() => _ImageHostSettingsScreenState();
 }
 
 class _ImageHostSettingsScreenState extends State<ImageHostSettingsScreen> {
@@ -25,8 +24,7 @@ class _ImageHostSettingsScreenState extends State<ImageHostSettingsScreen> {
       label: l.imageHosts,
       helper: l.imageHostHint,
       confirmLabel: l.add,
-      validate: (v) =>
-          ImageEmbedHosts.normalize(v).isEmpty ? l.imageHostHint : null,
+      validate: (v) => ImageEmbedHosts.normalize(v).isEmpty ? l.imageHostHint : null,
     );
     if (value != null) ImageEmbedHosts.instance.add(value);
   }
@@ -42,10 +40,7 @@ class _ImageHostSettingsScreenState extends State<ImageHostSettingsScreen> {
           onPressed: () => _confirmRestore(context),
         ),
       ],
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _add(context),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: FloatingActionButton(onPressed: () => _add(context), child: const Icon(Icons.add)),
       body: ListenableBuilder(
         listenable: ImageEmbedHosts.instance,
         builder: (context, _) {
@@ -53,10 +48,7 @@ class _ImageHostSettingsScreenState extends State<ImageHostSettingsScreen> {
           return ListView(
             padding: const EdgeInsets.only(bottom: 80),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Text(context.l10n.imageHostsHint),
-              ),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text(context.l10n.imageHostsHint)),
               for (final entry in entries)
                 ListTile(
                   title: Text(entry),
@@ -74,11 +66,7 @@ class _ImageHostSettingsScreenState extends State<ImageHostSettingsScreen> {
                     },
                   ),
                 ),
-              if (entries.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(context.l10n.noEntriesYet),
-                ),
+              if (entries.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(context.l10n.noEntriesYet)),
             ],
           );
         },

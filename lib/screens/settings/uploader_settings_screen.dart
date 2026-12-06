@@ -111,15 +111,9 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
       uploadUrl: _uploadUrl.text.trim(),
       formField: _formField.text.trim(),
       headers: _headers.text.trim().isNotEmpty ? _headers.text.trim() : null,
-      extraFields: _extraFields.text.trim().isNotEmpty
-          ? _extraFields.text.trim()
-          : null,
-      imageLinkPattern: _imageLinkPattern.text.trim().isNotEmpty
-          ? _imageLinkPattern.text.trim()
-          : null,
-      deletionLinkPattern: _deletionLinkPattern.text.trim().isNotEmpty
-          ? _deletionLinkPattern.text.trim()
-          : null,
+      extraFields: _extraFields.text.trim().isNotEmpty ? _extraFields.text.trim() : null,
+      imageLinkPattern: _imageLinkPattern.text.trim().isNotEmpty ? _imageLinkPattern.text.trim() : null,
+      deletionLinkPattern: _deletionLinkPattern.text.trim().isNotEmpty ? _deletionLinkPattern.text.trim() : null,
     );
     await _mediaUploader.saveConfig(config);
     if (!mounted) return;
@@ -175,39 +169,26 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
             hint: Text(context.l10n.uploaderPresetCustom),
             items: [
               for (final preset in uploaderPresets)
-                DropdownMenuItem<String>(
-                  value: preset.id,
-                  child: Text(_presetLabel(context, preset.id)),
-                ),
+                DropdownMenuItem<String>(value: preset.id, child: Text(_presetLabel(context, preset.id))),
             ],
             onChanged: _pickPreset,
           ),
           const Divider(height: 1),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _reset,
-              icon: const Icon(Icons.restore),
-              label: Text(context.l10n.reset),
-            ),
+            child: TextButton.icon(onPressed: _reset, icon: const Icon(Icons.restore), label: Text(context.l10n.reset)),
           ),
           TextField(
             controller: _uploadUrl,
             keyboardType: TextInputType.url,
             autocorrect: false,
-            decoration: InputDecoration(
-              labelText: context.l10n.uploadUrl,
-              border: OutlineInputBorder(),
-            ),
+            decoration: InputDecoration(labelText: context.l10n.uploadUrl, border: OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _formField,
             autocorrect: false,
-            decoration: InputDecoration(
-              labelText: context.l10n.formField,
-              border: OutlineInputBorder(),
-            ),
+            decoration: InputDecoration(labelText: context.l10n.formField, border: OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -250,19 +231,12 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
             ),
           ),
           const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: _save,
-            icon: const Icon(Icons.save),
-            label: Text(context.l10n.save),
-          ),
+          FilledButton.icon(onPressed: _save, icon: const Icon(Icons.save), label: Text(context.l10n.save)),
           const SizedBox(height: 8),
           SettingNavTile.row(
             SettingsRow.recentUploads,
             icon: Icons.image,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const RecentUploadsScreen()),
-            ),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecentUploadsScreen())),
           ),
         ],
       ),

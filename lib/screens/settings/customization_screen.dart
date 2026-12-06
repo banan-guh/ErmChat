@@ -31,10 +31,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
   bool get _customLayoutEnabled => Settings.customLayoutEnabled.value;
 
   Future<void> _pickTheme(BuildContext context) async {
-    final mode = await showSettingsSheet<ThemeMode>(
-      context,
-      (_) => _ThemePickerSheet(current: _themeMode),
-    );
+    final mode = await showSettingsSheet<ThemeMode>(context, (_) => _ThemePickerSheet(current: _themeMode));
     if (mode == null || !mounted || mode == _themeMode) return;
     await Settings.themeMode.set(mode);
   }
@@ -48,10 +45,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
       (_) => _LayoutPickerSheet(
         current: _layoutDensity,
         customEnabled: _customLayoutEnabled,
-        onCustom: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const CustomLayoutScreen()),
-        ),
+        onCustom: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomLayoutScreen())),
       ),
     );
     if (picked == null || !mounted || picked == _layoutDensity) return;
@@ -73,8 +67,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
       value: _timestampFormat,
       height: 420,
       options: [
-        for (final fmt in kTimestampFormats)
-          (fmt, fmt, context.l10n.timestampExample(formatTimestamp(now, fmt))),
+        for (final fmt in kTimestampFormats) (fmt, fmt, context.l10n.timestampExample(formatTimestamp(now, fmt))),
       ],
     );
     if (selected == null || selected == _timestampFormat) return;
@@ -111,9 +104,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
               Settings.accentColor.titleOf(context.l10n),
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
           Padding(
@@ -174,9 +165,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
                   ? context.l10n.layoutCustom
                   : switch (_layoutDensity) {
                       LayoutDensity.auto =>
-                        isCompactLayout(context)
-                            ? context.l10n.layoutAutoCompact
-                            : context.l10n.layoutAutoFull,
+                        isCompactLayout(context) ? context.l10n.layoutAutoCompact : context.l10n.layoutAutoFull,
                       LayoutDensity.compact => context.l10n.layoutCompact,
                       LayoutDensity.full => context.l10n.layoutFull,
                     },
@@ -193,16 +182,12 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
                 },
               ),
             ),
-            SettingSwitch(
-              Settings.haptics,
-              secondary: const Icon(Icons.vibration),
-            ),
+            SettingSwitch(Settings.haptics, secondary: const Icon(Icons.vibration)),
             SettingsSectionHeader(context.l10n.sectionChatDisplay),
             SettingAnchor(
               Settings.chatFontSize,
               child: PrefsSliderTile(
-                label: (v) =>
-                    '${Settings.chatFontSize.titleOf(context.l10n)}: ${v.round()}',
+                label: (v) => '${Settings.chatFontSize.titleOf(context.l10n)}: ${v.round()}',
                 min: 8,
                 max: 24,
                 divisions: 16,
@@ -222,10 +207,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
               },
               onTap: _pickFontWeight,
             ),
-            SettingSwitch(
-              Settings.showTimestamps,
-              secondary: const Icon(Icons.schedule),
-            ),
+            SettingSwitch(Settings.showTimestamps, secondary: const Icon(Icons.schedule)),
             ValueListenableBuilder(
               valueListenable: Settings.showTimestamps,
               builder: (context, show, _) => SettingNavTile(
@@ -236,10 +218,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
                 onTap: _pickTimestampFormat,
               ),
             ),
-            SettingSwitch(
-              Settings.checkeredMessages,
-              subtitle: context.l10n.checkeredHint,
-            ),
+            SettingSwitch(Settings.checkeredMessages, subtitle: context.l10n.checkeredHint),
             SettingSwitch(Settings.lineSeparator),
             SettingsSectionHeader(context.l10n.sectionDisplay),
             const KeepScreenOnTile(),
@@ -258,19 +237,11 @@ class _AccentSwatch extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  const _AccentSwatch({
-    super.key,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
+  const _AccentSwatch({super.key, required this.color, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final onColor =
-        ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-        ? Colors.white
-        : Colors.black;
+    final onColor = ThemeData.estimateBrightnessForColor(color) == Brightness.dark ? Colors.white : Colors.black;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(Radii.large),
@@ -316,12 +287,7 @@ class _ThemePickerSheet extends StatelessWidget {
             ListTile(
               leading: Icon(entry.value.$1),
               title: Text(entry.value.$2),
-              trailing: entry.key == current
-                  ? Icon(
-                      Icons.check,
-                      color: Theme.of(context).colorScheme.primary,
-                    )
-                  : null,
+              trailing: entry.key == current ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null,
               onTap: () => Navigator.pop(context, entry.key),
             ),
         ],
@@ -338,21 +304,11 @@ class _LayoutPickerSheet extends StatelessWidget {
   final bool customEnabled;
   final VoidCallback onCustom;
 
-  const _LayoutPickerSheet({
-    required this.current,
-    required this.customEnabled,
-    required this.onCustom,
-  });
+  const _LayoutPickerSheet({required this.current, required this.customEnabled, required this.onCustom});
 
-  static Map<LayoutDensity, (IconData, String, String)> _options(
-    AppLocalizations l,
-  ) => {
+  static Map<LayoutDensity, (IconData, String, String)> _options(AppLocalizations l) => {
     LayoutDensity.auto: (Icons.brightness_auto, l.layoutAuto, l.layoutAutoHint),
-    LayoutDensity.compact: (
-      Icons.smartphone,
-      l.layoutCompact,
-      l.layoutCompactHint,
-    ),
+    LayoutDensity.compact: (Icons.smartphone, l.layoutCompact, l.layoutCompactHint),
     LayoutDensity.full: (Icons.tablet, l.layoutFull, l.layoutFullHint),
   };
 
@@ -373,10 +329,7 @@ class _LayoutPickerSheet extends StatelessWidget {
               title: Text(entry.value.$2),
               subtitle: Text(entry.value.$3),
               trailing: !customEnabled && entry.key == current
-                  ? Icon(
-                      Icons.check,
-                      color: Theme.of(context).colorScheme.primary,
-                    )
+                  ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
                   : null,
               onTap: () => Navigator.pop(context, entry.key),
             ),
@@ -385,10 +338,7 @@ class _LayoutPickerSheet extends StatelessWidget {
             leading: const Icon(Icons.tune),
             title: Text(context.l10n.layoutCustom),
             trailing: customEnabled
-                ? Icon(
-                    Icons.check,
-                    color: Theme.of(context).colorScheme.primary,
-                  )
+                ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
                 : const Icon(Icons.chevron_right),
             onTap: () {
               Navigator.pop(context);

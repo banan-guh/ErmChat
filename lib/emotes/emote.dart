@@ -26,12 +26,7 @@ class EmoteToken {
   final int start;
   final int end;
 
-  const EmoteToken({
-    this.emote,
-    required this.text,
-    required this.start,
-    required this.end,
-  });
+  const EmoteToken({this.emote, required this.text, required this.start, required this.end});
 
   bool get isEmote => emote != null;
 }
@@ -153,9 +148,7 @@ class Emote {
       isAnimated: json['isAnimated'] as bool? ?? false,
       isZeroWidth: json['isZeroWidth'] as bool? ?? false,
       createdAtMs: (json['createdAtMs'] as num?)?.toInt(),
-      meta: meta is Map<String, dynamic>
-          ? EmoteMeta.fromJson(meta)
-          : const BttvMeta(),
+      meta: meta is Map<String, dynamic> ? EmoteMeta.fromJson(meta) : const BttvMeta(),
     );
   }
 
@@ -187,9 +180,7 @@ List<Emote> sortedEmotes(List<Emote> emotes, EmoteSortOrder order) {
     final at = a.createdAtMs;
     final bt = b.createdAtMs;
     if (at != null && bt != null) {
-      final byDate = order == EmoteSortOrder.newest
-          ? bt.compareTo(at)
-          : at.compareTo(bt);
+      final byDate = order == EmoteSortOrder.newest ? bt.compareTo(at) : at.compareTo(bt);
       if (byDate != 0) return byDate;
     } else if (at != bt) {
       return at == null ? 1 : -1;
@@ -232,11 +223,7 @@ sealed class EmoteMeta {
     final type = enumByName(EmoteType.values, json['type'], EmoteType.twitch);
     return switch (type) {
       EmoteType.twitch => TwitchMeta(
-        kind: enumByName(
-          TwitchEmoteKind.values,
-          json['kind'],
-          TwitchEmoteKind.standard,
-        ),
+        kind: enumByName(TwitchEmoteKind.values, json['kind'], TwitchEmoteKind.standard),
         subTier: (json['subTier'] as num?)?.toInt(),
         ownerChannel: json['ownerChannel'] as String?,
         ownerId: json['ownerId'] as String?,
@@ -257,13 +244,7 @@ sealed class EmoteMeta {
 }
 
 final class TwitchMeta extends EmoteMeta {
-  const TwitchMeta({
-    required this.kind,
-    this.subTier,
-    this.ownerChannel,
-    this.ownerId,
-    this.hypeTrain = false,
-  });
+  const TwitchMeta({required this.kind, this.subTier, this.ownerChannel, this.ownerId, this.hypeTrain = false});
 
   final TwitchEmoteKind kind;
 
@@ -298,11 +279,7 @@ final class TwitchMeta extends EmoteMeta {
 }
 
 final class BttvMeta extends EmoteMeta {
-  const BttvMeta({
-    this.relativeScale = 1.0,
-    this.aspectRatio = 1.0,
-    this.sizeKnown = true,
-  });
+  const BttvMeta({this.relativeScale = 1.0, this.aspectRatio = 1.0, this.sizeKnown = true});
 
   factory BttvMeta.fromJson(Map<String, dynamic> json) {
     final relativeScale = (json['relativeScale'] as num?)?.toDouble();
@@ -403,8 +380,7 @@ abstract final class FfzEffect {
   static const bounce = 1 << 16;
 
   /// Effects that move or recolor over time.
-  static const animated =
-      slide | appear | leave | rotate | rainbow | shake | jam | bounce;
+  static const animated = slide | appear | leave | rotate | rainbow | shake | jam | bounce;
 }
 
 /// BTTV prefix modifier effects (`w!`, `h!` ...), in bits above
@@ -437,9 +413,7 @@ abstract final class BttvEffect {
 
 /// Effect bits of a BTTV global prefix modifier, 0 for anything else.
 int bttvModifierEffects(Emote e) =>
-    e.type == EmoteType.bttv && e.scope == EmoteScope.global
-    ? BttvEffect._byCode[e.code] ?? 0
-    : 0;
+    e.type == EmoteType.bttv && e.scope == EmoteScope.global ? BttvEffect._byCode[e.code] ?? 0 : 0;
 
 /// Effect bits of an FFZ modifier, 0 for anything else.
 int ffzEffects(Emote e) => switch (e.meta) {

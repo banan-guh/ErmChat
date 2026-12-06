@@ -46,24 +46,17 @@ void main() {
     int maxIterations = 200,
   }) async {
     EmoteUrlProvider.markChatUse(url);
-    final stream = EmoteUrlProvider(
-      url,
-      images: images,
-    ).resolve(ImageConfiguration.empty);
+    final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener((_, _) {});
     stream.addListener(listener);
 
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump();
     // Break the moment the array handoff happens, before the next pump runs
     // the array clock, so the transition frame is observable.
     for (var i = 0; i < maxIterations; i++) {
       await tester.pump(const Duration(milliseconds: 70));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 35)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
       if (EmoteUrlProvider.isFullyCaptured(url)) break;
     }
     return (stream, listener);
@@ -80,42 +73,29 @@ void main() {
     bool mark = false,
   }) async {
     if (mark) EmoteUrlProvider.markChatUse(url);
-    final stream = EmoteUrlProvider(
-      url,
-      images: images,
-    ).resolve(ImageConfiguration.empty);
+    final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener((_, _) {});
     stream.addListener(listener);
 
     // Let the fetch and codec open settle before the first tick.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump();
     // Keep real time (the schedule grid's clock) in step with the fake pump so
     // each tick is due: pump fires the fake timer, then a shorter real delay
     // lets the engine decode land without letting the frame go stale.
     for (var i = 0; i < iterations; i++) {
       await tester.pump(const Duration(milliseconds: 70));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 35)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
     }
     return (stream, listener);
   }
 
-  testWidgets('capture is gated to chat-surfaced urls within budget', (
-    tester,
-  ) async {
+  testWidgets('capture is gated to chat-surfaced urls within budget', (tester) async {
     final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
     EmoteUrlProvider.debugFetchOverride = (url) async => webp;
 
     const unmarked = 'https://capture.test/unmarked.webp';
-    final (unmarkedStream, unmarkedListener) = await startStream(
-      tester,
-      unmarked,
-      iterations: 40,
-    );
+    final (unmarkedStream, unmarkedListener) = await startStream(tester, unmarked, iterations: 40);
     expect(EmoteUrlProvider.capturedFrameCount(unmarked), 0);
     expect(EmoteUrlProvider.isFullyCaptured(unmarked), isFalse);
     unmarkedStream.removeListener(unmarkedListener);
@@ -123,12 +103,7 @@ void main() {
     const marked = 'https://capture.test/marked.webp';
     // Stop short of a full 47-frame cycle so the in-progress count is visible
     // (a completed capture transfers its frames into the array and resets it).
-    final (markedStream, markedListener) = await startStream(
-      tester,
-      marked,
-      iterations: 60,
-      mark: true,
-    );
+    final (markedStream, markedListener) = await startStream(tester, marked, iterations: 60, mark: true);
     expect(EmoteUrlProvider.capturedFrameCount(marked), greaterThan(0));
     expect(EmoteUrlProvider.isFullyCaptured(marked), isFalse);
     markedStream.removeListener(markedListener);
@@ -137,43 +112,29 @@ void main() {
     EmoteUrlProvider.maxCapturedFrames = 100;
     addTearDown(() => EmoteUrlProvider.maxCapturedFrames = 480);
     const long = 'https://capture.test/long.webp';
-    final (longStream, longListener) = await startStream(
-      tester,
-      long,
-      iterations: 20,
-      mark: true,
-    );
-    expect(
-      EmoteUrlProvider.capturedFrameCount(long),
-      0,
-      reason: 'a long cycle would hold a texture per frame',
-    );
+    final (longStream, longListener) = await startStream(tester, long, iterations: 20, mark: true);
+    expect(EmoteUrlProvider.capturedFrameCount(long), 0, reason: 'a long cycle would hold a texture per frame');
     longStream.removeListener(longListener);
   });
 
-  testWidgets(
-    'a chat-surfaced emote captures a full cycle and switches to array playback',
-    (tester) async {
-      final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
-      EmoteUrlProvider.debugFetchOverride = (url) async => webp;
+  testWidgets('a chat-surfaced emote captures a full cycle and switches to array playback', (tester) async {
+    final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (url) async => webp;
 
-      const url = 'https://capture.test/full.webp';
-      final (stream, listener) = await startStreamUntilCaptured(tester, url);
+    const url = 'https://capture.test/full.webp';
+    final (stream, listener) = await startStreamUntilCaptured(tester, url);
 
-      expect(EmoteUrlProvider.isFullyCaptured(url), isTrue);
-      // The captured frames moved into the materialized array.
-      expect(EmoteUrlProvider.capturedFrameCount(url), 0);
-      expect(EmoteUrlProvider.hasFrames(url), isTrue);
-      // Handoff continuity: the last streamed frame (index 46) is still the
-      // displayed one, not the next frame (regression: off-by-one skipped it).
-      expect(EmoteUrlProvider.currentFrame(url), 46);
-      stream.removeListener(listener);
-    },
-  );
+    expect(EmoteUrlProvider.isFullyCaptured(url), isTrue);
+    // The captured frames moved into the materialized array.
+    expect(EmoteUrlProvider.capturedFrameCount(url), 0);
+    expect(EmoteUrlProvider.hasFrames(url), isTrue);
+    // Handoff continuity: the last streamed frame (index 46) is still the
+    // displayed one, not the next frame (regression: off-by-one skipped it).
+    expect(EmoteUrlProvider.currentFrame(url), 46);
+    stream.removeListener(listener);
+  });
 
-  testWidgets('a decode dropped mid-stream keeps frames on their durations', (
-    tester,
-  ) async {
+  testWidgets('a decode dropped mid-stream keeps frames on their durations', (tester) async {
     // 4 frames at 800/100/200/100 ms: a frame paired with its neighbour's
     // duration holds visibly wrong, and it persisted until restart.
     final webp = File('test/fixtures/7tv_uneven_2x.webp').readAsBytesSync();
@@ -192,15 +153,10 @@ void main() {
 
     const url = 'https://capture.test/uneven.webp';
     EmoteUrlProvider.markChatUse(url);
-    final stream = EmoteUrlProvider(
-      url,
-      images: images,
-    ).resolve(ImageConfiguration.empty);
+    final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener((_, _) {});
     stream.addListener(listener);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump();
     // Pausing right after a tick lands while its decode is in flight, so the
     // decoded frame is dropped.
@@ -208,9 +164,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 70));
       final pause = i < 12 && i % 3 == 1;
       if (pause) EmoteUrlProvider.applyGifsEnabled(false);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 35)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
       if (!pause) continue;
       // The decode's continuation lands on the next pump, still paused.
       await tester.pump();
@@ -226,21 +180,13 @@ void main() {
       Duration(milliseconds: 100),
     ]);
     for (var i = 0; i < reference.length; i++) {
-      final bytes = (await tester.runAsync(
-        () => frames.frames[i].toByteData(),
-      ))!;
-      expect(
-        bytes.buffer.asUint8List(),
-        reference[i].buffer.asUint8List(),
-        reason: 'slot $i holds another frame',
-      );
+      final bytes = (await tester.runAsync(() => frames.frames[i].toByteData()))!;
+      expect(bytes.buffer.asUint8List(), reference[i].buffer.asUint8List(), reason: 'slot $i holds another frame');
     }
     stream.removeListener(listener);
   });
 
-  testWidgets('the lazy WebP fallback survives a pause and hands off', (
-    tester,
-  ) async {
+  testWidgets('the lazy WebP fallback survives a pause and hands off', (tester) async {
     // Two bugs, both quiet: a pause mid-decode freed the compositor's
     // retained canvas (the emote froze for good), and the lazy path never
     // counted a full cycle (it re-decoded every frame forever).
@@ -251,23 +197,16 @@ void main() {
 
     const url = 'https://capture.test/lazy.webp';
     EmoteUrlProvider.markChatUse(url);
-    final stream = EmoteUrlProvider(
-      url,
-      images: images,
-    ).resolve(ImageConfiguration.empty);
+    final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener((_, _) {});
     stream.addListener(listener);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump();
     for (var i = 0; i < 200 && !EmoteUrlProvider.isFullyCaptured(url); i++) {
       await tester.pump(const Duration(milliseconds: 70));
       final pause = i < 12 && i % 3 == 1;
       if (pause) EmoteUrlProvider.applyGifsEnabled(false);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 35)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
       if (!pause) continue;
       await tester.pump();
       EmoteUrlProvider.applyGifsEnabled(true);
@@ -276,9 +215,7 @@ void main() {
     stream.removeListener(listener);
   });
 
-  testWidgets('a seeded stream starts in phase with its source scale', (
-    tester,
-  ) async {
+  testWidgets('a seeded stream starts in phase with its source scale', (tester) async {
     // The sheet swaps 2x for 4x; the 4x used to restart at frame 0. Skipped
     // decodes land one per pump here, so the target needs pumps to catch up.
     final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
@@ -286,60 +223,38 @@ void main() {
 
     const source = 'https://capture.test/seed_2x.webp';
     const target = 'https://capture.test/seed_4x.webp';
-    final (sourceStream, sourceListener) = await startStream(
-      tester,
-      source,
-      iterations: 25,
-    );
+    final (sourceStream, sourceListener) = await startStream(tester, source, iterations: 25);
     final at = EmoteUrlProvider.currentFrame(source);
     expect(at, greaterThan(3), reason: 'source must be well into its cycle');
 
     EmoteUrlProvider.seedPlayback(target, source);
-    final (targetStream, targetListener) = await startStream(
-      tester,
-      target,
-      iterations: 40,
-    );
-    final diff =
-        (EmoteUrlProvider.currentFrame(target) -
-            EmoteUrlProvider.currentFrame(source)) %
-        47;
+    final (targetStream, targetListener) = await startStream(tester, target, iterations: 40);
+    final diff = (EmoteUrlProvider.currentFrame(target) - EmoteUrlProvider.currentFrame(source)) % 47;
     expect(diff <= 3 || diff >= 44, isTrue, reason: 'off by $diff frames');
     targetStream.removeListener(targetListener);
     sourceStream.removeListener(sourceListener);
   });
 
-  testWidgets('array playback keeps wall-clock phase across a gap', (
-    tester,
-  ) async {
+  testWidgets('array playback keeps wall-clock phase across a gap', (tester) async {
     final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
     EmoteUrlProvider.debugFetchOverride = (url) async => webp;
 
     const url = 'https://capture.test/phase.webp';
-    final (stream, listener) = await startStream(
-      tester,
-      url,
-      iterations: 150,
-      mark: true,
-    );
+    final (stream, listener) = await startStream(tester, url, iterations: 150, mark: true);
     expect(EmoteUrlProvider.isFullyCaptured(url), isTrue);
 
     final before = EmoteUrlProvider.currentFrame(url);
     // A real-time gap with no frames delivered, then one late pump. Array
     // playback indexes by elapsed wall time, so the position jumps several
     // frames instead of advancing by one.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 500)),
-    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
     await tester.pump(const Duration(milliseconds: 500));
     final after = EmoteUrlProvider.currentFrame(url);
     expect((after - before + 47) % 47, greaterThanOrEqualTo(2));
     stream.removeListener(listener);
   });
 
-  testWidgets('array playback stays frozen while animations are off', (
-    tester,
-  ) async {
+  testWidgets('array playback stays frozen while animations are off', (tester) async {
     final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
     EmoteUrlProvider.debugFetchOverride = (url) async => webp;
 
@@ -354,9 +269,7 @@ void main() {
     stream.addListener(listener);
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
     }
     expect(EmoteUrlProvider.currentFrame(url), frozenAt);
 
@@ -365,18 +278,14 @@ void main() {
     var resumed = false;
     for (var i = 0; i < 10 && !resumed; i++) {
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
       resumed = EmoteUrlProvider.currentFrame(url) != frozenAt;
     }
     expect(resumed, isTrue);
     stream.removeListener(listener);
   });
 
-  testWidgets('capture trim drops frames but keeps the stream warm', (
-    tester,
-  ) async {
+  testWidgets('capture trim drops frames but keeps the stream warm', (tester) async {
     final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
     EmoteUrlProvider.debugFetchOverride = (url) async => webp;
 
@@ -392,12 +301,7 @@ void main() {
     }
     expect(EmoteUrlProvider.debugCapturedEmotes, isNot(contains(url)));
     expect(EmoteUrlProvider.isFullyCaptured(url), isFalse);
-    expect(
-      PaintingBinding.instance.imageCache.containsKey(
-        EmoteUrlProvider(url, images: images),
-      ),
-      isTrue,
-    );
+    expect(PaintingBinding.instance.imageCache.containsKey(EmoteUrlProvider(url, images: images)), isTrue);
 
     // Reattaching streams from the same completer with no new load.
     stream.addListener(listener);
@@ -405,9 +309,7 @@ void main() {
     var advanced = false;
     for (var i = 0; i < 20 && !advanced; i++) {
       await tester.pump(const Duration(milliseconds: 70));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 35)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
       advanced = EmoteUrlProvider.currentFrame(url) != start;
     }
     expect(advanced, isTrue);
@@ -415,12 +317,9 @@ void main() {
     stream.removeListener(listener);
   });
 
-  testWidgets('a replaced completer leaves the live one in the capture LRU', (
-    tester,
-  ) async {
+  testWidgets('a replaced completer leaves the live one in the capture LRU', (tester) async {
     // Bytes never arrive, so nothing decodes or schedules frames.
-    EmoteUrlProvider.debugFetchOverride = (url) =>
-        Completer<Uint8List>().future;
+    EmoteUrlProvider.debugFetchOverride = (url) => Completer<Uint8List>().future;
     const url = 'https://capture.test/replaced.webp';
     final cache = PaintingBinding.instance.imageCache;
     final provider = EmoteUrlProvider(url, images: images);

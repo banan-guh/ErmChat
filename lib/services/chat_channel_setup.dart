@@ -16,8 +16,7 @@ import '../util/inflight.dart';
 import '../util/log.dart';
 import '../irc/decode/decoder.dart' show IrcChatDecoder;
 import '../irc/decode/events.dart' show IrcRoomStateEvent;
-import '../irc/transport/events.dart'
-    show IrcJoinFailureEvent, JoinFailureReason;
+import '../irc/transport/events.dart' show IrcJoinFailureEvent, JoinFailureReason;
 import '../irc/transport/read.dart' show IrcReadService;
 import '../irc/transport/write.dart' show IrcService;
 import 'emote_manager.dart';
@@ -75,31 +74,17 @@ class ChatChannelSetup {
   final Session session;
   final Chat chat;
 
-  final void Function(
-    String channel,
-    String text, {
-    Color? accent,
-    String? messageId,
-  })
-  onSystemMessage;
+  final void Function(String channel, String text, {Color? accent, String? messageId}) onSystemMessage;
   final ValueNotifier<int> connectionStateNotifier;
 
   /// Current-user lookup shared with connect; dedup lives there.
-  final Future<Map<String, dynamic>?> Function(TwitchAuth auth)
-  ensureCurrentUser;
+  final Future<Map<String, dynamic>?> Function(TwitchAuth auth) ensureCurrentUser;
 
   final AppLocalizations Function() strings;
   final int Function() getMaxMessages;
 
   /// Broadcast sightings and ends for the archive.
-  final void Function(
-    String channel,
-    String id,
-    DateTime startedAt,
-    String? title,
-    String? game,
-  )?
-  onStreamSeen;
+  final void Function(String channel, String id, DateTime startedAt, String? title, String? game)? onStreamSeen;
   final void Function(String id, DateTime endedAt)? onStreamEnded;
 
   /// Channel id known and PubSub listening; runs on join and resubscribe.
@@ -124,8 +109,7 @@ class ChatChannelSetup {
   );
 
   /// In-flight 7TV ID lookups by Twitch id; concurrent joins share one GET.
-  final _sevenTvIdInflight =
-      Inflight<({String userId, String emoteSetId, int connectionIndex})?>();
+  final _sevenTvIdInflight = Inflight<({String userId, String emoteSetId, int connectionIndex})?>();
 
   /// Whole resolve-plus-send by Twitch id; concurrent joins share it.
   final _sevenTvSubInflight = Inflight<void>();
@@ -135,8 +119,7 @@ class ChatChannelSetup {
 
   int _epochOf(String channel) => _leaveEpochs[channel] ?? 0;
 
-  bool _isStale(String channel, int epoch) =>
-      _disposed || _epochOf(channel) != epoch;
+  bool _isStale(String channel, int epoch) => _disposed || _epochOf(channel) != epoch;
 
   // Per-join counter: resubscribe re-runs setup, late ROOMSTATE runs once.
   final _joinGenerations = <String, int>{};
@@ -170,11 +153,9 @@ class ChatChannelSetup {
   }
 
   /// Whether a join-failure notice was shown; suppresses the raw NOTICE.
-  bool isJoinFailureNotified(String channel) =>
-      _joinFailureNotified.contains(channel);
+  bool isJoinFailureNotified(String channel) => _joinFailureNotified.contains(channel);
 
-  Map<String, String> roomStateTags(String channel) =>
-      _status.roomStateTags(channel);
+  Map<String, String> roomStateTags(String channel) => _status.roomStateTags(channel);
 
   /// Fires when merged ROOMSTATE tags change.
   Listenable get roomStateVersion => _status.roomStateVersion;
@@ -201,10 +182,7 @@ class ChatChannelSetup {
     if (sevenTv == null) return;
     final emoteSetId = emoteManager.getSevenTvEmoteSetId(channel);
     if (emoteSetId != null) {
-      sevenTv.unsubscribeEmoteSet(
-        emoteSetId,
-        owner: SevenTvEmoteSetOwner.channel(channel),
-      );
+      sevenTv.unsubscribeEmoteSet(emoteSetId, owner: SevenTvEmoteSetOwner.channel(channel));
     }
     final userId = emoteManager.getSevenTvUserId(channel);
     if (userId != null) sevenTv.unsubscribeUser(userId);
@@ -229,9 +207,7 @@ class ChatChannelSetup {
       _unsubscribeSevenTv(channel);
       final twitchId = chat.channelFor(channel)?.info.broadcasterId;
       if (twitchId == null || !(emotes || cosmetics)) continue;
-      unawaited(
-        _resolveSevenTvAndSubscribe(channel, twitchId, _epochOf(channel)),
-      );
+      unawaited(_resolveSevenTvAndSubscribe(channel, twitchId, _epochOf(channel)));
     }
     sevenTv.enabled = emotes || cosmetics;
   }
@@ -260,9 +236,7 @@ class ChatChannelSetup {
         // Long queues outlast 10 s; signed out there is no Helix fallback.
         channelUserId = await _waitForRoomId(
           channelName,
-          timeout: signedIn
-              ? const Duration(seconds: 10)
-              : const Duration(minutes: 2),
+          timeout: signedIn ? const Duration(seconds: 10) : const Duration(minutes: 2),
         );
         if (_isStale(channelName, epoch)) return;
         // JOIN never landed (socket down): ask Helix directly.
@@ -279,12 +253,7 @@ class ChatChannelSetup {
   }
 
   /// Runs per-channel setup once the broadcaster id is known.
-  Future<void> _setupChannelData(
-    String channelName,
-    String channelId,
-    int epoch,
-    int generation,
-  ) async {
+  Future<void> _setupChannelData(String channelName, String channelId, int epoch, int generation) async {
     if (_isStale(channelName, epoch)) return;
     if ((_postIdSetupGenerations[channelName] ?? -1) >= generation) return;
     _postIdSetupGenerations[channelName] = generation;
@@ -303,26 +272,16 @@ class ChatChannelSetup {
     unawaited(emoteManager.loadUserEmotes(auth, {channelName: channelId}));
     // Map before any await or resubscribe events drop for lack of channel.
     eventSubDecoder.setChannelMapping(channelId, channelName);
-    _trackedLoad(
-      channelName,
-      'badges',
-      () => badgeService.fetchChannelBadges(auth, channelId, channelName),
-    );
+    _trackedLoad(channelName, 'badges', () => badgeService.fetchChannelBadges(auth, channelId, channelName));
 
     emoteManager.accessToken = auth.accessToken;
     Future<void>? emoteResolve;
     if (!emoteManager.emotesResolved(channelName)) {
       emoteManager.markEmotesResolved(channelName);
-      emoteResolve = _trackedLoad(
-        channelName,
-        'emotes',
-        () => emoteManager.resolveEmotes(channelName, channelId),
-      );
+      emoteResolve = _trackedLoad(channelName, 'emotes', () => emoteManager.resolveEmotes(channelName, channelId));
     }
 
-    unawaited(
-      _resolveSevenTvAndSubscribe(channelName, channelId, epoch, emoteResolve),
-    );
+    unawaited(_resolveSevenTvAndSubscribe(channelName, channelId, epoch, emoteResolve));
 
     if (session.login == null && auth.accessToken != null) {
       final token = auth.accessToken;
@@ -330,14 +289,10 @@ class ChatChannelSetup {
       try {
         currentUser = await ensureCurrentUser(auth);
       } catch (_) {
-        logDebug(
-          '[ChatConn] getCurrentUser failed during setup for $channelName',
-        );
+        logDebug('[ChatConn] getCurrentUser failed during setup for $channelName');
       }
       // A switch during lookup must not overwrite the new identity.
-      if (currentUser != null &&
-          auth.accessToken == token &&
-          !auth.isActiveExpired) {
+      if (currentUser != null && auth.accessToken == token && !auth.isActiveExpired) {
         session.apply(currentUser['login'], userId: currentUser['id']);
         // Sockets are still anonymous; ask the manager to reconnect authed.
         if (_identityReconnectToken != token) {
@@ -359,17 +314,11 @@ class ChatChannelSetup {
     }
   }
 
-  Future<void> _trackedLoad(
-    String channel,
-    String key,
-    Future<void> Function() load,
-  ) {
-    final done = load()
-        .then((_) => chat.clearLoadFailure(channel, key))
-        .catchError((Object e) {
-          chat.recordLoadFailure(channel, key);
-          logDebug('[ChatConn] $key load failed for $channel: $e');
-        });
+  Future<void> _trackedLoad(String channel, String key, Future<void> Function() load) {
+    final done = load().then((_) => chat.clearLoadFailure(channel, key)).catchError((Object e) {
+      chat.recordLoadFailure(channel, key);
+      logDebug('[ChatConn] $key load failed for $channel: $e');
+    });
     unawaited(done);
     return done;
   }
@@ -379,17 +328,9 @@ class ChatChannelSetup {
     final userId = chat.channelFor(channel)?.info.broadcasterId;
     if (userId == null) return;
     final auth = twitchAuth;
-    _trackedLoad(
-      channel,
-      'badges',
-      () => badgeService.fetchChannelBadges(auth, userId, channel),
-    );
+    _trackedLoad(channel, 'badges', () => badgeService.fetchChannelBadges(auth, userId, channel));
     emoteManager.accessToken = auth.accessToken;
-    _trackedLoad(
-      channel,
-      'emotes',
-      () => emoteManager.resolveEmotes(channel, userId),
-    );
+    _trackedLoad(channel, 'emotes', () => emoteManager.resolveEmotes(channel, userId));
   }
 
   Future<void> _resolveSevenTvAndSubscribe(
@@ -401,12 +342,7 @@ class ChatChannelSetup {
     if (sevenTvClient == null) return Future.value();
     return _sevenTvSubInflight.run(
       twitchChannelId,
-      () => _doResolveSevenTvAndSubscribe(
-        channelName,
-        twitchChannelId,
-        epoch,
-        emoteResolve,
-      ),
+      () => _doResolveSevenTvAndSubscribe(channelName, twitchChannelId, epoch, emoteResolve),
     );
   }
 
@@ -426,8 +362,7 @@ class ChatChannelSetup {
     // Check if EmoteManager already has the IDs from resolveEmotes.
     var cachedEmoteSetId = emoteManager.getSevenTvEmoteSetId(channelName);
     var cachedUserId = emoteManager.getSevenTvUserId(channelName);
-    if ((cachedEmoteSetId == null || cachedUserId == null) &&
-        emoteResolve != null) {
+    if ((cachedEmoteSetId == null || cachedUserId == null) && emoteResolve != null) {
       // resolveEmotes fetches the same payload; wait briefly instead of refetching.
       await emoteResolve.timeout(const Duration(seconds: 3), onTimeout: () {});
       if (_isStale(channelName, epoch)) return;
@@ -443,18 +378,12 @@ class ChatChannelSetup {
       finalUserId = cachedUserId;
     } else {
       // Coalesce concurrent lookups into a single GET.
-      final ids = await _sevenTvIdInflight.run(
-        twitchChannelId,
-        () => _fetchSevenTvIds(channelName, twitchChannelId),
-      );
+      final ids = await _sevenTvIdInflight.run(twitchChannelId, () => _fetchSevenTvIds(channelName, twitchChannelId));
       if (ids == null || _isStale(channelName, epoch)) return;
       finalEmoteSetId = ids.emoteSetId;
       finalUserId = ids.userId;
       if (ids.connectionIndex >= 0) {
-        emoteManager.setSevenTvConnectionIndex(
-          channelName,
-          ids.connectionIndex,
-        );
+        emoteManager.setSevenTvConnectionIndex(channelName, ids.connectionIndex);
       }
       // Persisted so forgetChannel can unsubscribe both ids.
       emoteManager.setSevenTvEmoteSetId(channelName, finalEmoteSetId);
@@ -464,22 +393,20 @@ class ChatChannelSetup {
     // Settings may change during awaits; re-read flags before subscribing.
     final client = sevenTvClient!;
     if (_sevenTvEmotes) {
-      client.subscribeEmoteSet(
-        finalEmoteSetId,
-        owner: SevenTvEmoteSetOwner.channel(channelName),
-      );
+      client.subscribeEmoteSet(finalEmoteSetId, owner: SevenTvEmoteSetOwner.channel(channelName));
       if (!client.hasUserSubscription(finalUserId)) {
         client.subscribeUser(finalUserId);
       }
     }
-    if ((_sevenTvEmotes || _sevenTvCosmetics) &&
-        !client.hasTwitchChannelSubscription(twitchChannelId)) {
+    if ((_sevenTvEmotes || _sevenTvCosmetics) && !client.hasTwitchChannelSubscription(twitchChannelId)) {
       client.subscribeTwitchChannel(twitchChannelId);
     }
   }
 
-  Future<({String userId, String emoteSetId, int connectionIndex})?>
-  _fetchSevenTvIds(String channelName, String twitchChannelId) async {
+  Future<({String userId, String emoteSetId, int connectionIndex})?> _fetchSevenTvIds(
+    String channelName,
+    String twitchChannelId,
+  ) async {
     final uri = Uri.parse('https://7tv.io/v3/users/twitch/$twitchChannelId');
     try {
       return await retryTransient(() async {
@@ -489,11 +416,7 @@ class ChatChannelSetup {
         // Big channels carry megabytes: decode off the UI isolate.
         final ids = await _decodeSevenTvIds(res.bodyBytes);
         if (ids.userId == null || ids.emoteSetId == null) return null;
-        return (
-          userId: ids.userId!,
-          emoteSetId: ids.emoteSetId!,
-          connectionIndex: ids.connectionIndex,
-        );
+        return (userId: ids.userId!, emoteSetId: ids.emoteSetId!, connectionIndex: ids.connectionIndex);
       }, attempts: 2);
     } catch (e) {
       logDebug('[ChatConn] 7TV ids failed for $channelName: $e');
@@ -502,35 +425,30 @@ class ChatChannelSetup {
   }
 
   /// Decodes the 7TV payload off the UI isolate. Static so the message holds only bytes.
-  static Future<({String? userId, String? emoteSetId, int connectionIndex})>
-  _decodeSevenTvIds(Uint8List bytes) => Isolate.run(() {
-    final data = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
-    final user = data['user'] as Map<String, dynamic>?;
-    final connections = user?['connections'] as List<dynamic>? ?? const [];
-    var twitchIndex = -1;
-    for (var i = 0; i < connections.length; i++) {
-      final connection = connections[i];
-      if (connection is Map<String, dynamic> &&
-          connection['platform'] == 'TWITCH') {
-        twitchIndex = i;
-        break;
-      }
-    }
-    return (
-      userId: user?['id'] as String?,
-      emoteSetId:
-          (data['emote_set'] as Map<String, dynamic>?)?['id'] as String?,
-      connectionIndex: twitchIndex,
-    );
-  });
+  static Future<({String? userId, String? emoteSetId, int connectionIndex})> _decodeSevenTvIds(Uint8List bytes) =>
+      Isolate.run(() {
+        final data = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+        final user = data['user'] as Map<String, dynamic>?;
+        final connections = user?['connections'] as List<dynamic>? ?? const [];
+        var twitchIndex = -1;
+        for (var i = 0; i < connections.length; i++) {
+          final connection = connections[i];
+          if (connection is Map<String, dynamic> && connection['platform'] == 'TWITCH') {
+            twitchIndex = i;
+            break;
+          }
+        }
+        return (
+          userId: user?['id'] as String?,
+          emoteSetId: (data['emote_set'] as Map<String, dynamic>?)?['id'] as String?,
+          connectionIndex: twitchIndex,
+        );
+      });
 
   // Channel user id from ROOMSTATE room-id; waits boundedly for it.
   final _roomIdWaiters = <String, List<Completer<String?>>>{};
 
-  Future<String?> _waitForRoomId(
-    String channel, {
-    Duration timeout = const Duration(seconds: 10),
-  }) async {
+  Future<String?> _waitForRoomId(String channel, {Duration timeout = const Duration(seconds: 10)}) async {
     final existing = roomStateTags(channel)['room-id'];
     if (existing != null && existing.isNotEmpty) return existing;
     final completer = Completer<String?>();
@@ -588,10 +506,7 @@ class ChatChannelSetup {
     if (_disposed) return false;
     // Failed join just got in: drop its failure row.
     _joinFailureNotified.remove(event.channel);
-    chat
-        .channelFor(event.channel)
-        ?.messages
-        .removeSystem(_joinFailedId(event.channel));
+    chat.channelFor(event.channel)?.messages.removeSystem(_joinFailedId(event.channel));
     _status.onRoomState(event.channel, event.tags);
     final roomId = event.tags['room-id'];
     if (roomId != null && roomId.isNotEmpty) {
@@ -599,14 +514,7 @@ class ChatChannelSetup {
       final generation = _joinGenerations[event.channel];
       // Id wait may time out first; finish setup here so a late id still wires data.
       if (generation != null && _awaitingPostIdSetup.contains(event.channel)) {
-        unawaited(
-          _setupChannelData(
-            event.channel,
-            roomId,
-            _epochOf(event.channel),
-            generation,
-          ),
-        );
+        unawaited(_setupChannelData(event.channel, roomId, _epochOf(event.channel), generation));
       }
     }
     return true;
@@ -618,36 +526,23 @@ class ChatChannelSetup {
   /// Posts one retrying line for a JOIN past timeout; ROOMSTATE removes it.
   void handleJoinTimedOut(String channel) {
     if (_disposed || !_joinFailureNotified.add(channel)) return;
-    onSystemMessage(
-      channel,
-      strings().joinTimedOutRetrying(channel),
-      messageId: _joinFailedId(channel),
-    );
+    onSystemMessage(channel, strings().joinTimedOutRetrying(channel), messageId: _joinFailedId(channel));
   }
 
   /// JOIN-failure handler for the read socket; connection keeps retrying.
   void handleJoinFailed(IrcJoinFailureEvent event) {
     if (_disposed) return;
     // Timeout notice already said this; do not repeat it.
-    if (event.reason == JoinFailureReason.noResponse &&
-        _joinFailureNotified.contains(event.channel)) {
+    if (event.reason == JoinFailureReason.noResponse && _joinFailureNotified.contains(event.channel)) {
       return;
     }
     final text = switch (event.reason) {
       // Definitive: the channel really is unavailable.
-      JoinFailureReason.suspended => strings().joinFailedSuspended(
-        event.channel,
-      ),
+      JoinFailureReason.suspended => strings().joinFailedSuspended(event.channel),
       // Missing echo is ambiguous; report failure without claiming absence.
-      JoinFailureReason.noResponse => strings().joinFailedNoResponse(
-        event.channel,
-      ),
+      JoinFailureReason.noResponse => strings().joinFailedNoResponse(event.channel),
     };
     _joinFailureNotified.add(event.channel);
-    onSystemMessage(
-      event.channel,
-      text,
-      messageId: _joinFailedId(event.channel),
-    );
+    onSystemMessage(event.channel, text, messageId: _joinFailedId(event.channel));
   }
 }

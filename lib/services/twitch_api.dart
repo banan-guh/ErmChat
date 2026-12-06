@@ -38,48 +38,20 @@ class _TimeoutClient extends http.BaseClient {
       super.get(url, headers: headers).timeout(httpTimeout).then(_count);
 
   @override
-  Future<http.Response> post(
-    Uri url, {
-    Map<String, String>? headers,
-    Object? body,
-    Encoding? encoding,
-  }) => super
-      .post(url, headers: headers, body: body, encoding: encoding)
-      .timeout(httpTimeout)
-      .then(_count);
+  Future<http.Response> post(Uri url, {Map<String, String>? headers, Object? body, Encoding? encoding}) =>
+      super.post(url, headers: headers, body: body, encoding: encoding).timeout(httpTimeout).then(_count);
 
   @override
-  Future<http.Response> put(
-    Uri url, {
-    Map<String, String>? headers,
-    Object? body,
-    Encoding? encoding,
-  }) => super
-      .put(url, headers: headers, body: body, encoding: encoding)
-      .timeout(httpTimeout)
-      .then(_count);
+  Future<http.Response> put(Uri url, {Map<String, String>? headers, Object? body, Encoding? encoding}) =>
+      super.put(url, headers: headers, body: body, encoding: encoding).timeout(httpTimeout).then(_count);
 
   @override
-  Future<http.Response> patch(
-    Uri url, {
-    Map<String, String>? headers,
-    Object? body,
-    Encoding? encoding,
-  }) => super
-      .patch(url, headers: headers, body: body, encoding: encoding)
-      .timeout(httpTimeout)
-      .then(_count);
+  Future<http.Response> patch(Uri url, {Map<String, String>? headers, Object? body, Encoding? encoding}) =>
+      super.patch(url, headers: headers, body: body, encoding: encoding).timeout(httpTimeout).then(_count);
 
   @override
-  Future<http.Response> delete(
-    Uri url, {
-    Map<String, String>? headers,
-    Object? body,
-    Encoding? encoding,
-  }) => super
-      .delete(url, headers: headers, body: body, encoding: encoding)
-      .timeout(httpTimeout)
-      .then(_count);
+  Future<http.Response> delete(Uri url, {Map<String, String>? headers, Object? body, Encoding? encoding}) =>
+      super.delete(url, headers: headers, body: body, encoding: encoding).timeout(httpTimeout).then(_count);
 
   @override
   void close() => _inner.close();
@@ -93,12 +65,7 @@ class BannedUser {
   final String? reason;
   final String? moderatorName;
 
-  const BannedUser({
-    required this.userLogin,
-    this.expiresAt,
-    this.reason,
-    this.moderatorName,
-  });
+  const BannedUser({required this.userLogin, this.expiresAt, this.reason, this.moderatorName});
 
   factory BannedUser.fromJson(Map<String, dynamic> json) {
     final expires = json['expires_at'] as String?;
@@ -149,12 +116,7 @@ class BlockedTerm {
   final String createdAt;
   final String? expiresAt;
 
-  const BlockedTerm({
-    required this.id,
-    required this.text,
-    required this.createdAt,
-    this.expiresAt,
-  });
+  const BlockedTerm({required this.id, required this.text, required this.createdAt, this.expiresAt});
 
   factory BlockedTerm.fromJson(Map<String, dynamic> json) => BlockedTerm(
     id: json['id'] as String? ?? '',
@@ -188,10 +150,7 @@ class AutoModSettings {
       final value = json[key];
       if (value is int) levels[key] = value.clamp(0, 4);
     }
-    return AutoModSettings(
-      overallLevel: json['overall_level'] as int?,
-      levels: levels,
-    );
+    return AutoModSettings(overallLevel: json['overall_level'] as int?, levels: levels);
   }
 }
 
@@ -229,13 +188,7 @@ class TwitchApi {
     return _bareStatus.contains(message.toLowerCase()) ? null : message;
   }
 
-  static const _bareStatus = {
-    'bad request',
-    'unauthorized',
-    'forbidden',
-    'not found',
-    'too many requests',
-  };
+  static const _bareStatus = {'bad request', 'unauthorized', 'forbidden', 'not found', 'too many requests'};
 
   /// The last failure in words a person can act on: a known status first,
   /// then Twitch's own message (already plain English), then a generic line.
@@ -257,8 +210,7 @@ class TwitchApi {
   /// Runs [body] in its own error scope: the `last*` getters inside it see
   /// only failures from calls it made, so concurrent loads cannot read each
   /// other's status. Failures still reach the unscoped getters as well.
-  Future<T> isolateErrors<T>(Future<T> Function() body) =>
-      runZoned(body, zoneValues: {_slotKey: _ErrorSlot()});
+  Future<T> isolateErrors<T>(Future<T> Function() body) => runZoned(body, zoneValues: {_slotKey: _ErrorSlot()});
 
   late http.Client _client;
 
@@ -297,95 +249,49 @@ class TwitchApi {
     return res;
   }
 
-  Future<http.Response?> _get(
-    String label,
-    TwitchAuth auth,
-    Uri uri, {
-    Set<int> ok = const {200},
-  }) => _send(label, () => _client.get(uri, headers: _headers(auth)), ok: ok);
+  Future<http.Response?> _get(String label, TwitchAuth auth, Uri uri, {Set<int> ok = const {200}}) =>
+      _send(label, () => _client.get(uri, headers: _headers(auth)), ok: ok);
 
-  Future<http.Response?> _post(
-    String label,
-    TwitchAuth auth,
-    Uri uri, {
-    String? body,
-    Set<int> ok = const {200},
-  }) => _send(
-    label,
-    () => _client.post(uri, headers: _headers(auth), body: body),
-    ok: ok,
-  );
+  Future<http.Response?> _post(String label, TwitchAuth auth, Uri uri, {String? body, Set<int> ok = const {200}}) =>
+      _send(
+        label,
+        () => _client.post(uri, headers: _headers(auth), body: body),
+        ok: ok,
+      );
 
-  Future<http.Response?> _put(
-    String label,
-    TwitchAuth auth,
-    Uri uri, {
-    String? body,
-    Set<int> ok = const {200},
-  }) => _send(
-    label,
-    () => _client.put(uri, headers: _headers(auth), body: body),
-    ok: ok,
-  );
+  Future<http.Response?> _put(String label, TwitchAuth auth, Uri uri, {String? body, Set<int> ok = const {200}}) =>
+      _send(
+        label,
+        () => _client.put(uri, headers: _headers(auth), body: body),
+        ok: ok,
+      );
 
-  Future<http.Response?> _patch(
-    String label,
-    TwitchAuth auth,
-    Uri uri, {
-    String? body,
-    Set<int> ok = const {200},
-  }) => _send(
-    label,
-    () => _client.patch(uri, headers: _headers(auth), body: body),
-    ok: ok,
-  );
+  Future<http.Response?> _patch(String label, TwitchAuth auth, Uri uri, {String? body, Set<int> ok = const {200}}) =>
+      _send(
+        label,
+        () => _client.patch(uri, headers: _headers(auth), body: body),
+        ok: ok,
+      );
 
-  Future<http.Response?> _delete(
-    String label,
-    TwitchAuth auth,
-    Uri uri, {
-    Set<int> ok = const {200},
-  }) =>
+  Future<http.Response?> _delete(String label, TwitchAuth auth, Uri uri, {Set<int> ok = const {200}}) =>
       _send(label, () => _client.delete(uri, headers: _headers(auth)), ok: ok);
 
-  Future<bool> _postOk(
-    String label,
-    TwitchAuth auth,
-    Uri uri, {
-    String? body,
-    Set<int> ok = const {200},
-  }) async => (await _post(label, auth, uri, body: body, ok: ok)) != null;
+  Future<bool> _postOk(String label, TwitchAuth auth, Uri uri, {String? body, Set<int> ok = const {200}}) async =>
+      (await _post(label, auth, uri, body: body, ok: ok)) != null;
 
-  Future<bool> _putOk(
-    String label,
-    TwitchAuth auth,
-    Uri uri, {
-    String? body,
-    Set<int> ok = const {200},
-  }) async => (await _put(label, auth, uri, body: body, ok: ok)) != null;
+  Future<bool> _putOk(String label, TwitchAuth auth, Uri uri, {String? body, Set<int> ok = const {200}}) async =>
+      (await _put(label, auth, uri, body: body, ok: ok)) != null;
 
-  Future<bool> _patchOk(
-    String label,
-    TwitchAuth auth,
-    Uri uri, {
-    String? body,
-    Set<int> ok = const {200},
-  }) async => (await _patch(label, auth, uri, body: body, ok: ok)) != null;
+  Future<bool> _patchOk(String label, TwitchAuth auth, Uri uri, {String? body, Set<int> ok = const {200}}) async =>
+      (await _patch(label, auth, uri, body: body, ok: ok)) != null;
 
-  Future<bool> _deleteOk(
-    String label,
-    TwitchAuth auth,
-    Uri uri, {
-    Set<int> ok = const {200},
-  }) async => (await _delete(label, auth, uri, ok: ok)) != null;
+  Future<bool> _deleteOk(String label, TwitchAuth auth, Uri uri, {Set<int> ok = const {200}}) async =>
+      (await _delete(label, auth, uri, ok: ok)) != null;
 
   /// Decodes a Helix response body's `data` array into a typed list, skipping
   /// items [fromJson] maps to null. A malformed body throws, so callers keep
   /// their own catch and error recording.
-  static List<T> _decodeList<T>(
-    http.Response res,
-    T? Function(Map<String, dynamic> json) fromJson,
-  ) {
+  static List<T> _decodeList<T>(http.Response res, T? Function(Map<String, dynamic> json) fromJson) {
     final data = jsonDecode(res.body) as Map;
     final out = <T>[];
     for (final item in data['data'] as List) {
@@ -396,11 +302,7 @@ class TwitchApi {
   }
 
   /// Decodes a Helix `data` list, recording a decode failure under [label].
-  List<T> _decodeListOr<T>(
-    String label,
-    http.Response res,
-    T? Function(Map<String, dynamic> json) fromJson,
-  ) {
+  List<T> _decodeListOr<T>(String label, http.Response res, T? Function(Map<String, dynamic> json) fromJson) {
     try {
       return _decodeList(res, fromJson);
     } catch (e) {
@@ -412,20 +314,13 @@ class TwitchApi {
 
   /// Reads the first `data` item with [fromJson], or null when the list is
   /// empty or the item does not parse.
-  static T? Function(List<dynamic>) _first<T>(
-    T? Function(Map<String, dynamic> json) fromJson,
-  ) =>
-      (data) =>
-          data.isEmpty ? null : fromJson(data.first as Map<String, dynamic>);
+  static T? Function(List<dynamic>) _first<T>(T? Function(Map<String, dynamic> json) fromJson) =>
+      (data) => data.isEmpty ? null : fromJson(data.first as Map<String, dynamic>);
 
   /// Runs [request] and maps its body's `data` array with [read]. A failed
   /// request, a malformed body or a throwing [read] answer null; a decode
   /// failure is recorded under [label].
-  Future<T?> _decodeData<T>(
-    String label,
-    Future<http.Response?> request,
-    T? Function(List<dynamic> data) read,
-  ) async {
+  Future<T?> _decodeData<T>(String label, Future<http.Response?> request, T? Function(List<dynamic> data) read) async {
     final res = await request;
     if (res == null) return null;
     try {
@@ -479,9 +374,7 @@ class TwitchApi {
   }
 
   Future<String?> getUserId(TwitchAuth auth, String login) async {
-    final uri = Uri.parse(
-      '$_base/users',
-    ).replace(queryParameters: {'login': login});
+    final uri = Uri.parse('$_base/users').replace(queryParameters: {'login': login});
     return _decodeData('getUserId', _get('getUserId', auth, uri), (data) {
       if (data.isEmpty) {
         _setError('User "$login" not found');
@@ -493,9 +386,7 @@ class TwitchApi {
 
   Future<Map<String, String?>?> getCurrentUser(TwitchAuth auth) async {
     final uri = Uri.parse('$_base/users');
-    return _decodeData('getCurrentUser', _get('getCurrentUser', auth, uri), (
-      data,
-    ) {
+    return _decodeData('getCurrentUser', _get('getCurrentUser', auth, uri), (data) {
       if (data.isEmpty) {
         _setError('No user associated with token');
         return null;
@@ -514,10 +405,7 @@ class TwitchApi {
   /// ID-to-login map via Helix GET /users (batched at 100). Unresolved IDs
   /// are absent. Null when any chunk fails, so a partial map never reads as
   /// complete.
-  Future<Map<String, String>?> getUserLoginsByIds(
-    TwitchAuth auth,
-    List<String> ids,
-  ) async {
+  Future<Map<String, String>?> getUserLoginsByIds(TwitchAuth auth, List<String> ids) async {
     _clearError();
     final result = <String, String>{};
     final uniqueIds = ids.toSet().toList();
@@ -565,22 +453,13 @@ class TwitchApi {
       'condition': condition,
       'transport': {'method': 'websocket', 'session_id': sessionId},
     });
-    final res = await _post(
-      'createEventSubSubscription',
-      auth,
-      uri,
-      body: body,
-      ok: const {202, 409},
-    );
+    final res = await _post('createEventSubSubscription', auth, uri, body: body, ok: const {202, 409});
     return res != null;
   }
 
   /// The live stream, or null when offline. Throws when the request fails,
   /// so a failure never reads as offline.
-  Future<Map<String, dynamic>?> getStreamInfo(
-    TwitchAuth auth,
-    String broadcasterId,
-  ) async {
+  Future<Map<String, dynamic>?> getStreamInfo(TwitchAuth auth, String broadcasterId) async {
     final uri = Uri.parse('$_base/streams?user_id=$broadcasterId');
     final res = await _get('getStreamInfo', auth, uri);
     if (res == null) throw http.ClientException('getStreamInfo failed', uri);
@@ -598,10 +477,7 @@ class TwitchApi {
 
   /// Live streams by broadcaster id; offline ones are missing. Throws when
   /// the request fails, so a failure never reads as offline.
-  Future<Map<String, Map<String, dynamic>>> getStreams(
-    TwitchAuth auth,
-    List<String> broadcasterIds,
-  ) async {
+  Future<Map<String, Map<String, dynamic>>> getStreams(TwitchAuth auth, List<String> broadcasterIds) async {
     if (broadcasterIds.isEmpty) {
       _clearError();
       return {};
@@ -637,13 +513,8 @@ class TwitchApi {
   /// Past broadcast videos by the id of the stream they recorded, newest
   /// 100 of the broadcaster: the video id and its thumbnail URL template
   /// (`%{width}x%{height}`). Null on failure, empty when there are none.
-  Future<Map<String, ({String id, String thumbnail})>?> getArchiveVideos(
-    TwitchAuth auth,
-    String broadcasterId,
-  ) async {
-    final uri = Uri.parse(
-      '$_base/videos?user_id=$broadcasterId&type=archive&first=100',
-    );
+  Future<Map<String, ({String id, String thumbnail})>?> getArchiveVideos(TwitchAuth auth, String broadcasterId) async {
+    final uri = Uri.parse('$_base/videos?user_id=$broadcasterId&type=archive&first=100');
     final res = await _get('getArchiveVideos', auth, uri);
     if (res == null) return null;
     try {
@@ -651,10 +522,7 @@ class TwitchApi {
       return {
         for (final v in list.cast<Map>())
           if (v['stream_id'] case final String stream when stream.isNotEmpty)
-            stream: (
-              id: v['id'] as String,
-              thumbnail: v['thumbnail_url'] as String? ?? '',
-            ),
+            stream: (id: v['id'] as String, thumbnail: v['thumbnail_url'] as String? ?? ''),
       };
     } catch (e) {
       logDebug('[TwitchApi] getArchiveVideos failed: $e');
@@ -667,13 +535,11 @@ class TwitchApi {
   /// that stream's id, and the stream's real start and end (start plus the
   /// video duration). Null when no listed video carries a usable stream id,
   /// start or duration, or on failure. No thumbnail is fetched.
-  Future<
-    ({String vodId, String streamId, DateTime startedAt, DateTime endedAt})?
-  >
-  getLatestArchiveVideo(TwitchAuth auth, String broadcasterId) async {
-    final uri = Uri.parse(
-      '$_base/videos?user_id=$broadcasterId&type=archive&first=5',
-    );
+  Future<({String vodId, String streamId, DateTime startedAt, DateTime endedAt})?> getLatestArchiveVideo(
+    TwitchAuth auth,
+    String broadcasterId,
+  ) async {
+    final uri = Uri.parse('$_base/videos?user_id=$broadcasterId&type=archive&first=5');
     final res = await _get('getLatestArchiveVideo', auth, uri);
     if (res == null) return null;
     try {
@@ -685,12 +551,7 @@ class TwitchApi {
         final duration = _parseVideoDuration(v['duration'] as String? ?? '');
         if (streamId == null || streamId.isEmpty || vodId == null) continue;
         if (startedAt == null || duration == null) continue;
-        return (
-          vodId: vodId,
-          streamId: streamId,
-          startedAt: startedAt,
-          endedAt: startedAt.add(duration),
-        );
+        return (vodId: vodId, streamId: streamId, startedAt: startedAt, endedAt: startedAt.add(duration));
       }
       return null;
     } catch (e) {
@@ -710,23 +571,12 @@ class TwitchApi {
     final minutes = int.tryParse(m.group(2) ?? '');
     final seconds = int.tryParse(m.group(3) ?? '');
     if (hours == null && minutes == null && seconds == null) return null;
-    return Duration(
-      hours: hours ?? 0,
-      minutes: minutes ?? 0,
-      seconds: seconds ?? 0,
-    );
+    return Duration(hours: hours ?? 0, minutes: minutes ?? 0, seconds: seconds ?? 0);
   }
 
-  Future<Map<String, dynamic>?> getUserProfile(
-    TwitchAuth auth,
-    String login,
-  ) async {
-    final uri = Uri.parse(
-      '$_base/users',
-    ).replace(queryParameters: {'login': login});
-    return _decodeData('getUserProfile', _get('getUserProfile', auth, uri), (
-      data,
-    ) {
+  Future<Map<String, dynamic>?> getUserProfile(TwitchAuth auth, String login) async {
+    final uri = Uri.parse('$_base/users').replace(queryParameters: {'login': login});
+    return _decodeData('getUserProfile', _get('getUserProfile', auth, uri), (data) {
       if (data.isEmpty) {
         _setError('User "$login" not found');
         return null;
@@ -737,19 +587,12 @@ class TwitchApi {
 
   /// Follow date (ISO 8601) of a user in a channel, or null when not
   /// following or on failure. Needs moderator:read:followers.
-  Future<String?> getFollowDate(
-    TwitchAuth auth, {
-    required String broadcasterId,
-    required String userId,
-  }) async {
-    final uri = Uri.parse(
-      '$_base/channels/followers?broadcaster_id=$broadcasterId&user_id=$userId',
-    );
+  Future<String?> getFollowDate(TwitchAuth auth, {required String broadcasterId, required String userId}) async {
+    final uri = Uri.parse('$_base/channels/followers?broadcaster_id=$broadcasterId&user_id=$userId');
     return _decodeData(
       'getFollowDate',
       _get('getFollowDate', auth, uri),
-      (data) =>
-          data.isEmpty ? null : (data[0] as Map)['followed_at'] as String?,
+      (data) => data.isEmpty ? null : (data[0] as Map)['followed_at'] as String?,
     );
   }
 
@@ -785,37 +628,24 @@ class TwitchApi {
     String? replyParentMessageId,
   }) {
     final uri = Uri.parse('$_base/chat/messages');
-    final body = <String, dynamic>{
-      'broadcaster_id': broadcasterId,
-      'sender_id': senderId,
-      'message': message,
-    };
+    final body = <String, dynamic>{'broadcaster_id': broadcasterId, 'sender_id': senderId, 'message': message};
     if (replyParentMessageId != null) {
       body['reply_parent_message_id'] = replyParentMessageId;
     }
-    return _decodeData(
-      'sendChatMessage',
-      _post('sendChatMessage', auth, uri, body: jsonEncode(body)),
-      (data) {
-        if (data.isEmpty) return null;
-        final item = data[0] as Map<String, dynamic>;
-        if (item['is_sent'] != true) {
-          final dropReason = item['drop_reason'] as Map<String, dynamic>?;
-          _setError(
-            'sendChatMessage dropped: ${dropReason?['message'] ?? "unknown"}',
-          );
-          return null;
-        }
-        return item['message_id'] as String;
-      },
-    );
+    return _decodeData('sendChatMessage', _post('sendChatMessage', auth, uri, body: jsonEncode(body)), (data) {
+      if (data.isEmpty) return null;
+      final item = data[0] as Map<String, dynamic>;
+      if (item['is_sent'] != true) {
+        final dropReason = item['drop_reason'] as Map<String, dynamic>?;
+        _setError('sendChatMessage dropped: ${dropReason?['message'] ?? "unknown"}');
+        return null;
+      }
+      return item['message_id'] as String;
+    });
   }
 
   /// [userId]'s chat color as hex, or null when unset or the request fails.
-  Future<String?> getUserChatColor(
-    TwitchAuth auth, {
-    required String userId,
-  }) async {
+  Future<String?> getUserChatColor(TwitchAuth auth, {required String userId}) async {
     try {
       final uri = Uri.parse('$_base/chat/color?user_id=$userId');
       final res = await _get('getUserChatColor', auth, uri);
@@ -829,14 +659,8 @@ class TwitchApi {
     }
   }
 
-  Future<bool> updateUserChatColor(
-    TwitchAuth auth, {
-    required String userId,
-    required String color,
-  }) async {
-    final uri = Uri.parse(
-      '$_base/chat/color?user_id=$userId&color=${Uri.encodeComponent(color)}',
-    );
+  Future<bool> updateUserChatColor(TwitchAuth auth, {required String userId, required String color}) async {
+    final uri = Uri.parse('$_base/chat/color?user_id=$userId&color=${Uri.encodeComponent(color)}');
     return _putOk('updateUserChatColor', auth, uri, ok: const {204});
   }
 
@@ -848,9 +672,7 @@ class TwitchApi {
     int? duration,
     String? reason,
   }) async {
-    final uri = Uri.parse(
-      '$_base/moderation/bans?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
+    final uri = Uri.parse('$_base/moderation/bans?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
     final data = <String, dynamic>{'user_id': userId};
     if (duration != null) data['duration'] = duration;
     if (reason != null && reason.isNotEmpty) data['reason'] = reason;
@@ -872,10 +694,7 @@ class TwitchApi {
 
   /// Broadcaster-only banned/timeout list (broadcaster_id must match the
   /// token). Paginated; null on failure.
-  Future<List<BannedUser>?> getBannedUsers(
-    TwitchAuth auth,
-    String broadcasterId,
-  ) => _pagedGet<BannedUser>(
+  Future<List<BannedUser>?> getBannedUsers(TwitchAuth auth, String broadcasterId) => _pagedGet<BannedUser>(
     'getBannedUsers',
     auth,
     path: '/moderation/banned',
@@ -898,9 +717,7 @@ class TwitchApi {
       'status': status == null || status.isEmpty ? 'pending' : status,
       'first': '100',
     };
-    final uri = Uri.parse(
-      '$_base/moderation/unban_requests',
-    ).replace(queryParameters: query);
+    final uri = Uri.parse('$_base/moderation/unban_requests').replace(queryParameters: query);
     final res = await _get('getUnbanRequests', auth, uri);
     if (res == null) return const [];
     return _decodeListOr('getUnbanRequests', res, UnbanRequest.fromJson);
@@ -925,9 +742,7 @@ class TwitchApi {
     if (resolutionText != null && resolutionText.isNotEmpty) {
       query['resolution_text'] = resolutionText;
     }
-    final uri = Uri.parse(
-      '$_base/moderation/unban_requests',
-    ).replace(queryParameters: query);
+    final uri = Uri.parse('$_base/moderation/unban_requests').replace(queryParameters: query);
     return _patchOk('resolveUnbanRequest', auth, uri);
   }
 
@@ -938,9 +753,7 @@ class TwitchApi {
     required String broadcasterId,
     required String moderatorId,
   }) async {
-    final uri = Uri.parse(
-      '$_base/moderation/blocked_terms?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
+    final uri = Uri.parse('$_base/moderation/blocked_terms?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
     final res = await _get('getBlockedTerms', auth, uri);
     if (res == null) return const [];
     return _decodeListOr('getBlockedTerms', res, BlockedTerm.fromJson);
@@ -954,9 +767,7 @@ class TwitchApi {
     required String moderatorId,
     required String text,
   }) async {
-    final uri = Uri.parse(
-      '$_base/moderation/blocked_terms?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
+    final uri = Uri.parse('$_base/moderation/blocked_terms?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
     return _decodeData(
       'addBlockedTerm',
       _post('addBlockedTerm', auth, uri, body: jsonEncode({'text': text})),
@@ -983,14 +794,8 @@ class TwitchApi {
     required String broadcasterId,
     required String moderatorId,
   }) async {
-    final uri = Uri.parse(
-      '$_base/moderation/automod/settings?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
-    return _decodeData(
-      'getAutoModSettings',
-      _get('getAutoModSettings', auth, uri),
-      _first(AutoModSettings.fromJson),
-    );
+    final uri = Uri.parse('$_base/moderation/automod/settings?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
+    return _decodeData('getAutoModSettings', _get('getAutoModSettings', auth, uri), _first(AutoModSettings.fromJson));
   }
 
   /// Updates AutoMod settings. Either `{'overall_level': n}` (preset, resets
@@ -1002,9 +807,7 @@ class TwitchApi {
     required String moderatorId,
     required Map<String, int> levels,
   }) async {
-    final uri = Uri.parse(
-      '$_base/moderation/automod/settings?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
+    final uri = Uri.parse('$_base/moderation/automod/settings?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
     return _decodeData(
       'updateAutoModSettings',
       _put('updateAutoModSettings', auth, uri, body: jsonEncode(levels)),
@@ -1020,17 +823,12 @@ class TwitchApi {
     required String userId,
     required bool restricted,
   }) async {
-    final uri = Uri.parse(
-      '$_base/moderation/suspicious_users?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
+    final uri = Uri.parse('$_base/moderation/suspicious_users?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
     return _postOk(
       'addSuspiciousStatus',
       auth,
       uri,
-      body: jsonEncode({
-        'user_id': userId,
-        'status': restricted ? 'RESTRICTED' : 'ACTIVE_MONITORING',
-      }),
+      body: jsonEncode({'user_id': userId, 'status': restricted ? 'RESTRICTED' : 'ACTIVE_MONITORING'}),
     );
   }
 
@@ -1049,13 +847,8 @@ class TwitchApi {
 
   /// Custom rewards for a broadcaster's channel. Rewards created by other
   /// client ids are read-only (updates/redemptions 403). Empty on failure.
-  Future<List<PointReward>> getCustomRewards(
-    TwitchAuth auth, {
-    required String broadcasterId,
-  }) async {
-    final uri = Uri.parse(
-      '$_base/channel_points/custom_rewards?broadcaster_id=$broadcasterId',
-    );
+  Future<List<PointReward>> getCustomRewards(TwitchAuth auth, {required String broadcasterId}) async {
+    final uri = Uri.parse('$_base/channel_points/custom_rewards?broadcaster_id=$broadcasterId');
     final res = await _get('getCustomRewards', auth, uri);
     if (res == null) return const [];
     return _decodeListOr('getCustomRewards', res, PointReward.fromJson);
@@ -1069,15 +862,8 @@ class TwitchApi {
     required String rewardId,
     required bool paused,
   }) async {
-    final uri = Uri.parse(
-      '$_base/channel_points/custom_rewards?broadcaster_id=$broadcasterId&id=$rewardId',
-    );
-    return _patchOk(
-      'setRewardPaused',
-      auth,
-      uri,
-      body: jsonEncode({'is_paused': paused}),
-    );
+    final uri = Uri.parse('$_base/channel_points/custom_rewards?broadcaster_id=$broadcasterId&id=$rewardId');
+    return _patchOk('setRewardPaused', auth, uri, body: jsonEncode({'is_paused': paused}));
   }
 
   /// UNFULFILLED redemptions for one reward, oldest first. Rewards created
@@ -1125,9 +911,7 @@ class TwitchApi {
     required String userId,
     String? reason,
   }) async {
-    final uri = Uri.parse(
-      '$_base/moderation/warnings?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
+    final uri = Uri.parse('$_base/moderation/warnings?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
     final data = <String, String>{'user_id': userId};
     if (reason != null && reason.isNotEmpty) data['reason'] = reason;
     final body = jsonEncode({'data': data});
@@ -1144,18 +928,8 @@ class TwitchApi {
     required bool allow,
   }) async {
     final uri = Uri.parse('$_base/moderation/automod/message');
-    final body = jsonEncode({
-      'user_id': moderatorId,
-      'msg_id': messageId,
-      'action': allow ? 'ALLOW' : 'DENY',
-    });
-    return _postOk(
-      'manageHeldAutoModMessages',
-      auth,
-      uri,
-      body: body,
-      ok: const {204},
-    );
+    final body = jsonEncode({'user_id': moderatorId, 'msg_id': messageId, 'action': allow ? 'ALLOW' : 'DENY'});
+    return _postOk('manageHeldAutoModMessages', auth, uri, body: body, ok: const {204});
   }
 
   Future<bool> deleteChatMessage(
@@ -1164,8 +938,7 @@ class TwitchApi {
     required String moderatorId,
     String? messageId,
   }) async {
-    var url =
-        '$_base/moderation/chat?broadcaster_id=$broadcasterId&moderator_id=$moderatorId';
+    var url = '$_base/moderation/chat?broadcaster_id=$broadcasterId&moderator_id=$moderatorId';
     if (messageId != null) url += '&message_id=$messageId';
     final uri = Uri.parse(url);
     return _deleteOk('deleteChatMessage', auth, uri, ok: const {204});
@@ -1191,9 +964,7 @@ class TwitchApi {
     required String broadcasterId,
     required String moderatorId,
   }) async {
-    final uri = Uri.parse(
-      '$_base/chat/pins?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
+    final uri = Uri.parse('$_base/chat/pins?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
     final res = await _get('getPinnedChatMessage', auth, uri);
     if (res == null) {
       throw http.ClientException('getPinnedChatMessage failed', uri);
@@ -1227,17 +998,9 @@ class TwitchApi {
     required String message,
     String color = 'primary',
   }) async {
-    final uri = Uri.parse(
-      '$_base/chat/announcements?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
+    final uri = Uri.parse('$_base/chat/announcements?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
     final body = jsonEncode({'message': message, 'color': color});
-    return _postOk(
-      'sendChatAnnouncement',
-      auth,
-      uri,
-      body: body,
-      ok: const {204},
-    );
+    return _postOk('sendChatAnnouncement', auth, uri, body: body, ok: const {204});
   }
 
   /// Query-only call with an empty body; 204 on success.
@@ -1259,66 +1022,40 @@ class TwitchApi {
   }
 
   /// Paginated moderator logins; null on failure.
-  Future<List<String>?> getModerators(TwitchAuth auth, String broadcasterId) =>
-      _pagedGet<String>(
-        'getModerators',
-        auth,
-        path: '/moderation/moderators',
-        query: {'broadcaster_id': broadcasterId},
-        fromJson: (json) => json['user_login'] as String?,
-      );
+  Future<List<String>?> getModerators(TwitchAuth auth, String broadcasterId) => _pagedGet<String>(
+    'getModerators',
+    auth,
+    path: '/moderation/moderators',
+    query: {'broadcaster_id': broadcasterId},
+    fromJson: (json) => json['user_login'] as String?,
+  );
 
-  Future<bool> addModerator(
-    TwitchAuth auth, {
-    required String broadcasterId,
-    required String userId,
-  }) async {
-    final uri = Uri.parse(
-      '$_base/moderation/moderators?broadcaster_id=$broadcasterId&user_id=$userId',
-    );
+  Future<bool> addModerator(TwitchAuth auth, {required String broadcasterId, required String userId}) async {
+    final uri = Uri.parse('$_base/moderation/moderators?broadcaster_id=$broadcasterId&user_id=$userId');
     return _postOk('addModerator', auth, uri, ok: const {204});
   }
 
-  Future<bool> removeModerator(
-    TwitchAuth auth, {
-    required String broadcasterId,
-    required String userId,
-  }) async {
-    final uri = Uri.parse(
-      '$_base/moderation/moderators?broadcaster_id=$broadcasterId&user_id=$userId',
-    );
+  Future<bool> removeModerator(TwitchAuth auth, {required String broadcasterId, required String userId}) async {
+    final uri = Uri.parse('$_base/moderation/moderators?broadcaster_id=$broadcasterId&user_id=$userId');
     return _deleteOk('removeModerator', auth, uri, ok: const {204});
   }
 
   /// Paginated VIP logins; null on failure.
-  Future<List<String>?> getVips(TwitchAuth auth, String broadcasterId) =>
-      _pagedGet<String>(
-        'getVips',
-        auth,
-        path: '/channels/vips',
-        query: {'broadcaster_id': broadcasterId},
-        fromJson: (json) => json['user_login'] as String?,
-      );
+  Future<List<String>?> getVips(TwitchAuth auth, String broadcasterId) => _pagedGet<String>(
+    'getVips',
+    auth,
+    path: '/channels/vips',
+    query: {'broadcaster_id': broadcasterId},
+    fromJson: (json) => json['user_login'] as String?,
+  );
 
-  Future<bool> addVip(
-    TwitchAuth auth, {
-    required String broadcasterId,
-    required String userId,
-  }) async {
-    final uri = Uri.parse(
-      '$_base/channels/vips?broadcaster_id=$broadcasterId&user_id=$userId',
-    );
+  Future<bool> addVip(TwitchAuth auth, {required String broadcasterId, required String userId}) async {
+    final uri = Uri.parse('$_base/channels/vips?broadcaster_id=$broadcasterId&user_id=$userId');
     return _postOk('addVip', auth, uri, ok: const {204});
   }
 
-  Future<bool> removeVip(
-    TwitchAuth auth, {
-    required String broadcasterId,
-    required String userId,
-  }) async {
-    final uri = Uri.parse(
-      '$_base/channels/vips?broadcaster_id=$broadcasterId&user_id=$userId',
-    );
+  Future<bool> removeVip(TwitchAuth auth, {required String broadcasterId, required String userId}) async {
+    final uri = Uri.parse('$_base/channels/vips?broadcaster_id=$broadcasterId&user_id=$userId');
     return _deleteOk('removeVip', auth, uri, ok: const {204});
   }
 
@@ -1329,40 +1066,22 @@ class TwitchApi {
     required String moderatorId,
     required Map<String, dynamic> body,
   }) async {
-    final uri = Uri.parse(
-      '$_base/chat/settings?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
+    final uri = Uri.parse('$_base/chat/settings?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
     return _patchOk('updateChatSettings', auth, uri, body: jsonEncode(body));
   }
 
-  Future<bool> startCommercial(
-    TwitchAuth auth, {
-    required String broadcasterId,
-    required int length,
-  }) async {
+  Future<bool> startCommercial(TwitchAuth auth, {required String broadcasterId, required int length}) async {
     final uri = Uri.parse('$_base/channels/commercial');
-    final body = jsonEncode({
-      'broadcaster_id': broadcasterId,
-      'length': length,
-    });
+    final body = jsonEncode({'broadcaster_id': broadcasterId, 'length': length});
     return _postOk('startCommercial', auth, uri, body: body);
   }
 
-  Future<bool> startRaid(
-    TwitchAuth auth, {
-    required String fromBroadcasterId,
-    required String toBroadcasterId,
-  }) async {
-    final uri = Uri.parse(
-      '$_base/raids?from_broadcaster_id=$fromBroadcasterId&to_broadcaster_id=$toBroadcasterId',
-    );
+  Future<bool> startRaid(TwitchAuth auth, {required String fromBroadcasterId, required String toBroadcasterId}) async {
+    final uri = Uri.parse('$_base/raids?from_broadcaster_id=$fromBroadcasterId&to_broadcaster_id=$toBroadcasterId');
     return _postOk('startRaid', auth, uri);
   }
 
-  Future<bool> cancelRaid(
-    TwitchAuth auth, {
-    required String broadcasterId,
-  }) async {
+  Future<bool> cancelRaid(TwitchAuth auth, {required String broadcasterId}) async {
     final uri = Uri.parse('$_base/raids?broadcaster_id=$broadcasterId');
     return _deleteOk('cancelRaid', auth, uri, ok: const {204});
   }
@@ -1373,9 +1092,7 @@ class TwitchApi {
     required String moderatorId,
     required bool active,
   }) async {
-    final uri = Uri.parse(
-      '$_base/moderation/shield_mode?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
+    final uri = Uri.parse('$_base/moderation/shield_mode?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
     final body = jsonEncode({'is_active': active});
     return _putOk('updateShieldMode', auth, uri, body: body);
   }
@@ -1386,9 +1103,7 @@ class TwitchApi {
     required String broadcasterId,
     required String moderatorId,
   }) async {
-    final uri = Uri.parse(
-      '$_base/moderation/shield_mode?broadcaster_id=$broadcasterId&moderator_id=$moderatorId',
-    );
+    final uri = Uri.parse('$_base/moderation/shield_mode?broadcaster_id=$broadcasterId&moderator_id=$moderatorId');
     return _decodeData(
       'getShieldModeStatus',
       _get('getShieldModeStatus', auth, uri),
@@ -1396,11 +1111,7 @@ class TwitchApi {
     );
   }
 
-  Future<bool> createMarker(
-    TwitchAuth auth, {
-    required String broadcasterId,
-    String? description,
-  }) async {
+  Future<bool> createMarker(TwitchAuth auth, {required String broadcasterId, String? description}) async {
     final uri = Uri.parse('$_base/streams/markers');
     final body = <String, dynamic>{'user_id': broadcasterId};
     if (description != null && description.isNotEmpty) {
@@ -1443,11 +1154,7 @@ class TwitchApi {
       'endPoll',
       auth,
       uri,
-      body: jsonEncode({
-        'broadcaster_id': broadcasterId,
-        'id': pollId,
-        'status': archive ? 'ARCHIVED' : 'TERMINATED',
-      }),
+      body: jsonEncode({'broadcaster_id': broadcasterId, 'id': pollId, 'status': archive ? 'ARCHIVED' : 'TERMINATED'}),
     );
   }
 
@@ -1499,10 +1206,7 @@ class TwitchApi {
   }
 
   /// Channel predictions, newest first.
-  Future<List<Prediction>> getPredictions(
-    TwitchAuth auth,
-    String broadcasterId,
-  ) async {
+  Future<List<Prediction>> getPredictions(TwitchAuth auth, String broadcasterId) async {
     final uri = Uri.parse('$_base/predictions?broadcaster_id=$broadcasterId');
     final res = await _get('getPredictions', auth, uri);
     if (res == null) return const [];
@@ -1515,9 +1219,7 @@ class TwitchApi {
     required String toUserId,
     required String message,
   }) async {
-    final uri = Uri.parse(
-      '$_base/whispers?from_user_id=$fromUserId&to_user_id=$toUserId',
-    );
+    final uri = Uri.parse('$_base/whispers?from_user_id=$fromUserId&to_user_id=$toUserId');
     final body = jsonEncode({'message': message});
     return _postOk('sendWhisper', auth, uri, body: body, ok: const {204});
   }
@@ -1536,17 +1238,16 @@ class TwitchApi {
   /// [lastErrorStatus] -- only 401 is definitive. Skips the Authorization
   /// header without a token instead of sending a bare `Bearer `, which
   /// Twitch rejects as malformed.
-  Future<({String login, String userId, int expiresIn, List<String> scopes})?>
-  validateToken(TwitchAuth auth, {String? token}) async {
+  Future<({String login, String userId, int expiresIn, List<String> scopes})?> validateToken(
+    TwitchAuth auth, {
+    String? token,
+  }) async {
     _clearError();
     final bearer = token ?? auth.accessToken;
     final uri = Uri.parse('https://id.twitch.tv/oauth2/validate');
     try {
       final res = await _client
-          .get(
-            uri,
-            headers: {if (bearer != null) 'Authorization': 'Bearer $bearer'},
-          )
+          .get(uri, headers: {if (bearer != null) 'Authorization': 'Bearer $bearer'})
           .timeout(httpTimeout);
       if (res.statusCode != 200) {
         _setError('validateToken', res);
@@ -1558,9 +1259,7 @@ class TwitchApi {
         login: data['login'] as String? ?? '',
         userId: data['user_id'] as String? ?? '',
         expiresIn: data['expires_in'] as int? ?? 0,
-        scopes: rawScopes is List
-            ? rawScopes.whereType<String>().toList()
-            : const <String>[],
+        scopes: rawScopes is List ? rawScopes.whereType<String>().toList() : const <String>[],
       );
     } catch (e) {
       logDebug('[TwitchApi] validateToken failed: $e');

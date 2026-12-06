@@ -99,14 +99,7 @@ class ChatViewBridge {
   final String mentionsChannel;
 
   /// Writes a system row. Kept rows archive too; connection rows do not.
-  final void Function(
-    String,
-    String, {
-    Color? accent,
-    String? messageId,
-    bool keep,
-  })
-  onSystemMessage;
+  final void Function(String, String, {Color? accent, String? messageId, bool keep}) onSystemMessage;
 
   /// Connect-state rows; the kernel folds them.
   final void Function(String channel, SystemLine status) onConnStatus;
@@ -154,22 +147,9 @@ class ChatSinks {
   final Map<String, String> Function()? getMacros;
   final bool Function(String login)? isBlocked;
   final void Function(String channel, TwitchMessage msg)? onArchiveMessage;
-  final void Function(
-    String channel,
-    String id,
-    DateTime startedAt,
-    String? title,
-    String? game,
-  )?
-  onArchiveStreamSeen;
+  final void Function(String channel, String id, DateTime startedAt, String? title, String? game)? onArchiveStreamSeen;
   final void Function(String id, DateTime endedAt)? onArchiveStreamEnded;
-  final void Function(
-    String channel,
-    String? login,
-    DateTime from,
-    DateTime to,
-  )?
-  onArchiveModeration;
+  final void Function(String channel, String? login, DateTime from, DateTime to)? onArchiveModeration;
   final void Function(HypeTrainEvent event)? onHypeTrain;
   final void Function(PollEvent event)? onPoll;
   final void Function(PredictionEvent event)? onPrediction;
@@ -208,15 +188,10 @@ class ChatConnectionManager {
     nickProvider: () => config.services.ircRead.username,
     isReadSocket: true,
   );
-  late final IrcChatDecoder writeDecoder = IrcChatDecoder(
-    config.services.irc.onIrcMessage,
-    isReadSocket: false,
-  );
+  late final IrcChatDecoder writeDecoder = IrcChatDecoder(config.services.irc.onIrcMessage, isReadSocket: false);
 
   // EventSub decode layer.
-  late final EventSubDecoder eventSubDecoder = EventSubDecoder(
-    config.services.eventSub.onNotification,
-  );
+  late final EventSubDecoder eventSubDecoder = EventSubDecoder(config.services.eventSub.onNotification);
 
   // Outbound send path and its gates.
   late final ChatSender _sender = ChatSender(
@@ -228,10 +203,7 @@ class ChatConnectionManager {
     setReplyToMsg: config.sinks.setReplyToMsg,
     onSystemMessage: config.bridge.onSystemMessage,
     slowModeSeconds: (channel) => _channelSetup.slowModeSeconds(channel),
-    selfBadges: (channel) =>
-        readDecoder.selfBadges[channel] ??
-        readDecoder.selfBadges[null] ??
-        const <String>{},
+    selfBadges: (channel) => readDecoder.selfBadges[channel] ?? readDecoder.selfBadges[null] ?? const <String>{},
     getMacros: config.sinks.getMacros,
     onBanner: config.bridge.onBanner,
     onSendNotDelivered: config.bridge.onSendNotDelivered,
@@ -252,12 +224,7 @@ class ChatConnectionManager {
       final channelId = config.chat.channelFor(channel)?.info.broadcasterId;
       final viewerId = config.session.userId;
       if (channelId == null || viewerId == null) return;
-      unawaited(
-        config.services.sevenTvPresence?.announce(
-          channelTwitchId: channelId,
-          viewerTwitchId: viewerId,
-        ),
-      );
+      unawaited(config.services.sevenTvPresence?.announce(channelTwitchId: channelId, viewerTwitchId: viewerId));
     },
   );
 
@@ -271,18 +238,8 @@ class ChatConnectionManager {
   );
 
   /// [ChatViewBridge.onSystemMessage] for rows history keeps.
-  void _keptSystemMessage(
-    String channel,
-    String text, {
-    Color? accent,
-    String? messageId,
-  }) => config.bridge.onSystemMessage(
-    channel,
-    text,
-    accent: accent,
-    messageId: messageId,
-    keep: true,
-  );
+  void _keptSystemMessage(String channel, String text, {Color? accent, String? messageId}) =>
+      config.bridge.onSystemMessage(channel, text, accent: accent, messageId: messageId, keep: true);
 
   // Single moderation owner: IRC and EventSub route here, once per action.
   late final ModerationHub _moderation = ModerationHub(
@@ -301,8 +258,7 @@ class ChatConnectionManager {
     chat: config.chat,
     getMaxMessages: () => config.bridge.getMaxMessagesPerChannel(),
     isHiddenUser: (login) =>
-        config.sinks.isBlocked?.call(login) == true ||
-        config.services.ignoreManager?.isIgnored(login) == true,
+        config.sinks.isBlocked?.call(login) == true || config.services.ignoreManager?.isIgnored(login) == true,
     onArchive: config.sinks.onArchiveMessage,
     strings: config.bridge.strings,
   );
@@ -428,8 +384,7 @@ class ChatConnectionManager {
     onStreamSeen: config.sinks.onArchiveStreamSeen,
     onStreamEnded: config.sinks.onArchiveStreamEnded,
     onSubscribed: syncPin,
-    onIdentityResolved: () =>
-        unawaited(Future<void>.microtask(() => connect())),
+    onIdentityResolved: () => unawaited(Future<void>.microtask(() => connect())),
   );
   final _ingestionSubs = <StreamSubscription<void>>[];
 
@@ -455,14 +410,7 @@ class ChatConnectionManager {
     final api = config.services.twitchApi;
     final (pin, ok) = await api.isolateErrors(() async {
       try {
-        return (
-          await api.getPinnedChatMessage(
-            auth,
-            broadcasterId: broadcasterId,
-            moderatorId: userId,
-          ),
-          true,
-        );
+        return (await api.getPinnedChatMessage(auth, broadcasterId: broadcasterId, moderatorId: userId), true);
       } catch (e) {
         final status = api.lastErrorStatus;
         final detail = api.lastHelixMessage;
@@ -488,10 +436,7 @@ class ChatConnectionManager {
       // Color lookup is cosmetic: failure keeps the pin uncolored.
       String? color;
       try {
-        color = await config.services.twitchApi.getUserChatColor(
-          auth,
-          userId: event.senderId,
-        );
+        color = await config.services.twitchApi.getUserChatColor(auth, userId: event.senderId);
       } catch (e) {
         logDebug('[ChatConn] pin color fetch failed for $channel: $e');
       }
@@ -506,9 +451,7 @@ class ChatConnectionManager {
   /// Drops account-scoped pin cards through the sink.
   void clearPinsForAccountSwitch() {
     for (final channel in config.chat.names) {
-      config.sinks.onPinned?.call(
-        PinnedMessageEvent(channel: channel, id: '', removed: true),
-      );
+      config.sinks.onPinned?.call(PinnedMessageEvent(channel: channel, id: '', removed: true));
     }
   }
 
@@ -570,45 +513,34 @@ class ChatConnectionManager {
   }
 
   /// Whether event-driven moderation (and Mod View rows) is up.
-  bool isModerationActive(String channel) =>
-      eventSubTopics.isModerationActive(channel);
+  bool isModerationActive(String channel) => eventSubTopics.isModerationActive(channel);
 
   /// Whether the AutoMod queue subscriptions are up.
-  bool isAutomodActive(String channel) =>
-      eventSubTopics.isAutomodActive(channel);
+  bool isAutomodActive(String channel) => eventSubTopics.isAutomodActive(channel);
 
   /// Whether Twitch refused or revoked the user's moderation in [channel].
-  bool isModerationDenied(String channel) =>
-      eventSubTopics.isModerationDenied(channel);
+  bool isModerationDenied(String channel) => eventSubTopics.isModerationDenied(channel);
 
   /// Whether the session user owns [channel] (Channel tab gate).
   bool isBroadcaster(String channel) => eventSubTopics.isBroadcaster(channel);
 
   /// Whether the account owns or moderates [channel], from info and USERSTATE.
-  bool hasModRole(String channel) =>
-      eventSubTopics.isBroadcaster(channel) ||
-      eventSubTopics.isSelfModerator(channel);
+  bool hasModRole(String channel) => eventSubTopics.isBroadcaster(channel) || eventSubTopics.isSelfModerator(channel);
 
   /// Merged ROOMSTATE tags for the mode toggles.
-  Map<String, String> roomStateTags(String channel) =>
-      _channelSetup.roomStateTags(channel);
+  Map<String, String> roomStateTags(String channel) => _channelSetup.roomStateTags(channel);
 
   Listenable get roomStateVersion => _channelSetup.roomStateVersion;
 
   /// Seconds left on your timeout in [channel], null when none.
-  int? remainingSelfTimeout(String channel) =>
-      _sender.remainingSelfTimeout(channel);
+  int? remainingSelfTimeout(String channel) => _sender.remainingSelfTimeout(channel);
 
   /// Seconds before you may send again under slow mode, null when none.
-  int? remainingSlowCooldown(String channel) =>
-      _sender.remainingSlowCooldown(channel);
+  int? remainingSlowCooldown(String channel) => _sender.remainingSlowCooldown(channel);
 
   /// Wait before a repeated send to [channel] stays under Twitch's limits.
-  Duration repeatDelay(
-    String channel, {
-    Duration? gap,
-    Duration? privilegedGap,
-  }) => _sender.repeatDelay(channel, gap: gap, privilegedGap: privilegedGap);
+  Duration repeatDelay(String channel, {Duration? gap, Duration? privilegedGap}) =>
+      _sender.repeatDelay(channel, gap: gap, privilegedGap: privilegedGap);
 
   Future<void> subscribeChannel(String channelName) async {
     // Clear stale readiness so a re-subscribe re-earns JOIN confirm.
@@ -619,11 +551,8 @@ class ChatConnectionManager {
 
   void _subscribeAll() => _channelSetup.subscribeAll(config.chat.names);
 
-  Future<void> doSendMessage(
-    String text,
-    String channel, {
-    TwitchMessage? replyTo,
-  }) => _sender.send(text, channel, replyTo: replyTo);
+  Future<void> doSendMessage(String text, String channel, {TwitchMessage? replyTo}) =>
+      _sender.send(text, channel, replyTo: replyTo);
 
   /// Whether [text] expands to a slash command and must never be spammed.
   bool isCommandText(String text) => _sender.isCommandText(text);
@@ -634,9 +563,7 @@ class ChatConnectionManager {
   /// [ChatPhase] now: connecting, reconnecting after a drop, or online.
   ChatPhase get connectPhase {
     if (!_readiness.pipeUp) {
-      return _readiness.everConnected
-          ? ChatPhase.reconnecting
-          : ChatPhase.connecting;
+      return _readiness.everConnected ? ChatPhase.reconnecting : ChatPhase.connecting;
     }
     return ChatPhase.online;
   }
@@ -701,6 +628,5 @@ class ChatConnectionManager {
   void voidPendingSends() => _sender.voidPendingSends();
 
   /// Retries failed per-channel data loads via [ChatChannelSetup].
-  void retryChannelData(String channel) =>
-      _channelSetup.retryChannelData(channel);
+  void retryChannelData(String channel) => _channelSetup.retryChannelData(channel);
 }

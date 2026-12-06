@@ -4,11 +4,8 @@ import 'package:flutter/foundation.dart';
 /// Owners forget a URL when it is downloaded or removed; [ttl] is only a long
 /// safety net for trims that bypass them.
 class EmoteProbeMemo {
-  EmoteProbeMemo({
-    this.ttl = const Duration(minutes: 30),
-    DateTime Function()? now,
-    this.maxEntries = 2048,
-  }) : _now = now ?? DateTime.now;
+  EmoteProbeMemo({this.ttl = const Duration(minutes: 30), DateTime Function()? now, this.maxEntries = 2048})
+    : _now = now ?? DateTime.now;
 
   final Duration ttl;
   final DateTime Function() _now;

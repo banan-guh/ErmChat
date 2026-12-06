@@ -121,10 +121,7 @@ class ThreadPanels {
   int _openCount = 0;
 
   /// Half-drag focus: crossings report at 50%, settle syncs on tab change.
-  late final tabDragFocus = TabDragFocus(
-    tab: threadsTab,
-    onFocusChanged: _onThreadsFocus,
-  );
+  late final tabDragFocus = TabDragFocus(tab: threadsTab, onFocusChanged: _onThreadsFocus);
 
   /// Composer gating reads this so reply unlocks at the 50% crossing.
   int get effectiveThreadsTab => tabDragFocus.effectiveIndex;
@@ -142,10 +139,7 @@ class ThreadPanels {
 
   // Walk the reply-parent chain to the root, with cycle detection.
   TwitchMessage? findThreadRoot(TwitchMessage msg) {
-    return thread_graph.findThreadRoot(
-      msg,
-      messagesFor: (c) => chat.channelFor(c)?.messages.items,
-    );
+    return thread_graph.findThreadRoot(msg, messagesFor: (c) => chat.channelFor(c)?.messages.items);
   }
 
   // Clear the open thread without touching the panel.
@@ -180,17 +174,12 @@ class ThreadPanels {
     }
   }
 
-  Future<void> showThreadView(
-    TwitchMessage rootMsg, {
-    bool switchChannel = true,
-  }) async {
+  Future<void> showThreadView(TwitchMessage rootMsg, {bool switchChannel = true}) async {
     final channel = rootMsg.channel;
     if (channel == null) return;
     // The picked row may be a reply; follow the real root when held.
     final askedId = rootMsg.replyThreadRootId ?? rootMsg.messageId;
-    final root = askedId == null
-        ? rootMsg
-        : (resolveThreadRootMessage(channel, askedId) ?? rootMsg);
+    final root = askedId == null ? rootMsg : (resolveThreadRootMessage(channel, askedId) ?? rootMsg);
     // Dashboard picks swap in place; reopen only when closed or moved.
     final inPlace =
         panelManager.activePanel == OverlayPanel.thread &&
@@ -262,8 +251,7 @@ class ThreadPanels {
       final fresh = computeThreadMessages();
       if (fresh.isNotEmpty) _setThreadRows(fresh);
     }
-    panelManager.threadChannel =
-        prevRoot?.channel ?? prevChannel ?? selectedChannel();
+    panelManager.threadChannel = prevRoot?.channel ?? prevChannel ?? selectedChannel();
     if (prevRoot != null && prevRoot.channel != null) {
       unawaited(_loadArchivedThread());
     }
@@ -437,8 +425,7 @@ class ThreadPanels {
   void _showThreadRows(String key) {
     final root = panelManager.openThreadRoot;
     if (root == null) return;
-    final openKey =
-        '${root.channel}:${root.replyThreadRootId ?? root.messageId}';
+    final openKey = '${root.channel}:${root.replyThreadRootId ?? root.messageId}';
     if (openKey != key) return;
     _setThreadRows(computeThreadMessages());
     threadMsgCount.value++;
@@ -446,11 +433,7 @@ class ThreadPanels {
   }
 
   /// Root header from the first archived reply, for roots lost to eviction.
-  TwitchMessage? _archivedRoot(
-    String channel,
-    String rootId,
-    List<TwitchMessage> rows,
-  ) {
+  TwitchMessage? _archivedRoot(String channel, String rootId, List<TwitchMessage> rows) {
     if (rows.isEmpty) return null;
     final first = rows.first;
     return TwitchMessage(
@@ -497,8 +480,7 @@ class ThreadPanels {
     }
   }
 
-  String? threadRootIdOf(TwitchMessage msg) =>
-      msg.replyThreadRootId ?? msg.messageId;
+  String? threadRootIdOf(TwitchMessage msg) => msg.replyThreadRootId ?? msg.messageId;
 
   // Resolve the root so bookmarks snapshot root author/text, not the reply.
   TwitchMessage? resolveThreadRootMessage(String channel, String rootId) {
@@ -536,9 +518,7 @@ class ThreadPanels {
     final rootId = threadRootIdOf(rootMsg);
     if (channel == null || rootId == null) return;
     final resolved = resolveThreadRootMessage(channel, rootId) ?? rootMsg;
-    final willEvict =
-        !savedThreads.isSaved(channel, rootId) &&
-        savedThreads.threads.length >= maxSavedThreads;
+    final willEvict = !savedThreads.isSaved(channel, rootId) && savedThreads.threads.length >= maxSavedThreads;
     final fullLog = computeThreadMessagesFor(channel, rootId);
     final saved = savedThreads.toggle(
       SavedThread.fromMessage(resolved, rootId),
@@ -549,11 +529,7 @@ class ThreadPanels {
     threadsListVersion.value++;
     if (isMounted()) {
       markDirty();
-      showNotice(
-        saved
-            ? (willEvict ? strings().threadSavedEvicted : strings().threadSaved)
-            : strings().threadUnsaved,
-      );
+      showNotice(saved ? (willEvict ? strings().threadSavedEvicted : strings().threadSaved) : strings().threadUnsaved);
     }
   }
 
@@ -648,9 +624,7 @@ class ThreadPanels {
   List<TwitchMessage> computeThreadMessages() {
     final root = panelManager.openThreadRoot;
     final channel = root?.channel;
-    final rootId = root == null
-        ? null
-        : (root.replyThreadRootId ?? root.messageId);
+    final rootId = root == null ? null : (root.replyThreadRootId ?? root.messageId);
     final live = thread_graph.computeThreadMessages(
       openThreadRoot: root,
       messagesFor: (c) => chat.channelFor(c)?.messages.items,
@@ -658,24 +632,13 @@ class ThreadPanels {
     );
     // Saved threads merge the persisted log so the view survives eviction.
     // Live rows win id conflicts.
-    final saved =
-        channel != null &&
-            rootId != null &&
-            savedThreads.isSaved(channel, rootId)
+    final saved = channel != null && rootId != null && savedThreads.isSaved(channel, rootId)
         ? savedThreads.messagesFor(channel, rootId)
         : const <TwitchMessage>[];
-    final archived =
-        channel != null &&
-            rootId != null &&
-            _archivedThreadKey == '$channel:$rootId'
+    final archived = channel != null && rootId != null && _archivedThreadKey == '$channel:$rootId'
         ? _archivedThreadRows
         : const <TwitchMessage>[];
-    return mergeThreadMessages(
-      live: live,
-      saved: saved,
-      archived: archived,
-      root: root,
-    );
+    return mergeThreadMessages(live: live, saved: saved, archived: archived, root: root);
   }
 
   void onThreadsTabChanged() {
@@ -689,9 +652,7 @@ class ThreadPanels {
     // Returning to the Thread tab marks the open thread seen.
     if (index == 0 && panelManager.openThreadRoot != null) {
       final channel = panelManager.openThreadRoot!.channel;
-      final rootId =
-          panelManager.openThreadRoot!.replyThreadRootId ??
-          panelManager.openThreadRoot!.messageId;
+      final rootId = panelManager.openThreadRoot!.replyThreadRootId ?? panelManager.openThreadRoot!.messageId;
       if (channel != null && rootId != null) {
         threadLastSeen['$channel:$rootId'] = DateTime.now();
         threadsListVersion.value++;
@@ -722,11 +683,7 @@ class ThreadPanels {
       offstage: panelManager.activePanel != OverlayPanel.thread,
       ratio: panelManager.threadSheetRatio,
       header: panelHeader(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: context.l10n.back,
-          onPressed: closePanel,
-        ),
+        leading: IconButton(icon: const Icon(Icons.arrow_back), tooltip: context.l10n.back, onPressed: closePanel),
         tabs: TabBar(
           controller: threadsTab(),
           // Offsets the leading button so the tabs center on the screen.
@@ -769,14 +726,8 @@ class ThreadPanels {
               sharedChatMode: sharedChatMode(),
               paintService: namePaintService(),
               onShowUserProfile: (ctx, login, userId, {displayName}) =>
-                  userSheets.showUserProfile(
-                    ctx,
-                    login,
-                    userId,
-                    displayName: displayName,
-                  ),
-              onShowMessageMenu: (ctx, msg) =>
-                  menus.showPanelMessageMenu(ctx, msg),
+                  userSheets.showUserProfile(ctx, login, userId, displayName: displayName),
+              onShowMessageMenu: (ctx, msg) => menus.showPanelMessageMenu(ctx, msg),
               onCopyMessage: copyMessage,
               onInsertMention: (text) {
                 composer.insertTextAtCursor(text);
@@ -801,20 +752,12 @@ class ThreadPanels {
         if (channel == null) {
           return Center(child: Text(context.l10n.joinChannelForThreads));
         }
-        final liveThreads =
-            chat.channelFor(channel)?.threads.activeThreads() ??
-            const <ThreadSummary>[];
-        final archived = _archiveActiveReady && _archiveActiveChannel == channel
-            ? _archiveActive
-            : null;
+        final liveThreads = chat.channelFor(channel)?.threads.activeThreads() ?? const <ThreadSummary>[];
+        final archived = _archiveActiveReady && _archiveActiveChannel == channel ? _archiveActive : null;
         if (archived == null && _archiveActiveLoading) {
           return const Center(child: CircularProgressIndicator());
         }
-        final threads = mergeActiveThreads(
-          liveThreads,
-          archived ?? const [],
-          DateTime.now(),
-        );
+        final threads = mergeActiveThreads(liveThreads, archived ?? const [], DateTime.now());
         if (threads.isEmpty) {
           return Center(child: Text(context.l10n.noActiveThreads));
         }
@@ -827,23 +770,14 @@ class ThreadPanels {
             final summary = threads[i];
             final unread = isThreadUnread(channel, summary);
             // Orphans have no root; show the newest reply to name the thread.
-            final live = chat
-                .channelFor(channel)
-                ?.threads
-                .threadFor(summary.rootId);
-            final display =
-                summary.root ??
-                (live == null ? null : newestThreadMessage(live));
+            final live = chat.channelFor(channel)?.threads.threadFor(summary.rootId);
+            final display = summary.root ?? (live == null ? null : newestThreadMessage(live));
             final author = display != null
-                ? (display.displayName.isNotEmpty
-                      ? display.displayName
-                      : display.login)
+                ? (display.displayName.isNotEmpty ? display.displayName : display.login)
                 : summary.previewAuthor.isNotEmpty
                 ? summary.previewAuthor
                 : context.l10n.thread;
-            final preview = display != null
-                ? display.text
-                : summary.previewText;
+            final preview = display != null ? display.text : summary.previewText;
             final saved = savedThreads.isSaved(channel, summary.rootId);
             // Archive-preview roots save without opening the thread.
             final saveTarget =
@@ -876,12 +810,8 @@ class ThreadPanels {
               trailing: saveTarget == null
                   ? null
                   : IconButton(
-                      icon: Icon(
-                        saved ? Icons.bookmark : Icons.bookmark_border,
-                      ),
-                      tooltip: saved
-                          ? context.l10n.unsaveThread
-                          : context.l10n.saveThread,
+                      icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
+                      tooltip: saved ? context.l10n.unsaveThread : context.l10n.saveThread,
                       onPressed: () => toggleSaveThread(saveTarget),
                     ),
               onTap: () => openActiveThread(summary, channel),
@@ -909,9 +839,7 @@ class ThreadPanels {
             return ListTile(
               leading: const Icon(Icons.bookmark),
               title: Text(
-                entry.preview.isEmpty
-                    ? entry.author
-                    : '${entry.author}: ${entry.preview}',
+                entry.preview.isEmpty ? entry.author : '${entry.author}: ${entry.preview}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -954,15 +882,12 @@ List<ThreadSummary> mergeActiveThreads(
   final since = now.subtract(window);
   final liveById = {for (final l in live) l.rootId: l};
   final archivedIds = {for (final a in archived) a.rootId};
-  bool isOpen(TwitchMessage? root, DateTime lastActivity) => root == null
-      ? !lastActivity.isBefore(since)
-      : threadRepliesOpen(root, now);
+  bool isOpen(TwitchMessage? root, DateTime lastActivity) =>
+      root == null ? !lastActivity.isBefore(since) : threadRepliesOpen(root, now);
   final out = <ThreadSummary>[];
   for (final a in archived) {
     final held = liveById[a.rootId];
-    final last = held == null || held.lastActivity.isBefore(a.lastActivity)
-        ? a.lastActivity
-        : held.lastActivity;
+    final last = held == null || held.lastActivity.isBefore(a.lastActivity) ? a.lastActivity : held.lastActivity;
     if (!isOpen(held?.root, last)) continue;
     out.add(
       ThreadSummary(
@@ -970,15 +895,9 @@ List<ThreadSummary> mergeActiveThreads(
         root: held?.root,
         lastActivity: last,
         // Archive counts sealed replies exactly; live counts may hold more.
-        replyCount: held == null || a.replyCount >= held.replyCount
-            ? a.replyCount
-            : held.replyCount,
-        previewAuthor: held?.previewAuthor.isNotEmpty ?? false
-            ? held!.previewAuthor
-            : a.author,
-        previewText: held?.previewText.isNotEmpty ?? false
-            ? held!.previewText
-            : a.preview,
+        replyCount: held == null || a.replyCount >= held.replyCount ? a.replyCount : held.replyCount,
+        previewAuthor: held?.previewAuthor.isNotEmpty ?? false ? held!.previewAuthor : a.author,
+        previewText: held?.previewText.isNotEmpty ?? false ? held!.previewText : a.preview,
       ),
     );
   }

@@ -3,11 +3,7 @@ import 'design_tokens.dart';
 
 /// One button in a [SheetActionRow].
 class SheetAction {
-  const SheetAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+  const SheetAction({required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -26,8 +22,7 @@ class SheetActionRow extends StatelessWidget {
   static const _labelHeight = 1.3;
 
   /// Row height at [scaler]'s text scale.
-  static double heightFor(TextScaler scaler) =>
-      8 + 24 + 4 + scaler.scale(_labelSize) * _labelHeight + 8;
+  static double heightFor(TextScaler scaler) => 8 + 24 + 4 + scaler.scale(_labelSize) * _labelHeight + 8;
 
   @override
   Widget build(BuildContext context) {
@@ -50,11 +45,7 @@ class SheetActionRow extends StatelessWidget {
                       action.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: _labelSize,
-                        height: _labelHeight,
-                        color: color,
-                      ),
+                      style: TextStyle(fontSize: _labelSize, height: _labelHeight, color: color),
                     ),
                   ],
                 ),
@@ -69,13 +60,7 @@ class SheetActionRow extends StatelessWidget {
 /// One action row in a bottom sheet menu. A tap closes the sheet first, so
 /// the action runs on the route below it.
 class SheetMenuTile extends StatelessWidget {
-  const SheetMenuTile({
-    super.key,
-    required this.icon,
-    required this.label,
-    this.subtitle,
-    this.onTap,
-  });
+  const SheetMenuTile({super.key, required this.icon, required this.label, this.subtitle, this.onTap});
 
   final IconData icon;
   final String label;

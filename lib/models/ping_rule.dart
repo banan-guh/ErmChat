@@ -78,13 +78,8 @@ class PingRule {
 
   factory PingRule.fromJson(Map<String, dynamic> json) {
     return PingRule(
-      id:
-          json['id'] as String? ??
-          DateTime.now().microsecondsSinceEpoch.toString(),
-      kind: PingRuleKind.values.firstWhere(
-        (k) => k.name == json['kind'],
-        orElse: () => PingRuleKind.message,
-      ),
+      id: json['id'] as String? ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      kind: PingRuleKind.values.firstWhere((k) => k.name == json['kind'], orElse: () => PingRuleKind.message),
       type: json['type'] as String? ?? 'custom',
       pattern: json['pattern'] as String? ?? '',
       wordBoundary: json['wordBoundary'] == true,
@@ -97,8 +92,7 @@ class PingRule {
   }
 }
 
-String encodeRules(List<PingRule> rules) =>
-    jsonEncode([for (final r in rules) r.toJson()]);
+String encodeRules(List<PingRule> rules) => jsonEncode([for (final r in rules) r.toJson()]);
 
 List<PingRule> decodeRules(String raw) {
   try {

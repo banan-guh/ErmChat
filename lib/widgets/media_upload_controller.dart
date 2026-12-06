@@ -13,12 +13,7 @@ import '../l10n/l10n.dart';
 
 /// Notice sink for upload results. Home wires the inline notice bar;
 /// detached uses fall back to the overlay snackbar.
-typedef NoticeCallback =
-    void Function(
-      String message, {
-      String? actionLabel,
-      VoidCallback? onAction,
-    });
+typedef NoticeCallback = void Function(String message, {String? actionLabel, VoidCallback? onAction});
 
 class MediaUploadController {
   MediaUploadController({MediaUploader? uploader, this.onNotice, this.onPaste})
@@ -72,9 +67,7 @@ class MediaUploadController {
     final XFile? picked;
     try {
       // The gallery offers videos too; the camera takes photos.
-      picked = source == ImageSource.gallery
-          ? await picker.pickMedia()
-          : await picker.pickImage(source: source);
+      picked = source == ImageSource.gallery ? await picker.pickMedia() : await picker.pickImage(source: source);
     } catch (e) {
       if (context.mounted) {
         _showSnack(context, context.l10n.mediaPickerFailed('$e'));
@@ -85,10 +78,7 @@ class MediaUploadController {
     final file = File(picked.path);
     if (await file.length() > MediaUploader.maxBytes) {
       if (context.mounted) {
-        _showSnack(
-          context,
-          context.l10n.uploadTooLarge(MediaUploader.maxBytes ~/ (1024 * 1024)),
-        );
+        _showSnack(context, context.l10n.uploadTooLarge(MediaUploader.maxBytes ~/ (1024 * 1024)));
       }
       return;
     }
@@ -126,10 +116,7 @@ class MediaUploadController {
 
   /// Uploads an image a keyboard inserted (clipboard, sticker, GIF) the same
   /// way as a picked one. Other content types are ignored.
-  Future<void> uploadInserted(
-    BuildContext context,
-    KeyboardInsertedContent content,
-  ) async {
+  Future<void> uploadInserted(BuildContext context, KeyboardInsertedContent content) async {
     if (_isUploading || !insertableMimeTypes.contains(content.mimeType)) return;
     final bytes = content.data;
     if (bytes == null || bytes.isEmpty) return;
@@ -148,10 +135,7 @@ class MediaUploadController {
   Future<void> _upload(BuildContext context, File file) async {
     progress.value = 0;
     try {
-      final result = await _uploader.uploadMedia(
-        file,
-        onProgress: (sent) => progress.value = sent,
-      );
+      final result = await _uploader.uploadMedia(file, onProgress: (sent) => progress.value = sent);
       if (!context.mounted) return;
       await _uploader.addRecent(result);
       if (!context.mounted) return;
@@ -165,32 +149,19 @@ class MediaUploadController {
     } catch (e) {
       logDebug('[Upload] failed: $e');
       if (context.mounted) {
-        _showSnack(
-          context,
-          friendlyError(e, fallback: context.l10n.uploadFailedFallback),
-        );
+        _showSnack(context, friendlyError(e, fallback: context.l10n.uploadFailedFallback));
       }
     } finally {
       progress.value = null;
     }
   }
 
-  void _showSnack(
-    BuildContext context,
-    String message, {
-    String? actionLabel,
-    VoidCallback? onAction,
-  }) {
+  void _showSnack(BuildContext context, String message, {String? actionLabel, VoidCallback? onAction}) {
     final notice = onNotice;
     if (notice != null) {
       notice(message, actionLabel: actionLabel, onAction: onAction);
       return;
     }
-    AppSnack.show(
-      context,
-      message,
-      actionLabel: actionLabel,
-      onAction: onAction,
-    );
+    AppSnack.show(context, message, actionLabel: actionLabel, onAction: onAction);
   }
 }

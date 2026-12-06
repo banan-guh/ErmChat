@@ -9,11 +9,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     var now = DateTime.utc(2026, 10, 3, 22);
     final container = ProviderContainer(
-      overrides: [
-        notificationPauseProvider.overrideWith(
-          () => NotificationPauseNotifier(now: () => now),
-        ),
-      ],
+      overrides: [notificationPauseProvider.overrideWith(() => NotificationPauseNotifier(now: () => now))],
     );
     addTearDown(container.dispose);
     final pause = container.read(notificationPauseProvider.notifier);
@@ -30,10 +26,6 @@ void main() {
 
     final expired = now.subtract(const Duration(minutes: 1));
     pause.restore(expired.millisecondsSinceEpoch);
-    expect(
-      container.read(notificationPauseProvider),
-      isNull,
-      reason: 'pause ran out while the app was closed',
-    );
+    expect(container.read(notificationPauseProvider), isNull, reason: 'pause ran out while the app was closed');
   });
 }

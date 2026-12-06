@@ -87,15 +87,8 @@ void main() {
           ),
         ),
       );
-      final video = await api.getLatestArchiveVideo(
-        TwitchAuth()..accessToken = 'tok',
-        '9',
-      );
-      expect(
-        video!.endedAt.difference(video.startedAt),
-        expected,
-        reason: 'duration "$duration"',
-      );
+      final video = await api.getLatestArchiveVideo(TwitchAuth()..accessToken = 'tok', '9');
+      expect(video!.endedAt.difference(video.startedAt), expected, reason: 'duration "$duration"');
     }
   });
 }

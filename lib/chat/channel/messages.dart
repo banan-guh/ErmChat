@@ -11,10 +11,7 @@ import '../../util/thread_utils.dart';
 
 /// Thread exemptions for truncation: saved roots and pinned rows skip the budget.
 class TruncateExemptions {
-  const TruncateExemptions({
-    this.savedRootIds = const {},
-    this.pinnedMessageIds = const {},
-  });
+  const TruncateExemptions({this.savedRootIds = const {}, this.pinnedMessageIds = const {}});
 
   final Set<String> savedRootIds;
   final Set<String> pinnedMessageIds;
@@ -64,12 +61,9 @@ enum SystemLine {
 /// One channel's buffer: newest-first order, dedup, system folding, truncation.
 /// Owns no policy: callers filter and evaluate pings before handing rows in.
 class Messages {
-  Messages({
-    required this.channel,
-    DateTime Function()? now,
-    String Function(SystemLine line)? systemText,
-  }) : now = now ?? clock.now,
-       systemText = systemText ?? _systemLineName;
+  Messages({required this.channel, DateTime Function()? now, String Function(SystemLine line)? systemText})
+    : now = now ?? clock.now,
+      systemText = systemText ?? _systemLineName;
 
   /// Buffer owner; stamped onto system rows since [TwitchMessage.channel] is final.
   final String channel;
@@ -79,8 +73,7 @@ class Messages {
   final String Function(SystemLine line) systemText;
 
   // With no app text there is no account to name, so signedIn stays empty.
-  static String _systemLineName(SystemLine line) =>
-      line == SystemLine.signedIn ? '' : line.name;
+  static String _systemLineName(SystemLine line) => line == SystemLine.signedIn ? '' : line.name;
 
   final List<TwitchMessage> _items = [];
   // Every buffered row carrying an id, for O(1) dedup and lookup.
@@ -137,12 +130,9 @@ class Messages {
   /// Id prefix of gap notes; the rest is the epoch ms they sit at.
   static const historyGapIdPrefix = 'sys_gap:';
 
-  static bool _isConnRow(TwitchMessage m) =>
-      m.isSystem && (m.messageId?.startsWith(_connIdPrefix) ?? false);
+  static bool _isConnRow(TwitchMessage m) => m.isSystem && (m.messageId?.startsWith(_connIdPrefix) ?? false);
   static bool _isConn(TwitchMessage? m, SystemLine state) =>
-      m != null &&
-      m.isSystem &&
-      (m.messageId?.startsWith('$_connIdPrefix${state.name}:') ?? false);
+      m != null && m.isSystem && (m.messageId?.startsWith('$_connIdPrefix${state.name}:') ?? false);
 
   /// When [m]'s text comes from the account or locale, tiles must not outlive either.
   static bool rowNeedsRebuild(TwitchMessage m) {
@@ -190,11 +180,7 @@ class Messages {
   TwitchMessage? byId(String id) => _byId[id];
 
   /// Dedup by id, insert at top, slack-truncate. Exemptions build lazily.
-  BufferChange add(
-    TwitchMessage msg, {
-    required int maxMessages,
-    TruncateExemptions Function()? buildExemptions,
-  }) {
+  BufferChange add(TwitchMessage msg, {required int maxMessages, TruncateExemptions Function()? buildExemptions}) {
     final id = msg.messageId;
     final held = id == null ? null : _byId[id];
     if (held != null && held.isHeld) {
@@ -223,8 +209,7 @@ class Messages {
   }
 
   /// Removes the held row carrying [id], if any.
-  bool removeHeld(String id) =>
-      removeWhere((m) => m.isHeld && m.messageId == id) > 0;
+  bool removeHeld(String id) => removeWhere((m) => m.isHeld && m.messageId == id) > 0;
 
   /// Inserts [msg] directly after (older than) the row carrying [targetId],
   /// so a late redemption header lands above its chat line in display order.
@@ -284,10 +269,7 @@ class Messages {
         if (_isDuplicateSystemEvent(systemTimes, msg)) continue;
       }
       final isNew =
-          id == null ||
-          (!_tombstones.containsKey(id) &&
-              !existingIds.contains(id) &&
-              !insertedIds.contains(id));
+          id == null || (!_tombstones.containsKey(id) && !existingIds.contains(id) && !insertedIds.contains(id));
       if (isNew) {
         if (id != null) {
           insertedIds.add(id);
@@ -315,9 +297,7 @@ class Messages {
       // row: an ignored oldest row must still anchor the note below it.
       final rawList = rawHistory.toList();
       final anchor = rawList.isEmpty ? prepared : rawList;
-      final oldestHistory = anchor
-          .map((m) => m.timestamp)
-          .reduce((a, b) => a.isBefore(b) ? a : b);
+      final oldestHistory = anchor.map((m) => m.timestamp).reduce((a, b) => a.isBefore(b) ? a : b);
       // Keyed by time and returned as inserted, so the archive keeps it and
       // scrolling back through history still shows the gap.
       final at = oldestHistory.subtract(const Duration(milliseconds: 1));
@@ -350,12 +330,7 @@ class Messages {
     if (inserted.isNotEmpty || evicted.isNotEmpty || bridged.isNotEmpty) {
       _bump();
     }
-    return MergeOutcome(
-      inserted: resident,
-      evicted: evicted,
-      accepted: inserted,
-      removed: bridged.toList(),
-    );
+    return MergeOutcome(inserted: resident, evicted: evicted, accepted: inserted, removed: bridged.toList());
   }
 
   /// Re-resolves rows baked before their catalog was complete, live or
@@ -363,24 +338,20 @@ class Messages {
   /// source-channel emote that replaces a local guess. Complete rows are not
   /// candidates. Bumps [version] and emits one mutation per touched id (a
   /// whole-channel evict when an id-less row changed). Returns rows healed.
-  int restampPartialEmotes(
-    ({List<EmoteToken>? tokens, bool complete}) Function(TwitchMessage msg)
-    resolve,
-  ) => _restamp(_items.where((m) => m.emotesPartial), (msg) {
-    final (:tokens, :complete) = resolve(msg);
-    if (complete && tokens != null) msg.emotesPartial = false;
-    return tokens;
-  }, replacePartial: true);
+  int restampPartialEmotes(({List<EmoteToken>? tokens, bool complete}) Function(TwitchMessage msg) resolve) =>
+      _restamp(_items.where((m) => m.emotesPartial), (msg) {
+        final (:tokens, :complete) = resolve(msg);
+        if (complete && tokens != null) msg.emotesPartial = false;
+        return tokens;
+      }, replacePartial: true);
 
   /// Re-resolves every row for a manual emote reload; adds emotes only.
-  int restampAllEmotes(
-    ({List<EmoteToken>? tokens, bool complete}) Function(TwitchMessage msg)
-    resolve,
-  ) => _restamp(_items, (msg) {
-    final (:tokens, :complete) = resolve(msg);
-    if (complete) msg.emotesPartial = false;
-    return tokens;
-  });
+  int restampAllEmotes(({List<EmoteToken>? tokens, bool complete}) Function(TwitchMessage msg) resolve) =>
+      _restamp(_items, (msg) {
+        final (:tokens, :complete) = resolve(msg);
+        if (complete) msg.emotesPartial = false;
+        return tokens;
+      });
 
   /// Drops tokens for emotes in [ids] after 7TV confirmed removal.
   int dropEmotes(Set<String> ids) {
@@ -409,16 +380,12 @@ class Messages {
     int window = 100,
   }) {
     if (userIds.isEmpty) return 0;
-    return _restamp(
-      _items.take(window).where((m) => userIds.contains(m.userId)),
-      resolve,
-    );
+    return _restamp(_items.take(window).where((m) => userIds.contains(m.userId)), resolve);
   }
 
   /// Reruns [rewrite] over every row after the keyword rules changed. A row
   /// it reports changed renders again.
-  int rewriteRows(bool Function(TwitchMessage msg) rewrite) =>
-      _touch(_items, rewrite);
+  int rewriteRows(bool Function(TwitchMessage msg) rewrite) => _touch(_items, rewrite);
 
   int _restamp(
     Iterable<TwitchMessage> rows,
@@ -437,10 +404,7 @@ class Messages {
     return true;
   });
 
-  int _touch(
-    Iterable<TwitchMessage> rows,
-    bool Function(TwitchMessage msg) change,
-  ) {
+  int _touch(Iterable<TwitchMessage> rows, bool Function(TwitchMessage msg) change) {
     final touchedIds = <String>[];
     var touchedIdless = false;
     var healed = 0;
@@ -524,8 +488,7 @@ class Messages {
         return false;
       }
     }
-    return _items.isEmpty ||
-        added.last.timestamp.compareTo(_items.first.timestamp) > 0;
+    return _items.isEmpty || added.last.timestamp.compareTo(_items.first.timestamp) > 0;
   }
 
   /// Set by the first Connected. Outlives its row, which a busy channel
@@ -539,15 +502,12 @@ class Messages {
   bool addConnStatus(SystemLine status) {
     assert(status.index <= SystemLine.reconnecting.index);
     var resolved = status;
-    if (resolved == SystemLine.connected &&
-        (_connectedOnce || _items.any(_isConnRow))) {
+    if (resolved == SystemLine.connected && (_connectedOnce || _items.any(_isConnRow))) {
       resolved = SystemLine.reconnected;
     }
     // A connect under a different account names it, even one that reads as
     // a reconnect, so an account switch shows who is now signed in.
-    final signedIn = status == SystemLine.connected
-        ? systemText(SystemLine.signedIn)
-        : '';
+    final signedIn = status == SystemLine.connected ? systemText(SystemLine.signedIn) : '';
     if (status == SystemLine.connected && signedIn.isEmpty) {
       _namedAccount = null;
     }
@@ -565,20 +525,12 @@ class Messages {
       // A recovery close to the previous one is the same outage flapping,
       // not a new event. Chat since an older recovery keeps both lines.
       final recentRecovery =
-          newestRecovery != -1 &&
-          now().difference(_items[newestRecovery].timestamp).abs() <=
-              _reconnectFoldWindow;
+          newestRecovery != -1 && now().difference(_items[newestRecovery].timestamp).abs() <= _reconnectFoldWindow;
       final hasActivity =
-          !recentRecovery &&
-          newestRecovery != -1 &&
-          _items.take(newestRecovery).any((m) => !_isConnRow(m));
+          !recentRecovery && newestRecovery != -1 && _items.take(newestRecovery).any((m) => !_isConnRow(m));
       // The transient outage marker never survives a recovery.
       final before = _items.length;
-      _removeRows(
-        (m) =>
-            _isConn(m, SystemLine.disconnected) ||
-            _isConn(m, SystemLine.reconnecting),
-      );
+      _removeRows((m) => _isConn(m, SystemLine.disconnected) || _isConn(m, SystemLine.reconnecting));
       if (recentRecovery && !newAccount) {
         if (_items.length != before) _bump();
         return false;
@@ -606,8 +558,7 @@ class Messages {
   /// Inserts a system row at the top with id-less text dedup. Returns false
   /// when dedup dropped it.
   bool addSystem(String text, {Color? accent, String? messageId}) {
-    if (messageId != null &&
-        _items.any((m) => m.isSystem && m.messageId == messageId)) {
+    if (messageId != null && _items.any((m) => m.isSystem && m.messageId == messageId)) {
       return false;
     }
 
@@ -630,9 +581,7 @@ class Messages {
       login: '',
       text: text,
       // The time keeps ids unique across launches, as the archive dedups.
-      messageId:
-          messageId ??
-          'sys_${now().microsecondsSinceEpoch}_${_nextSystemMessageId++}',
+      messageId: messageId ?? 'sys_${now().microsecondsSinceEpoch}_${_nextSystemMessageId++}',
       isSystem: true,
       systemAccent: accent,
       channel: channel,
@@ -645,12 +594,7 @@ class Messages {
   }
 
   /// Inserts a system row at its [at] newest-first position; false on dup id.
-  bool addSystemAt(
-    String text, {
-    required String messageId,
-    required DateTime at,
-    Color? accent,
-  }) {
+  bool addSystemAt(String text, {required String messageId, required DateTime at, Color? accent}) {
     if (_byId.containsKey(messageId)) return false;
     final row = TwitchMessage(
       login: '',
@@ -726,13 +670,11 @@ class Messages {
     return bridged;
   }
 
-  static bool _isGapNote(TwitchMessage m) =>
-      m.isSystem && (m.messageId?.startsWith(historyGapIdPrefix) ?? false);
+  static bool _isGapNote(TwitchMessage m) => m.isSystem && (m.messageId?.startsWith(historyGapIdPrefix) ?? false);
 
   /// Removes the system row carrying [messageId]. Returns true when one went.
   bool removeSystem(String messageId) {
-    final changed =
-        _removeRows((m) => m.isSystem && m.messageId == messageId) > 0;
+    final changed = _removeRows((m) => m.isSystem && m.messageId == messageId) > 0;
     if (changed) _bump();
     return changed;
   }
@@ -773,9 +715,7 @@ class Messages {
     if (_items.length < 2) return false;
     var idx = _items.indexWhere((m) => _isConn(m, SystemLine.reconnected));
     final recovered = idx >= 0;
-    idx = recovered
-        ? idx
-        : _items.indexWhere((m) => _isConn(m, SystemLine.connected));
+    idx = recovered ? idx : _items.indexWhere((m) => _isConn(m, SystemLine.connected));
     if (idx <= 0) return false;
     final msg = _items.removeAt(idx);
     if (identical(msg, _limitEnd)) _limitEnd = _items[idx - 1];
@@ -854,10 +794,7 @@ class Messages {
     return false;
   }
 
-  List<TwitchMessage> truncate(
-    int maxMessages, [
-    TruncateExemptions Function()? buildExemptions,
-  ]) {
+  List<TwitchMessage> truncate(int maxMessages, [TruncateExemptions Function()? buildExemptions]) {
     if (maxMessages <= 0) return const <TwitchMessage>[];
     _cap = maxMessages;
     if (_items.length <= maxMessages) {
@@ -868,9 +805,7 @@ class Messages {
     final exemptions = buildExemptions?.call() ?? TruncateExemptions.empty;
 
     /// Fast path: no reply rows or exemptions keeps the newest [maxMessages].
-    if (exemptions.savedRootIds.isEmpty &&
-        exemptions.pinnedMessageIds.isEmpty &&
-        !_hasThreadRows()) {
+    if (exemptions.savedRootIds.isEmpty && exemptions.pinnedMessageIds.isEmpty && !_hasThreadRows()) {
       final evicted = <TwitchMessage>[];
       for (int i = maxMessages; i < _items.length; i++) {
         _unindex(_items[i]);
@@ -900,8 +835,7 @@ class Messages {
     for (final m in _items) {
       if (m.isHeld) continue;
       final isReply = m.replyToParentId != null || m.replyThreadRootId != null;
-      final isReferenced =
-          m.messageId != null && referencedIds.contains(m.messageId);
+      final isReferenced = m.messageId != null && referencedIds.contains(m.messageId);
       if (!isReply && !isReferenced) continue;
       final key = threadKeyFor(m, parentOf);
       if (key != null) {
@@ -944,8 +878,7 @@ class Messages {
       for (final entry in threadGroups.entries) {
         var holds = false;
         for (final m in entry.value) {
-          if (m.messageId != null &&
-              exemptions.pinnedMessageIds.contains(m.messageId!)) {
+          if (m.messageId != null && exemptions.pinnedMessageIds.contains(m.messageId!)) {
             holds = true;
             break;
           }
@@ -972,8 +905,7 @@ class Messages {
       final bool keep;
       if (id != null && (savedIds.contains(id) || openIds.contains(id))) {
         keep = true;
-      } else if (rootKey != null &&
-          (activeKept[rootKey] ?? 0) < maxPinnedThreadMembers) {
+      } else if (rootKey != null && (activeKept[rootKey] ?? 0) < maxPinnedThreadMembers) {
         activeKept[rootKey] = (activeKept[rootKey] ?? 0) + 1;
         keep = true;
       } else if (m.isSystem) {
@@ -985,11 +917,7 @@ class Messages {
         }
       } else {
         final key = threadKeyFor(m, parentOf);
-        final isOrphanThread =
-            id != null &&
-            rootKey == null &&
-            key != null &&
-            threadGroups.containsKey(key);
+        final isOrphanThread = id != null && rootKey == null && key != null && threadGroups.containsKey(key);
         keep = !isOrphanThread && kept < maxMessages;
         if (keep) {
           kept++;
@@ -1009,19 +937,13 @@ class Messages {
       ..clear()
       ..addAll(retained);
     _limitEnd = kept >= maxMessages ? limitEnd : null;
-    _chatExtra = max(
-      0,
-      (_limitEnd == null ? _items.length : limitEndLen) - maxMessages,
-    );
+    _chatExtra = max(0, (_limitEnd == null ? _items.length : limitEndLen) - maxMessages);
     _retainedAtTrim = _items.length;
     _chatLengthAt = -1;
     return evicted;
   }
 
-  List<TwitchMessage> _maybeTruncate(
-    int maxMessages,
-    TruncateExemptions Function()? buildExemptions,
-  ) {
+  List<TwitchMessage> _maybeTruncate(int maxMessages, TruncateExemptions Function()? buildExemptions) {
     if (maxMessages <= 0) return const <TwitchMessage>[];
     _cap = maxMessages;
     final floor = max(maxMessages, _retainedAtTrim);
@@ -1064,10 +986,7 @@ class Messages {
     return byText;
   }
 
-  bool _isDuplicateSystemEvent(
-    Map<String, List<DateTime>> systemTimes,
-    TwitchMessage candidate,
-  ) {
+  bool _isDuplicateSystemEvent(Map<String, List<DateTime>> systemTimes, TwitchMessage candidate) {
     final times = systemTimes[candidate.text];
     if (times == null) return false;
     for (final t in times) {
@@ -1101,16 +1020,13 @@ class MessageMutations {
   final Set<void Function(String? id)> _listeners = {};
   final Set<void Function()> _allListeners = {};
 
-  void addListener(void Function(String? id) listener) =>
-      _listeners.add(listener);
+  void addListener(void Function(String? id) listener) => _listeners.add(listener);
 
-  void removeListener(void Function(String? id) listener) =>
-      _listeners.remove(listener);
+  void removeListener(void Function(String? id) listener) => _listeners.remove(listener);
 
   void addAllListener(void Function() listener) => _allListeners.add(listener);
 
-  void removeAllListener(void Function() listener) =>
-      _allListeners.remove(listener);
+  void removeAllListener(void Function() listener) => _allListeners.remove(listener);
 
   void emit(String? id) {
     if (_listeners.isEmpty) return;
@@ -1149,6 +1065,5 @@ class _ChatRows extends ListBase<TwitchMessage> {
   TwitchMessage operator [](int index) => _messages._items[index];
 
   @override
-  void operator []=(int index, TwitchMessage value) =>
-      throw UnsupportedError('read-only');
+  void operator []=(int index, TwitchMessage value) => throw UnsupportedError('read-only');
 }

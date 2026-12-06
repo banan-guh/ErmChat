@@ -60,12 +60,7 @@ class RowGateState extends State<RowGate> {
 /// The signals of the [RowGate] above a row, for a part following its visibility;
 /// listeners read the notifier, never rebuilding the row.
 class RowVisibility extends InheritedWidget {
-  const RowVisibility({
-    super.key,
-    required this.visible,
-    required this.retained,
-    required super.child,
-  });
+  const RowVisibility({super.key, required this.visible, required this.retained, required super.child});
 
   /// Whether the row intersects the viewport.
   final ValueListenable<bool> visible;
@@ -73,13 +68,11 @@ class RowVisibility extends InheritedWidget {
   /// Whether the row is still within [kRowRetainMargin] of the viewport.
   final ValueListenable<bool> retained;
 
-  static RowVisibility? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<RowVisibility>();
+  static RowVisibility? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<RowVisibility>();
 
   @override
   bool updateShouldNotify(RowVisibility oldWidget) =>
-      !identical(oldWidget.visible, visible) ||
-      !identical(oldWidget.retained, retained);
+      !identical(oldWidget.visible, visible) || !identical(oldWidget.retained, retained);
 }
 
 /// Updates each row's gate from [pos]: rows outside the viewport freeze emotes, past
@@ -94,7 +87,6 @@ void syncRowGates(Set<RowGateState> gates, ScrollPosition pos) {
     final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
     final bottom = top + box.size.height;
     gate.visible.value = top < extent && bottom > 0;
-    gate.retained.value =
-        top < extent + kRowRetainMargin && bottom > -kRowRetainMargin;
+    gate.retained.value = top < extent + kRowRetainMargin && bottom > -kRowRetainMargin;
   }
 }

@@ -7,10 +7,7 @@ import 'widget_test_harness.dart';
 void main() {
   final taps = <String>[];
 
-  Future<void> pumpTile(
-    WidgetTester tester, {
-    bool doubleTapUser = true,
-  }) async {
+  Future<void> pumpTile(WidgetTester tester, {bool doubleTapUser = true}) async {
     taps.clear();
     await tester.pumpWidget(
       MaterialApp(
@@ -19,20 +16,15 @@ void main() {
           body: Align(
             alignment: Alignment.topLeft,
             child: ChatMessageTile(
-              message: TwitchMessage(
-                login: 'alice',
-                text: 'hi there friend',
-                channel: 'somechannel',
-                messageId: 'm1',
-              ),
+              message: TwitchMessage(login: 'alice', text: 'hi there friend', channel: 'somechannel', messageId: 'm1'),
               channel: 'somechannel',
               surface: Colors.white,
               textScale: 1.0,
               showTimestamp: false,
               buildBadgeSpans: (_, _, {double badgeScale = 1.0}) => const [],
-              buildMessageSpans:
-                  (_, _, _, {colored = false, textScale = 1.0, onImageTap}) =>
-                      <InlineSpan>[const TextSpan(text: 'hi there friend')],
+              buildMessageSpans: (_, _, _, {colored = false, textScale = 1.0, onImageTap}) => <InlineSpan>[
+                const TextSpan(text: 'hi there friend'),
+              ],
               bodyIsCached: (_, _) => false,
               onTapUser: (_, login, _) => taps.add('user:$login'),
               onDoubleTapUser: doubleTapUser ? (_) => taps.add('copy') : null,
@@ -47,20 +39,12 @@ void main() {
 
   // Global rect of "alice: " in the row paragraph.
   Rect nameRect(WidgetTester tester) {
-    final paragraph = tester.renderObject<RenderParagraph>(
-      find.byType(RichText).first,
-    );
-    final box = paragraph
-        .getBoxesForSelection(
-          const TextSelection(baseOffset: 0, extentOffset: 7),
-        )
-        .first
-        .toRect();
+    final paragraph = tester.renderObject<RenderParagraph>(find.byType(RichText).first);
+    final box = paragraph.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 7)).first.toRect();
     return box.shift(paragraph.localToGlobal(Offset.zero));
   }
 
-  Future<void> settle(WidgetTester tester) =>
-      tester.pump(const Duration(milliseconds: 350));
+  Future<void> settle(WidgetTester tester) => tester.pump(const Duration(milliseconds: 350));
 
   testWidgets('name and body taps route to the right action', (tester) async {
     await pumpTile(tester);

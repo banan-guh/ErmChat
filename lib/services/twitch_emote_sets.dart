@@ -14,12 +14,7 @@ import 'twitch_auth.dart';
 /// Owns the fetch bookkeeping (fetched ids, in-flight ids, owner logins) and
 /// fans resolved subscriber emotes into the store's per-channel lists.
 class TwitchEmoteSets {
-  TwitchEmoteSets({
-    required this._fetcher,
-    required this._store,
-    required this._tier,
-    this.getChannelUserIds,
-  });
+  TwitchEmoteSets({required this._fetcher, required this._store, required this._tier, this.getChannelUserIds});
 
   final EmoteFetcher _fetcher;
   final EmoteStore _store;
@@ -82,23 +77,16 @@ class TwitchEmoteSets {
     _twitchCatalogUnlockIds.clear();
   }
 
-  Future<void> storeUserTwitchEmotes(
-    Map<String, List<Emote>> perChannel, {
-    bool authoritative = false,
-  }) async {
+  Future<void> storeUserTwitchEmotes(Map<String, List<Emote>> perChannel, {bool authoritative = false}) async {
     if (_tier() == EmoteFetchTier.nothing) return;
     _store.storeUserTwitchEmotes(perChannel, authoritative: authoritative);
   }
 
-  Map<String, String> _openChannels(Map<String, String> fallback) =>
-      getChannelUserIds?.call() ?? fallback;
+  Map<String, String> _openChannels(Map<String, String> fallback) => getChannelUserIds?.call() ?? fallback;
 
   /// Loads the account's Twitch emotes once, then on later calls only
   /// re-attaches them to channels joined since (owner logins healed).
-  Future<void> loadUserEmotes(
-    TwitchAuth auth,
-    Map<String, String> openChannelUserIds,
-  ) async {
+  Future<void> loadUserEmotes(TwitchAuth auth, Map<String, String> openChannelUserIds) async {
     if (_tier() == EmoteFetchTier.nothing) return;
     // Anonymous has no account emotes, and no user id would ever arrive.
     if (auth.accessToken == null) return;
@@ -119,10 +107,7 @@ class TwitchEmoteSets {
       // it rather than skip, since nothing else retries the fetch.
       final userId = auth.userId ?? await _awaitUserId(auth);
       if (userId == null || userId.isEmpty) return;
-      final byOwner = await _fetcher.fetchUserEmotes(
-        userId,
-        accessToken: auth.accessToken,
-      );
+      final byOwner = await _fetcher.fetchUserEmotes(userId, accessToken: auth.accessToken);
       if (account != _account) return;
       final perOwner = <String, List<Emote>>{};
       final unlocked = <Emote>[];
@@ -142,11 +127,7 @@ class TwitchEmoteSets {
             if (EmoteStore.isTwitchLocked(e)) {
               owned.add(e);
             } else {
-              unlocked.add(
-                e.scope == EmoteScope.channel
-                    ? e.copyWith(scope: EmoteScope.global)
-                    : e,
-              );
+              unlocked.add(e.scope == EmoteScope.channel ? e.copyWith(scope: EmoteScope.global) : e);
             }
           }
           if (owned.isNotEmpty) {
@@ -198,10 +179,7 @@ class TwitchEmoteSets {
   }
 
   /// Re-fetches the account's emotes (manual emote reload).
-  Future<void> reloadUserEmotes(
-    TwitchAuth auth,
-    Map<String, String> openChannelUserIds,
-  ) async {
+  Future<void> reloadUserEmotes(TwitchAuth auth, Map<String, String> openChannelUserIds) async {
     if (_tier() == EmoteFetchTier.nothing || _inflight) return;
     _fetched = false;
     await loadUserEmotes(auth, openChannelUserIds);
@@ -219,9 +197,7 @@ class TwitchEmoteSets {
     _emoteOwnerLogins.clear();
     _fetchedSubEmotesByOwner.clear();
     final removedIds = <String>{..._unlockedTwitchEmotes.keys};
-    final removedCodes = <String>{
-      for (final e in _unlockedTwitchEmotes.values) e.code,
-    };
+    final removedCodes = <String>{for (final e in _unlockedTwitchEmotes.values) e.code};
     final removedCatalogIds = <String>{..._twitchCatalogUnlockIds};
     clearUnlocks();
     _store.clearAccountScopedState(
@@ -242,10 +218,7 @@ class TwitchEmoteSets {
         if (e.id.isNotEmpty) e.id,
     };
     _unlockedTwitchEmotes.removeWhere(
-      (key, old) =>
-          incomingIds.contains(key) ||
-          incomingIds.contains(old.id) ||
-          incomingCodes.contains(old.code),
+      (key, old) => incomingIds.contains(key) || incomingIds.contains(old.id) || incomingCodes.contains(old.code),
     );
     for (final e in emotes) {
       _unlockedTwitchEmotes[e.id.isNotEmpty ? e.id : e.code] = e;
@@ -277,47 +250,32 @@ class TwitchEmoteSets {
   }
 
   /// Re-stores cached subs with resolved ownerChannel (reconnect heal).
-  Future<void> _reStoreCachedSubs(
-    Map<String, String> openChannelUserIds,
-  ) async {
+  Future<void> _reStoreCachedSubs(Map<String, String> openChannelUserIds) async {
     if (_fetchedSubEmotesByOwner.isEmpty) return;
     final targets = openChannelUserIds.keys.toList();
     if (targets.isEmpty) return;
-    await storeUserTwitchEmotes(
-      _buildPerChannelEmotes(_fetchedSubEmotesByOwner, targets),
-    );
+    await storeUserTwitchEmotes(_buildPerChannelEmotes(_fetchedSubEmotesByOwner, targets));
   }
 
   /// Builds per-channel subs map with owner stamps.
-  Map<String, List<Emote>> _buildPerChannelEmotes(
-    Map<String, List<Emote>> perOwner,
-    List<String> targets,
-  ) {
+  Map<String, List<Emote>> _buildPerChannelEmotes(Map<String, List<Emote>> perOwner, List<String> targets) {
     final perChannel = <String, List<Emote>>{};
     for (final target in targets) {
       final list = <Emote>[];
       for (final entry in perOwner.entries) {
         final ownerLogin = _emoteOwnerLogins[entry.key];
         for (final e in entry.value) {
-          final meta = e.meta is TwitchMeta
-              ? e.meta as TwitchMeta
-              : const TwitchMeta(kind: TwitchEmoteKind.standard);
+          final meta = e.meta is TwitchMeta ? e.meta as TwitchMeta : const TwitchMeta(kind: TwitchEmoteKind.standard);
           // Follower emotes only work in their home channel; subs and bits
           // are usable everywhere.
-          if (meta.kind == TwitchEmoteKind.follower &&
-              ownerLogin?.toLowerCase() != target.toLowerCase()) {
+          if (meta.kind == TwitchEmoteKind.follower && ownerLogin?.toLowerCase() != target.toLowerCase()) {
             continue;
           }
           list.add(
             Emote(
               id: e.id,
               code: e.code,
-              meta: TwitchMeta(
-                kind: meta.kind,
-                subTier: meta.subTier,
-                ownerChannel: ownerLogin,
-                ownerId: entry.key,
-              ),
+              meta: TwitchMeta(kind: meta.kind, subTier: meta.subTier, ownerChannel: ownerLogin, ownerId: entry.key),
               scales: e.scales,
               isAnimated: e.isAnimated,
               isZeroWidth: e.isZeroWidth,

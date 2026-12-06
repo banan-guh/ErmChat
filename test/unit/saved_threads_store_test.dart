@@ -12,13 +12,7 @@ import 'package:ermchat/services/saved_threads_store.dart';
 
 final _t0 = DateTime.utc(2026, 10, 1, 12);
 
-TwitchMessage _msg(
-  String id,
-  String channel, {
-  String? rootId,
-  int seconds = 0,
-  String? text,
-}) => TwitchMessage(
+TwitchMessage _msg(String id, String channel, {String? rootId, int seconds = 0, String? text}) => TwitchMessage(
   login: 'alice',
   displayName: 'Alice',
   text: text ?? 'hello world $id',
@@ -63,13 +57,8 @@ void main() {
       return openDb();
     }
 
-    SavedThreadsStore storeOn(
-      ArchiveStore? db, {
-      Timer Function(Duration, void Function())? createTimer,
-    }) => SavedThreadsStore(
-      store: Future.value(db),
-      createTimer: createTimer ?? Timer.new,
-    );
+    SavedThreadsStore storeOn(ArchiveStore? db, {Timer Function(Duration, void Function())? createTimer}) =>
+        SavedThreadsStore(store: Future.value(db), createTimer: createTimer ?? Timer.new);
 
     Future<int> rows(ArchiveStore db, String channel, String root) async =>
         (await db.threadMessages(channel, root)).length;
@@ -88,10 +77,7 @@ void main() {
       expect(other.hasChannel('forsen'), isTrue);
       await other.ensureMessages('forsen', 'r1');
       final msgs = other.messagesFor('forsen', 'r1');
-      expect(msgs.map((m) => m.messageId), [
-        'c1',
-        'r1',
-      ], reason: 'newest first');
+      expect(msgs.map((m) => m.messageId), ['c1', 'r1'], reason: 'newest first');
       expect(msgs.last.text, 'hello world r1');
     });
 
@@ -105,10 +91,7 @@ void main() {
       store.appendMessage(_msg('c2', 'forsen', rootId: 'r1', seconds: 2));
 
       db = await reopen(db);
-      final ids = (await db.threadMessages(
-        'forsen',
-        'r1',
-      )).map((r) => r.messageId);
+      final ids = (await db.threadMessages('forsen', 'r1')).map((r) => r.messageId);
       expect(ids, unorderedEquals(['r1', 'c1']));
     });
 
@@ -117,9 +100,7 @@ void main() {
       final store = storeOn(db);
       final root = _msg('r1', 'forsen');
       store.toggle(SavedThread.fromMessage(root, 'r1'), [root]);
-      store.toggle(SavedThread.fromMessage(_msg('r2', 'forsen'), 'r2'), [
-        _msg('r2', 'forsen'),
-      ]);
+      store.toggle(SavedThread.fromMessage(_msg('r2', 'forsen'), 'r2'), [_msg('r2', 'forsen')]);
       await store.flushIo();
       expect(store.remove('forsen', 'r1'), isTrue);
       await store.flushIo();
@@ -164,57 +145,36 @@ void main() {
     test('a large thread decodes off the isolate intact', () async {
       final db = await openDb();
       final store = storeOn(db);
-      final log = [
-        for (var i = 0; i < 300; i++)
-          _msg('m$i', 'forsen', seconds: i, text: 'x' * 300),
-      ];
+      final log = [for (var i = 0; i < 300; i++) _msg('m$i', 'forsen', seconds: i, text: 'x' * 300)];
       store.toggle(SavedThread.fromMessage(log.first, 'm0'), log);
       await store.flushIo();
 
       final other = storeOn(db);
       await other.load();
       expect(other.threads, hasLength(1), reason: 'bookmarks load eagerly');
-      expect(
-        other.messagesFor('forsen', 'm0'),
-        isEmpty,
-        reason: 'the message log is not decoded at startup',
-      );
+      expect(other.messagesFor('forsen', 'm0'), isEmpty, reason: 'the message log is not decoded at startup');
       await other.ensureMessages('forsen', 'm0');
       final msgs = other.messagesFor('forsen', 'm0');
       expect(msgs, hasLength(300));
       expect(msgs.first.messageId, 'm299');
       await other.ensureMessages('forsen', 'm0');
-      expect(
-        other.messagesFor('forsen', 'm0'),
-        hasLength(300),
-        reason: 'a second ensure does not duplicate the log',
-      );
+      expect(other.messagesFor('forsen', 'm0'), hasLength(300), reason: 'a second ensure does not duplicate the log');
     });
 
     test('live replies merge with the loaded log and dedupe by id', () async {
       final db = await openDb();
       final seed = storeOn(db);
       final root = _msg('r1', 'forsen', seconds: 0);
-      seed.toggle(SavedThread.fromMessage(root, 'r1'), [
-        root,
-        _msg('m1', 'forsen', seconds: 1),
-      ]);
+      seed.toggle(SavedThread.fromMessage(root, 'r1'), [root, _msg('m1', 'forsen', seconds: 1)]);
       await seed.flushIo();
 
       final other = storeOn(db);
       await other.load();
-      expect(
-        other.appendMessage(_msg('m2', 'forsen', rootId: 'r1', seconds: 2)),
-        isTrue,
-      );
+      expect(other.appendMessage(_msg('m2', 'forsen', rootId: 'r1', seconds: 2)), isTrue);
       await other.ensureMessages('forsen', 'r1');
       final msgs = other.messagesFor('forsen', 'r1');
       expect(msgs.map((m) => m.messageId), containsAll(['r1', 'm1', 'm2']));
-      expect(
-        msgs,
-        hasLength(3),
-        reason: 'the live reply merged without a dupe',
-      );
+      expect(msgs, hasLength(3), reason: 'the live reply merged without a dupe');
       expect(
         other.appendMessage(_msg('m2', 'forsen', rootId: 'r1', seconds: 2)),
         isFalse,
@@ -244,19 +204,10 @@ void main() {
         channel: 'forsen',
         replyToParentId: 'p1',
         replyThreadRootId: 'r1',
-        emotePositions: const [
-          EmotePosition(
-            emoteId: '25',
-            startIndex: 3,
-            endIndex: 7,
-            emoteCode: 'Kappa',
-          ),
-        ],
+        emotePositions: const [EmotePosition(emoteId: '25', startIndex: 3, endIndex: 7, emoteCode: 'Kappa')],
         badges: const [MessageBadge(setId: 'vip', versionId: '1')],
       );
-      final back = TwitchMessage.fromJson(
-        Map<String, dynamic>.from(jsonDecode(jsonEncode(msg.toJson())) as Map),
-      );
+      final back = TwitchMessage.fromJson(Map<String, dynamic>.from(jsonDecode(jsonEncode(msg.toJson())) as Map));
       expect(back.login, 'alice');
       expect(back.text, 'hi Kappa');
       expect(back.messageId, 'm1');

@@ -5,18 +5,8 @@ import 'package:ermchat/models/point_rewards.dart';
 import 'package:ermchat/models/twitch_message.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-TwitchMessage _live(
-  String id, {
-  String login = 'alice',
-  String channel = 'test',
-  HighlightState? highlight,
-}) => TwitchMessage(
-  login: login,
-  text: 'hello $id',
-  messageId: id,
-  channel: channel,
-  highlight: highlight,
-);
+TwitchMessage _live(String id, {String login = 'alice', String channel = 'test', HighlightState? highlight}) =>
+    TwitchMessage(login: login, text: 'hello $id', messageId: id, channel: channel, highlight: highlight);
 
 TwitchMessage _reply(String id, String rootId) => TwitchMessage(
   login: 'bob',
@@ -40,61 +30,23 @@ void main() {
     test('clearAccountScopedState keeps rows and threads', () {
       final chat = _chat();
       final channel = chat.ensure('test');
-      for (final msg in [
-        _live('m1', login: 'me'),
-        _live('m2'),
-        _live('r1', login: 'alice'),
-        _reply('c1', 'r1'),
-      ]) {
-        channel.receive(
-          msg,
-          maxMessages: 100,
-          isSelected: true,
-          ownLogin: 'me',
-        );
+      for (final msg in [_live('m1', login: 'me'), _live('m2'), _live('r1', login: 'alice'), _reply('c1', 'r1')]) {
+        channel.receive(msg, maxMessages: 100, isSelected: true, ownLogin: 'me');
       }
       channel.threads.syncSavedKeys('test', {'test:r1'});
       final mentionMsg = _live('m3', highlight: _mention);
-      channel.receive(
-        mentionMsg,
-        maxMessages: 100,
-        isSelected: false,
-        ownLogin: 'me',
-      );
+      channel.receive(mentionMsg, maxMessages: 100, isSelected: false, ownLogin: 'me');
       chat.noteMention();
       chat.mentions.add([mentionMsg], maxMessages: 100);
       channel.moderation.addHeld(
-        const HeldMessage(
-          messageId: 'h1',
-          channel: 'test',
-          userLogin: 'spammer',
-          text: 'buy now',
-          category: 'spam',
-        ),
+        const HeldMessage(messageId: 'h1', channel: 'test', userLogin: 'spammer', text: 'buy now', category: 'spam'),
       );
       final at = DateTime(2026, 1, 1);
-      channel.moderation.addWarning(
-        WarnEntry(at: at, channel: 'test', target: 'spammer', moderator: 'mod'),
-      );
-      channel.moderation.putBan(
-        BanEntry(at: at, channel: 'test', login: 'spammer', moderator: 'mod'),
-      );
-      channel.moderation.noteSuspicious(
-        SuspiciousInfo(
-          at: at,
-          channel: 'test',
-          login: 'spammer',
-          status: 'monitored',
-        ),
-      );
+      channel.moderation.addWarning(WarnEntry(at: at, channel: 'test', target: 'spammer', moderator: 'mod'));
+      channel.moderation.putBan(BanEntry(at: at, channel: 'test', login: 'spammer', moderator: 'mod'));
+      channel.moderation.noteSuspicious(SuspiciousInfo(at: at, channel: 'test', login: 'spammer', status: 'monitored'));
       channel.points.setRewards(const [
-        PointReward(
-          id: 'r1',
-          title: 'Hydrate',
-          cost: 100,
-          isEnabled: true,
-          isPaused: false,
-        ),
+        PointReward(id: 'r1', title: 'Hydrate', cost: 100, isEnabled: true, isPaused: false),
       ]);
       channel.points.upsertRedemption(
         const PointRedemption(
@@ -157,13 +109,7 @@ void main() {
       var blocked = <String>{'spammer'};
       chat.filter.rule = (m) => blocked.contains(m.login);
       chat.ensure('test');
-      void receive(TwitchMessage m) => chat.receive(
-        'test',
-        m,
-        maxMessages: 100,
-        isSelected: false,
-        ownLogin: null,
-      );
+      void receive(TwitchMessage m) => chat.receive('test', m, maxMessages: 100, isSelected: false, ownLogin: null);
       receive(_live('m1', login: 'spammer', highlight: _mention));
       expect(chat.channelFor('test')!.messages.items, hasLength(1));
       expect(chat.unreadMentions, 0, reason: 'a hidden mention counted');
@@ -181,11 +127,7 @@ void main() {
 
       blocked = {'bob', 'spammer'};
       chat.filter.invalidate();
-      expect(
-        chat.unreadMentions,
-        0,
-        reason: 'hiding a mention drops its count',
-      );
+      expect(chat.unreadMentions, 0, reason: 'hiding a mention drops its count');
       expect(chat.channelFor('test')!.unread.hasMention, isFalse);
     });
 
@@ -194,13 +136,7 @@ void main() {
       chat.ensure('a');
       chat.remove('a');
 
-      final result = chat.receive(
-        'a',
-        _live('m1', channel: 'a'),
-        maxMessages: 100,
-        isSelected: false,
-        ownLogin: null,
-      );
+      final result = chat.receive('a', _live('m1', channel: 'a'), maxMessages: 100, isSelected: false, ownLogin: null);
 
       expect(result.inserted, isFalse);
       expect(chat.contains('a'), isFalse, reason: 'zombie channel');
@@ -210,12 +146,7 @@ void main() {
       final chat = _chat();
       final channel = chat.ensure('test');
       final msg = _live('m1', highlight: _mention);
-      final result = channel.receive(
-        msg,
-        maxMessages: 100,
-        isSelected: false,
-        ownLogin: null,
-      );
+      final result = channel.receive(msg, maxMessages: 100, isSelected: false, ownLogin: null);
       if (result.countMention) chat.noteMention();
       expect(chat.unreadMentions, 1);
       expect(channel.unread.mentionCount, 1);
@@ -234,66 +165,27 @@ void main() {
       final bump = chat.mentionsBump.value;
       final unread = chat.unreadVersion.value;
       final mirrored = chat.mentions.version.value;
-      final batch = [
-        for (var i = 0; i < 3; i++)
-          _live('m$i', channel: 'test', highlight: _mention),
-      ];
+      final batch = [for (var i = 0; i < 3; i++) _live('m$i', channel: 'test', highlight: _mention)];
 
-      final result = chat.receiveAll(
-        'test',
-        batch,
-        maxMessages: 100,
-        isSelected: false,
-        ownLogin: null,
-      );
+      final result = chat.receiveAll('test', batch, maxMessages: 100, isSelected: false, ownLogin: null);
 
       expect(result.inserted, 3);
       expect(result.mentioned, 3);
       expect(result.counted, 3);
       expect(chat.unreadMentions, 3);
       expect(chat.mentions.items.map((m) => m.messageId), ['m2', 'm1', 'm0']);
-      expect(
-        chat.mentionsBump.value,
-        bump + 1,
-        reason: 'one bell bump per burst, not one per row',
-      );
-      expect(
-        chat.unreadVersion.value,
-        unread + 1,
-        reason: 'one tab rebuild per burst, not one per row',
-      );
-      expect(
-        chat.mentions.version.value,
-        mirrored + 1,
-        reason: 'one inbox mirror per burst, not one per row',
-      );
+      expect(chat.mentionsBump.value, bump + 1, reason: 'one bell bump per burst, not one per row');
+      expect(chat.unreadVersion.value, unread + 1, reason: 'one tab rebuild per burst, not one per row');
+      expect(chat.mentions.version.value, mirrored + 1, reason: 'one inbox mirror per burst, not one per row');
     });
 
     test('receiveAll on a missing channel or empty batch inserts nothing', () {
       final chat = _chat(now: () => DateTime(2026, 1, 1));
       const empty = (inserted: 0, mentioned: 0, counted: 0);
-      expect(
-        chat.receiveAll(
-          'missing',
-          [_live('m1')],
-          maxMessages: 100,
-          isSelected: false,
-          ownLogin: null,
-        ),
-        empty,
-      );
+      expect(chat.receiveAll('missing', [_live('m1')], maxMessages: 100, isSelected: false, ownLogin: null), empty);
       chat.ensure('test');
       final bump = chat.mentionsBump.value;
-      expect(
-        chat.receiveAll(
-          'test',
-          const [],
-          maxMessages: 100,
-          isSelected: false,
-          ownLogin: null,
-        ),
-        empty,
-      );
+      expect(chat.receiveAll('test', const [], maxMessages: 100, isSelected: false, ownLogin: null), empty);
       expect(chat.mentionsBump.value, bump);
     });
 
@@ -314,11 +206,7 @@ void main() {
 
       expect(chat.markDeleted('test', 'm1'), isTrue);
 
-      expect(
-        chat.mentions.version.value,
-        before + 1,
-        reason: 'the inbox tile rebuilds on a channel delete',
-      );
+      expect(chat.mentions.version.value, before + 1, reason: 'the inbox tile rebuilds on a channel delete');
       expect(emitted, ['m1']);
       expect(chat.channelFor('test')!.messages.byId('m1')!.deleted, isTrue);
 
@@ -328,58 +216,37 @@ void main() {
 
       receive('m2');
       before = chat.mentions.version.value;
-      expect(
-        chat.channelFor('test')!.messages.updateText('m2', 'edited'),
-        isTrue,
-      );
+      expect(chat.channelFor('test')!.messages.updateText('m2', 'edited'), isTrue);
       chat.touchMentionRow('m2');
 
-      expect(
-        chat.mentions.version.value,
-        before + 1,
-        reason: 'the inbox tile rebuilds on a channel edit',
-      );
+      expect(chat.mentions.version.value, before + 1, reason: 'the inbox tile rebuilds on a channel edit');
       expect(emitted, ['m1', 'm2']);
-      expect(
-        chat.mentions.items.singleWhere((m) => m.messageId == 'm2').text,
-        'edited',
-      );
+      expect(chat.mentions.items.singleWhere((m) => m.messageId == 'm2').text, 'edited');
     });
 
-    test(
-      'a bell clear consumes stale whisper counts without eating mentions',
-      () {
-        final chat = _chat(now: () => DateTime(2026, 1, 1));
-        chat.noteWhisper();
-        chat.noteWhisper();
-        expect(chat.whisperUnread, 2);
+    test('a bell clear consumes stale whisper counts without eating mentions', () {
+      final chat = _chat(now: () => DateTime(2026, 1, 1));
+      chat.noteWhisper();
+      chat.noteWhisper();
+      expect(chat.whisperUnread, 2);
 
-        chat.clearAllUnread();
+      chat.clearAllUnread();
 
-        expect(chat.whisperUnread, 0);
-        chat.markWhispersSeen(2);
-        expect(
-          chat.unreadMentions,
-          0,
-          reason: 'a stale tab count never drives the bell negative',
-        );
+      expect(chat.whisperUnread, 0);
+      chat.markWhispersSeen(2);
+      expect(chat.unreadMentions, 0, reason: 'a stale tab count never drives the bell negative');
 
-        chat.ensure('test');
-        chat.receive(
-          'test',
-          _live('m1', channel: 'test', highlight: _mention),
-          maxMessages: 100,
-          isSelected: false,
-          ownLogin: null,
-        );
-        chat.markWhispersSeen(5);
-        expect(
-          chat.unreadMentions,
-          1,
-          reason: 'whisper marks never eat mention counts',
-        );
-        expect(chat.whisperUnread, 0);
-      },
-    );
+      chat.ensure('test');
+      chat.receive(
+        'test',
+        _live('m1', channel: 'test', highlight: _mention),
+        maxMessages: 100,
+        isSelected: false,
+        ownLogin: null,
+      );
+      chat.markWhispersSeen(5);
+      expect(chat.unreadMentions, 1, reason: 'whisper marks never eat mention counts');
+      expect(chat.whisperUnread, 0);
+    });
   });
 }

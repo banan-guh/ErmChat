@@ -89,17 +89,14 @@ class HomeAppBar {
   final VoidCallback editLayout;
   final ComposerController composer;
 
-  bool _isChannelLive(String channel) =>
-      chat.channelFor(channel)?.info.isLive ?? false;
+  bool _isChannelLive(String channel) => chat.channelFor(channel)?.info.isLive ?? false;
 
   /// View menu stream toggle: a running stream, no login, or a live
   /// channel; the dev setting offers it anywhere.
   bool _showStreamToggle() =>
       streamPlayer.isActive ||
       !twitchAuth.isConfigured ||
-      (selectedChannel() != null &&
-          (_isChannelLive(selectedChannel()!) ||
-              Settings.devShowOfflineStream.value));
+      (selectedChannel() != null && (_isChannelLive(selectedChannel()!) || Settings.devShowOfflineStream.value));
 
   void _onBellPressed() {
     chat.clearAllUnread();
@@ -125,19 +122,13 @@ class HomeAppBar {
       showModView: () {
         final channel = selectedChannel();
         if (channel == null) return false;
-        return chatConn.isModerationActive(channel) ||
-            chatConn.isAutomodActive(channel) ||
-            mod.devModViewFor(channel);
+        return chatConn.isModerationActive(channel) || chatConn.isAutomodActive(channel) || mod.devModViewFor(channel);
       },
       onToggleSearch: toggleSearch,
     );
   }
 
-  Widget action(
-    BuildContext context,
-    ChromeAction action, {
-    VoidCallback? onCalendar,
-  }) => switch (action) {
+  Widget action(BuildContext context, ChromeAction action, {VoidCallback? onCalendar}) => switch (action) {
     ChromeAction.join => _joinButton(),
     ChromeAction.mentions => mentionsButton(context),
     ChromeAction.threads => threadsButton(context),
@@ -145,9 +136,7 @@ class HomeAppBar {
     ChromeAction.overflow => overflowMenu(context),
     ChromeAction.history => _historyButton(),
     ChromeAction.viewMenu => chromeMenu(onCalendar: onCalendar),
-    ChromeAction.clear => ClearMessageButton(
-      controller: composer.messageController,
-    ),
+    ChromeAction.clear => ClearMessageButton(controller: composer.messageController),
   };
 
   Widget stripTrailing({VoidCallback? onCalendar}) {
@@ -162,25 +151,18 @@ class HomeAppBar {
     return Builder(
       builder: (context) => Row(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final a in actions) action(context, a, onCalendar: onCalendar),
-        ],
+        children: [for (final a in actions) action(context, a, onCalendar: onCalendar)],
       ),
     );
   }
 
   bool get stripJoinTab => !themeSpec().places(ChromeAction.join);
 
-  bool joinBusy() =>
-      !disableJoinSpinner() && (chatLoading() || networkBusy.value);
+  bool joinBusy() => !disableJoinSpinner() && (chatLoading() || networkBusy.value);
 
-  Listenable get joinBusyListenable =>
-      Listenable.merge([chatConn.connectionStateNotifier, networkBusy]);
+  Listenable get joinBusyListenable => Listenable.merge([chatConn.connectionStateNotifier, networkBusy]);
 
-  Widget _historyButton() => SentHistoryButton(
-    history: composer.sentHistory,
-    onSelect: composer.loadFromHistory,
-  );
+  Widget _historyButton() => SentHistoryButton(history: composer.sentHistory, onSelect: composer.loadFromHistory);
 
   Widget _joinButton() {
     return ListenableBuilder(
@@ -190,9 +172,7 @@ class HomeAppBar {
         // Joining mid-connect is fine; the join runs the retry path.
         return IconButton(
           icon: const Icon(Icons.add),
-          tooltip: busy
-              ? context.l10n.loadingEllipsis
-              : context.l10n.addChannels,
+          tooltip: busy ? context.l10n.loadingEllipsis : context.l10n.addChannels,
           onPressed: chat.length >= kMaxChannels ? null : addChannelDialog,
         );
       },
@@ -202,12 +182,7 @@ class HomeAppBar {
   Widget joinTab(BuildContext context) {
     return Tooltip(
       message: context.l10n.addChannels,
-      child: Icon(
-        Icons.add,
-        color: chat.length >= kMaxChannels
-            ? Theme.of(context).disabledColor
-            : null,
-      ),
+      child: Icon(Icons.add, color: chat.length >= kMaxChannels ? Theme.of(context).disabledColor : null),
     );
   }
 
@@ -225,10 +200,7 @@ class HomeAppBar {
     return ListenableBuilder(
       listenable: chat.mentionsBump,
       builder: (context, _) => IconButton(
-        icon: Icon(
-          Icons.notifications_active,
-          color: chat.unreadMentions > 0 ? theme.colorScheme.error : null,
-        ),
+        icon: Icon(Icons.notifications_active, color: chat.unreadMentions > 0 ? theme.colorScheme.error : null),
         tooltip: context.l10n.sectionMentions,
         onPressed: _onBellPressed,
       ),
@@ -239,16 +211,12 @@ class HomeAppBar {
     icon: const Icon(Icons.forum_outlined),
     tooltip: context.l10n.threads,
     // Toggles, like the bell: a second tap closes the open threads panel.
-    onPressed: () => activePanel() == OverlayPanel.thread
-        ? unawaited(closePanel())
-        : threads.showThreadsDashboard(tab: 1),
+    onPressed: () =>
+        activePanel() == OverlayPanel.thread ? unawaited(closePanel()) : threads.showThreadsDashboard(tab: 1),
   );
 
-  Widget settingsButton(BuildContext context) => IconButton(
-    icon: const Icon(Icons.settings),
-    tooltip: context.l10n.settingsTitle,
-    onPressed: openSettings,
-  );
+  Widget settingsButton(BuildContext context) =>
+      IconButton(icon: const Icon(Icons.settings), tooltip: context.l10n.settingsTitle, onPressed: openSettings);
 
   /// The ⋮ menu; settings heads it when folded in, unplaced entries join
   /// so nothing goes missing.
@@ -258,37 +226,17 @@ class HomeAppBar {
     return ChromeMenu(
       entries: () => [
         if (spec.settingsInMenu) ...[
-          ChromeMenuEntry(
-            l10n.settingsTitle,
-            openSettings,
-            icon: Icons.settings,
-          ),
+          ChromeMenuEntry(l10n.settingsTitle, openSettings, icon: Icons.settings),
           const ChromeMenuEntry.divider(),
         ],
         if (!spec.places(ChromeAction.threads))
-          ChromeMenuEntry(
-            l10n.threads,
-            () => threads.showThreadsDashboard(tab: 1),
-            icon: Icons.forum_outlined,
-          ),
+          ChromeMenuEntry(l10n.threads, () => threads.showThreadsDashboard(tab: 1), icon: Icons.forum_outlined),
         if (!spec.places(ChromeAction.mentions))
-          ChromeMenuEntry(
-            l10n.sectionMentions,
-            _onBellPressed,
-            icon: Icons.notifications_none,
-          ),
+          ChromeMenuEntry(l10n.sectionMentions, _onBellPressed, icon: Icons.notifications_none),
         if (!spec.places(ChromeAction.viewMenu)) ...[
           ChromeMenuEntry(l10n.search, toggleSearch, icon: Icons.search),
-          ChromeMenuEntry(
-            l10n.toggleFullscreen,
-            toggleFullscreen,
-            icon: Icons.fullscreen,
-          ),
-          ChromeMenuEntry(
-            l10n.toggleInput,
-            toggleInput,
-            icon: Icons.keyboard_outlined,
-          ),
+          ChromeMenuEntry(l10n.toggleFullscreen, toggleFullscreen, icon: Icons.fullscreen),
+          ChromeMenuEntry(l10n.toggleInput, toggleInput, icon: Icons.keyboard_outlined),
           if (_showStreamToggle())
             ChromeMenuEntry(
               streamPlayer.isActive ? l10n.hideStream : l10n.showStream,
@@ -296,27 +244,11 @@ class HomeAppBar {
               icon: Icons.live_tv_outlined,
             ),
         ],
-        ChromeMenuEntry(
-          l10n.uploadMedia,
-          () => uploadController.pickAndUpload(context),
-          icon: Icons.upload_outlined,
-        ),
-        ChromeMenuEntry(
-          l10n.reloadEmotes,
-          reloadEmotes,
-          icon: Icons.emoji_emotions_outlined,
-        ),
-        ChromeMenuEntry(
-          l10n.reloadAllEmotes,
-          reloadAllEmotes,
-          icon: Icons.emoji_emotions_outlined,
-        ),
+        ChromeMenuEntry(l10n.uploadMedia, () => uploadController.pickAndUpload(context), icon: Icons.upload_outlined),
+        ChromeMenuEntry(l10n.reloadEmotes, reloadEmotes, icon: Icons.emoji_emotions_outlined),
+        ChromeMenuEntry(l10n.reloadAllEmotes, reloadAllEmotes, icon: Icons.emoji_emotions_outlined),
         ChromeMenuEntry(l10n.reconnect, reconnect, icon: Icons.sync),
-        ChromeMenuEntry(
-          l10n.settingEditLayout,
-          editLayout,
-          icon: Icons.dashboard_customize_outlined,
-        ),
+        ChromeMenuEntry(l10n.settingEditLayout, editLayout, icon: Icons.dashboard_customize_outlined),
       ],
       buttonStyle: const ButtonStyle(),
       trigger: const Icon(Icons.more_vert),
@@ -347,10 +279,7 @@ class HomeAppBar {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Flexible(
-                      child: LayoutSlotView(
-                        controller: edit,
-                        slot: LayoutSlot.rowStart,
-                      ),
+                      child: LayoutSlotView(controller: edit, slot: LayoutSlot.rowStart),
                     ),
                     LayoutSlotView(controller: edit, slot: LayoutSlot.rowEnd),
                   ],
@@ -364,9 +293,8 @@ class HomeAppBar {
     }
     final start = [for (final a in spec.rowStart) build(a)];
     final end = [for (final a in spec.rowEnd) build(a)];
-    Widget group(List<Widget> actions) => actions.isEmpty
-        ? const SizedBox.shrink()
-        : Row(mainAxisSize: MainAxisSize.min, children: actions);
+    Widget group(List<Widget> actions) =>
+        actions.isEmpty ? const SizedBox.shrink() : Row(mainAxisSize: MainAxisSize.min, children: actions);
     // 44pt row stays short: no vertical padding or 48pt minimum, with
     // air so icons do not crowd.
     final row = IconButtonTheme(
@@ -389,12 +317,7 @@ class HomeAppBar {
     // Inset aligns row ends under field emote/send; bottom inset keeps
     // icons off the island rim.
     final inset = Padding(
-      padding: EdgeInsets.fromLTRB(
-        _rowInset,
-        0,
-        _rowInset,
-        kComposerIslandBottomInset,
-      ),
+      padding: EdgeInsets.fromLTRB(_rowInset, 0, _rowInset, kComposerIslandBottomInset),
       child: row,
     );
     return KeyedSubtree(key: const Key('bottom_chrome_bar'), child: inset);
@@ -424,25 +347,16 @@ class HomeAppBar {
             child: LayoutBuilder(
               builder: (context, constraints) => Row(
                 children: [
-                  if (edit == null &&
-                      appTitleFits(
-                        context,
-                        constraints.maxWidth,
-                        actions.length,
-                      ))
+                  if (edit == null && appTitleFits(context, constraints.maxWidth, actions.length))
                     Padding(
                       padding: const EdgeInsets.only(left: _titleInset),
-                      child: Text(
-                        context.l10n.appTitle,
-                        style: theme.textTheme.titleLarge,
-                      ),
+                      child: Text(context.l10n.appTitle, style: theme.textTheme.titleLarge),
                     ),
                   const Spacer(),
                   if (edit == null)
                     for (final a in actions) action(context, a)
                   else ...[
-                    if (appBarHeader)
-                      LayoutSlotView(controller: edit, slot: LayoutSlot.appBar),
+                    if (appBarHeader) LayoutSlotView(controller: edit, slot: LayoutSlot.appBar),
                     if (stripJoin) action(context, ChromeAction.join),
                     if (stripless) stripTrailing(),
                   ],
@@ -454,10 +368,7 @@ class HomeAppBar {
       ],
     );
     if (transparent) return content;
-    return ColoredBox(
-      color: theme.colorScheme.surfaceContainer,
-      child: content,
-    );
+    return ColoredBox(color: theme.colorScheme.surfaceContainer, child: content);
   }
 }
 
@@ -466,10 +377,7 @@ const double _titleInset = 12;
 /// Whether the app name fits beside [buttons] 48pt buttons.
 bool appTitleFits(BuildContext context, double width, int buttons) {
   final title = TextPainter(
-    text: TextSpan(
-      text: context.l10n.appTitle,
-      style: Theme.of(context).textTheme.titleLarge,
-    ),
+    text: TextSpan(text: context.l10n.appTitle, style: Theme.of(context).textTheme.titleLarge),
     textScaler: MediaQuery.textScalerOf(context),
     textDirection: TextDirection.ltr,
     maxLines: 1,

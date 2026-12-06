@@ -78,13 +78,7 @@ class ChatLifecycle {
   /// Mod role in a channel just learned from USERSTATE.
   final void Function(String channel) onModeratorKnown;
   final void Function() clearSelfBadges;
-  final void Function(
-    String channel,
-    String text, {
-    Color? accent,
-    String? messageId,
-  })
-  onSystemMessage;
+  final void Function(String channel, String text, {Color? accent, String? messageId}) onSystemMessage;
   final void Function(String channel, SystemLine status) onConnStatus;
   final VoidCallback? onLoginExpired;
   final VoidCallback? onReconnected;
@@ -177,18 +171,14 @@ class ChatLifecycle {
     try {
       final outcome = await twitchApi.isolateErrors(() async {
         final result = await twitchApi.validateToken(auth);
-        return (
-          result: result,
-          expired: result == null && twitchApi.lastErrorStatus == 401,
-        );
+        return (result: result, expired: result == null && twitchApi.lastErrorStatus == 401);
       });
       if (_disposed || auth.accessToken != token || auth.isActiveExpired) {
         return;
       }
       final result = outcome.result;
       if (outcome.expired) _handleExpiredToken();
-      if (result != null &&
-          TwitchOAuth.missingScopes(result.scopes).isNotEmpty) {
+      if (result != null && TwitchOAuth.missingScopes(result.scopes).isNotEmpty) {
         auth.markScopeStale();
       }
       // Only definitive outcomes stop the next startup validation.
@@ -285,8 +275,7 @@ class ChatLifecycle {
     statusSub?.cancel();
     statusSub = eventSub.onStatus.listen((status) {
       if (_disposed) return;
-      if (status == EventSubStatus.disconnected ||
-          status == EventSubStatus.connecting) {
+      if (status == EventSubStatus.disconnected || status == EventSubStatus.connecting) {
         // Connecting clears too: reconnect paths swap sessions silently.
         eventSubTopics.clearSessionState();
       } else if (status == EventSubStatus.connected) {
@@ -314,8 +303,7 @@ class ChatLifecycle {
           // Write-only drop gets no read ROOMSTATE; clear stale Disconnected.
           if (wasDown) {
             for (final channel in chat.names) {
-              if (readiness.isChannelReady(channel) &&
-                  readiness.acknowledgeConnected(channel)) {
+              if (readiness.isChannelReady(channel) && readiness.acknowledgeConnected(channel)) {
                 onConnStatus(channel, SystemLine.reconnected);
               }
             }
@@ -342,13 +330,11 @@ class ChatLifecycle {
       if (status == IrcConnectionStatus.disconnected) {
         sender.voidPendingSends();
       }
-      if (status == IrcConnectionStatus.connected &&
-          readiness.noteReadSocketRecovered()) {
+      if (status == IrcConnectionStatus.connected && readiness.noteReadSocketRecovered()) {
         // Read socket owns chat, so its outage is the gap to refill.
         onReconnected?.call();
         connectionStateNotifier.value++;
-      } else if (status == IrcConnectionStatus.disconnected &&
-          readiness.noteReadSocketDisconnected()) {
+      } else if (status == IrcConnectionStatus.disconnected && readiness.noteReadSocketDisconnected()) {
         connectionStateNotifier.value++;
         for (final channel in chat.names) {
           onConnStatus(channel, SystemLine.reconnecting);
@@ -406,10 +392,7 @@ class ChatLifecycle {
 
       // Cached account skips the Helix lookup; expired stays anonymous.
       final expired = auth.isActiveExpired;
-      if (session.login == null &&
-          !expired &&
-          auth.login != null &&
-          auth.userId != null) {
+      if (session.login == null && !expired && auth.login != null && auth.userId != null) {
         session.apply(auth.login, userId: auth.userId);
       }
 
@@ -443,8 +426,7 @@ class ChatLifecycle {
         eventSubTopics.clearSessionState();
         // Reset skip sets when identity already differs; post-lookup reset re-checks.
         final preUsername = (session.login ?? auth.login)?.toLowerCase();
-        if (_lastIrcUsername != preUsername ||
-            _lastIrcToken != (auth.accessToken ?? 'anonymous')) {
+        if (_lastIrcUsername != preUsername || _lastIrcToken != (auth.accessToken ?? 'anonymous')) {
           eventSubTopics.resetAccountScope();
         }
         eventSubFuture = eventSub.connect();
@@ -479,12 +461,8 @@ class ChatLifecycle {
       // Account switch: tear down sockets still on the previous account.
       // Login distinguishes accounts; null is stable anonymous.
       final desiredAnonymous = session.login == null || !hasToken;
-      final desiredUsername = desiredAnonymous
-          ? null
-          : (session.login ?? auth.login)?.toLowerCase();
-      final desiredToken = hasToken
-          ? (auth.accessToken ?? 'anonymous')
-          : 'anonymous';
+      final desiredUsername = desiredAnonymous ? null : (session.login ?? auth.login)?.toLowerCase();
+      final desiredToken = hasToken ? (auth.accessToken ?? 'anonymous') : 'anonymous';
       if (_lastIrcUsername != desiredUsername ||
           _lastIrcToken != desiredToken ||
           _lastIrcAnonymous != desiredAnonymous) {
@@ -514,14 +492,8 @@ class ChatLifecycle {
         // Authed session gets both sockets; handshake counts as read pending.
         try {
           await Future.wait([
-            irc.connect(
-              username: session.login!,
-              accessToken: auth.accessToken!,
-            ),
-            ircRead.connect(
-              username: session.login!,
-              accessToken: auth.accessToken!,
-            ),
+            irc.connect(username: session.login!, accessToken: auth.accessToken!),
+            ircRead.connect(username: session.login!, accessToken: auth.accessToken!),
           ]);
         } catch (e) {
           logDebug('IRC connect failed: $e');
@@ -533,15 +505,8 @@ class ChatLifecycle {
         // Anonymous justinfan NICK reads chat but cannot send or call Helix.
         try {
           await Future.wait([
-            irc.connect(
-              username: liveness.anonymousNick(1),
-              accessToken: 'anonymous',
-            ),
-            ircRead.connect(
-              username: liveness.anonymousNick(2),
-              accessToken: 'anonymous',
-              useProxy: false,
-            ),
+            irc.connect(username: liveness.anonymousNick(1), accessToken: 'anonymous'),
+            ircRead.connect(username: liveness.anonymousNick(2), accessToken: 'anonymous', useProxy: false),
           ]);
         } catch (e) {
           logDebug('Anonymous IRC connect failed: $e');

@@ -52,14 +52,8 @@ class EmotePicker {
 
   /// URL the surface should fetch when no acceptable cached scale exists, or
   /// null when downloads are disabled (nothing tier) or the emote is empty.
-  static String? downloadTarget(
-    Emote emote,
-    EmoteSurface surface,
-    EmoteFetchTier tier,
-  ) {
-    final scale = surface == EmoteSurface.card && tier.allowsLargeDownload
-        ? EmoteScale.large
-        : tier.downloadScale;
+  static String? downloadTarget(Emote emote, EmoteSurface surface, EmoteFetchTier tier) {
+    final scale = surface == EmoteSurface.card && tier.allowsLargeDownload ? EmoteScale.large : tier.downloadScale;
     if (scale == null) return null;
     final direct = emote.urlFor(scale);
     if (direct != null) return direct;
@@ -110,8 +104,7 @@ class EmotePicker {
   static List<String> dominatedScaleUrls(Emote emote) {
     final small = emote.urlFor(EmoteScale.small);
     if (small == null) return const [];
-    if (emote.urlFor(EmoteScale.medium) != null ||
-        emote.urlFor(EmoteScale.large) != null) {
+    if (emote.urlFor(EmoteScale.medium) != null || emote.urlFor(EmoteScale.large) != null) {
       return [small];
     }
     return const [];

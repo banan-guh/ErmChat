@@ -43,10 +43,7 @@ class _DevSettingsScreenState extends State<DevSettingsScreen> {
                 label: '${fake.rate} msgs/s',
                 onChanged: (v) => setState(() => fake.setRate(v.round())),
               ),
-              trailing: Text(
-                fake.rate == 0 ? 'Off' : '${fake.rate}/s',
-                textAlign: TextAlign.end,
-              ),
+              trailing: Text(fake.rate == 0 ? 'Off' : '${fake.rate}/s', textAlign: TextAlign.end),
             ),
             const Divider(),
           ],
@@ -60,22 +57,19 @@ class _DevSettingsScreenState extends State<DevSettingsScreen> {
           PrefsSwitchTile(
             secondary: const Icon(Icons.system_update),
             title: 'Arm update available',
-            subtitle:
-                'Next launch fakes a newer version: snackbar, sheet, Settings banner',
+            subtitle: 'Next launch fakes a newer version: snackbar, sheet, Settings banner',
             pref: Settings.armUpdate,
           ),
           PrefsSwitchTile(
             secondary: const Icon(Icons.gavel),
             title: 'Always show mod actions',
-            subtitle:
-                'User cards show timeout, ban and warn in any channel. Twitch still refuses them without mod',
+            subtitle: 'User cards show timeout, ban and warn in any channel. Twitch still refuses them without mod',
             pref: Settings.forceModActions,
           ),
           PrefsSwitchTile(
             secondary: const Icon(Icons.live_tv_outlined),
             title: 'Show stream on offline channels',
-            subtitle:
-                'Adds Show stream to the view menu when the channel is not live',
+            subtitle: 'Adds Show stream to the view menu when the channel is not live',
             pref: Settings.devShowOfflineStream,
           ),
           PrefsSwitchTile(
@@ -91,10 +85,7 @@ class _DevSettingsScreenState extends State<DevSettingsScreen> {
             title: const Text('App log'),
             subtitle: const Text('Recent sessions, newest first'),
             onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AppLogScreen()),
-              );
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const AppLogScreen()));
             },
           ),
         ],

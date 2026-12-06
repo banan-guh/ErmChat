@@ -55,9 +55,7 @@ class SettingsSectionHeader extends StatelessWidget {
       child: TextWithTrailing(
         title,
         trailing: trailing,
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -140,12 +138,7 @@ class SettingsPageIntro extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Text(
-        text,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
+      child: Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
     );
   }
 }
@@ -155,8 +148,7 @@ class SettingsPageIntro extends StatelessWidget {
 class SettingInfoScope extends InheritedWidget {
   const SettingInfoScope({super.key, required super.child});
 
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<SettingInfoScope>() != null;
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SettingInfoScope>() != null;
 
   @override
   bool updateShouldNotify(SettingInfoScope oldWidget) => false;
@@ -181,9 +173,7 @@ class TextWithTrailing extends StatelessWidget {
     return Text.rich(
       TextSpan(
         text: text,
-        children: [
-          WidgetSpan(alignment: PlaceholderAlignment.middle, child: trailing),
-        ],
+        children: [WidgetSpan(alignment: PlaceholderAlignment.middle, child: trailing)],
       ),
       style: style,
     );
@@ -213,23 +203,16 @@ class SettingsActionRow extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     // Button padding is 24 each side; the label is the part that varies.
     final widths = [
-      for (final action in actions)
-        _textWidth(action.label, style, scaler, Directionality.of(context)) +
-            48,
+      for (final action in actions) _textWidth(action.label, style, scaler, Directionality.of(context)) + 48,
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final needed =
-            widths.fold(0.0, (sum, width) => sum + width) +
-            _gap * (actions.length - 1);
+        final needed = widths.fold(0.0, (sum, width) => sum + width) + _gap * (actions.length - 1);
         if (needed > constraints.maxWidth) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < actions.length; i++) ...[
-                if (i > 0) const SizedBox(height: 8),
-                actions[i].child,
-              ],
+              for (var i = 0; i < actions.length; i++) ...[if (i > 0) const SizedBox(height: 8), actions[i].child],
             ],
           );
         }
@@ -237,10 +220,7 @@ class SettingsActionRow extends StatelessWidget {
           children: [
             for (var i = 0; i < actions.length; i++) ...[
               if (i > 0) const SizedBox(width: _gap),
-              Expanded(
-                flex: widths[i].round().clamp(1, 1 << 20),
-                child: actions[i].child,
-              ),
+              Expanded(flex: widths[i].round().clamp(1, 1 << 20), child: actions[i].child),
             ],
           ],
         );
@@ -248,12 +228,7 @@ class SettingsActionRow extends StatelessWidget {
     );
   }
 
-  static double _textWidth(
-    String text,
-    TextStyle? style,
-    TextScaler scaler,
-    TextDirection direction,
-  ) {
+  static double _textWidth(String text, TextStyle? style, TextScaler scaler, TextDirection direction) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: direction,

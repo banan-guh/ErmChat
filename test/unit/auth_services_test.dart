@@ -38,12 +38,7 @@ class _RecordingIrcService extends IrcService {
   bool get isConnected => true;
 
   @override
-  void sendMessage(
-    String channelName,
-    String text, {
-    String? replyParentMessageId,
-    String? clientNonce,
-  }) {
+  void sendMessage(String channelName, String text, {String? replyParentMessageId, String? clientNonce}) {
     sent.add(text);
   }
 }
@@ -114,11 +109,7 @@ void main() {
     test('tokens, user and profile image persist through load', () async {
       final auth = TwitchAuth();
       auth.setCredentials(accessToken: 'tok');
-      auth.setUser(
-        'alice',
-        '111',
-        profileImageUrl: 'https://example.com/a.png',
-      );
+      auth.setUser('alice', '111', profileImageUrl: 'https://example.com/a.png');
       expect(auth.isConfigured, isTrue);
       expect(auth.accounts.single.profileImageUrl, 'https://example.com/a.png');
       await auth.switchTo('alice');
@@ -165,11 +156,7 @@ void main() {
       auth.addListener(() => calls++);
       await auth.switchTo('alice');
       await auth.switchTo('ALICE');
-      expect(
-        calls,
-        0,
-        reason: 're-tapping the active account must not refire auth listeners',
-      );
+      expect(calls, 0, reason: 're-tapping the active account must not refire auth listeners');
       expect(auth.login, 'alice');
       expect(auth.accessToken, 'token_a');
     });
@@ -260,11 +247,7 @@ void main() {
           expect(auth.login, 'bob', reason: name);
           expect(auth.userId, '222', reason: name);
           expect(auth.accessToken, 'token_b', reason: name);
-          expect(
-            auth.accounts.firstWhere((a) => a.login == 'alice').accessToken,
-            'token_a',
-            reason: name,
-          );
+          expect(auth.accounts.firstWhere((a) => a.login == 'alice').accessToken, 'token_a', reason: name);
         } else {
           auth.setUser('alice', '111', resolvedWithToken: 'token_a');
           expect(auth.login, 'alice', reason: name);
@@ -304,9 +287,7 @@ void main() {
       'token_type': 'bearer',
     });
 
-    final denied = TwitchOAuth.parseFragment(
-      '$base#error=access_denied&error_description=User+denied+access',
-    );
+    final denied = TwitchOAuth.parseFragment('$base#error=access_denied&error_description=User+denied+access');
     expect(denied['error'], 'access_denied');
     expect(denied['error_description'], 'User denied access');
 
@@ -317,9 +298,7 @@ void main() {
   group('TwitchOAuth.generateAuthUrl', () {
     test('url covers the full requiredScopes list', () {
       final urlInfo = TwitchOAuth.generateAuthUrl();
-      final scopes = Uri.parse(
-        urlInfo!.url,
-      ).queryParameters['scope']!.split(' ');
+      final scopes = Uri.parse(urlInfo!.url).queryParameters['scope']!.split(' ');
       expect(scopes, containsAll(TwitchOAuth.requiredScopes));
       expect(scopes.length, TwitchOAuth.requiredScopes.length);
     });
@@ -327,20 +306,13 @@ void main() {
     test('forceVerify keeps the account choice on re-login', () {
       final forced = TwitchOAuth.generateAuthUrl(forceVerify: true);
       expect(Uri.parse(forced!.url).queryParameters['force_verify'], 'true');
-      expect(
-        TwitchOAuth.generateAuthUrl()!.url,
-        isNot(contains('force_verify')),
-      );
+      expect(TwitchOAuth.generateAuthUrl()!.url, isNot(contains('force_verify')));
     });
   });
 
   group('TwitchOAuth.missingScopes', () {
     test('lists absent scopes, ignores extras', () {
-      final missing = TwitchOAuth.missingScopes([
-        'chat:read',
-        'chat:edit',
-        'some:future_scope',
-      ]);
+      final missing = TwitchOAuth.missingScopes(['chat:read', 'chat:edit', 'some:future_scope']);
       expect(missing, contains('moderator:manage:blocked_terms'));
       expect(missing, isNot(contains('chat:read')));
       expect(missing, isNot(contains('some:future_scope')));
@@ -381,20 +353,16 @@ void main() {
       addSystemMessage: (channel, message) {
         systemMessages.add(message);
       },
-      whisperAddSystemMessage: whisperMessages == null
-          ? null
-          : (channel, message) => whisperMessages.add(message),
+      whisperAddSystemMessage: whisperMessages == null ? null : (channel, message) => whisperMessages.add(message),
       onWhisperSent: whisperSent == null
           ? null
-          : (target, message) =>
-                whisperSent.add((target: target, message: message)),
+          : (target, message) => whisperSent.add((target: target, message: message)),
       onUserBlocked: trackBlocks ? blocked.add : null,
       onUserUnblocked: trackBlocks ? unblocked.add : null,
     );
   }
 
-  http.Response userFound() =>
-      http.Response('{"data":[{"id":"999","login":"foo"}]}', 200);
+  http.Response userFound() => http.Response('{"data":[{"id":"999","login":"foo"}]}', 200);
 
   /// Runs [command] against a mock Helix. `/helix/users` resolves to user 999;
   /// [respond] answers everything else.
@@ -487,22 +455,8 @@ void main() {
           'data': {'duration': 600, 'reason': 'stop it'},
         },
       ),
-      (
-        '/unban foo',
-        'foo has been unbanned.',
-        'DELETE',
-        '/helix/moderation/bans',
-        {'user_id': '999'},
-        {},
-      ),
-      (
-        '/untimeout foo',
-        'foo has been untimed out.',
-        'DELETE',
-        '/helix/moderation/bans',
-        {'user_id': '999'},
-        {},
-      ),
+      ('/unban foo', 'foo has been unbanned.', 'DELETE', '/helix/moderation/bans', {'user_id': '999'}, {}),
+      ('/untimeout foo', 'foo has been untimed out.', 'DELETE', '/helix/moderation/bans', {'user_id': '999'}, {}),
       (
         '/warn foo spamming',
         'foo has been warned.',
@@ -523,14 +477,7 @@ void main() {
           'data': {'user_id': '999', 'reason': absent},
         },
       ),
-      (
-        '/delete abc123',
-        'Message deleted.',
-        'DELETE',
-        '/helix/moderation/chat',
-        {'message_id': 'abc123'},
-        {},
-      ),
+      ('/delete abc123', 'Message deleted.', 'DELETE', '/helix/moderation/chat', {'message_id': 'abc123'}, {}),
       ('/clear', 'Chat cleared.', 'DELETE', '/helix/moderation/chat', {}, {}),
       (
         '/announce hello world',
@@ -548,34 +495,16 @@ void main() {
         {},
         {'color': 'blue', 'message': 'hello world'},
       ),
-      (
-        '/announceblue hello',
-        '',
-        'POST',
-        '/helix/chat/announcements',
-        {},
-        {'color': 'blue', 'message': 'hello'},
-      ),
+      ('/announceblue hello', '', 'POST', '/helix/chat/announcements', {}, {'color': 'blue', 'message': 'hello'}),
       (
         '/shoutout foo',
         'Sent shoutout to foo',
         'POST',
         '/helix/chat/shoutouts',
-        {
-          'from_broadcaster_id': '111',
-          'to_broadcaster_id': '999',
-          'moderator_id': '222',
-        },
+        {'from_broadcaster_id': '111', 'to_broadcaster_id': '999', 'moderator_id': '222'},
         {},
       ),
-      (
-        '/color red',
-        'Your color has been changed to red',
-        'PUT',
-        '/helix/chat/color',
-        {'color': 'red'},
-        {},
-      ),
+      ('/color red', 'Your color has been changed to red', 'PUT', '/helix/chat/color', {'color': 'red'}, {}),
       (
         '/mod foo',
         'You have added foo as a moderator of this channel.',
@@ -600,70 +529,14 @@ void main() {
         {'user_id': '999'},
         {},
       ),
-      (
-        '/unvip foo',
-        'You have removed foo as a VIP of this channel.',
-        'DELETE',
-        '/helix/channels/vips',
-        {},
-        {},
-      ),
-      (
-        '/slow',
-        '',
-        'PATCH',
-        '/helix/chat/settings',
-        {},
-        {'slow_mode_wait_time': 30},
-      ),
-      (
-        '/slow 1m',
-        '',
-        'PATCH',
-        '/helix/chat/settings',
-        {},
-        {'slow_mode_wait_time': 60},
-      ),
-      (
-        '/slowoff',
-        '',
-        'PATCH',
-        '/helix/chat/settings',
-        {},
-        {'slow_mode': false},
-      ),
-      (
-        '/followers 1h',
-        '',
-        'PATCH',
-        '/helix/chat/settings',
-        {},
-        {'follower_mode': true, 'follower_mode_duration': 60},
-      ),
-      (
-        '/followersoff',
-        '',
-        'PATCH',
-        '/helix/chat/settings',
-        {},
-        {'follower_mode': false},
-      ),
-      (
-        '/emoteonly',
-        'Emote-only mode enabled.',
-        'PATCH',
-        '/helix/chat/settings',
-        {},
-        {'emote_mode': true},
-      ),
-      (
-        '/emoteonlyoff',
-        'Emote-only mode disabled.',
-        'PATCH',
-        '/helix/chat/settings',
-        {},
-        {'emote_mode': false},
-      ),
+      ('/unvip foo', 'You have removed foo as a VIP of this channel.', 'DELETE', '/helix/channels/vips', {}, {}),
+      ('/slow', '', 'PATCH', '/helix/chat/settings', {}, {'slow_mode_wait_time': 30}),
+      ('/slow 1m', '', 'PATCH', '/helix/chat/settings', {}, {'slow_mode_wait_time': 60}),
+      ('/slowoff', '', 'PATCH', '/helix/chat/settings', {}, {'slow_mode': false}),
+      ('/followers 1h', '', 'PATCH', '/helix/chat/settings', {}, {'follower_mode': true, 'follower_mode_duration': 60}),
+      ('/followersoff', '', 'PATCH', '/helix/chat/settings', {}, {'follower_mode': false}),
+      ('/emoteonly', 'Emote-only mode enabled.', 'PATCH', '/helix/chat/settings', {}, {'emote_mode': true}),
+      ('/emoteonlyoff', 'Emote-only mode disabled.', 'PATCH', '/helix/chat/settings', {}, {'emote_mode': false}),
       (
         '/commercial 90',
         'Starting 90 second long commercial break.',
@@ -672,22 +545,8 @@ void main() {
         {},
         {'broadcaster_id': '111', 'length': 90},
       ),
-      (
-        '/shield',
-        'Shield mode was activated.',
-        'PUT',
-        '/helix/moderation/shield_mode',
-        {},
-        {'is_active': true},
-      ),
-      (
-        '/shieldoff',
-        'Shield mode was deactivated.',
-        'PUT',
-        '/helix/moderation/shield_mode',
-        {},
-        {'is_active': false},
-      ),
+      ('/shield', 'Shield mode was activated.', 'PUT', '/helix/moderation/shield_mode', {}, {'is_active': true}),
+      ('/shieldoff', 'Shield mode was deactivated.', 'PUT', '/helix/moderation/shield_mode', {}, {'is_active': false}),
       (
         '/marker clip this',
         'Stream marker added.',
@@ -706,22 +565,8 @@ void main() {
         {'from_user_id': '222', 'to_user_id': '999'},
         {'message': 'hey there'},
       ),
-      (
-        '/block Foo',
-        '',
-        'PUT',
-        '/helix/users/blocks',
-        {'target_user_id': '999'},
-        {},
-      ),
-      (
-        '/unblock foo',
-        '',
-        'DELETE',
-        '/helix/users/blocks',
-        {'target_user_id': '999'},
-        {},
-      ),
+      ('/block Foo', '', 'PUT', '/helix/users/blocks', {'target_user_id': '999'}, {}),
+      ('/unblock foo', '', 'DELETE', '/helix/users/blocks', {'target_user_id': '999'}, {}),
       (
         '/poll best emote | Kappa | PogChamp',
         'Poll started (60s).',
@@ -796,10 +641,7 @@ void main() {
     test('poll and prediction choices reach the request body', () async {
       var requests = await runCommand('/poll best emote | Kappa | PogChamp');
       var body = jsonDecode(requests.single.body) as Map;
-      expect((body['choices'] as List).map((c) => c['title']), [
-        'Kappa',
-        'PogChamp',
-      ]);
+      expect((body['choices'] as List).map((c) => c['title']), ['Kappa', 'PogChamp']);
       requests = await runCommand('/prediction wins? | yes | no');
       body = jsonDecode(requests.single.body) as Map;
       expect((body['outcomes'] as List).map((o) => o['title']), ['yes', 'no']);
@@ -817,33 +659,13 @@ void main() {
 
     // (command, GET /polls body, chat message part, expected PATCH body)
     final cases = <(String, String, String, Map?)>[
-      (
-        '/endpoll',
-        polls,
-        'The poll has ended.',
-        {'id': 'live', 'status': 'TERMINATED'},
-      ),
+      ('/endpoll', polls, 'The poll has ended.', {'id': 'live', 'status': 'TERMINATED'}),
       ('/endpoll', donePolls, 'No poll is currently running.', null),
       ('/cancelpoll', polls, 'The poll was cancelled.', {'status': 'ARCHIVED'}),
-      (
-        '/resolveprediction 2',
-        '',
-        'resolved: Red.',
-        {'status': 'RESOLVED', 'winning_outcome_id': 'o2'},
-      ),
-      (
-        '/resolveprediction blue',
-        '',
-        'resolved: Blue.',
-        {'winning_outcome_id': 'o1'},
-      ),
+      ('/resolveprediction 2', '', 'resolved: Red.', {'status': 'RESOLVED', 'winning_outcome_id': 'o2'}),
+      ('/resolveprediction blue', '', 'resolved: Blue.', {'winning_outcome_id': 'o1'}),
       ('/resolveprediction purple', '', 'No outcome matching', null),
-      (
-        '/lockprediction',
-        '',
-        'Predictions are now locked.',
-        {'status': 'LOCKED', 'winning_outcome_id': absent},
-      ),
+      ('/lockprediction', '', 'Predictions are now locked.', {'status': 'LOCKED', 'winning_outcome_id': absent}),
       ('/cancelprediction', '', 'refunded', {'status': 'CANCELED'}),
     ];
 
@@ -854,10 +676,7 @@ void main() {
           command,
           respond: (req) {
             if (req.method != 'GET') return http.Response('{"data":[]}', 200);
-            return http.Response(
-              req.url.path == '/helix/polls' ? pollsBody : prediction,
-              200,
-            );
+            return http.Response(req.url.path == '/helix/polls' ? pollsBody : prediction, 200);
           },
         );
         expect(systemMessages.single, contains(say), reason: command);
@@ -875,26 +694,11 @@ void main() {
     test('Helix errors surface as chat notices', () async {
       // (command, status or 0 for a network error, body, expected part)
       final cases = <(String, int, String, String)>[
-        (
-          '/ban foo',
-          401,
-          '{"message":"Missing required scope"}',
-          'Missing required scope',
-        ),
-        (
-          '/warn foo',
-          401,
-          '{"message":"Missing required scope"}',
-          'Missing required scope',
-        ),
+        ('/ban foo', 401, '{"message":"Missing required scope"}', 'Missing required scope'),
+        ('/warn foo', 401, '{"message":"Missing required scope"}', 'Missing required scope'),
         ('/unban foo', 403, '{"message":"permission"}', 'permission'),
         ('/announce hi', 403, '{"message":"permission"}', 'permission'),
-        (
-          '/ban foo',
-          0,
-          '',
-          'Failed to ban user - An unknown error has occurred.',
-        ),
+        ('/ban foo', 0, '', 'Failed to ban user - An unknown error has occurred.'),
         (
           '/ban foo',
           429,
@@ -912,9 +716,7 @@ void main() {
         systemMessages.clear();
         await runCommand(
           command,
-          respond: (_) => status == 0
-              ? throw http.ClientException('connection reset')
-              : http.Response(body, status),
+          respond: (_) => status == 0 ? throw http.ClientException('connection reset') : http.Response(body, status),
         );
         expect(systemMessages.single, contains(expected), reason: command);
         expect(irc.sent, isEmpty, reason: command);
@@ -935,11 +737,7 @@ void main() {
       ];
       for (final (status, body, expected) in cases) {
         final whisperMessages = <String>[];
-        await runCommand(
-          '/w foo hey',
-          respond: (_) => http.Response(body, status),
-          whisperMessages: whisperMessages,
-        );
+        await runCommand('/w foo hey', respond: (_) => http.Response(body, status), whisperMessages: whisperMessages);
         expect(systemMessages, isEmpty);
         expect(whisperMessages.single, contains('Failed to send whisper'));
         expect(whisperMessages.single, contains(expected), reason: '$status');
@@ -970,52 +768,36 @@ void main() {
       final whisperMessages = <String>[];
       final whisperSent = <({String target, String message})>[];
       // Mention autocomplete writes the target as "@foo".
-      await runCommand(
-        '/w @foo hey there',
-        whisperMessages: whisperMessages,
-        whisperSent: whisperSent,
-      );
+      await runCommand('/w @foo hey there', whisperMessages: whisperMessages, whisperSent: whisperSent);
       expect(systemMessages, isEmpty);
       expect(whisperMessages, ['Whisper sent.']);
       expect(whisperSent, [(target: 'foo', message: 'hey there')]);
     });
 
-    test(
-      'unknown, unauthenticated and /me never reach Helix wrongly',
-      () async {
-        await runCommand('/foo bar');
-        expect(systemMessages, ['/foo is not a known command']);
+    test('unknown, unauthenticated and /me never reach Helix wrongly', () async {
+      await runCommand('/foo bar');
+      expect(systemMessages, ['/foo is not a known command']);
 
-        systemMessages.clear();
-        final me = await runCommand('/me dances');
-        expect(irc.sent, ['/me dances']);
-        expect(me, isEmpty);
+      systemMessages.clear();
+      final me = await runCommand('/me dances');
+      expect(irc.sent, ['/me dances']);
+      expect(me, isEmpty);
 
-        irc.sent.clear();
-        systemMessages.clear();
-        auth.accessToken = null;
-        final blockedRequests = await runCommand('/ban foo');
-        expect(blockedRequests, isEmpty);
-        expect(systemMessages, [
-          'You must be logged in to use the /ban command.',
-        ]);
-        expect(irc.sent, isEmpty);
-      },
-    );
+      irc.sent.clear();
+      systemMessages.clear();
+      auth.accessToken = null;
+      final blockedRequests = await runCommand('/ban foo');
+      expect(blockedRequests, isEmpty);
+      expect(systemMessages, ['You must be logged in to use the /ban command.']);
+      expect(irc.sent, isEmpty);
+    });
   });
 
   group('expired and stale credentials', () {
     test('expired flag serializes only when set', () {
-      final expired = TwitchAccount(
-        login: 'test',
-        accessToken: 'tok',
-        expired: true,
-      );
+      final expired = TwitchAccount(login: 'test', accessToken: 'tok', expired: true);
       expect(TwitchAccount.fromJson(expired.toJson()).expired, isTrue);
-      expect(
-        TwitchAccount(login: 'a', accessToken: 't').toJson(),
-        isNot(contains('expired')),
-      );
+      expect(TwitchAccount(login: 'a', accessToken: 't').toJson(), isNot(contains('expired')));
     });
 
     test('a web session sticks to its account across token changes', () async {
@@ -1076,9 +858,7 @@ void main() {
       named.accessToken = 'tok';
       named.login = 'testuser';
       named.userId = '123';
-      named.accounts = [
-        TwitchAccount(login: 'testuser', userId: '123', accessToken: 'tok'),
-      ];
+      named.accounts = [TwitchAccount(login: 'testuser', userId: '123', accessToken: 'tok')];
       named.markActiveExpired();
       expect(named.isActiveExpired, isTrue);
       expect(named.accounts.first.expired, isTrue);
@@ -1120,9 +900,7 @@ void main() {
   });
 
   test('TwitchApi.validateToken parses 200 and maps failures to null', () async {
-    Future<(dynamic, TwitchApi)> validate(
-      Future<http.Response> Function(http.Request) handler,
-    ) async {
+    Future<(dynamic, TwitchApi)> validate(Future<http.Response> Function(http.Request) handler) async {
       final api = TwitchApi(client: MockClient(handler));
       final auth = TwitchAuth()..accessToken = 'tok';
       return (await api.validateToken(auth), api);
@@ -1140,8 +918,7 @@ void main() {
     expect(ok.scopes, ['chat:read', 'chat:edit']);
 
     final (unauthorized, api401) = await validate(
-      (_) async =>
-          http.Response('{"status":401,"message":"invalid access token"}', 401),
+      (_) async => http.Response('{"status":401,"message":"invalid access token"}', 401),
     );
     expect(unauthorized, isNull);
     expect(api401.lastErrorStatus, 401);
@@ -1154,9 +931,7 @@ void main() {
   });
 
   group('mod inbox api and actions', () {
-    MockClient inboxClient(List<http.Request> requests) => MockClient((
-      req,
-    ) async {
+    MockClient inboxClient(List<http.Request> requests) => MockClient((req) async {
       requests.add(req);
       final path = req.url.path;
       if (req.method == 'GET' && path.endsWith('moderation/unban_requests')) {
@@ -1175,10 +950,7 @@ void main() {
         );
       }
       if (req.method == 'POST' && path.endsWith('moderation/blocked_terms')) {
-        return http.Response(
-          '{"data":[{"id":"term2","text":"worse","created_at":"2026-01-02T03:04:05Z"}]}',
-          200,
-        );
+        return http.Response('{"data":[{"id":"term2","text":"worse","created_at":"2026-01-02T03:04:05Z"}]}', 200);
       }
       if (req.method == 'DELETE' && path.endsWith('moderation/blocked_terms')) {
         return http.Response('', 204);
@@ -1186,11 +958,8 @@ void main() {
       return http.Response('{"message":"unexpected"}', 404);
     });
 
-    ModActions inboxActions(TwitchApi api) => ModActions(
-      twitchApi: api,
-      getChannelUserIds: () => {'a': 'broad1'},
-      getCurrentUserId: () => 'mod1',
-    );
+    ModActions inboxActions(TwitchApi api) =>
+        ModActions(twitchApi: api, getChannelUserIds: () => {'a': 'broad1'}, getCurrentUserId: () => 'mod1');
 
     TwitchAuth inboxAuth() {
       final auth = TwitchAuth();
@@ -1217,49 +986,29 @@ void main() {
       expect(query['resolution_text'], 'second chance');
     });
 
-    test(
-      'ModActions inbox wrappers resolve ids and report notJoined',
-      () async {
-        final requests = <http.Request>[];
-        final actions = inboxActions(TwitchApi(client: inboxClient(requests)));
-        final auth = inboxAuth();
+    test('ModActions inbox wrappers resolve ids and report notJoined', () async {
+      final requests = <http.Request>[];
+      final actions = inboxActions(TwitchApi(client: inboxClient(requests)));
+      final auth = inboxAuth();
 
-        final list = await actions.getUnbanRequests(
-          auth,
-          'a',
-          status: 'pending',
-        );
-        expect(list, hasLength(1));
+      final list = await actions.getUnbanRequests(auth, 'a', status: 'pending');
+      expect(list, hasLength(1));
 
-        final approved = await actions.resolveUnbanRequest(
-          auth,
-          'a',
-          requestId: 'req1',
-          approved: false,
-        );
-        expect(approved.ok, isTrue);
-        expect(requests[1].url.queryParameters['status'], 'denied');
-        expect(
-          requests[1].url.queryParameters.containsKey('resolution_text'),
-          isFalse,
-        );
+      final approved = await actions.resolveUnbanRequest(auth, 'a', requestId: 'req1', approved: false);
+      expect(approved.ok, isTrue);
+      expect(requests[1].url.queryParameters['status'], 'denied');
+      expect(requests[1].url.queryParameters.containsKey('resolution_text'), isFalse);
 
-        expect(await actions.getUnbanRequests(auth, 'missing'), isEmpty);
-        final notJoined = await actions.resolveUnbanRequest(
-          auth,
-          'missing',
-          requestId: 'req1',
-          approved: true,
-        );
-        expect(notJoined.ok, isFalse);
-        expect(notJoined.failure, ModFailure.notJoined);
+      expect(await actions.getUnbanRequests(auth, 'missing'), isEmpty);
+      final notJoined = await actions.resolveUnbanRequest(auth, 'missing', requestId: 'req1', approved: true);
+      expect(notJoined.ok, isFalse);
+      expect(notJoined.failure, ModFailure.notJoined);
 
-        final added = await actions.addBlockedTerm(auth, 'a', 'worse');
-        expect(added.ok, isTrue);
-        final removed = await actions.removeBlockedTerm(auth, 'a', 'term1');
-        expect(removed.ok, isTrue);
-      },
-    );
+      final added = await actions.addBlockedTerm(auth, 'a', 'worse');
+      expect(added.ok, isTrue);
+      final removed = await actions.removeBlockedTerm(auth, 'a', 'term1');
+      expect(removed.ok, isTrue);
+    });
 
     test('getBannedUsers parses bans and timeouts', () async {
       final requests = <http.Request>[];
@@ -1296,9 +1045,7 @@ void main() {
     const settingsJson =
         '{"data":[{"broadcaster_id":"broad1","moderator_id":"mod1","overall_level":null,"disability":3,"aggression":4,"sexuality_sex_or_gender":3,"misogyny":3,"bullying":4,"swearing":1,"race_ethnicity_or_religion":3,"sex_based_terms":2}]}';
 
-    MockClient settingsClient(List<http.Request> requests) => MockClient((
-      req,
-    ) async {
+    MockClient settingsClient(List<http.Request> requests) => MockClient((req) async {
       requests.add(req);
       final path = req.url.path;
       if (req.method == 'GET' && path.endsWith('moderation/automod/settings')) {
@@ -1307,12 +1054,10 @@ void main() {
       if (req.method == 'PUT' && path.endsWith('moderation/automod/settings')) {
         return http.Response(settingsJson, 200);
       }
-      if (req.method == 'POST' &&
-          path.endsWith('moderation/suspicious_users')) {
+      if (req.method == 'POST' && path.endsWith('moderation/suspicious_users')) {
         return http.Response('{"data":[]}', 200);
       }
-      if (req.method == 'DELETE' &&
-          path.endsWith('moderation/suspicious_users')) {
+      if (req.method == 'DELETE' && path.endsWith('moderation/suspicious_users')) {
         return http.Response('', 204);
       }
       if (req.url.path == '/helix/users') {
@@ -1321,11 +1066,8 @@ void main() {
       return http.Response('{"message":"unexpected"}', 404);
     });
 
-    ModActions trustActions(TwitchApi api) => ModActions(
-      twitchApi: api,
-      getChannelUserIds: () => {'a': 'broad1'},
-      getCurrentUserId: () => 'mod1',
-    );
+    ModActions trustActions(TwitchApi api) =>
+        ModActions(twitchApi: api, getChannelUserIds: () => {'a': 'broad1'}, getCurrentUserId: () => 'mod1');
 
     TwitchAuth trustAuth() {
       final auth = TwitchAuth();
@@ -1336,11 +1078,7 @@ void main() {
     test('getAutoModSettings parses levels and null overall', () async {
       final requests = <http.Request>[];
       final api = TwitchApi(client: settingsClient(requests));
-      final settings = await api.getAutoModSettings(
-        trustAuth(),
-        broadcasterId: 'broad1',
-        moderatorId: 'mod1',
-      );
+      final settings = await api.getAutoModSettings(trustAuth(), broadcasterId: 'broad1', moderatorId: 'mod1');
       expect(settings, isNotNull);
       expect(settings!.overallLevel, isNull);
       expect(settings.levels['bullying'], 4);
@@ -1375,10 +1113,7 @@ void main() {
         restricted: true,
       );
       expect(added, isTrue);
-      expect(jsonDecode(requests[0].body), {
-        'user_id': 'u9',
-        'status': 'RESTRICTED',
-      });
+      expect(jsonDecode(requests[0].body), {'user_id': 'u9', 'status': 'RESTRICTED'});
 
       final monitored = await api.addSuspiciousStatus(
         auth,
@@ -1409,30 +1144,15 @@ void main() {
       expect(settings, isNotNull);
       expect(await actions.getAutoModSettings(auth, 'missing'), isNull);
 
-      final saved = await actions.updateAutoModSettings(auth, 'a', const {
-        'bullying': 4,
-      });
+      final saved = await actions.updateAutoModSettings(auth, 'a', const {'bullying': 4});
       expect(saved.ok, isTrue);
-      final notJoined = await actions.updateAutoModSettings(
-        auth,
-        'missing',
-        const {'bullying': 4},
-      );
+      final notJoined = await actions.updateAutoModSettings(auth, 'missing', const {'bullying': 4});
       expect(notJoined.ok, isFalse);
       expect(notJoined.failure, ModFailure.notJoined);
 
-      final restricted = await actions.setSuspiciousStatus(
-        auth,
-        'a',
-        login: 'spammer',
-        restricted: true,
-      );
+      final restricted = await actions.setSuspiciousStatus(auth, 'a', login: 'spammer', restricted: true);
       expect(restricted.ok, isTrue);
-      final cleared = await actions.clearSuspiciousStatus(
-        auth,
-        'a',
-        login: 'spammer',
-      );
+      final cleared = await actions.clearSuspiciousStatus(auth, 'a', login: 'spammer');
       expect(cleared.ok, isTrue);
     });
   });
@@ -1443,24 +1163,19 @@ void main() {
     const redemptionsJson =
         '{"data":[{"id":"red1","user_login":"fan","user_input":"do a flip","status":"UNFULFILLED","redeemed_at":"2026-01-02T03:04:05Z","reward":{"id":"reward1","title":"Hydrate","cost":500}}],"pagination":{}}';
 
-    MockClient pointsClient(List<http.Request> requests) => MockClient((
-      req,
-    ) async {
+    MockClient pointsClient(List<http.Request> requests) => MockClient((req) async {
       requests.add(req);
       final path = req.url.path;
-      if (req.method == 'GET' &&
-          path.endsWith('channel_points/custom_rewards')) {
+      if (req.method == 'GET' && path.endsWith('channel_points/custom_rewards')) {
         return http.Response(rewardsJson, 200);
       }
-      if (req.method == 'PATCH' &&
-          path.endsWith('channel_points/custom_rewards')) {
+      if (req.method == 'PATCH' && path.endsWith('channel_points/custom_rewards')) {
         return http.Response(rewardsJson, 200);
       }
       if (req.method == 'GET' && path.endsWith('custom_rewards/redemptions')) {
         return http.Response(redemptionsJson, 200);
       }
-      if (req.method == 'PATCH' &&
-          path.endsWith('custom_rewards/redemptions')) {
+      if (req.method == 'PATCH' && path.endsWith('custom_rewards/redemptions')) {
         return http.Response('{"data":[]}', 200);
       }
       return http.Response('{"message":"unexpected"}', 404);
@@ -1483,11 +1198,7 @@ void main() {
       expect(rewards.single.cost, 500);
       expect(rewards.single.isPaused, isFalse);
 
-      final queue = await api.getRedemptions(
-        auth,
-        broadcasterId: 'broad1',
-        rewardId: 'reward1',
-      );
+      final queue = await api.getRedemptions(auth, broadcasterId: 'broad1', rewardId: 'reward1');
       final query = requests[1].url.queryParameters;
       expect(query['reward_id'], 'reward1');
       expect(query['status'], 'UNFULFILLED');
@@ -1500,12 +1211,7 @@ void main() {
       final api = TwitchApi(client: pointsClient(requests));
       final auth = pointsAuth();
 
-      final paused = await api.setRewardPaused(
-        auth,
-        broadcasterId: 'broad1',
-        rewardId: 'reward1',
-        paused: true,
-      );
+      final paused = await api.setRewardPaused(auth, broadcasterId: 'broad1', rewardId: 'reward1', paused: true);
       expect(paused, isTrue);
       expect(requests.single.method, 'PATCH');
       expect(requests.single.url.queryParameters['id'], 'reward1');
@@ -1534,89 +1240,64 @@ void main() {
 
       expect(await actions.getPointRewards(auth, 'a'), hasLength(1));
       expect(await actions.getPointRewards(auth, 'missing'), isEmpty);
-      expect(
-        await actions.getPointRedemptions(auth, 'a', 'reward1'),
-        hasLength(1),
-      );
+      expect(await actions.getPointRedemptions(auth, 'a', 'reward1'), hasLength(1));
 
       final paused = await actions.setRewardPaused(auth, 'a', 'reward1', true);
       expect(paused.ok, isTrue);
-      final notJoined = await actions.setRewardPaused(
-        auth,
-        'missing',
-        'reward1',
-        true,
-      );
+      final notJoined = await actions.setRewardPaused(auth, 'missing', 'reward1', true);
       expect(notJoined.ok, isFalse);
 
-      final fulfilled = await actions.resolveRedemption(
-        auth,
-        'a',
-        'reward1',
-        'red1',
-        true,
-      );
+      final fulfilled = await actions.resolveRedemption(auth, 'a', 'reward1', 'red1', true);
       expect(fulfilled.ok, isTrue);
     });
   });
 
   group('TwitchApi.getFollowDate', () {
-    test(
-      'returns the follow date or null for empty and failed lookups',
-      () async {
-        final auth = TwitchAuth()..accessToken = 'tok';
-        for (final (status, body, expected, errorStatus) in [
-          (
-            200,
-            '{"total":1,"data":[{"user_id":"user9","followed_at":"2024-05-06T07:08:09Z"}],"pagination":{}}',
-            '2024-05-06T07:08:09Z',
-            null,
-          ),
-          (200, '{"total":0,"data":[],"pagination":{}}', null, null),
-          (403, '{"message":"forbidden"}', null, 403),
-        ]) {
-          final api = TwitchApi(
-            client: MockClient((request) async {
-              expect(request.url.queryParameters['broadcaster_id'], 'broad1');
-              expect(request.url.queryParameters['user_id'], 'user9');
-              return http.Response(body, status);
-            }),
-          );
-          expect(
-            await api.getFollowDate(
-              auth,
-              broadcasterId: 'broad1',
-              userId: 'user9',
-            ),
-            expected,
-            reason: 'status $status',
-          );
-          expect(api.lastErrorStatus, errorStatus);
-        }
-      },
-    );
+    test('returns the follow date or null for empty and failed lookups', () async {
+      final auth = TwitchAuth()..accessToken = 'tok';
+      for (final (status, body, expected, errorStatus) in [
+        (
+          200,
+          '{"total":1,"data":[{"user_id":"user9","followed_at":"2024-05-06T07:08:09Z"}],"pagination":{}}',
+          '2024-05-06T07:08:09Z',
+          null,
+        ),
+        (200, '{"total":0,"data":[],"pagination":{}}', null, null),
+        (403, '{"message":"forbidden"}', null, 403),
+      ]) {
+        final api = TwitchApi(
+          client: MockClient((request) async {
+            expect(request.url.queryParameters['broadcaster_id'], 'broad1');
+            expect(request.url.queryParameters['user_id'], 'user9');
+            return http.Response(body, status);
+          }),
+        );
+        expect(
+          await api.getFollowDate(auth, broadcasterId: 'broad1', userId: 'user9'),
+          expected,
+          reason: 'status $status',
+        );
+        expect(api.lastErrorStatus, errorStatus);
+      }
+    });
   });
 
-  test(
-    'IrcService signals auth failure only for the global login notice',
-    () async {
-      const lines = {
-        ':tmi.twitch.tv NOTICE * :Login authentication failed': 1,
-        '@msg-id=slow_on :tmi.twitch.tv NOTICE #xqc :This room is now in slow mode.':
-            0,
-        ':tmi.twitch.tv NOTICE * :Some other connection notice': 0,
-      };
-      for (final MapEntry(key: line, value: expected) in lines.entries) {
-        final service = IrcService();
-        final authFailed = <void>[];
-        service.onAuthFailed.listen((_) => authFailed.add(null));
-        service.handleLine(line);
-        await Future<void>.delayed(Duration.zero);
-        expect(authFailed, hasLength(expected), reason: line);
-        service.dispose();
-      }
-    },
-  );
+  test('IrcService signals auth failure only for the global login notice', () async {
+    const lines = {
+      ':tmi.twitch.tv NOTICE * :Login authentication failed': 1,
+      '@msg-id=slow_on :tmi.twitch.tv NOTICE #xqc :This room is now in slow mode.': 0,
+      ':tmi.twitch.tv NOTICE * :Some other connection notice': 0,
+    };
+    for (final MapEntry(key: line, value: expected) in lines.entries) {
+      final service = IrcService();
+      final authFailed = <void>[];
+      service.onAuthFailed.listen((_) => authFailed.add(null));
+      service.handleLine(line);
+      await Future<void>.delayed(Duration.zero);
+      expect(authFailed, hasLength(expected), reason: line);
+      service.dispose();
+    }
+  });
 
   test('session apply announces, seed and clear stay silent', () {
     final session = Session();

@@ -11,19 +11,18 @@ class ClearMessageButton extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) =>
-      ValueListenableBuilder<TextEditingValue>(
-        valueListenable: controller,
-        builder: (context, value, _) {
-          final empty = value.text.isEmpty;
-          return Material(
-            type: MaterialType.transparency,
-            child: IconButton(
-              icon: Icon(Icons.close, size: 24, color: empty ? null : color),
-              tooltip: context.l10n.clearMessage,
-              onPressed: empty ? null : controller.clear,
-            ),
-          );
-        },
+  Widget build(BuildContext context) => ValueListenableBuilder<TextEditingValue>(
+    valueListenable: controller,
+    builder: (context, value, _) {
+      final empty = value.text.isEmpty;
+      return Material(
+        type: MaterialType.transparency,
+        child: IconButton(
+          icon: Icon(Icons.close, size: 24, color: empty ? null : color),
+          tooltip: context.l10n.clearMessage,
+          onPressed: empty ? null : controller.clear,
+        ),
       );
+    },
+  );
 }

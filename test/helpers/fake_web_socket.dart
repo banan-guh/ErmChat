@@ -42,13 +42,8 @@ class FakeWebSocketSink implements WebSocketSink {
 /// A controllable [WebSocketChannel] for connection tests: `failReady`
 /// simulates a failed handshake, `push` delivers lines, `failNow` kills the
 /// stream with an error.
-class FakeWebSocketChannel extends StreamChannelMixin<dynamic>
-    implements WebSocketChannel {
-  FakeWebSocketChannel({
-    this.failReady = false,
-    this.readyCompleter,
-    this.autoPong = false,
-  });
+class FakeWebSocketChannel extends StreamChannelMixin<dynamic> implements WebSocketChannel {
+  FakeWebSocketChannel({this.failReady = false, this.readyCompleter, this.autoPong = false});
 
   /// Answers every outgoing client `PING :x` with an incoming `PONG :x`
   /// (one microtask later), mimicking Twitch. Off by default so keepalive
@@ -57,8 +52,7 @@ class FakeWebSocketChannel extends StreamChannelMixin<dynamic>
 
   final bool failReady;
   final Completer<void>? readyCompleter;
-  final StreamController<dynamic> _controller =
-      StreamController<dynamic>.broadcast();
+  final StreamController<dynamic> _controller = StreamController<dynamic>.broadcast();
   late final FakeWebSocketSink _sink = FakeWebSocketSink(_onOutgoingLine);
   int? _closeCode;
 
@@ -70,9 +64,7 @@ class FakeWebSocketChannel extends StreamChannelMixin<dynamic>
   @override
   Future<void> get ready {
     if (readyCompleter != null) return readyCompleter!.future;
-    return failReady
-        ? Future.error(Exception('connect failed'))
-        : Future.value();
+    return failReady ? Future.error(Exception('connect failed')) : Future.value();
   }
 
   @override

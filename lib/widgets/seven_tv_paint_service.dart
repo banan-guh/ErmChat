@@ -4,15 +4,9 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart'
-    show Color, Matrix4, Offset, Shader, Size;
+import 'package:flutter/material.dart' show Color, Matrix4, Offset, Shader, Size;
 import 'package:flutter/painting.dart'
-    show
-        ImageConfiguration,
-        ImageInfo,
-        ImageStream,
-        ImageStreamCompleterHandle,
-        ImageStreamListener;
+    show ImageConfiguration, ImageInfo, ImageStream, ImageStreamCompleterHandle, ImageStreamListener;
 import 'package:http/http.dart' as http;
 import '../util/log.dart';
 import '../services/emote_images.dart';
@@ -33,12 +27,7 @@ class SevenTvPaintShadow {
   final double offsetY;
   final double blur;
 
-  const SevenTvPaintShadow({
-    required this.color,
-    required this.offsetX,
-    required this.offsetY,
-    required this.blur,
-  });
+  const SevenTvPaintShadow({required this.color, required this.offsetX, required this.offsetY, required this.blur});
 }
 
 sealed class SevenTvPaintLayer {
@@ -88,12 +77,7 @@ class SevenTvPaintImage {
   final int height;
   final int scale;
 
-  const SevenTvPaintImage({
-    required this.url,
-    required this.width,
-    required this.height,
-    required this.scale,
-  });
+  const SevenTvPaintImage({required this.url, required this.width, required this.height, required this.scale});
 }
 
 class SevenTvImagePaintLayer extends SevenTvPaintLayer {
@@ -141,12 +125,7 @@ class SevenTvPaint {
   final List<SevenTvPaintLayer> layers;
   final List<SevenTvPaintShadow> shadows;
 
-  const SevenTvPaint({
-    required this.id,
-    required this.name,
-    required this.layers,
-    required this.shadows,
-  });
+  const SevenTvPaint({required this.id, required this.name, required this.layers, required this.shadows});
 
   /// True for single-solid-layer paints that can skip the ShaderMask.
   Color? get solidColor {
@@ -191,10 +170,7 @@ class _PaintTexture extends ChangeNotifier {
   bool _released = false;
   ImageInfo? _info;
 
-  late final ImageStreamListener _listener = ImageStreamListener(
-    _onFrame,
-    onError: (_, _) {},
-  );
+  late final ImageStreamListener _listener = ImageStreamListener(_onFrame, onError: (_, _) {});
 
   ui.Image? get current => _info?.image;
 
@@ -345,8 +321,7 @@ class SevenTvPaintService extends ChangeNotifier {
 
   /// Shared notifier for callers with no user id; never notified, never owned
   /// by the caller, so it does not allocate per call.
-  static final ValueNotifier<SevenTvPaint?> _emptyNotifier =
-      ValueNotifier<SevenTvPaint?>(null);
+  static final ValueNotifier<SevenTvPaint?> _emptyNotifier = ValueNotifier<SevenTvPaint?>(null);
 
   /// Per-user notifiers for narrow subscription. Created on first lookup,
   /// dropped when no listeners remain.
@@ -378,9 +353,7 @@ class SevenTvPaintService extends ChangeNotifier {
       return;
     }
     final assignment = _enabled ? _assignments[userId] : null;
-    notifier.value = assignment == null
-        ? null
-        : _paintsById[assignment.paintId];
+    notifier.value = assignment == null ? null : _paintsById[assignment.paintId];
   }
 
   void _refreshAllUserNotifiers() {
@@ -409,8 +382,7 @@ class SevenTvPaintService extends ChangeNotifier {
   // touch the requested id, so once the maps get large, sweep (at most once a
   // minute) the entries whose TTL or backoff has elapsed.
   void _pruneStaleUserMaps(DateTime now) {
-    if (_assignments.length + _negative.length + _backoffUntil.length <
-        _maxUserMapEntries) {
+    if (_assignments.length + _negative.length + _backoffUntil.length < _maxUserMapEntries) {
       return;
     }
     final last = _lastSweep;
@@ -448,17 +420,10 @@ class SevenTvPaintService extends ChangeNotifier {
     _gqlQuery = gqlQuery ?? ((q) => _defaultGqlQuery(_client, q));
   }
 
-  static Future<Map<String, dynamic>?> _defaultGqlQuery(
-    http.Client client,
-    String query,
-  ) async {
+  static Future<Map<String, dynamic>?> _defaultGqlQuery(http.Client client, String query) async {
     try {
       final res = await client
-          .post(
-            Uri.parse(_gqlUrl),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'query': query}),
-          )
+          .post(Uri.parse(_gqlUrl), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'query': query}))
           .timeout(const Duration(seconds: 15));
       if (res.statusCode != 200) return null;
       final body = jsonDecode(res.body) as Map<String, dynamic>;
@@ -533,9 +498,7 @@ class SevenTvPaintService extends ChangeNotifier {
       final catalog = await db.paints();
       if (catalog.isNotEmpty && _paintsById.isEmpty) {
         // Decoding and parsing a megabyte of catalog leave the UI thread.
-        final paints = await Isolate.run(
-          () => _parsePaints([for (final data in catalog) jsonDecode(data)]),
-        );
+        final paints = await Isolate.run(() => _parsePaints([for (final data in catalog) jsonDecode(data)]));
         _addCatalog(paints);
       }
       final users = await db.paintUsers(
@@ -545,10 +508,7 @@ class SevenTvPaintService extends ChangeNotifier {
       for (final row in users) {
         _assignments.putIfAbsent(
           row.userId,
-          () => (
-            paintId: row.paintId,
-            at: DateTime.fromMillisecondsSinceEpoch(row.at),
-          ),
+          () => (paintId: row.paintId, at: DateTime.fromMillisecondsSinceEpoch(row.at)),
         );
       }
       if (users.isNotEmpty) _refreshAllUserNotifiers();
@@ -577,11 +537,7 @@ class SevenTvPaintService extends ChangeNotifier {
       if (assignment == null) {
         removed.add(id);
       } else {
-        rows.add((
-          userId: id,
-          paintId: assignment.paintId,
-          at: assignment.at.millisecondsSinceEpoch,
-        ));
+        rows.add((userId: id, paintId: assignment.paintId, at: assignment.at.millisecondsSinceEpoch));
       }
     }
     _unsavedUsers.clear();
@@ -596,8 +552,7 @@ class SevenTvPaintService extends ChangeNotifier {
     final rows = await Isolate.run(
       () => [
         for (final item in items)
-          if (item is Map<String, dynamic> && item['id'] is String)
-            (item['id'] as String, jsonEncode(item)),
+          if (item is Map<String, dynamic> && item['id'] is String) (item['id'] as String, jsonEncode(item)),
       ],
     );
     await db.writePaints(rows, replace: all);
@@ -707,9 +662,7 @@ class SevenTvPaintService extends ChangeNotifier {
     }
     _resolvingBatch = true;
     try {
-      final aliases = <String, String>{
-        for (var i = 0; i < ids.length; i++) 'u$i': ids[i],
-      };
+      final aliases = <String, String>{for (var i = 0; i < ids.length; i++) 'u$i': ids[i]};
       final selections = aliases.entries
           .map(
             (e) =>
@@ -733,8 +686,7 @@ class SevenTvPaintService extends ChangeNotifier {
       for (final entry in aliases.entries) {
         final node = users[entry.key] as Map<String, dynamic>? ?? {};
         final style = node['style'] as Map<String, dynamic>?;
-        final paintId =
-            (style?['activePaint'] as Map<String, dynamic>?)?['id'] as String?;
+        final paintId = (style?['activePaint'] as Map<String, dynamic>?)?['id'] as String?;
         if (paintId == null || paintId.isEmpty) {
           _negative[entry.value] = now;
           _backoffUntil.remove(entry.value);
@@ -771,9 +723,7 @@ class SevenTvPaintService extends ChangeNotifier {
     if (backoff != null && _now().isBefore(backoff)) return;
     _paintFetches.add(paintId);
     try {
-      final data = await _gqlQuery(
-        '{ paints { paint(id: "$paintId") { $_paintFields } } }',
-      );
+      final data = await _gqlQuery('{ paints { paint(id: "$paintId") { $_paintFields } } }');
       if (_disposed) return;
       final root = data?['paints'] as Map<String, dynamic>?;
       final item = root?['paint'];
@@ -908,10 +858,7 @@ class SevenTvPaintService extends ChangeNotifier {
     final value = hex.replaceFirst('#', '');
     // v4 colors arrive as RRGGBBAA.
     final packed = switch (value.length) {
-      8 => int.tryParse(
-        value.substring(4, 8) + value.substring(0, 6),
-        radix: 16,
-      ),
+      8 => int.tryParse(value.substring(4, 8) + value.substring(0, 6), radix: 16),
       6 => int.tryParse('ff$value', radix: 16),
       _ => null,
     };
@@ -929,9 +876,7 @@ class SevenTvPaintService extends ChangeNotifier {
       _images[url] = cached;
       return cached;
     }
-    final texture = _PaintTexture(
-      EmoteUrlProvider(url, images: images, exactTiming: true),
-    );
+    final texture = _PaintTexture(EmoteUrlProvider(url, images: images, exactTiming: true));
     _images[url] = texture;
     scheduleMicrotask(texture.start);
     // Oldest first, skipping textures on screen.
@@ -946,8 +891,7 @@ class SevenTvPaintService extends ChangeNotifier {
   }
 
   /// Resolved texture (current frame) for an image layer. Null until loaded.
-  ui.Image? imageFor(SevenTvImagePaintLayer layer) =>
-      _textureFor(layer)?.current;
+  ui.Image? imageFor(SevenTvImagePaintLayer layer) => _textureFor(layer)?.current;
 
   /// Notifies when [paint]'s image advances a frame; null for non-image
   /// paints. A still notifies once, when it lands.
@@ -979,21 +923,11 @@ class SevenTvPaintService extends ChangeNotifier {
           // CSS repeats every (last - first) stop, not the whole line: span
           // the shader across one period and let the tile mode repeat it.
           final (first, last) = period;
-          return ui.Gradient.linear(
-            start + dir * length * first,
-            start + dir * length * last,
-            colors,
-            [for (final s in stops) (s - first) / (last - first)],
-            ui.TileMode.repeated,
-          );
+          return ui.Gradient.linear(start + dir * length * first, start + dir * length * last, colors, [
+            for (final s in stops) (s - first) / (last - first),
+          ], ui.TileMode.repeated);
         }
-        return ui.Gradient.linear(
-          start,
-          start + dir * length,
-          colors,
-          stops,
-          ui.TileMode.clamp,
-        );
+        return ui.Gradient.linear(start, start + dir * length, colors, stops, ui.TileMode.clamp);
 
       case SevenTvRadialGradientLayer radial:
         final (colors, stops) = _stopLists(radial.stops, radial.opacity);
@@ -1027,23 +961,9 @@ class SevenTvPaintService extends ChangeNotifier {
           final (shiftedColors, shiftedStops) = _rotateStops(colors, [
             for (final s in stops) (s - first) / span,
           ], (first / span) % 1);
-          return ui.Gradient.radial(
-            center,
-            radius * span,
-            shiftedColors,
-            shiftedStops,
-            ui.TileMode.repeated,
-            matrix,
-          );
+          return ui.Gradient.radial(center, radius * span, shiftedColors, shiftedStops, ui.TileMode.repeated, matrix);
         }
-        return ui.Gradient.radial(
-          center,
-          radius,
-          colors,
-          stops,
-          ui.TileMode.clamp,
-          matrix,
-        );
+        return ui.Gradient.radial(center, radius, colors, stops, ui.TileMode.clamp, matrix);
 
       case SevenTvSolidColorLayer solid:
         final color = solid.color.withValues(alpha: solid.opacity);
@@ -1058,24 +978,14 @@ class SevenTvPaintService extends ChangeNotifier {
           decoded,
           ui.TileMode.clamp,
           ui.TileMode.clamp,
-          Matrix4.diagonal3Values(
-            size.width / decoded.width,
-            size.height / decoded.height,
-            1,
-          ).storage,
+          Matrix4.diagonal3Values(size.width / decoded.width, size.height / decoded.height, 1).storage,
           filterQuality: ui.FilterQuality.low,
         );
     }
   }
 
-  (List<Color>, List<double>) _stopLists(
-    List<SevenTvPaintStop> stops,
-    double opacity,
-  ) {
-    final colors = [
-      for (final stop in stops)
-        stop.color.withValues(alpha: stop.color.a * opacity),
-    ];
+  (List<Color>, List<double>) _stopLists(List<SevenTvPaintStop> stops, double opacity) {
+    final colors = [for (final stop in stops) stop.color.withValues(alpha: stop.color.a * opacity)];
     final positions = [for (final stop in stops) stop.at];
     // Duplicate stops produce hard edges, matching CSS behavior.
     return (colors, positions);
@@ -1095,11 +1005,7 @@ class SevenTvPaintService extends ChangeNotifier {
   /// Shifts normalized stops by [phase] around the 0..1 cycle, so the color
   /// at t is the original color at (t - phase). Stops past 1 wrap to the
   /// front, and both ends get the interpolated wrap color.
-  static (List<Color>, List<double>) _rotateStops(
-    List<Color> colors,
-    List<double> stops,
-    double phase,
-  ) {
+  static (List<Color>, List<double>) _rotateStops(List<Color> colors, List<double> stops, double phase) {
     if (phase <= 1e-6 || phase >= 1 - 1e-6) return (colors, stops);
     final edge = _colorAt(colors, stops, 1 - phase);
     final wrappedColors = <Color>[];
@@ -1116,10 +1022,7 @@ class SevenTvPaintService extends ChangeNotifier {
         restStops.add(q);
       }
     }
-    return (
-      [edge, ...wrappedColors, ...restColors, edge],
-      [0, ...wrappedStops, ...restStops, 1],
-    );
+    return ([edge, ...wrappedColors, ...restColors, edge], [0, ...wrappedStops, ...restStops, 1]);
   }
 
   /// Color of sorted [stops] at [t], interpolated, clamped at the ends.

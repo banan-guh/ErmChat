@@ -15,8 +15,7 @@ class RequestsTab extends ModTabWidget {
   State<RequestsTab> createState() => _RequestsTabState();
 }
 
-class _RequestsTabState extends State<RequestsTab>
-    with ModTabState<RequestsTab> {
+class _RequestsTabState extends State<RequestsTab> with ModTabState<RequestsTab> {
   List<(String, String)> get _statuses => [
     (mod.l10n.requestPending, 'pending'),
     (mod.l10n.requestApproved, 'approved'),
@@ -37,8 +36,7 @@ class _RequestsTabState extends State<RequestsTab>
   void initState() {
     super.initState();
     _requests = loader(
-      (mod) =>
-          mod.actions.getUnbanRequests(mod.auth, mod.channel, status: _status),
+      (mod) => mod.actions.getUnbanRequests(mod.auth, mod.channel, status: _status),
       failure: mod.l10n.loadUnbanRequestsFailed,
     );
     watch((mod) => mod.moderation?.modInboxVersion, _requests.load);
@@ -68,17 +66,12 @@ class _RequestsTabState extends State<RequestsTab>
               Text('"${request.text}"'),
               const SizedBox(height: 8),
               Text(
-                mod.l10n.requestStatus(
-                  _statusLabel(request.status),
-                  formatAgoIso(request.createdAt, l: context.l10n),
-                ),
+                mod.l10n.requestStatus(_statusLabel(request.status), formatAgoIso(request.createdAt, l: context.l10n)),
               ),
               if (request.resolutionText?.isNotEmpty ?? false)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    mod.l10n.requestResolution(request.resolutionText!),
-                  ),
+                  child: Text(mod.l10n.requestResolution(request.resolutionText!)),
                 ),
               if (pending) ...[
                 const SizedBox(height: 12),
@@ -96,19 +89,10 @@ class _RequestsTabState extends State<RequestsTab>
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(mod.l10n.close),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(mod.l10n.close)),
           if (pending) ...[
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(mod.l10n.deny),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(mod.l10n.approve),
-            ),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(mod.l10n.deny)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(mod.l10n.approve)),
           ],
         ],
       ),
@@ -124,9 +108,7 @@ class _RequestsTabState extends State<RequestsTab>
         approved: decision,
         resolutionText: message.isEmpty ? null : message,
       ),
-      done: decision
-          ? mod.l10n.requestApprovedDone
-          : mod.l10n.requestDeniedDone,
+      done: decision ? mod.l10n.requestApprovedDone : mod.l10n.requestDeniedDone,
     );
     if (ok) _requests.load();
   }
@@ -155,23 +137,14 @@ class _RequestsTabState extends State<RequestsTab>
               subtitle: _status == 'pending' ? mod.l10n.newRequestsHint : null,
             ),
             builder: (context, requests) => ListView.builder(
-              padding: islandListPadding(
-                context,
-                const EdgeInsets.fromLTRB(8, 4, 8, 16),
-              ),
+              padding: islandListPadding(context, const EdgeInsets.fromLTRB(8, 4, 8, 16)),
               itemCount: requests.length,
               itemBuilder: (_, i) {
                 final request = requests[i];
                 return Card(
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 6,
-                  ),
+                  margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                   child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     title: Text(request.userLogin),
                     subtitle: Text(
                       '"${request.text}" · ${formatAgoIso(request.createdAt, l: context.l10n)}',

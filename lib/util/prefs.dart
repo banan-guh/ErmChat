@@ -60,24 +60,21 @@ class Prefs {
   String? rawGetString(String key) => _p.getString(key);
 
   /// Raw string write for dynamic keys; prefer a typed setter.
-  Future<void> setRawString(String key, String value) =>
-      _p.setString(key, value);
+  Future<void> setRawString(String key, String value) => _p.setString(key, value);
 
   // ── App / theme ─────────────────────────────────────────────────────
   static const _kChannels = 'channels';
 
   List<String> get channels => _p.getStringList(_kChannels) ?? const [];
 
-  Future<void> setChannels(List<String> value) =>
-      _p.setStringList(_kChannels, value);
+  Future<void> setChannels(List<String> value) => _p.setStringList(_kChannels, value);
 
   static const _kLastChannel = 'last_channel';
 
   /// Channel last on screen, which a launch reopens.
   String? get lastChannel => _p.getString(_kLastChannel);
 
-  Future<void> setLastChannel(String value) =>
-      _p.setString(_kLastChannel, value);
+  Future<void> setLastChannel(String value) => _p.setString(_kLastChannel, value);
 
   // ── Chat behavior ───────────────────────────────────────────────────
   static const _kMentionPush = 'mention_push';
@@ -97,9 +94,8 @@ class Prefs {
   /// Epoch milliseconds; absent when notifications aren't paused.
   int? get notificationsPausedUntil => _p.getInt(_kNotificationsPausedUntil);
 
-  Future<void> setNotificationsPausedUntil(int? value) => value == null
-      ? _p.remove(_kNotificationsPausedUntil)
-      : _p.setInt(_kNotificationsPausedUntil, value);
+  Future<void> setNotificationsPausedUntil(int? value) =>
+      value == null ? _p.remove(_kNotificationsPausedUntil) : _p.setInt(_kNotificationsPausedUntil, value);
 
   bool get welcomeSeen => _p.getBool(_kWelcomeSeen) ?? false;
 
@@ -113,42 +109,35 @@ class Prefs {
   /// App version at the last launch; null before the first one.
   String? get lastSeenVersion => _p.getString(_kLastSeenVersion);
 
-  Future<void> setLastSeenVersion(String value) =>
-      _p.setString(_kLastSeenVersion, value);
+  Future<void> setLastSeenVersion(String value) => _p.setString(_kLastSeenVersion, value);
 
   /// Epoch ms of the last store version check.
   int? get lastUpdateCheck => _p.getInt(_kLastUpdateCheck);
 
-  Future<void> setLastUpdateCheck(int value) =>
-      _p.setInt(_kLastUpdateCheck, value);
+  Future<void> setLastUpdateCheck(int value) => _p.setInt(_kLastUpdateCheck, value);
 
   /// Newer version the snackbar already announced.
   String? get notifiedUpdate => _p.getString(_kNotifiedUpdate);
 
-  Future<void> setNotifiedUpdate(String value) =>
-      _p.setString(_kNotifiedUpdate, value);
+  Future<void> setNotifiedUpdate(String value) => _p.setString(_kNotifiedUpdate, value);
 
   /// Newer version the install's store serves, for the Settings banner.
   String? get availableUpdate => _p.getString(_kAvailableUpdate);
 
-  Future<void> setAvailableUpdate(String? value) => value == null
-      ? _p.remove(_kAvailableUpdate)
-      : _p.setString(_kAvailableUpdate, value);
+  Future<void> setAvailableUpdate(String? value) =>
+      value == null ? _p.remove(_kAvailableUpdate) : _p.setString(_kAvailableUpdate, value);
 
   /// Version whose Settings banner was dismissed; a newer one shows again.
   String? get dismissedUpdate => _p.getString(_kDismissedUpdate);
 
-  Future<void> setDismissedUpdate(String? value) => value == null
-      ? _p.remove(_kDismissedUpdate)
-      : _p.setString(_kDismissedUpdate, value);
+  Future<void> setDismissedUpdate(String? value) =>
+      value == null ? _p.remove(_kDismissedUpdate) : _p.setString(_kDismissedUpdate, value);
 
   /// The selected theme: a preset's name, or `custom:<index>` into
   /// [customChromeThemes]. A stale key reads as the default preset.
   String get chromeThemeKey {
     final saved = Settings.chromeTheme.value;
-    return saved != null && _isChromeThemeKey(saved)
-        ? saved
-        : ChromeTheme.ermchat.name;
+    return saved != null && _isChromeThemeKey(saved) ? saved : ChromeTheme.ermchat.name;
   }
 
   /// Whether [key] names a preset or a custom theme that still exists.
@@ -165,8 +154,7 @@ class Prefs {
     return i != null && i >= 0 && i < customChromeThemes.length ? i : null;
   }
 
-  Future<void> setChromeThemeKey(String value) =>
-      Settings.chromeTheme.set(value);
+  Future<void> setChromeThemeKey(String value) => Settings.chromeTheme.set(value);
 
   /// Persists the fallback when the stored selection names no theme, so the
   /// picker cannot show a phantom selection after a theme is dropped.
@@ -181,9 +169,7 @@ class Prefs {
   Future<void> _migrateNameCopyGesture() async {
     final raw = _p.get('double_tap_name_copy');
     if (raw is! bool) return;
-    await Settings.copyUsernameGesture.set(
-      raw ? NameCopyGesture.doubleTap : NameCopyGesture.off,
-    );
+    await Settings.copyUsernameGesture.set(raw ? NameCopyGesture.doubleTap : NameCopyGesture.off);
   }
 
   /// The selected theme's spec; a missing custom theme falls back to the
@@ -193,17 +179,14 @@ class Prefs {
     final key = chromeThemeKey;
     final i = _customChromeThemeIndex(key);
     if (i != null) return customChromeThemes[i].normalized();
-    return ChromeTheme.values
-        .firstWhere((t) => t.name == key, orElse: () => ChromeTheme.ermchat)
-        .spec;
+    return ChromeTheme.values.firstWhere((t) => t.name == key, orElse: () => ChromeTheme.ermchat).spec;
   }
 
   static const customChromeThemePrefix = 'custom:';
 
   /// The user's themes, in the order they were made.
   List<ChromeThemeSpec> get customChromeThemes => [
-    for (final line in Settings.customChromeThemes.value)
-      ?ChromeThemeSpec.decode(line),
+    for (final line in Settings.customChromeThemes.value) ?ChromeThemeSpec.decode(line),
   ];
 
   Future<void> setCustomChromeThemes(List<ChromeThemeSpec> themes) =>
@@ -214,8 +197,7 @@ class Prefs {
 
   String? get recentEmotes => _p.getString(_kRecentEmotes);
 
-  Future<void> setRecentEmotes(String value) =>
-      _p.setString(_kRecentEmotes, value);
+  Future<void> setRecentEmotes(String value) => _p.setString(_kRecentEmotes, value);
 
   // ── TTS ─────────────────────────────────────────────────────────────
   static const _kTtsVoiceId = 'tts_voice_id';
@@ -227,20 +209,16 @@ class Prefs {
 
   String? get ttsVoiceRaw => _p.getString(_kTtsVoiceRaw);
 
-  Future<void> setTtsVoiceRaw(String value) =>
-      _p.setString(_kTtsVoiceRaw, value);
+  Future<void> setTtsVoiceRaw(String value) => _p.setString(_kTtsVoiceRaw, value);
 
   // ── Recent messages backend ─────────────────────────────────────────
   static const _kRecentMessagesCustomUrl = 'recent_messages_custom_url';
 
-  String? get recentMessagesCustomUrl =>
-      _p.getString(_kRecentMessagesCustomUrl);
+  String? get recentMessagesCustomUrl => _p.getString(_kRecentMessagesCustomUrl);
 
-  Future<void> setRecentMessagesCustomUrl(String value) =>
-      _p.setString(_kRecentMessagesCustomUrl, value);
+  Future<void> setRecentMessagesCustomUrl(String value) => _p.setString(_kRecentMessagesCustomUrl, value);
 
-  Future<void> removeRecentMessagesCustomUrl() =>
-      _p.remove(_kRecentMessagesCustomUrl);
+  Future<void> removeRecentMessagesCustomUrl() => _p.remove(_kRecentMessagesCustomUrl);
 
   // ── Local stores ────────────────────────────────────────────────────
   static const _kUploaderConfig = 'uploader_config';
@@ -249,21 +227,17 @@ class Prefs {
 
   String? get uploaderConfig => _p.getString(_kUploaderConfig);
 
-  Future<void> setUploaderConfig(String value) =>
-      _p.setString(_kUploaderConfig, value);
+  Future<void> setUploaderConfig(String value) => _p.setString(_kUploaderConfig, value);
 
   String? get recentUploadsRaw => _p.getString(_kRecentUploads);
 
-  Future<void> setRecentUploadsRaw(String value) =>
-      _p.setString(_kRecentUploads, value);
+  Future<void> setRecentUploadsRaw(String value) => _p.setString(_kRecentUploads, value);
 
   Future<void> removeRecentUploads() => _p.remove(_kRecentUploads);
 
-  double get keyboardSettledHeight =>
-      _p.getDouble(_kKeyboardSettledHeight) ?? 0;
+  double get keyboardSettledHeight => _p.getDouble(_kKeyboardSettledHeight) ?? 0;
 
-  Future<void> setKeyboardSettledHeight(double value) =>
-      _p.setDouble(_kKeyboardSettledHeight, value);
+  Future<void> setKeyboardSettledHeight(double value) => _p.setDouble(_kKeyboardSettledHeight, value);
 
   // ── Cache housekeeping ──────────────────────────────────────────────
   static const _kEmoteCacheSweptAt = 'emote_cache_swept_at';
@@ -272,18 +246,15 @@ class Prefs {
   /// Epoch ms of the last orphan sweep of the emote disk cache.
   int? get emoteCacheSweptAt => _p.getInt(_kEmoteCacheSweptAt);
 
-  Future<void> setEmoteCacheSweptAt(int value) =>
-      _p.setInt(_kEmoteCacheSweptAt, value);
+  Future<void> setEmoteCacheSweptAt(int value) => _p.setInt(_kEmoteCacheSweptAt, value);
 
   /// Epoch ms of the last WebView HTTP cache clear.
   int? get webViewCacheClearedAt => _p.getInt(_kWebViewCacheClearedAt);
 
-  Future<void> setWebViewCacheClearedAt(int value) =>
-      _p.setInt(_kWebViewCacheClearedAt, value);
+  Future<void> setWebViewCacheClearedAt(int value) => _p.setInt(_kWebViewCacheClearedAt, value);
 
   // ── Per-account macros ──────────────────────────────────────────────
-  List<String> macroEntries(String login) =>
-      _p.getStringList('macros_${login.toLowerCase()}') ?? const [];
+  List<String> macroEntries(String login) => _p.getStringList('macros_${login.toLowerCase()}') ?? const [];
 
   Future<void> setMacroEntries(String login, List<String> value) =>
       _p.setStringList('macros_${login.toLowerCase()}', value);
@@ -335,9 +306,7 @@ class Prefs {
   }
 
   static bool _sameList(List<Object?> a, Object? b) =>
-      b is List &&
-      a.length == b.length &&
-      a.indexed.every((e) => e.$2 == b[e.$1]);
+      b is List && a.length == b.length && a.indexed.every((e) => e.$2 == b[e.$1]);
 
   /// Writes [settings] from [settingsToImport]. The caller announces the
   /// change through `PrefsStore`.

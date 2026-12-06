@@ -16,11 +16,7 @@ class _BanMeta {
   DateTime lastEvent;
   String? firstMessageId;
 
-  _BanMeta({
-    required this.user,
-    required this.isTimeout,
-    required this.lastEvent,
-  });
+  _BanMeta({required this.user, required this.isTimeout, required this.lastEvent});
 }
 
 /// Single ingest owner for moderation facts. IRC echoes and the EventSub
@@ -56,13 +52,7 @@ class ModerationHub {
 
   /// Deletes for the history archive: rows by [login] (everyone when null)
   /// from [from] to [to]. Archived rows never change, so these apply on read.
-  final void Function(
-    String channel,
-    String? login,
-    DateTime from,
-    DateTime to,
-  )?
-  onArchiveModeration;
+  final void Function(String channel, String? login, DateTime from, DateTime to)? onArchiveModeration;
 
   /// Arms the manager-owned send gate when our own timeout lands.
   final void Function(String channel, DateTime until) onSelfTimeoutArmed;
@@ -105,12 +95,7 @@ class ModerationHub {
 
   // ---- IRC echoes ----------------------------------------------------------
 
-  void onIrcDelete({
-    required String channel,
-    required String messageId,
-    required String user,
-    required String text,
-  }) {
+  void onIrcDelete({required String channel, required String messageId, required String user, required String text}) {
     final moderate = ownsChannel(channel);
     if (!moderate) _archiveDelete(channel, messageId);
     final found = chat.markDeleted(channel, messageId);
@@ -130,12 +115,7 @@ class ModerationHub {
     onSystemMessage(channel, strings().chatWasCleared);
   }
 
-  void onIrcBan({
-    required String channel,
-    required String user,
-    required bool isTimeout,
-    required int? duration,
-  }) {
+  void onIrcBan({required String channel, required String user, required bool isTimeout, required int? duration}) {
     final moderate = ownsChannel(channel);
     if (!moderate) _archiveClear(channel, user);
     chat.markUserDeleted(channel, user);
@@ -152,54 +132,35 @@ class ModerationHub {
             at: _now(),
             channel: channel,
             login: user,
-            expiresAt: isTimeout && duration != null
-                ? _now().add(Duration(seconds: duration))
-                : null,
+            expiresAt: isTimeout && duration != null ? _now().add(Duration(seconds: duration)) : null,
             moderator: '',
           ),
         );
     final result = _processBanInChannel(channel, user, isTimeout);
     final isSelf = user.toLowerCase() == session.login?.toLowerCase();
-    final base = banNoticeText(
-      strings(),
-      user: user,
-      isTimeout: isTimeout,
-      durationSec: duration,
-      self: isSelf,
-    );
-    final text = result.stackCount > 1
-        ? strings().banLineStacked(base, result.stackCount)
-        : strings().banLine(base);
+    final base = banNoticeText(strings(), user: user, isTimeout: isTimeout, durationSec: duration, self: isSelf);
+    final text = result.stackCount > 1 ? strings().banLineStacked(base, result.stackCount) : strings().banLine(base);
 
     final firstId = result.meta.firstMessageId;
     // A first line that left the buffer is replaced by a fresh one.
     if (result.stackCount > 1 &&
         firstId != null &&
-        (chat.channelFor(channel)?.messages.updateText(firstId, text) ??
-            false)) {
+        (chat.channelFor(channel)?.messages.updateText(firstId, text) ?? false)) {
       chat.touchMentionRow(firstId);
       return;
     }
     onSystemMessage(channel, text);
     final msgs = chat.channelFor(channel)?.messages.items;
-    result.meta.firstMessageId = msgs != null && msgs.isNotEmpty
-        ? msgs.first.messageId
-        : null;
+    result.meta.firstMessageId = msgs != null && msgs.isNotEmpty ? msgs.first.messageId : null;
   }
 
   /// IRC-only ban/stack tracking within a 10s window (IRC is the single ban
   /// source since EventSub channel.ban subscriptions were dropped).
-  ({int stackCount, _BanMeta meta}) _processBanInChannel(
-    String channel,
-    String user,
-    bool isTimeout,
-  ) {
+  ({int stackCount, _BanMeta meta}) _processBanInChannel(String channel, String user, bool isTimeout) {
     final now = _now();
     // Sweep every channel so idle ones do not keep expired metas.
     _recentBanMeta.removeWhere((_, list) {
-      list.removeWhere(
-        (m) => now.difference(m.lastEvent).inSeconds >= _banDedupWindowSeconds,
-      );
+      list.removeWhere((m) => now.difference(m.lastEvent).inSeconds >= _banDedupWindowSeconds);
       return list.isEmpty;
     });
     final metas = _recentBanMeta.putIfAbsent(channel, () => []);
@@ -220,12 +181,7 @@ class ModerationHub {
     return (stackCount: 1, meta: meta);
   }
 
-  void _armSelfTimeout(
-    String channel,
-    String user,
-    bool isTimeout,
-    int? duration,
-  ) {
+  void _armSelfTimeout(String channel, String user, bool isTimeout, int? duration) {
     final selfLogin = session.login?.toLowerCase();
     if (selfLogin == null || user.toLowerCase() != selfLogin) return;
     // Zero-length timeouts are already spent - don't arm a gate for them.
@@ -246,13 +202,8 @@ class ModerationHub {
     final target = event.targetName;
     final targetLogin = event.targetLogin;
     final selfLogin = session.login?.toLowerCase();
-    final isSelfTarget =
-        targetLogin != null &&
-        selfLogin != null &&
-        targetLogin.toLowerCase() == selfLogin;
-    final reason = (event.reason != null && event.reason!.isNotEmpty)
-        ? strings().quotedSuffix(event.reason!)
-        : '';
+    final isSelfTarget = targetLogin != null && selfLogin != null && targetLogin.toLowerCase() == selfLogin;
+    final reason = (event.reason != null && event.reason!.isNotEmpty) ? strings().quotedSuffix(event.reason!) : '';
 
     final entry = ModActivityEntry(
       at: _now(),
@@ -275,18 +226,10 @@ class ModerationHub {
           _archiveDelete(event.channel, event.messageId!);
           chat.markDeleted(event.channel, event.messageId!);
         }
-        final body =
-            (event.messageBody != null && event.messageBody!.isNotEmpty)
+        final body = (event.messageBody != null && event.messageBody!.isNotEmpty)
             ? strings().quotedSuffix(event.messageBody!)
             : '';
-        onSystemMessage(
-          event.channel,
-          strings().modDeletedMessage(
-            mod,
-            target ?? strings().modActSomeone,
-            body,
-          ),
-        );
+        onSystemMessage(event.channel, strings().modDeletedMessage(mod, target ?? strings().modActSomeone, body));
         break;
       case ModerationAction.clear:
         _archiveClear(event.channel, null);
@@ -306,9 +249,7 @@ class ModerationHub {
                   at: _now(),
                   channel: event.channel,
                   login: targetLogin,
-                  expiresAt:
-                      event.action == ModerationAction.timeout &&
-                          event.durationSeconds != null
+                  expiresAt: event.action == ModerationAction.timeout && event.durationSeconds != null
                       ? _now().add(Duration(seconds: event.durationSeconds!))
                       : null,
                   reason: event.reason,
@@ -324,10 +265,7 @@ class ModerationHub {
             event.durationSeconds != null &&
             // Zero-length timeouts are already spent - no gate to arm.
             event.durationSeconds! > 0) {
-          onSelfTimeoutArmed(
-            event.channel,
-            _now().add(Duration(seconds: event.durationSeconds!)),
-          );
+          onSelfTimeoutArmed(event.channel, _now().add(Duration(seconds: event.durationSeconds!)));
         }
         onSystemMessage(
           event.channel,
@@ -350,34 +288,20 @@ class ModerationHub {
         }
         onSystemMessage(
           event.channel,
-          isSelfTarget
-              ? strings().selfUnbannedBy(mod)
-              : lineOr(strings().modUnbanned(mod, '$target')),
+          isSelfTarget ? strings().selfUnbannedBy(mod) : lineOr(strings().modUnbanned(mod, '$target')),
         );
         break;
       case ModerationAction.mod:
-        onSystemMessage(
-          event.channel,
-          lineOr(strings().modModded(mod, '$target')),
-        );
+        onSystemMessage(event.channel, lineOr(strings().modModded(mod, '$target')));
         break;
       case ModerationAction.unmod:
-        onSystemMessage(
-          event.channel,
-          lineOr(strings().modUnmodded(mod, '$target')),
-        );
+        onSystemMessage(event.channel, lineOr(strings().modUnmodded(mod, '$target')));
         break;
       case ModerationAction.vip:
-        onSystemMessage(
-          event.channel,
-          lineOr(strings().modAddedVip(mod, '$target')),
-        );
+        onSystemMessage(event.channel, lineOr(strings().modAddedVip(mod, '$target')));
         break;
       case ModerationAction.unvip:
-        onSystemMessage(
-          event.channel,
-          lineOr(strings().modRemovedVip(mod, '$target')),
-        );
+        onSystemMessage(event.channel, lineOr(strings().modRemovedVip(mod, '$target')));
         break;
       case ModerationAction.warn:
         if (targetLogin != null && targetLogin.isNotEmpty) {
@@ -394,10 +318,7 @@ class ModerationHub {
                 ),
               );
         }
-        onSystemMessage(
-          event.channel,
-          lineOr(strings().modWarned(mod, '$target', reason)),
-        );
+        onSystemMessage(event.channel, lineOr(strings().modWarned(mod, '$target', reason)));
         break;
       case ModerationAction.slow:
       case ModerationAction.slowOff:

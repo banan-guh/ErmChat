@@ -23,18 +23,13 @@ class _TermsTabState extends State<TermsTab> with ModTabState<TermsTab> {
   @override
   void initState() {
     super.initState();
-    _terms = loader(
-      (mod) => mod.actions.getBlockedTerms(mod.auth, mod.channel),
-      failure: mod.l10n.loadTermsFailed,
-    );
+    _terms = loader((mod) => mod.actions.getBlockedTerms(mod.auth, mod.channel), failure: mod.l10n.loadTermsFailed);
     watch((mod) => mod.moderation?.modTermsVersion, _terms.load);
     watch((_) => widget.termsVersion, _terms.load);
   }
 
   Future<void> _remove(BlockedTerm term) => busy(term.id, () async {
-    final ok = await mod.report(
-      mod.actions.removeBlockedTerm(mod.auth, mod.channel, term.id),
-    );
+    final ok = await mod.report(mod.actions.removeBlockedTerm(mod.auth, mod.channel, term.id));
     if (ok) await _terms.load();
   });
 
@@ -42,10 +37,7 @@ class _TermsTabState extends State<TermsTab> with ModTabState<TermsTab> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        ModHint(
-          mod.l10n.termsHint,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        ),
+        ModHint(mod.l10n.termsHint, padding: const EdgeInsets.fromLTRB(16, 8, 16, 0)),
         Expanded(
           child: ModLoadView(
             loader: _terms,
@@ -56,22 +48,14 @@ class _TermsTabState extends State<TermsTab> with ModTabState<TermsTab> {
               subtitle: mod.l10n.wildcardHint,
             ),
             builder: (context, terms) => ListView.builder(
-              padding: islandListPadding(
-                context,
-                const EdgeInsets.fromLTRB(8, 4, 8, 16),
-              ),
+              padding: islandListPadding(context, const EdgeInsets.fromLTRB(8, 4, 8, 16)),
               itemCount: terms.length,
               itemBuilder: (_, i) {
                 final term = terms[i];
                 return ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   title: Text(term.text),
-                  subtitle: Text(
-                    mod.l10n.addedAgo(formatAgoIso(term.createdAt)),
-                  ),
+                  subtitle: Text(mod.l10n.addedAgo(formatAgoIso(term.createdAt))),
                   trailing: isBusy(term.id)
                       ? const ModSpinner()
                       : IconButton(

@@ -5,9 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('show in calendar keeps its day when the rail rebuilds', (
-    tester,
-  ) async {
+  testWidgets('show in calendar keeps its day when the rail rebuilds', (tester) async {
     final from = DateTime(2026, 10, 1);
     ActivityRail railTo(DateTime to) => ActivityRail(
       from: from,
@@ -62,11 +60,7 @@ void main() {
     open.value = true;
     await tester.pumpWidget(app(railTo(DateTime(2026, 10, 4))));
     await tester.pumpAndSettle();
-    expect(
-      find.byIcon(Icons.arrow_back),
-      findsOneWidget,
-      reason: 'built open, the calendar ignored the stream day',
-    );
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget, reason: 'built open, the calendar ignored the stream day');
     expect(openTime, isNull, reason: 'the stream time stayed pending');
   });
 }

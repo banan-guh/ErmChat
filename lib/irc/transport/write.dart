@@ -10,18 +10,12 @@ class IrcService extends IrcConnection {
 
   IrcService({super.connectivityService, super.joinBudget});
 
-  void sendMessage(
-    String channelName,
-    String text, {
-    String? replyParentMessageId,
-    String? clientNonce,
-  }) {
+  void sendMessage(String channelName, String text, {String? replyParentMessageId, String? clientNonce}) {
     if (channel == null || username == null) return;
 
     // IRCv3 tags share one prefix, semicolon-separated.
     final tags = <String>[
-      if (replyParentMessageId != null)
-        'reply-parent-msg-id=$replyParentMessageId',
+      if (replyParentMessageId != null) 'reply-parent-msg-id=$replyParentMessageId',
       if (clientNonce != null) 'client-nonce=$clientNonce',
     ];
     final tag = tags.isEmpty ? '' : '@${tags.join(';')} ';

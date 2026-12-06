@@ -35,16 +35,10 @@ Future<http.Response> _handler(http.Request request) async {
   recordedRequests.add(request);
   final path = request.url.path;
   if (request.method == 'GET' && path.endsWith('moderation/moderators')) {
-    return http.Response(
-      '{"data":[{"user_login":"rosmod"}],"pagination":{}}',
-      200,
-    );
+    return http.Response('{"data":[{"user_login":"rosmod"}],"pagination":{}}', 200);
   }
   if (request.method == 'GET' && path.endsWith('channels/vips')) {
-    return http.Response(
-      '{"data":[{"user_login":"rosvip"}],"pagination":{}}',
-      200,
-    );
+    return http.Response('{"data":[{"user_login":"rosvip"}],"pagination":{}}', 200);
   }
   if (request.method == 'GET' && path.endsWith('moderation/shield_mode')) {
     return http.Response('{"data":[{"is_active":false}]}', 200);
@@ -74,8 +68,7 @@ Future<http.Response> _handler(http.Request request) async {
       200,
     );
   }
-  if (request.method == 'DELETE' &&
-      path.endsWith('moderation/suspicious_users')) {
+  if (request.method == 'DELETE' && path.endsWith('moderation/suspicious_users')) {
     return http.Response('{"data":[]}', 200);
   }
   if (request.method == 'GET' && path.endsWith('moderation/banned')) {
@@ -84,20 +77,17 @@ Future<http.Response> _handler(http.Request request) async {
       200,
     );
   }
-  if (request.method == 'GET' &&
-      (path.endsWith('/polls') || path.endsWith('/predictions'))) {
+  if (request.method == 'GET' && (path.endsWith('/polls') || path.endsWith('/predictions'))) {
     return http.Response('{"data":[],"pagination":{}}', 200);
   }
-  if (request.method == 'GET' &&
-      path.endsWith('channel_points/custom_rewards')) {
+  if (request.method == 'GET' && path.endsWith('channel_points/custom_rewards')) {
     final paused = pausedRewards.contains('reward1');
     return http.Response(
       '{"data":[{"id":"reward1","title":"Hydrate","cost":500,"is_enabled":true,"is_paused":$paused}],"pagination":{}}',
       200,
     );
   }
-  if (request.method == 'PATCH' &&
-      path.endsWith('channel_points/custom_rewards')) {
+  if (request.method == 'PATCH' && path.endsWith('channel_points/custom_rewards')) {
     try {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       if (body['is_paused'] == true) {
@@ -122,8 +112,7 @@ Future<http.Response> _handler(http.Request request) async {
       200,
     );
   }
-  if (request.method == 'PATCH' &&
-      path.endsWith('custom_rewards/redemptions')) {
+  if (request.method == 'PATCH' && path.endsWith('custom_rewards/redemptions')) {
     final id = request.url.queryParameters['id'];
     if (id != null) fulfilledRedemptions.add(id);
     return http.Response('{"data":[]}', 200);
@@ -202,11 +191,7 @@ Future<List<String>> _pumpOn(
   tester.view.physicalSize = const Size(800, 1600);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
-  final tab = TabController(
-    length: ModPanels.tabCount,
-    vsync: const TestVSync(),
-    initialIndex: tabIndex,
-  );
+  final tab = TabController(length: ModPanels.tabCount, vsync: const TestVSync(), initialIndex: tabIndex);
   addTearDown(tab.dispose);
   final notices = <String>[];
   await tester.pumpWidget(
@@ -240,15 +225,7 @@ void main() {
         category: 'bullying',
       ),
     );
-    mod.putBan(
-      BanEntry(
-        at: t0,
-        channel: 'testchannel',
-        login: 'banneduser',
-        reason: 'hate',
-        moderator: 'moduser',
-      ),
-    );
+    mod.putBan(BanEntry(at: t0, channel: 'testchannel', login: 'banneduser', reason: 'hate', moderator: 'moduser'));
     final now = DateTime.now();
     mod.putBan(
       BanEntry(
@@ -259,14 +236,7 @@ void main() {
         expiresAt: now.subtract(const Duration(minutes: 10)),
       ),
     );
-    mod.addWarning(
-      WarnEntry(
-        at: t0,
-        channel: 'testchannel',
-        target: 'warneduser',
-        moderator: 'moduser',
-      ),
-    );
+    mod.addWarning(WarnEntry(at: t0, channel: 'testchannel', target: 'warneduser', moderator: 'moduser'));
     mod.noteSuspicious(
       SuspiciousInfo(
         at: t0,
@@ -292,10 +262,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
-    final tab = TabController(
-      length: ModPanels.tabCount,
-      vsync: const TestVSync(),
-    );
+    final tab = TabController(length: ModPanels.tabCount, vsync: const TestVSync());
     addTearDown(tab.dispose);
     await tester.pumpWidget(
       MaterialApp(
@@ -331,9 +298,7 @@ void main() {
     expect(find.text('rosvip'), findsNothing);
     expect(
       recordedRequests.where(
-        (r) =>
-            r.url.path.endsWith('moderation/moderators') ||
-            r.url.path.endsWith('channels/vips'),
+        (r) => r.url.path.endsWith('moderation/moderators') || r.url.path.endsWith('channels/vips'),
       ),
       isEmpty,
     );
@@ -366,9 +331,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
-    final put = recordedRequests.lastWhere(
-      (r) => r.method == 'PUT' && r.url.path.endsWith('automod/settings'),
-    );
+    final put = recordedRequests.lastWhere((r) => r.method == 'PUT' && r.url.path.endsWith('automod/settings'));
     expect(jsonDecode(put.body), {'overall_level': 4});
 
     // Channel tab shows stream tools to moderators; rosters stay
@@ -386,10 +349,7 @@ void main() {
     await tester.tap(find.text('Commercial'));
     await tester.pump();
     expect(notices.last, 'Only broadcasters can use this.');
-    expect(
-      recordedRequests.where((r) => r.url.path.endsWith('/raids')),
-      isEmpty,
-    );
+    expect(recordedRequests.where((r) => r.url.path.endsWith('/raids')), isEmpty);
 
     // As the broadcaster the rosters and stream tools render.
     await tester.pumpWidget(
@@ -418,12 +378,7 @@ void main() {
     expect(find.text('Commercial length'), findsOneWidget);
     await tester.tap(find.text('30s'));
     await tester.pumpAndSettle();
-    expect(
-      recordedRequests.where(
-        (r) => r.method == 'POST' && r.url.path.endsWith('channels/commercial'),
-      ),
-      isNotEmpty,
-    );
+    expect(recordedRequests.where((r) => r.method == 'POST' && r.url.path.endsWith('channels/commercial')), isNotEmpty);
 
     // The rosters live on the Channel tab only.
     tab.animateTo(3);
@@ -491,21 +446,12 @@ void main() {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
-    final tab = TabController(
-      length: ModPanels.tabCount,
-      vsync: const TestVSync(),
-    );
+    final tab = TabController(length: ModPanels.tabCount, vsync: const TestVSync());
     addTearDown(tab.dispose);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: _Harness(
-            chat: chat,
-            actions: actions,
-            auth: auth,
-            tab: tab,
-            onUser: (_) {},
-          ),
+          body: _Harness(chat: chat, actions: actions, auth: auth, tab: tab, onUser: (_) {}),
         ),
       ),
     );
@@ -522,17 +468,13 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Allow').at(2));
     await tester.pumpAndSettle();
     expect(find.text('allowuser'), findsNothing);
-    final allow = recordedRequests.lastWhere(
-      (r) => r.url.path.endsWith('moderation/automod/message'),
-    );
+    final allow = recordedRequests.lastWhere((r) => r.url.path.endsWith('moderation/automod/message'));
     expect(jsonDecode(allow.body)['action'], 'ALLOW');
     expect(find.text('otheruser'), findsOneWidget);
     expect(find.text('thirduser'), findsOneWidget);
   });
 
-  testWidgets('a slow load cannot overwrite a newer request list', (
-    tester,
-  ) async {
+  testWidgets('a slow load cannot overwrite a newer request list', (tester) async {
     final pending = Completer<http.Response>();
     Future<http.Response> handler(http.Request request) {
       if (request.url.path.endsWith('moderation/unban_requests')) {
@@ -603,9 +545,7 @@ void main() {
     Future<http.Response> handler(http.Request request) async {
       recordedRequests.add(request);
       if (request.url.path.endsWith('moderation/blocked_terms')) {
-        final term = request.url.queryParameters['broadcaster_id'] == 'broad2'
-            ? 'otherterm'
-            : 'firstterm';
+        final term = request.url.queryParameters['broadcaster_id'] == 'broad2' ? 'otherterm' : 'firstterm';
         return http.Response(
           '{"data":[{"id":"$term","text":"$term",'
           '"created_at":"2026-01-01T00:00:00Z"}],"pagination":{}}',
@@ -618,17 +558,10 @@ void main() {
     final auth = TwitchAuth()..accessToken = 'tok';
     final actions = ModActions(
       twitchApi: TwitchApi(client: MockClient(handler)),
-      getChannelUserIds: () => {
-        'testchannel': 'broad1',
-        'otherchannel': 'broad2',
-      },
+      getChannelUserIds: () => {'testchannel': 'broad1', 'otherchannel': 'broad2'},
       getCurrentUserId: () => 'mod1',
     );
-    final tab = TabController(
-      length: ModPanels.tabCount,
-      vsync: const TestVSync(),
-      initialIndex: 5,
-    );
+    final tab = TabController(length: ModPanels.tabCount, vsync: const TestVSync(), initialIndex: 5);
     addTearDown(tab.dispose);
     final channel = ValueNotifier('testchannel');
     recordedRequests.clear();
@@ -664,9 +597,7 @@ void main() {
     expect(find.text('otherterm'), findsOneWidget);
     expect(find.text('firstterm'), findsNothing);
 
-    int termLoads() => recordedRequests
-        .where((r) => r.url.path.endsWith('moderation/blocked_terms'))
-        .length;
+    int termLoads() => recordedRequests.where((r) => r.url.path.endsWith('moderation/blocked_terms')).length;
     final before = termLoads();
     chat.channelFor('testchannel')!.moderation.touchTerms();
     await tester.pumpAndSettle();

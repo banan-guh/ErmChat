@@ -85,20 +85,14 @@ Color _normalizeColor(Color color, Color background) {
       lightness = 0.5;
     }
     if (lightness > 0.4 && huePercentage >= 0.1 && huePercentage <= 0.33333) {
-      lightness -=
-          sin((huePercentage - 0.1) / (0.33333 - 0.1) * pi) * saturation * 0.4;
+      lightness -= sin((huePercentage - 0.1) / (0.33333 - 0.1) * pi) * saturation * 0.4;
     }
   } else {
     if (lightness < 0.5) {
       lightness = 0.5;
     }
-    if (lightness < 0.6 &&
-        huePercentage >= 0.54444 &&
-        huePercentage <= 0.83333) {
-      lightness +=
-          sin((huePercentage - 0.54444) / (0.83333 - 0.54444) * pi) *
-          saturation *
-          0.4;
+    if (lightness < 0.6 && huePercentage >= 0.54444 && huePercentage <= 0.83333) {
+      lightness += sin((huePercentage - 0.54444) / (0.83333 - 0.54444) * pi) * saturation * 0.4;
     }
   }
 
@@ -126,12 +120,7 @@ const _highlightStrength = 0.8;
 /// [surface] matches [anchor]'s. Equalizes perceived contrast across hues
 /// (the highlight-tint analogue of [_normalizeColor] for text). Hue and
 /// saturation are preserved; only lightness moves.
-Color matchTintContrast(
-  Color color,
-  Color surface,
-  Color anchor, {
-  double strength = _highlightStrength,
-}) {
+Color matchTintContrast(Color color, Color surface, Color anchor, {double strength = _highlightStrength}) {
   assert(strength > 0 && strength <= 1, 'strength must be in (0, 1]');
   final bgLum = brightness(surface);
   final target = (brightness(anchor) - bgLum).abs() * strength;
@@ -175,15 +164,8 @@ Color matchTintContrast(
 /// and purple hues read louder than they measure, so they are damped more.
 Color accentRowColor(Color accent, Color surface, double opacity) {
   final hue = HSLColor.fromColor(accent).hue;
-  final strength = (hue >= 210 && hue <= 300)
-      ? _highlightStrength * 0.85
-      : _highlightStrength;
-  final tint = matchTintContrast(
-    accent,
-    surface,
-    highlightAnchor(surface),
-    strength: strength,
-  );
+  final strength = (hue >= 210 && hue <= 300) ? _highlightStrength * 0.85 : _highlightStrength;
+  final tint = matchTintContrast(accent, surface, highlightAnchor(surface), strength: strength);
   return Color.alphaBlend(tint.withValues(alpha: opacity), surface);
 }
 
@@ -226,11 +208,7 @@ Color highlightAnchor(Color surface) {
 /// Row tint for [state]: the custom rule color wins, else the per-type palette
 /// entry. Every base is contrast-equalized to the vivid anchor so the blend
 /// reads with the same perceived contrast against [surface] at any [opacity].
-Color highlightRowColor(
-  HighlightState state,
-  Color surface, {
-  double opacity = 1.0,
-}) {
+Color highlightRowColor(HighlightState state, Color surface, {double opacity = 1.0}) {
   opacity = opacity.clamp(0.0, 1.0);
   final isDark = brightness(surface) < 0.5;
   final palette = isDark ? _highlightPaletteDark : _highlightPaletteLight;

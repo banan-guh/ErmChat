@@ -49,14 +49,8 @@ void main() {
             ),
           ),
         );
-        await tester.pumpWidget(
-          MaterialApp(home: Column(children: [row('a'), row('b')])),
-        );
-        expect(
-          find.byType(CachedNetworkImage),
-          findsNothing,
-          reason: 'a $surface backoff must not be requested again',
-        );
+        await tester.pumpWidget(MaterialApp(home: Column(children: [row('a'), row('b')])));
+        expect(find.byType(CachedNetworkImage), findsNothing, reason: 'a $surface backoff must not be requested again');
       } else {
         final api = TwitchApi(
           client: MockClient(
@@ -81,19 +75,14 @@ void main() {
                 messageController: TextEditingController(),
                 focusNode: FocusNode(),
                 onClose: () {},
-                cardBadges: const [
-                  CardBadge(url: cardUrl, label: 'Subscriber'),
-                ],
+                cardBadges: const [CardBadge(url: cardUrl, label: 'Subscriber')],
               ),
             ),
           ),
         );
         await tester.pumpAndSettle();
         expect(
-          find.byWidgetPredicate(
-            (widget) =>
-                widget is CachedNetworkImage && widget.imageUrl == cardUrl,
-          ),
+          find.byWidgetPredicate((widget) => widget is CachedNetworkImage && widget.imageUrl == cardUrl),
           findsNothing,
           reason: 'a $surface backoff must not be requested again',
         );

@@ -37,11 +37,7 @@ void main() {
   test('old sessions are pruned past the disk budget', () async {
     final logs = Directory('${dir.path}/logs')..createSync();
     final big = 'x' * (AppLog.maxBytes ~/ 2);
-    for (final name in [
-      '1000000000000-000',
-      '1100000000000-000',
-      '1200000000000-000',
-    ]) {
+    for (final name in ['1000000000000-000', '1100000000000-000', '1200000000000-000']) {
       File('${logs.path}/$name.txt').writeAsStringSync(big);
     }
 
@@ -49,17 +45,8 @@ void main() {
     await log.init(dir: dir);
     await log.flush();
 
-    final names = logs.listSync().map((f) => f.uri.pathSegments.last).toList()
-      ..sort();
-    expect(
-      names.contains('1000000000000-000.txt'),
-      isFalse,
-      reason: 'oldest goes',
-    );
-    expect(
-      names.contains('1200000000000-000.txt'),
-      isTrue,
-      reason: 'newest stays',
-    );
+    final names = logs.listSync().map((f) => f.uri.pathSegments.last).toList()..sort();
+    expect(names.contains('1000000000000-000.txt'), isFalse, reason: 'oldest goes');
+    expect(names.contains('1200000000000-000.txt'), isTrue, reason: 'newest stays');
   });
 }

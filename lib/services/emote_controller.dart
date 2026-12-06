@@ -249,11 +249,7 @@ class EmoteController {
     emoteManager.cacheCapMb = capMb;
   }
 
-  Future<bool> refreshAfterAuth({
-    bool force = false,
-    void Function()? onFetchSettled,
-    void Function()? onStep,
-  }) async {
+  Future<bool> refreshAfterAuth({bool force = false, void Function()? onFetchSettled, void Function()? onStep}) async {
     try {
       for (final channel in chat.names) {
         // Known ids skip the lookup; it runs one channel at a time.
@@ -271,10 +267,7 @@ class EmoteController {
       // then propagated over every later rebuild.
       // Await so global emote metadata is present before the post-refresh
       // rebuild; unawaited left a window where global emotes rendered as text.
-      await emoteManager.preloadGlobalEmotes(
-        force: force,
-        onFetchSettled: onFetchSettled,
-      );
+      await emoteManager.preloadGlobalEmotes(force: force, onFetchSettled: onFetchSettled);
       emoteManager.viewerTwitchId = twitchAuth.userId;
       await _loadViewerPersonalSets();
       onStep?.call();
@@ -286,9 +279,7 @@ class EmoteController {
       final badges = <Future<void>>[
         for (final channel in chat.names)
           if (chat.channelFor(channel)?.info.broadcasterId case final userId?)
-            badgeService
-                .fetchChannelBadges(twitchAuth, userId, channel)
-                .whenComplete(() => onStep?.call())
+            badgeService.fetchChannelBadges(twitchAuth, userId, channel).whenComplete(() => onStep?.call())
           else
             Future<void>.sync(() {
               onStep?.call();
@@ -304,14 +295,7 @@ class EmoteController {
           }
           continue;
         }
-        emotes.add(
-          emoteManager.resolveEmotes(
-            channel,
-            userId,
-            force: force,
-            onFetchSettled: onFetchSettled,
-          ),
-        );
+        emotes.add(emoteManager.resolveEmotes(channel, userId, force: force, onFetchSettled: onFetchSettled));
       }
       await Future.wait([...badges, ...emotes]);
       emoteManager.notifyConfigChanged();
@@ -326,8 +310,7 @@ class EmoteController {
   /// Manual "Reload emotes": diff refresh for the selected channel only.
   /// Force bypasses the fresh-cache short-circuits so third-party catalogues
   /// (7TV/BTTV/FFZ) are pulled again, not just Twitch.
-  Future<void> reloadChannel(String channel) =>
-      runRefresh(nuke: false, channel: channel);
+  Future<void> reloadChannel(String channel) => runRefresh(nuke: false, channel: channel);
 
   /// Manual "Reload all emotes": diff refresh for every open channel.
   Future<void> reload() => runRefresh(nuke: false);
@@ -339,10 +322,7 @@ class EmoteController {
   Future<void> runRefresh({required bool nuke, String? channel}) {
     // An overlapping request joins the run in flight, whose busy flag and
     // failure report it would otherwise corrupt.
-    return _refreshing ??= _runRefresh(
-      nuke: nuke,
-      channel: channel,
-    ).whenComplete(() => _refreshing = null);
+    return _refreshing ??= _runRefresh(nuke: nuke, channel: channel).whenComplete(() => _refreshing = null);
   }
 
   Future<void>? _refreshing;
@@ -398,11 +378,7 @@ class EmoteController {
         );
         return;
       }
-      final ok = await refreshAfterAuth(
-        force: true,
-        onFetchSettled: step,
-        onStep: step,
-      );
+      final ok = await refreshAfterAuth(force: true, onFetchSettled: step, onStep: step);
       // The account's own emotes aren't covered by the global/channel
       // refresh; re-fetch them.
       var subFailed = false;
@@ -421,9 +397,7 @@ class EmoteController {
       } else {
         final failed = emoteManager.takeFetchFailures();
         if (subFailed) failed.add(_strings().emoteSubEmotes);
-        message = failed.isEmpty
-            ? _reloadedMessage(before, channels)
-            : _strings().emotesFailedFor(failed.join(', '));
+        message = failed.isEmpty ? _reloadedMessage(before, channels) : _strings().emotesFailedFor(failed.join(', '));
       }
       signals.snack.emit(message);
     } finally {

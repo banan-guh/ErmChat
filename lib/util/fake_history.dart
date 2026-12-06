@@ -29,27 +29,21 @@ class FakeHistory {
   /// Fixed at launch so row times stay stable for the whole run. Tests pin
   /// it, since where local days fall depends on the time of day.
   @visibleForTesting
-  static DateTime end = DateTime.fromMillisecondsSinceEpoch(
-    DateTime.now().millisecondsSinceEpoch ~/ 1000 * 1000,
-  );
+  static DateTime end = DateTime.fromMillisecondsSinceEpoch(DateTime.now().millisecondsSinceEpoch ~/ 1000 * 1000);
 
   /// True for a prototype channel; always false when the flag is off.
-  static bool isFake(String channel) =>
-      enabled && (channel == testChannel || channel == denseChannel);
+  static bool isFake(String channel) => enabled && (channel == testChannel || channel == denseChannel);
 
-  static Duration _step(String channel) =>
-      channel == denseChannel ? _denseStep : _testStep;
+  static Duration _step(String channel) => channel == denseChannel ? _denseStep : _testStep;
 
   /// `_testchannel` records nothing for [_gapLength] starting [_gapAt] after
   /// the archive start, long enough to span whole local days.
   static const Duration _gapAt = Duration(days: 18, hours: 12);
   static const Duration _gapLength = Duration(days: 4, hours: 7);
 
-  static Duration _gap(String channel) =>
-      channel == denseChannel ? Duration.zero : _gapLength;
+  static Duration _gap(String channel) => channel == denseChannel ? Duration.zero : _gapLength;
 
-  static int rowCount(String channel) =>
-      (_span - _gap(channel)).inMilliseconds ~/ _step(channel).inMilliseconds;
+  static int rowCount(String channel) => (_span - _gap(channel)).inMilliseconds ~/ _step(channel).inMilliseconds;
 
   /// First row after the gap in `_testchannel`; the dense channel has no gap.
   static int get _gapRow => _gapAt.inMilliseconds ~/ _testStep.inMilliseconds;
@@ -69,13 +63,9 @@ class FakeHistory {
   /// the gap added to rows after it.
   static DateTime timeOf(String channel, int row) {
     final step = _step(channel);
-    final jitter = channel == denseChannel
-        ? _mix(_seed, row) % (step.inMilliseconds - 100)
-        : 0;
+    final jitter = channel == denseChannel ? _mix(_seed, row) % (step.inMilliseconds - 100) : 0;
     final skip = row >= _gapRow ? _gap(channel) : Duration.zero;
-    return _start(
-      channel,
-    ).add(step * row).add(skip).add(Duration(milliseconds: jitter));
+    return _start(channel).add(step * row).add(skip).add(Duration(milliseconds: jitter));
   }
 
   /// First row at or after [time], clamped to the archive; a time inside the
@@ -110,9 +100,7 @@ class FakeHistory {
         HistoryStream(
           id: 'fake-stream-${i + 1}',
           start: end.subtract(Duration(minutes: (daysAgo * 1440).round())),
-          end: end.subtract(
-            Duration(minutes: (daysAgo * 1440).round() - (hours * 60).round()),
-          ),
+          end: end.subtract(Duration(minutes: (daysAgo * 1440).round() - (hours * 60).round())),
           title: title,
           game: game,
         ),
@@ -120,11 +108,7 @@ class FakeHistory {
   }
 
   /// Rows [from] up to [to] (clamped to the archive) after [loadDelay].
-  static Future<List<TwitchMessage>> rows(
-    String channel,
-    int from,
-    int to,
-  ) async {
+  static Future<List<TwitchMessage>> rows(String channel, int from, int to) async {
     if (loadDelay > Duration.zero) await Future<void>.delayed(loadDelay);
     final total = rowCount(channel);
     final a = from.clamp(0, total);
@@ -169,14 +153,7 @@ class FakeHistory {
     );
   }
 
-  static const _colors = [
-    '#FF4500',
-    '#1E90FF',
-    '#9ACD32',
-    '#DAA520',
-    '#FF69B4',
-    '#8A2BE2',
-  ];
+  static const _colors = ['#FF4500', '#1E90FF', '#9ACD32', '#DAA520', '#FF69B4', '#8A2BE2'];
 
   static const _words = [
     'lol',
@@ -263,10 +240,7 @@ class FakeHistorySource implements HistorySource {
 
   @override
   Future<List<TwitchMessage>> older(DateTime time) {
-    final end = FakeHistory.rowAtTime(
-      channel,
-      time.add(const Duration(milliseconds: 1)),
-    );
+    final end = FakeHistory.rowAtTime(channel, time.add(const Duration(milliseconds: 1)));
     return FakeHistory.rows(channel, end - _bs, end);
   }
 
@@ -299,19 +273,13 @@ class FakeHistorySource implements HistorySource {
       from: from,
       to: FakeHistory.now,
       bucket: bucket,
-      counts: FakeHistory.activity.counts(
-        channel,
-        from,
-        FakeHistory.now,
-        bucket,
-      ),
+      counts: FakeHistory.activity.counts(channel, from, FakeHistory.now, bucket),
       streams: streams,
     );
   }
 
   @override
-  void Function() watchClears(void Function(HistoryClear clear) onClear) =>
-      () {};
+  void Function() watchClears(void Function(HistoryClear clear) onClear) => () {};
 
   @override
   void Function() watchStreams(void Function() onChange) => () {};
@@ -322,14 +290,8 @@ class _FakeActivity implements ActivityIndex {
   const _FakeActivity();
 
   @override
-  List<int> counts(
-    String channel,
-    DateTime from,
-    DateTime to,
-    Duration bucket,
-  ) {
-    final n = ((to.difference(from).inMilliseconds) / bucket.inMilliseconds)
-        .ceil();
+  List<int> counts(String channel, DateTime from, DateTime to, Duration bucket) {
+    final n = ((to.difference(from).inMilliseconds) / bucket.inMilliseconds).ceil();
     final out = List<int>.filled(n, 0);
     var prev = FakeHistory.rowAtTime(channel, from);
     for (var i = 0; i < n; i++) {

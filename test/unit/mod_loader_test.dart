@@ -28,11 +28,7 @@ void main() {
     mod = ModContext(
       channel: 'testchannel',
       chat: Chat(),
-      actions: ModActions(
-        twitchApi: api,
-        getChannelUserIds: () => {'testchannel': 'b1'},
-        getCurrentUserId: () => 'm1',
-      ),
+      actions: ModActions(twitchApi: api, getChannelUserIds: () => {'testchannel': 'b1'}, getCurrentUserId: () => 'm1'),
       auth: TwitchAuth()..accessToken = 'tok',
       busy: ValueNotifier(0),
       notify: notices.add,

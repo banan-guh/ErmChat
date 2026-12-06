@@ -4,18 +4,17 @@ import 'package:ermchat/services/emote_fetcher.dart';
 import 'package:ermchat/services/emote_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Emote _emote(String id, String code, {EmoteType type = EmoteType.bttv}) =>
-    Emote(
-      id: id,
-      code: code,
-      meta: switch (type) {
-        EmoteType.sevenTv => const SevenTvMeta(),
-        EmoteType.twitch => const TwitchMeta(kind: TwitchEmoteKind.standard),
-        EmoteType.ffz => const FfzMeta(),
-        EmoteType.bttv => const BttvMeta(),
-      },
-      scales: {EmoteScale.medium: 'https://example.com/$id.png'},
-    );
+Emote _emote(String id, String code, {EmoteType type = EmoteType.bttv}) => Emote(
+  id: id,
+  code: code,
+  meta: switch (type) {
+    EmoteType.sevenTv => const SevenTvMeta(),
+    EmoteType.twitch => const TwitchMeta(kind: TwitchEmoteKind.standard),
+    EmoteType.ffz => const FfzMeta(),
+    EmoteType.bttv => const BttvMeta(),
+  },
+  scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+);
 
 Emote _channelEmote(String id, String code) => Emote(
   id: id,
@@ -68,10 +67,7 @@ void main() {
     final changes = <EmoteChange>[];
     store.addListener(changes.add);
 
-    store.updateSevenTvEmotes(
-      'ch',
-      added: [_emote('a', 'Alpha', type: EmoteType.sevenTv)],
-    );
+    store.updateSevenTvEmotes('ch', added: [_emote('a', 'Alpha', type: EmoteType.sevenTv)]);
 
     expect(changes.single.channel, 'ch');
     expect(changes.single.deltaCodes, {'Alpha'});
@@ -95,10 +91,7 @@ void main() {
     final store = EmoteStore();
     final changes = <EmoteChange>[];
     store.addListener(changes.add);
-    store.updateSevenTvEmotes(
-      'ch',
-      added: [_emote('a', 'Alpha', type: EmoteType.sevenTv)],
-    );
+    store.updateSevenTvEmotes('ch', added: [_emote('a', 'Alpha', type: EmoteType.sevenTv)]);
     expect(store.byCode('ch')!.byCode, contains('Alpha'));
 
     store.markDead(['a']);
@@ -115,26 +108,12 @@ void main() {
     final dead = _emote('dead', 'Dead', type: EmoteType.sevenTv);
     final seeded = _emote('seeded', 'Seeded', type: EmoteType.sevenTv);
     final committed = _emote('committed', 'Committed', type: EmoteType.sevenTv);
-    final channelSeed = _emote(
-      'channel-seed',
-      'ChannelSeed',
-      type: EmoteType.sevenTv,
-    );
-    final channelCommit = _emote(
-      'channel-commit',
-      'ChannelCommit',
-      type: EmoteType.sevenTv,
-    );
+    final channelSeed = _emote('channel-seed', 'ChannelSeed', type: EmoteType.sevenTv);
+    final channelCommit = _emote('channel-commit', 'ChannelCommit', type: EmoteType.sevenTv);
     final delta = _emote('delta', 'Delta', type: EmoteType.sevenTv);
     store.markDead(['dead']);
 
-    expect(
-      store.seedGlobalFromCache(
-        store.globalEpoch,
-        EmoteCatalog(sevenTvGlobal: [dead, seeded]),
-      ),
-      isTrue,
-    );
+    expect(store.seedGlobalFromCache(store.globalEpoch, EmoteCatalog(sevenTvGlobal: [dead, seeded])), isTrue);
     expect(store.byCode('ch')!.byCode.keys, ['Seeded']);
 
     expect(
@@ -150,15 +129,8 @@ void main() {
     );
     expect(store.byCode('ch')!.byCode.keys, ['Committed']);
 
-    store.seedChannelFromCache(
-      'ch',
-      EmoteCatalog(sevenTvChannel: [dead, channelSeed]),
-      const [],
-    );
-    expect(
-      store.byCode('ch')!.byCode.keys,
-      containsAll(['Committed', 'ChannelSeed']),
-    );
+    store.seedChannelFromCache('ch', EmoteCatalog(sevenTvChannel: [dead, channelSeed]), const []);
+    expect(store.byCode('ch')!.byCode.keys, containsAll(['Committed', 'ChannelSeed']));
     expect(store.byCode('ch')!.byCode, isNot(contains('Dead')));
 
     expect(
@@ -173,17 +145,11 @@ void main() {
       ),
       isTrue,
     );
-    expect(
-      store.byCode('ch')!.byCode.keys,
-      containsAll(['Committed', 'ChannelCommit']),
-    );
+    expect(store.byCode('ch')!.byCode.keys, containsAll(['Committed', 'ChannelCommit']));
     expect(store.byCode('ch')!.byCode, isNot(contains('Dead')));
 
     expect(store.updateSevenTvEmotes('ch', added: [dead, delta]), isEmpty);
-    expect(
-      store.byCode('ch')!.byCode.keys,
-      containsAll(['Committed', 'ChannelCommit', 'Delta']),
-    );
+    expect(store.byCode('ch')!.byCode.keys, containsAll(['Committed', 'ChannelCommit', 'Delta']));
     expect(store.byCode('ch')!.byCode, isNot(contains('Dead')));
   });
 
@@ -227,14 +193,8 @@ void main() {
 
   test('pre-resolve 7TV deltas cannot overwrite a later full commit', () {
     final store = EmoteStore();
-    store.updateSevenTvEmotes(
-      'ch',
-      added: [_emote('a', 'Alpha', type: EmoteType.sevenTv)],
-    );
-    store.updateSevenTvEmotes(
-      'ch',
-      added: [_emote('b', 'Bravo', type: EmoteType.sevenTv)],
-    );
+    store.updateSevenTvEmotes('ch', added: [_emote('a', 'Alpha', type: EmoteType.sevenTv)]);
+    store.updateSevenTvEmotes('ch', added: [_emote('b', 'Bravo', type: EmoteType.sevenTv)]);
 
     store.commitChannel(
       'ch',
@@ -250,19 +210,12 @@ void main() {
       ),
     );
 
-    expect(store.byCode('ch')!.suggestions.map((e) => e.code).toList(), [
-      'Alpha',
-      'Bravo',
-      'Charlie',
-    ]);
+    expect(store.byCode('ch')!.suggestions.map((e) => e.code).toList(), ['Alpha', 'Bravo', 'Charlie']);
   });
 
   test('foreign refresh clears derived lookups and bumps the version', () {
     final store = EmoteStore();
-    final foreign = EmoteLookup(
-      byCode: {'Foreign': _emote('f1', 'Foreign')},
-      suggestions: [_emote('f1', 'Foreign')],
-    );
+    final foreign = EmoteLookup(byCode: {'Foreign': _emote('f1', 'Foreign')}, suggestions: [_emote('f1', 'Foreign')]);
     final first = store.byCodeForSender('ch', foreign: foreign);
     expect(first?.byCode['Foreign']?.id, 'f1');
 
@@ -294,18 +247,11 @@ void main() {
         suggestions: [_emote('f$i', 'Foreign$i')],
       );
       final lookup = store.byCodeForSender('ch', foreign: foreign);
-      expect(
-        lookup?.byCode['Foreign$i']?.id,
-        'f$i',
-        reason: 'overlay $i must survive eviction of older senders',
-      );
+      expect(lookup?.byCode['Foreign$i']?.id, 'f$i', reason: 'overlay $i must survive eviction of older senders');
       expect(lookup?.byCode['Global']?.id, 'g1');
     }
 
-    expect(
-      store.foreignOverlayCount,
-      lessThanOrEqualTo(EmoteStore.maxForeignOverlays),
-    );
+    expect(store.foreignOverlayCount, lessThanOrEqualTo(EmoteStore.maxForeignOverlays));
   });
 
   test('config refresh leaves the version, visibility bumps it', () {
@@ -321,10 +267,7 @@ void main() {
 
     store.notifyVisibilityChanged();
     expect(store.version, 1);
-    final third = store.byCode(
-      'ch',
-      personal: [_emote('p3', 'NewestPersonal')],
-    );
+    final third = store.byCode('ch', personal: [_emote('p3', 'NewestPersonal')]);
     expect(third?.byCode['NewestPersonal']?.id, 'p3');
     expect(third?.byCode.containsKey('NewPersonal'), isFalse);
   });
@@ -435,10 +378,7 @@ void main() {
     expect(base.byCode['ChanOnly']?.id, 'c1');
     expect(tab.map((e) => e.code), contains('ChanOnly'));
     // Same objects, not copies: one supply for chat, typing, and picker.
-    expect(
-      tab.singleWhere((e) => e.code == 'ChanOnly'),
-      same(base.byCode['ChanOnly']),
-    );
+    expect(tab.singleWhere((e) => e.code == 'ChanOnly'), same(base.byCode['ChanOnly']));
     expect(
       tab.map((e) => e.code),
       isNot(contains('LockedSub')),
@@ -449,29 +389,17 @@ void main() {
   test('subsGrouped keeps only the focused channel followers', () {
     final store = EmoteStore();
     store.storeUserTwitchEmotes({
-      'chanA': [
-        _followerEmote('fA', 'FolA', 'chanA'),
-        _lockedTwitchSub('sA', 'SubA'),
-      ],
-      'chanB': [
-        _followerEmote('fB', 'FolB', 'chanB'),
-        _lockedTwitchSub('sB', 'SubB'),
-      ],
+      'chanA': [_followerEmote('fA', 'FolA', 'chanA'), _lockedTwitchSub('sA', 'SubA')],
+      'chanB': [_followerEmote('fB', 'FolB', 'chanB'), _lockedTwitchSub('sB', 'SubB')],
     });
 
     final focusedA = store.subsGrouped(pinnedChannel: 'chanA');
-    expect(
-      focusedA['chanA']!.map((e) => e.code),
-      containsAll(['FolA', 'SubA']),
-    );
+    expect(focusedA['chanA']!.map((e) => e.code), containsAll(['FolA', 'SubA']));
     expect(focusedA['chanB']!.map((e) => e.code), contains('SubB'));
     expect(focusedA['chanB']!.map((e) => e.code), isNot(contains('FolB')));
 
     final focusedB = store.subsGrouped(pinnedChannel: 'chanB');
-    expect(
-      focusedB['chanB']!.map((e) => e.code),
-      containsAll(['FolB', 'SubB']),
-    );
+    expect(focusedB['chanB']!.map((e) => e.code), containsAll(['FolB', 'SubB']));
     expect(focusedB['chanA']!.map((e) => e.code), contains('SubA'));
     expect(focusedB['chanA']!.map((e) => e.code), isNot(contains('FolA')));
   });
@@ -493,37 +421,34 @@ void main() {
       );
     }
 
-    test(
-      'rename replaces the pooled instance, baked rows keep the old one',
-      () {
-        final store = EmoteStore();
-        commitChannel(store, 'ch', [sevenTv('a', 'Alpha')]);
-        final before = store.byCode('ch')!.byCode['Alpha']!;
+    test('rename replaces the pooled instance, baked rows keep the old one', () {
+      final store = EmoteStore();
+      commitChannel(store, 'ch', [sevenTv('a', 'Alpha')]);
+      final before = store.byCode('ch')!.byCode['Alpha']!;
 
-        store.updateSevenTvEmotes(
-          'ch',
-          renamed: {'a': (newName: 'Beta', oldName: 'Alpha')},
-          renamedBaseNames: {'a': 'Alpha'},
-        );
+      store.updateSevenTvEmotes(
+        'ch',
+        renamed: {'a': (newName: 'Beta', oldName: 'Alpha')},
+        renamedBaseNames: {'a': 'Alpha'},
+      );
 
-        final after = store.byCode('ch')!.byCode['Beta']!;
-        expect(after.id, 'a');
-        expect(identical(after, before), isFalse);
-        expect(identical(store.emoteById('a'), after), isTrue);
-        expect(before.code, 'Alpha');
-        expect(after.baseName, 'Alpha', reason: 'the rename set the alias');
+      final after = store.byCode('ch')!.byCode['Beta']!;
+      expect(after.id, 'a');
+      expect(identical(after, before), isFalse);
+      expect(identical(store.emoteById('a'), after), isTrue);
+      expect(before.code, 'Alpha');
+      expect(after.baseName, 'Alpha', reason: 'the rename set the alias');
 
-        store.updateSevenTvEmotes(
-          'ch',
-          renamed: {'a': (newName: 'Alpha', oldName: 'Beta')},
-          renamedBaseNames: {'a': null},
-        );
-        expect(
-          store.byCode('ch')!.byCode['Alpha']!.baseName,
-          isNull,
-          reason: 'renaming back to the base drops the alias',
-        );
-      },
-    );
+      store.updateSevenTvEmotes(
+        'ch',
+        renamed: {'a': (newName: 'Alpha', oldName: 'Beta')},
+        renamedBaseNames: {'a': null},
+      );
+      expect(
+        store.byCode('ch')!.byCode['Alpha']!.baseName,
+        isNull,
+        reason: 'renaming back to the base drops the alias',
+      );
+    });
   });
 }

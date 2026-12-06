@@ -70,9 +70,7 @@ void main() {
       var status = 200;
       final client = MockClient((req) async {
         if (req.method == 'GET') return http.Response(_catalog, 200);
-        final ids = List<String>.from(
-          (jsonDecode(req.body) as Map<String, dynamic>)['twitch_ids'] as List,
-        );
+        final ids = List<String>.from((jsonDecode(req.body) as Map<String, dynamic>)['twitch_ids'] as List);
         lookups.add(ids);
         if (status == 429) {
           return http.Response('', 429, headers: {'retry-after': '30'});
@@ -86,10 +84,7 @@ void main() {
           200,
         );
       });
-      final service = ThirdPartyBadgeService(
-        client: client,
-        now: () => DateTime(2026).add(async.elapsed),
-      );
+      final service = ThirdPartyBadgeService(client: client, now: () => DateTime(2026).add(async.elapsed));
       addTearDown(service.dispose);
 
       // Off until the app starts it: bare renders queue nothing.
@@ -172,9 +167,7 @@ void main() {
           'id': '7313273',
           'name': 'Chatsen Patreon: Tier 1',
           'description': null,
-          'mipmap': [
-            'https://raw.githubusercontent.com/chatsen/resources/master/assets/tier1.png',
-          ],
+          'mipmap': ['https://raw.githubusercontent.com/chatsen/resources/master/assets/tier1.png'],
           'users': ['73250113'],
         },
       ]),
@@ -183,12 +176,9 @@ void main() {
           {
             'badgeFileType': 'image/webp',
             'badgeId': '68d98dd23d60203ffbfdce6a',
-            'image1':
-                'https://cdn.chatterinohomies.com/badges/90b5d49e/18.webp',
-            'image2':
-                'https://cdn.chatterinohomies.com/badges/90b5d49e/36.webp',
-            'image3':
-                'https://cdn.chatterinohomies.com/badges/90b5d49e/72.webp',
+            'image1': 'https://cdn.chatterinohomies.com/badges/90b5d49e/18.webp',
+            'image2': 'https://cdn.chatterinohomies.com/badges/90b5d49e/36.webp',
+            'image3': 'https://cdn.chatterinohomies.com/badges/90b5d49e/72.webp',
             'tooltip': 'usVesper Badge',
             'userId': '95700563',
             'username': 'usVesper',
@@ -199,8 +189,7 @@ void main() {
         'badges': [
           {
             'tooltip': 'Homies Supporter',
-            'image1':
-                'https://itzalex.github.io/badgesusers/supporter/badge.png',
+            'image1': 'https://itzalex.github.io/badgesusers/supporter/badge.png',
             'users': [''],
           },
         ],
@@ -208,12 +197,7 @@ void main() {
     };
     final service = ThirdPartyBadgeService(
       client: MockClient(
-        (req) async => http.Response(
-          bodies['${req.url.host}${req.url.path}'] ??
-              bodies[req.url.host] ??
-              '',
-          200,
-        ),
+        (req) async => http.Response(bodies['${req.url.host}${req.url.path}'] ?? bodies[req.url.host] ?? '', 200),
       ),
     );
     addTearDown(service.dispose);
@@ -223,28 +207,17 @@ void main() {
       url: 'https://fourtf.com/chatterino/badges/topd3x.png',
       name: 'Chatterino Top Donator',
     ));
-    expect(service.resolveBadge('147950640'), (
-      url: 'https://flxrs.com/dankchat/badges/ente.gif',
-      name: 'DuckerZ',
-    ));
+    expect(service.resolveBadge('147950640'), (url: 'https://flxrs.com/dankchat/badges/ente.gif', name: 'DuckerZ'));
     expect(
       service.resolveBadge('73250113')?.url,
       'https://raw.githubusercontent.com/chatsen/resources/master/assets/tier1.png',
     );
-    expect(
-      service.resolveBadge('both')?.name,
-      'Chatterino Top Donator',
-      reason: 'Chatterino outranks DankChat',
-    );
+    expect(service.resolveBadge('both')?.name, 'Chatterino Top Donator', reason: 'Chatterino outranks DankChat');
     expect(service.resolveBadge('95700563'), (
       url: 'https://cdn.chatterinohomies.com/badges/90b5d49e/72.webp',
       name: 'usVesper Badge',
     ));
-    expect(
-      service.resolveBadge(''),
-      isNull,
-      reason: 'blank user ids in a Homies list',
-    );
+    expect(service.resolveBadge(''), isNull, reason: 'blank user ids in a Homies list');
   });
 
   test('badge list loads stay two at a time', () async {
@@ -269,9 +242,7 @@ void main() {
     while (pending.isNotEmpty) {
       final (uri, request) = pending.removeAt(0);
       final list = uri.host == 'flxrs.com' || uri.host == 'api.chatsen.app';
-      request.complete(
-        http.Response(jsonEncode(list ? [] : {'badges': []}), 200),
-      );
+      request.complete(http.Response(jsonEncode(list ? [] : {'badges': []}), 200));
       await pumpEventQueue();
     }
     await loading;

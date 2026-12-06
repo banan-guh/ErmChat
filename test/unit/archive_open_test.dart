@@ -11,10 +11,7 @@ void main() {
     // Before the timeout this future stayed pending forever and every
     // history read hung behind it.
     final stuck = Completer<ArchiveStore?>();
-    final store = await Archive.withOpenTimeout(
-      stuck.future,
-      timeout: const Duration(milliseconds: 20),
-    );
+    final store = await Archive.withOpenTimeout(stuck.future, timeout: const Duration(milliseconds: 20));
     expect(store, isNull);
     // Let the late-close continuation finish before the test ends.
     stuck.complete(null);
@@ -36,11 +33,7 @@ void main() {
     expect(store.attempts, 3, reason: 'two locked tries then the write lands');
     expect(store.endedAt, endedAt.millisecondsSinceEpoch);
     expect(delays, hasLength(2), reason: 'two retries, then it lands');
-    expect(
-      delays.last,
-      greaterThan(delays.first),
-      reason: 'the pause grows instead of spinning',
-    );
+    expect(delays.last, greaterThan(delays.first), reason: 'the pause grows instead of spinning');
 
     // A lock that never clears gives up after the same tries instead of
     // spinning, and the failure is logged rather than thrown at chat.

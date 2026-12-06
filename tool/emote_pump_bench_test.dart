@@ -33,9 +33,7 @@ const _gapUs = 1000000 ~/ _framesPerSecond;
 /// One modeled emote cycle. Durations mirror small animated emotes: a few
 /// to a couple dozen frames of tens to hundreds of ms each.
 class _ModelEmote {
-  _ModelEmote(this.dursUs, int staggerUs)
-    : totalUs = dursUs.fold(0, (a, b) => a + b),
-      posUs = 0 {
+  _ModelEmote(this.dursUs, int staggerUs) : totalUs = dursUs.fold(0, (a, b) => a + b), posUs = 0 {
     posUs = staggerUs % totalUs;
   }
 
@@ -48,42 +46,11 @@ class _ModelEmote {
 List<_ModelEmote> _modelEmotes(int n) {
   const cycles = [
     [90000, 90000, 90000, 90000, 90000, 90000],
-    [
-      100000,
-      100000,
-      100000,
-      100000,
-      100000,
-      100000,
-      100000,
-      100000,
-      100000,
-      100000,
-    ],
-    [
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-      65000,
-    ],
+    [100000, 100000, 100000, 100000, 100000, 100000, 100000, 100000, 100000, 100000],
+    [65000, 65000, 65000, 65000, 65000, 65000, 65000, 65000, 65000, 65000, 65000, 65000, 65000, 65000, 65000, 65000],
     [200000, 200000, 200000, 200000],
   ];
-  return List.generate(
-    n,
-    (i) => _ModelEmote(List.of(cycles[i % cycles.length]), i * 41731),
-  );
+  return List.generate(n, (i) => _ModelEmote(List.of(cycles[i % cycles.length]), i * 41731));
 }
 
 /// MODEL of `_onAppFrame` phase math plus the wait it hands to `runOnTick`.
@@ -154,18 +121,12 @@ void main() {
         'pump: frameCallbacks=1 tickCallbacks=1 timers=$pumpTimers | '
         'paused: callbacks=0 timers=0',
       );
-      expect(
-        currentTimers,
-        dues.length,
-        reason: 'N=$n bucket sharing follows aligned dues',
-      );
+      expect(currentTimers, dues.length, reason: 'N=$n bucket sharing follows aligned dues');
       expect(pumpTimers, 1);
     }
   });
 
-  testWidgets('wall time per simulated second of 60fps playback', (
-    tester,
-  ) async {
+  testWidgets('wall time per simulated second of 60fps playback', (tester) async {
     EmoteUrlProvider.frameRate = 60;
     addTearDown(() => EmoteUrlProvider.frameRate = 60);
     const reps = {10: 500, 30: 250, 60: 120, 100: 80};

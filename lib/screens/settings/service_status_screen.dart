@@ -19,8 +19,7 @@ class ServiceStatusScreen extends ConsumerStatefulWidget {
   const ServiceStatusScreen({super.key});
 
   @override
-  ConsumerState<ServiceStatusScreen> createState() =>
-      _ServiceStatusScreenState();
+  ConsumerState<ServiceStatusScreen> createState() => _ServiceStatusScreenState();
 }
 
 class _ServiceStatusScreenState extends ConsumerState<ServiceStatusScreen> {
@@ -30,10 +29,7 @@ class _ServiceStatusScreenState extends ConsumerState<ServiceStatusScreen> {
     _Endpoint('7TV', 'https://7tv.io/v3/emote-sets/global'),
     _Endpoint('BTTV', 'https://api.betterttv.net/3/cached/emotes/global'),
     _Endpoint('FFZ', 'https://api.frankerfacez.com/v1/set/global'),
-    _Endpoint(
-      'Recent messages',
-      'https://recent-messages.robotty.de/api/v2/recent-messages/test',
-    ),
+    _Endpoint('Recent messages', 'https://recent-messages.robotty.de/api/v2/recent-messages/test'),
   ];
 
   final _results = <String, _ProbeResult>{};
@@ -44,10 +40,7 @@ class _ServiceStatusScreenState extends ConsumerState<ServiceStatusScreen> {
   void initState() {
     super.initState();
     // Socket getters are plain reads, so poll them while the screen is open.
-    _ticker = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => setState(() {}),
-    );
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _probeAll();
     });
@@ -64,22 +57,14 @@ class _ServiceStatusScreenState extends ConsumerState<ServiceStatusScreen> {
     if (endpoint.auth) {
       final token = ref.read(twitchAuthProvider).accessToken;
       if (token == null) return;
-      headers = {
-        'Client-ID': TwitchConfig.clientId,
-        'Authorization': 'Bearer $token',
-      };
+      headers = {'Client-ID': TwitchConfig.clientId, 'Authorization': 'Bearer $token'};
     }
     final client = http.Client();
     final watch = Stopwatch()..start();
     _ProbeResult result;
     try {
-      final res = await client
-          .get(Uri.parse(endpoint.url), headers: headers)
-          .timeout(_probeTimeout);
-      result = _ProbeResult(
-        status: res.statusCode,
-        ms: watch.elapsedMilliseconds,
-      );
+      final res = await client.get(Uri.parse(endpoint.url), headers: headers).timeout(_probeTimeout);
+      result = _ProbeResult(status: res.statusCode, ms: watch.elapsedMilliseconds);
     } catch (_) {
       result = _ProbeResult(ms: watch.elapsedMilliseconds);
     } finally {
@@ -113,9 +98,7 @@ class _ServiceStatusScreenState extends ConsumerState<ServiceStatusScreen> {
     }
     final subs = l.serviceSubs(acked, sent);
     final last = client.lastDispatch;
-    final event = last == null
-        ? l.serviceNoEvents
-        : l.serviceLastEvent(_compactAge(DateTime.now().difference(last)));
+    final event = last == null ? l.serviceNoEvents : l.serviceLastEvent(_compactAge(DateTime.now().difference(last)));
     return '$subs - $event';
   }
 
@@ -145,10 +128,7 @@ class _ServiceStatusScreenState extends ConsumerState<ServiceStatusScreen> {
       actions: [
         IconButton(
           icon: _probing
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.refresh),
           tooltip: l.servicePingAll,
           onPressed: _probing ? null : _probeAll,
@@ -188,9 +168,7 @@ class _ServiceStatusScreenState extends ConsumerState<ServiceStatusScreen> {
           ),
           _ConnectionRow(
             name: '7TV events',
-            detail: sevenTv != null && sevenTv.enabled
-                ? _sevenTvDetail(l, sevenTv)
-                : null,
+            detail: sevenTv != null && sevenTv.enabled ? _sevenTvDetail(l, sevenTv) : null,
             connected: sevenTv?.isConnected ?? false,
             reconnecting: sevenTv?.isReconnecting ?? false,
             stale: sevenTv?.isStale ?? false,
@@ -268,9 +246,7 @@ class _ConnectionRow extends StatelessWidget {
     return ListTile(
       leading: Icon(Icons.circle, size: 12, color: color),
       title: Text(name),
-      subtitle: detail == null
-          ? null
-          : Text(detail!, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: detail == null ? null : Text(detail!, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: Text(state, style: TextStyle(color: color)),
     );
   }
@@ -316,11 +292,7 @@ class _ProbeRow extends StatelessWidget {
     return ListTile(
       leading: Icon(Icons.dns_outlined, color: color),
       title: Text(endpoint.name),
-      subtitle: Text(
-        endpoint.url,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      subtitle: Text(endpoint.url, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

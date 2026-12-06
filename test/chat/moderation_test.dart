@@ -8,16 +8,10 @@ Moderation _freshMod() {
   return chat.ensure('test').moderation;
 }
 
-HeldMessage _held(String id, [String channel = 'test']) => HeldMessage(
-  messageId: id,
-  channel: channel,
-  userLogin: 'spammer',
-  text: 'bad text',
-  category: 'bullying',
-);
+HeldMessage _held(String id, [String channel = 'test']) =>
+    HeldMessage(messageId: id, channel: channel, userLogin: 'spammer', text: 'bad text', category: 'bullying');
 
-WarnEntry _warn(String target, DateTime at) =>
-    WarnEntry(at: at, channel: 'test', target: target, moderator: 'mod');
+WarnEntry _warn(String target, DateTime at) => WarnEntry(at: at, channel: 'test', target: target, moderator: 'mod');
 
 void main() {
   group('Moderation held queue', () {
@@ -55,35 +49,27 @@ void main() {
   group('Moderation rosters', () {
     final t0 = DateTime(2026, 1, 1);
 
-    test(
-      'warnings match case-insensitively, latest wins, dismiss per user',
-      () {
-        final mod = _freshMod();
-        mod.addWarning(_warn('Spammer', DateTime(2026, 1, 2)));
-        mod.addWarning(_warn('spammer', DateTime(2026, 1, 1)));
-        mod.addWarning(_warn('other', DateTime(2026, 1, 3)));
-        expect(mod.warningsFor('SPAMMER'), hasLength(2));
-        expect(mod.warningsFor('missing'), isEmpty);
-        final latest = mod.warnedLatest();
-        expect(latest['spammer']!.at, DateTime(2026, 1, 2));
-        expect(latest['other']!.at, DateTime(2026, 1, 3));
+    test('warnings match case-insensitively, latest wins, dismiss per user', () {
+      final mod = _freshMod();
+      mod.addWarning(_warn('Spammer', DateTime(2026, 1, 2)));
+      mod.addWarning(_warn('spammer', DateTime(2026, 1, 1)));
+      mod.addWarning(_warn('other', DateTime(2026, 1, 3)));
+      expect(mod.warningsFor('SPAMMER'), hasLength(2));
+      expect(mod.warningsFor('missing'), isEmpty);
+      final latest = mod.warnedLatest();
+      expect(latest['spammer']!.at, DateTime(2026, 1, 2));
+      expect(latest['other']!.at, DateTime(2026, 1, 3));
 
-        expect(mod.dismissWarningsFor('SPAMMER'), isTrue);
-        expect(mod.warningsFor('spammer'), isEmpty);
-        expect(mod.warningsFor('other'), hasLength(1));
-        expect(mod.dismissWarningsFor('spammer'), isFalse);
-      },
-    );
+      expect(mod.dismissWarningsFor('SPAMMER'), isTrue);
+      expect(mod.warningsFor('spammer'), isEmpty);
+      expect(mod.warningsFor('other'), hasLength(1));
+      expect(mod.dismissWarningsFor('spammer'), isFalse);
+    });
 
     test('ban roster overwrites, removes, and prunes expired timeouts', () {
       final mod = _freshMod();
-      BanEntry ban(String login, {DateTime? expiresAt}) => BanEntry(
-        at: t0,
-        channel: 'test',
-        login: login,
-        expiresAt: expiresAt,
-        moderator: 'mod',
-      );
+      BanEntry ban(String login, {DateTime? expiresAt}) =>
+          BanEntry(at: t0, channel: 'test', login: login, expiresAt: expiresAt, moderator: 'mod');
       expect(mod.banFor('Spammer'), isNull);
       mod.putBan(ban('Spammer'));
       expect(mod.banFor('spammer')!.expiresAt, isNull);
@@ -124,14 +110,7 @@ void main() {
       expect(mod.removeSuspicious('spammer'), isFalse);
 
       for (var i = 0; i < Moderation.maxSuspiciousPerChannel + 5; i++) {
-        mod.noteSuspicious(
-          SuspiciousInfo(
-            at: t0,
-            channel: 'test',
-            login: 'u$i',
-            status: 'monitored',
-          ),
-        );
+        mod.noteSuspicious(SuspiciousInfo(at: t0, channel: 'test', login: 'u$i', status: 'monitored'));
       }
       expect(mod.suspicious, hasLength(Moderation.maxSuspiciousPerChannel));
       expect(mod.suspiciousFor('u0'), isNull, reason: 'oldest evicted');
@@ -145,17 +124,8 @@ void main() {
       final t0 = DateTime(2026, 1, 1);
       mod.addHeld(_held('m1'));
       mod.addWarning(_warn('spammer', t0));
-      mod.putBan(
-        BanEntry(at: t0, channel: 'test', login: 'spammer', moderator: 'mod'),
-      );
-      mod.noteSuspicious(
-        SuspiciousInfo(
-          at: t0,
-          channel: 'test',
-          login: 'spammer',
-          status: 'monitored',
-        ),
-      );
+      mod.putBan(BanEntry(at: t0, channel: 'test', login: 'spammer', moderator: 'mod'));
+      mod.noteSuspicious(SuspiciousInfo(at: t0, channel: 'test', login: 'spammer', status: 'monitored'));
       final version = mod.modActivityVersion.value;
       mod.clearForAccountSwitch();
       expect(mod.held, isEmpty);

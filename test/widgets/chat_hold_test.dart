@@ -20,11 +20,7 @@ TwitchMessage _msg(int i) => TwitchMessage(
 );
 
 class _Harness {
-  _Harness({
-    required this.tester,
-    required this.messages,
-    required this.notifier,
-  });
+  _Harness({required this.tester, required this.messages, required this.notifier});
 
   final WidgetTester tester;
   final List<TwitchMessage> messages;
@@ -71,16 +67,12 @@ class _Harness {
   Map<String, double> visibleRows() {
     final rows = <String, double>{};
     final finder = find.byWidgetPredicate(
-      (w) =>
-          w.key is ValueKey<String> &&
-          (w.key! as ValueKey<String>).value.startsWith('msg-'),
+      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('msg-'),
     );
     for (final element in finder.evaluate()) {
       final box = element.renderObject;
       if (box is! RenderBox || !box.attached) continue;
-      rows[(element.widget.key! as ValueKey<String>).value] = box
-          .localToGlobal(Offset.zero)
-          .dy;
+      rows[(element.widget.key! as ValueKey<String>).value] = box.localToGlobal(Offset.zero).dy;
     }
     return rows;
   }
@@ -103,11 +95,7 @@ class _Harness {
 }
 
 void main() {
-  Future<_Harness> pumpDeep(
-    WidgetTester tester, {
-    int count = 80,
-    bool keepAlive = true,
-  }) async {
+  Future<_Harness> pumpDeep(WidgetTester tester, {int count = 80, bool keepAlive = true}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -116,25 +104,13 @@ void main() {
     final messages = <TwitchMessage>[for (var i = count; i >= 1; i--) _msg(i)];
     final h = _Harness(tester: tester, messages: messages, notifier: notifier);
     await h.pump(keepAlive: keepAlive);
-    await tester.fling(
-      find.byType(CustomScrollView),
-      const Offset(0, 900),
-      2000,
-    );
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 900), 2000);
     await tester.pumpAndSettle();
     return h;
   }
 
-  testWidgets('hold keeps reading position across buffer changes', (
-    tester,
-  ) async {
-    for (final scenario in [
-      'sequential',
-      'bulk',
-      'pageStorage',
-      'cap',
-      'removal',
-    ]) {
+  testWidgets('hold keeps reading position across buffer changes', (tester) async {
+    for (final scenario in ['sequential', 'bulk', 'pageStorage', 'cap', 'removal']) {
       final h = await pumpDeep(tester, keepAlive: scenario != 'pageStorage');
       final tracked = h.visibleRows().keys.take(6).toList();
       expect(tracked, isNotEmpty, reason: scenario);
@@ -179,18 +155,12 @@ void main() {
         );
       }
       if (scenario == 'sequential' || scenario == 'cap') {
-        expect(
-          h.controller.offset,
-          greaterThan(offsetBefore),
-          reason: '$scenario did not compensate for the new head',
-        );
+        expect(h.controller.offset, greaterThan(offsetBefore), reason: '$scenario did not compensate for the new head');
       }
     }
   });
 
-  testWidgets('FAB reaches the bottom through races and active arrivals', (
-    tester,
-  ) async {
+  testWidgets('FAB reaches the bottom through races and active arrivals', (tester) async {
     for (final scenario in ['deep', 'tapFrame', 'pending', 'active']) {
       final h = await pumpDeep(tester, count: 400);
       expect(h.controller.offset, greaterThan(1000), reason: scenario);
@@ -226,17 +196,11 @@ void main() {
           await tester.pump();
       }
 
-      expect(
-        h.controller.offset,
-        lessThanOrEqualTo(0.5),
-        reason: '$scenario did not land at the bottom',
-      );
+      expect(h.controller.offset, lessThanOrEqualTo(0.5), reason: '$scenario did not land at the bottom');
     }
   });
 
-  testWidgets('FAB from the oldest end jumps without building every row', (
-    tester,
-  ) async {
+  testWidgets('FAB from the oldest end jumps without building every row', (tester) async {
     final h = await pumpDeep(tester, count: 500);
     h.controller.jumpTo(h.controller.position.maxScrollExtent);
     await tester.pumpAndSettle();

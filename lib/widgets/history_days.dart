@@ -65,8 +65,7 @@ class _EagerPan extends PanGestureRecognizer {
   }
 }
 
-class _HistoryDaysState extends State<HistoryDays>
-    with TickerProviderStateMixin {
+class _HistoryDaysState extends State<HistoryDays> with TickerProviderStateMixin {
   static const double _rowH = 56;
 
   /// Space above the open day's waveform (its date) and below it.
@@ -82,20 +81,11 @@ class _HistoryDaysState extends State<HistoryDays>
     duration: _duration,
     value: widget.open.value ? 1 : 0,
   );
-  late final Animation<double> _curve = CurvedAnimation(
-    parent: _anim,
-    curve: Motion.enter,
-  );
+  late final Animation<double> _curve = CurvedAnimation(parent: _anim, curve: Motion.enter);
 
   /// 0 with the days listed, 1 with [_picked] shown.
-  late final AnimationController _expand = AnimationController(
-    vsync: this,
-    duration: _duration,
-  );
-  late final Animation<double> _expandCurve = CurvedAnimation(
-    parent: _expand,
-    curve: Motion.enter,
-  );
+  late final AnimationController _expand = AnimationController(vsync: this, duration: _duration);
+  late final Animation<double> _expandCurve = CurvedAnimation(parent: _expand, curve: Motion.enter);
 
   DateFormat? _dayLabel;
   DateFormat? _time;
@@ -238,9 +228,7 @@ class _HistoryDaysState extends State<HistoryDays>
       to: _endOf(i),
       touch: _touch,
       time: _time!,
-      quiet: (d) => l10n.historyQuiet(
-        d.inMinutes >= 90 ? '${d.inHours}h' : '${d.inMinutes}m',
-      ),
+      quiet: (d) => l10n.historyQuiet(d.inMinutes >= 90 ? '${d.inHours}h' : '${d.inMinutes}m'),
       curve: scheme.primary.withValues(alpha: 0.5),
       tint: scheme.primary.withValues(alpha: 0.16),
       line: scheme.primary,
@@ -289,11 +277,7 @@ class _HistoryDaysState extends State<HistoryDays>
       _dayLabel = DateFormat('MMM d', locale);
       _time = DateFormat.Hm(locale);
     }
-    return OverlayPortal(
-      controller: _portal,
-      overlayChildBuilder: _overlay,
-      child: const SizedBox.shrink(),
-    );
+    return OverlayPortal(controller: _portal, overlayChildBuilder: _overlay, child: const SizedBox.shrink());
   }
 
   /// The scrim over the whole app and the drawer on it; in the navigator's overlay,
@@ -312,10 +296,7 @@ class _HistoryDaysState extends State<HistoryDays>
         type: MaterialType.transparency,
         child: LayoutBuilder(
           builder: (context, box) {
-            _drawerW = math.min(
-              box.maxWidth,
-              (box.maxWidth * 0.45).clamp(200.0, 340.0),
-            );
+            _drawerW = math.min(box.maxWidth, (box.maxWidth * 0.45).clamp(200.0, 340.0));
             _barTop = inset.top + _header;
             _barH = math.max(1, box.maxHeight - _barTop - inset.bottom - _pad);
             return Stack(
@@ -327,11 +308,7 @@ class _HistoryDaysState extends State<HistoryDays>
                     builder: (context, _) => GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: _close,
-                      child: ColoredBox(
-                        color: scheme.scrim.withValues(
-                          alpha: 0.55 * _curve.value,
-                        ),
-                      ),
+                      child: ColoredBox(color: scheme.scrim.withValues(alpha: 0.55 * _curve.value)),
                     ),
                   ),
                 ),
@@ -342,17 +319,9 @@ class _HistoryDaysState extends State<HistoryDays>
                   width: _drawerW,
                   child: AnimatedBuilder(
                     animation: _curve,
-                    builder: (context, child) => Transform.translate(
-                      offset: Offset(
-                        (_drawerW + _radius) * (1 - _curve.value),
-                        0,
-                      ),
-                      child: child,
-                    ),
-                    child: AnimatedBuilder(
-                      animation: _expandCurve,
-                      builder: (context, _) => _drawer(scheme, inset),
-                    ),
+                    builder: (context, child) =>
+                        Transform.translate(offset: Offset((_drawerW + _radius) * (1 - _curve.value), 0), child: child),
+                    child: AnimatedBuilder(animation: _expandCurve, builder: (context, _) => _drawer(scheme, inset)),
                   ),
                 ),
                 if (_picked != null) _bubble(scheme),
@@ -401,10 +370,7 @@ class _HistoryDaysState extends State<HistoryDays>
               child: RawGestureDetector(
                 behavior: HitTestBehavior.opaque,
                 gestures: {
-                  _EagerPan: GestureRecognizerFactoryWithHandlers<_EagerPan>(
-                    _EagerPan.new,
-                    (r) => r.onStart = (_) {},
-                  ),
+                  _EagerPan: GestureRecognizerFactoryWithHandlers<_EagerPan>(_EagerPan.new, (r) => r.onStart = (_) {}),
                 },
               ),
             ),
@@ -421,18 +387,12 @@ class _HistoryDaysState extends State<HistoryDays>
                 children: [
                   IconButton(
                     icon: const Icon(Icons.arrow_back),
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).backButtonTooltip,
+                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                     onPressed: _back,
                   ),
                   Text(
-                    _dayLabel!.format(
-                      dayFromNumber(widget.rail.days[picked].day),
-                    ),
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium?.copyWith(color: scheme.onSurface),
+                    _dayLabel!.format(dayFromNumber(widget.rail.days[picked].day)),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(color: scheme.onSurface),
                   ),
                 ],
               ),
@@ -451,12 +411,7 @@ class _HistoryDaysState extends State<HistoryDays>
       reverse: true,
       itemExtent: _rowH,
       itemCount: n,
-      padding: EdgeInsets.fromLTRB(
-        10,
-        onStreams == null ? inset.top + 8 : 0,
-        10,
-        inset.bottom + 8,
-      ),
+      padding: EdgeInsets.fromLTRB(10, onStreams == null ? inset.top + 8 : 0, 10, inset.bottom + 8),
       itemBuilder: (context, k) => _day(scheme, n - 1 - k),
     );
     if (onStreams == null) return days;
@@ -521,18 +476,12 @@ class _HistoryDaysState extends State<HistoryDays>
                           line,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                     ],
                   ),
                 ),
-                if (kept)
-                  Icon(
-                    Icons.bookmark,
-                    size: 18,
-                    color: on ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
+                if (kept) Icon(Icons.bookmark, size: 18, color: on ? scheme.primary : scheme.onSurfaceVariant),
               ],
             ),
           ),
@@ -555,11 +504,7 @@ class _HistoryDaysState extends State<HistoryDays>
     final length = formatStreamLength(
       streams.fold(
         Duration.zero,
-        (sum, s) =>
-            sum +
-            (s.end.isBefore(to) ? s.end : to).difference(
-              s.start.isAfter(from) ? s.start : from,
-            ),
+        (sum, s) => sum + (s.end.isBefore(to) ? s.end : to).difference(s.start.isAfter(from) ? s.start : from),
       ),
     );
     final l10n = context.l10n;
@@ -583,19 +528,14 @@ class _HistoryDaysState extends State<HistoryDays>
         top: _barTop + p * _barH - 14,
         height: 28,
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(Radii.medium),
-          ),
+          decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(Radii.medium)),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Center(
               widthFactor: 1,
               child: Text(
                 _time!.format(time),
-                style: Theme.of(
-                  context,
-                ).textTheme.labelLarge?.copyWith(color: scheme.onPrimary),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onPrimary),
               ),
             ),
           ),
@@ -608,9 +548,7 @@ class _HistoryDaysState extends State<HistoryDays>
     return DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
-        borderRadius: const BorderRadius.horizontal(
-          left: Radius.circular(_radius),
-        ),
+        borderRadius: const BorderRadius.horizontal(left: Radius.circular(_radius)),
       ),
     );
   }
@@ -691,10 +629,7 @@ class _WavePainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     final bucketMs = rail.bucket.inMilliseconds;
-    final n = math.max(
-      1,
-      (to.difference(from).inMilliseconds / bucketMs).ceil(),
-    );
+    final n = math.max(1, (to.difference(from).inMilliseconds / bucketMs).ceil());
     DateTime at(int k) {
       final t = from.add(Duration(milliseconds: k * bucketMs));
       return t.isAfter(to) ? to : t;
@@ -741,9 +676,7 @@ class _WavePainter extends CustomPainter {
     final ys = <double>[0];
     final xs = <double>[amp(0)];
     for (var k = 0; k < n; k++) {
-      final mid = from.add(
-        Duration(milliseconds: ((k + 0.5) * bucketMs).round()),
-      );
+      final mid = from.add(Duration(milliseconds: ((k + 0.5) * bucketMs).round()));
       final y = scale.positionOf(mid.isAfter(to) ? to : mid) * h;
       if (y - ys.last < 0.5) continue;
       ys.add(y);
@@ -809,10 +742,7 @@ class _WavePainter extends CustomPainter {
       _dashes.lineTo(dashX + 4, y1);
       final tp = _text(quiet(at(b).difference(at(a))));
       if (y1 - y0 >= tp.height + 2) {
-        _labels.add((
-          tp,
-          Offset(dashX - 10 - tp.width, (y0 + y1 - tp.height) / 2),
-        ));
+        _labels.add((tp, Offset(dashX - 10 - tp.width, (y0 + y1 - tp.height) / 2)));
       } else {
         tp.dispose();
       }
@@ -823,9 +753,7 @@ class _WavePainter extends CustomPainter {
     void edge(int bucket, bool start) {
       final tp = _text(time.format(rail.local(at(bucket))));
       final y = scale.positionOf(at(bucket)) * h;
-      final top = (start ? y : y - tp.height)
-          .clamp(0.0, math.max(0.0, h - tp.height))
-          .toDouble();
+      final top = (start ? y : y - tp.height).clamp(0.0, math.max(0.0, h - tp.height)).toDouble();
       if (top < lastBottom + 2) {
         tp.dispose();
         return;

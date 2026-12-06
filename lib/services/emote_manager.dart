@@ -49,10 +49,7 @@ abstract interface class EmoteLookupSource {
   /// result on the message; it is recomputed only for the codes a catalog
   /// change replaced or removed, so old rows do not keep a dead url. Null for
   /// system rows, which render through the live lookup instead.
-  List<EmoteToken>? parseMessageEmotes(
-    TwitchMessage msg, {
-    required String lookupChannel,
-  });
+  List<EmoteToken>? parseMessageEmotes(TwitchMessage msg, {required String lookupChannel});
 
   /// Whether the global and [channel] catalogs have both landed.
   bool catalogComplete(String channel);
@@ -140,21 +137,15 @@ class EmoteManager implements EmoteLookupSource {
     void Function(int)? writeCacheCap,
     Duration usageFlushDelay = const Duration(seconds: 30),
     this.sevenTvSaveDelay = const Duration(seconds: 2),
-    Future<SevenTvChannelResponse> Function(String channelId)?
-    sevenTvChannelFetcher,
+    Future<SevenTvChannelResponse> Function(String channelId)? sevenTvChannelFetcher,
     Future<List<Emote>> Function()? sevenTvGlobalFetcher,
     Future<List<String>> Function(String twitchId)? sevenTvOwnedSetIdsFetcher,
     Future<List<Emote>> Function(String setId)? sevenTvEmoteSetFetcher,
     Future<bool?> Function(String emoteId)? sevenTvEmoteExists,
     EmoteCacheManager? cacheManager,
     EmoteMetaStore? metaStore,
-    Future<Map<String, String>?> Function(TwitchAuth auth, List<String> ids)?
-    resolveOwnerLogins,
-    Future<Map<String, List<Emote>>> Function(
-      String userId, {
-      String? accessToken,
-    })?
-    fetchUserEmotes,
+    Future<Map<String, String>?> Function(TwitchAuth auth, List<String> ids)? resolveOwnerLogins,
+    Future<Map<String, List<Emote>>> Function(String userId, {String? accessToken})? fetchUserEmotes,
     this.getChannelUserIds,
   }) : _store = store ?? EmoteStore(),
        _ownsStore = store == null,
@@ -176,8 +167,7 @@ class EmoteManager implements EmoteLookupSource {
         EmoteUsageRegistry(
           // Registry bound tracks the disk cap in entry units, extrapolated
           // from live image stats instead of a static per-emote guess.
-          capacity: () =>
-              _images.estimatedEntriesForCap(_images.cacheCapMb * bytesPerMb),
+          capacity: () => _images.estimatedEntriesForCap(_images.cacheCapMb * bytesPerMb),
           now: _now,
           flushDelay: usageFlushDelay,
         );
@@ -185,12 +175,7 @@ class EmoteManager implements EmoteLookupSource {
 
     _images =
         images ??
-        EmoteImages(
-          policy: _usage,
-          cacheManager: cacheManager,
-          removeCachedFile: removeCachedFile,
-          now: _now,
-        );
+        EmoteImages(policy: _usage, cacheManager: cacheManager, removeCachedFile: removeCachedFile, now: _now);
     _ownsImages = images == null;
 
     _fetcher =
@@ -224,19 +209,12 @@ class EmoteManager implements EmoteLookupSource {
         );
     _twitchSets =
         twitchSets ??
-        TwitchEmoteSets(
-          fetcher: _fetcher,
-          store: _store,
-          tier: () => tier,
-          getChannelUserIds: getChannelUserIds,
-        );
+        TwitchEmoteSets(fetcher: _fetcher, store: _store, tier: () => tier, getChannelUserIds: getChannelUserIds);
     _persistence =
         persistence ??
         EmotePersistence(
           tier: () => tier,
-          isAccountUnlock: (id) =>
-              _twitchSets.isAccountUnlocked(id) ||
-              _twitchSets.isCatalogUnlocked(id),
+          isAccountUnlock: (id) => _twitchSets.isAccountUnlocked(id) || _twitchSets.isCatalogUnlocked(id),
           metaStore: _metaStore,
           now: _now,
         );
@@ -317,20 +295,14 @@ class EmoteManager implements EmoteLookupSource {
 
   // Merged emotes: channel overrides global, personal 7TV merges everywhere.
   // The store owns the cache; the manager supplies the account overlays.
-  EmoteLookup? byCode(String channel) => _store.byCode(
-    channel,
-    personal: _viewerPersonal,
-    unlocks: _twitchSets.unlockedEmotes,
-  );
+  EmoteLookup? byCode(String channel) =>
+      _store.byCode(channel, personal: _viewerPersonal, unlocks: _twitchSets.unlockedEmotes);
 
   /// What the viewer can type in [channel]: the merged, visibility-filtered
   /// suggestion list. Owned subs are already fanned into every channel, and
   /// follower emotes only exist in their home channel, so no extra merge.
-  List<Emote> sendableEmotes(String channel) => _store.sendableEmotes(
-    channel,
-    personal: _viewerPersonal,
-    unlocks: _twitchSets.unlockedEmotes,
-  );
+  List<Emote> sendableEmotes(String channel) =>
+      _store.sendableEmotes(channel, personal: _viewerPersonal, unlocks: _twitchSets.unlockedEmotes);
 
   /// Recents resolved to [channel]-local codes; dead ids are dropped.
   Future<List<Emote>> recentsForChannel(String channel) async {
@@ -341,43 +313,28 @@ class EmoteManager implements EmoteLookupSource {
   }
 
   /// Subscriber emotes grouped by owner, with [pinnedChannel] first.
-  Map<String, List<Emote>> subsGrouped({String? pinnedChannel}) =>
-      _store.subsGrouped(pinnedChannel: pinnedChannel);
+  Map<String, List<Emote>> subsGrouped({String? pinnedChannel}) => _store.subsGrouped(pinnedChannel: pinnedChannel);
 
   /// Channel picker tab: slice of the same base mixer chat renders from.
   /// Status-gated Twitch emotes (subs, followers, bitstier) live in the subs
   /// tab instead: they only render from the IRC tag.
-  List<Emote> channelTabEmotes(String channel) => _store.channelTabEmotes(
-    channel,
-    personal: _viewerPersonal,
-    unlocks: _twitchSets.unlockedEmotes,
-  );
+  List<Emote> channelTabEmotes(String channel) =>
+      _store.channelTabEmotes(channel, personal: _viewerPersonal, unlocks: _twitchSets.unlockedEmotes);
 
   Map<String, List<Emote>> channelEmotesByProvider(String channel) =>
-      _store.channelEmotesByProvider(
-        channel,
-        personal: _viewerPersonal,
-        unlocks: _twitchSets.unlockedEmotes,
-      );
+      _store.channelEmotesByProvider(channel, personal: _viewerPersonal, unlocks: _twitchSets.unlockedEmotes);
 
   /// Viewer Twitch user id for matching personal 7TV grants. Cleared logout.
   set viewerTwitchId(String? value) => _personalSets.viewerTwitchId = value;
 
   /// Bootstrap: fetch the viewer's owned 7TV sets and their emotes. A gap
   /// heal skips cached sets whose contents were not named as changed.
-  Future<void> loadViewerPersonalSevenTvSets({
-    bool reconcile = false,
-    Set<String> changedSetIds = const {},
-  }) async {
-    await _personalSets.loadViewerPersonalSevenTvSets(
-      reconcile: reconcile,
-      changedSetIds: changedSetIds,
-    );
+  Future<void> loadViewerPersonalSevenTvSets({bool reconcile = false, Set<String> changedSetIds = const {}}) async {
+    await _personalSets.loadViewerPersonalSevenTvSets(reconcile: reconcile, changedSetIds: changedSetIds);
   }
 
   /// Live personal 7TV grant/revoke from the entitlement stream.
-  Future<void> applySevenTvEntitlement(SevenTvEntitlementEvent event) =>
-      _personalSets.applyEntitlement(event);
+  Future<void> applySevenTvEntitlement(SevenTvEntitlementEvent event) => _personalSets.applyEntitlement(event);
 
   /// Map for one message: channel sets plus the sender's personal 7TV emotes
   /// underneath. The viewer's own personal set applies only to the viewer's
@@ -389,35 +346,27 @@ class EmoteManager implements EmoteLookupSource {
       channel,
       personal: isViewer ? _viewerPersonal : const [],
       unlocks: _twitchSets.unlockedEmotes,
-      foreign: _visibility.allowPersonal7tv
-          ? _personalSets.foreignFor(senderTwitchId)
-          : null,
+      foreign: _visibility.allowPersonal7tv ? _personalSets.foreignFor(senderTwitchId) : null,
     );
   }
 
   /// [EmoteLookupSource] view: the sender-scoped lookup the render path uses.
   @override
-  EmoteLookup? lookup(String channel, String? senderTwitchId) =>
-      byCodeForSender(channel, senderTwitchId);
+  EmoteLookup? lookup(String channel, String? senderTwitchId) => byCodeForSender(channel, senderTwitchId);
 
   /// Parses [msg] once against the current mixer. The caller stores the
   /// result on the message; it is never recomputed, so a later live delta
   /// cannot change the row. Only emote tokens are kept: text stays on the
   /// message. System rows return null so the renderer falls back.
   @override
-  List<EmoteToken>? parseMessageEmotes(
-    TwitchMessage msg, {
-    required String lookupChannel,
-  }) {
+  List<EmoteToken>? parseMessageEmotes(TwitchMessage msg, {required String lookupChannel}) {
     if (msg.isSystem) return null;
     final byCode = byCodeForSender(lookupChannel, msg.userId)?.byCode;
     if (byCode == null) return const <EmoteToken>[];
     return EmoteStore.tokenize(
       text: msg.text,
       // Twitch off: the IRC emotes tag would still draw them otherwise.
-      positions: _store.isProviderEnabled(EmoteType.twitch)
-          ? msg.emotePositions
-          : null,
+      positions: _store.isProviderEnabled(EmoteType.twitch) ? msg.emotePositions : null,
       byCode: byCode,
       intern: _store.intern,
       emotesOnly: true,
@@ -425,10 +374,8 @@ class EmoteManager implements EmoteLookupSource {
   }
 
   /// Maps foreign users to a personal set from a socket entitlement grant.
-  Future<void> trackForeignPersonalGrant(
-    Iterable<String> userTwitchIds,
-    String setId,
-  ) => _personalSets.trackForeignGrant(userTwitchIds, setId);
+  Future<void> trackForeignPersonalGrant(Iterable<String> userTwitchIds, String setId) =>
+      _personalSets.trackForeignGrant(userTwitchIds, setId);
 
   /// Placeholder for a personal set announced over the socket.
   void trackForeignPersonalSet(String setId) => _personalSets.trackSet(setId);
@@ -436,11 +383,9 @@ class EmoteManager implements EmoteLookupSource {
   final _personalSenderListeners = <void Function(Set<String>)>[];
 
   /// Notified with the Twitch ids whose personal 7TV emotes just changed.
-  void addPersonalSendersListener(void Function(Set<String>) listener) =>
-      _personalSenderListeners.add(listener);
+  void addPersonalSendersListener(void Function(Set<String>) listener) => _personalSenderListeners.add(listener);
 
-  void removePersonalSendersListener(void Function(Set<String>) listener) =>
-      _personalSenderListeners.remove(listener);
+  void removePersonalSendersListener(void Function(Set<String>) listener) => _personalSenderListeners.remove(listener);
 
   /// Fans a personal-set change out to the sender listeners. The provider
   /// wires the injected [SevenTvPersonalSets] to this.
@@ -490,10 +435,7 @@ class EmoteManager implements EmoteLookupSource {
 
   // Global emotes by provider, in display order, sorted by code.
   Map<String, List<Emote>> globalEmotesByProvider() =>
-      _store.globalEmotesByProvider(
-        personal: _viewerPersonal,
-        unlocks: _twitchSets.unlockedEmotes,
-      );
+      _store.globalEmotesByProvider(personal: _viewerPersonal, unlocks: _twitchSets.unlockedEmotes);
 
   /// Whether [channel]'s cache exists (stale is fine).
   bool hasChannelCache(String channel) => _store.hasChannelCache(channel);
@@ -505,17 +447,13 @@ class EmoteManager implements EmoteLookupSource {
   @override
   bool catalogComplete(String channel) => _store.catalogComplete(channel);
 
-  Map<String, List<Emote>> subscriberEmotesByChannel() =>
-      _store.subscriberEmotesByChannel();
+  Map<String, List<Emote>> subscriberEmotesByChannel() => _store.subscriberEmotesByChannel();
 
   // ── Provider visibility toggles ─────────────────────────────────────
   // Mirrors the visibility owner into the store snapshot; the owner owns the
   // prefs load/save.
   void _applyVisibility() {
-    _store.setProviderVisibility(
-      _visibility.disabledProviders,
-      _visibility.allowUnlisted7tv,
-    );
+    _store.setProviderVisibility(_visibility.disabledProviders, _visibility.allowUnlisted7tv);
   }
 
   /// Whether [type] is fetched and rendered (sync view).
@@ -531,8 +469,7 @@ class EmoteManager implements EmoteLookupSource {
 
   /// Forgets the emotes of providers still turned off; [ensureStashed]
   /// fetches them again once they are back on.
-  void dropProviders(Set<EmoteType> types) =>
-      _store.dropProviders({...types.where((t) => !_isProviderOn(t))});
+  void dropProviders(Set<EmoteType> types) => _store.dropProviders({...types.where((t) => !_isProviderOn(t))});
 
   /// Whether unlisted 7TV emotes render (sync view).
   bool get allowUnlisted7tv {
@@ -557,21 +494,15 @@ class EmoteManager implements EmoteLookupSource {
   }
 
   // The viewer's personal 7TV emotes, empty while personal emotes are off.
-  Iterable<Emote> get _viewerPersonal =>
-      _visibility.allowPersonal7tv ? _personalSets.viewerEmotes : const [];
+  Iterable<Emote> get _viewerPersonal => _visibility.allowPersonal7tv ? _personalSets.viewerEmotes : const [];
 
   /// The viewer's owned 7TV set ids, so their live updates can be subscribed.
   Iterable<String> get viewerPersonalSetIds => _personalSets.viewerSetIds;
 
-  bool _hasGlobalList(EmoteType type) =>
-      _store.globalCatalog.listFor(EmoteScope.global, type).isNotEmpty;
+  bool _hasGlobalList(EmoteType type) => _store.globalCatalog.listFor(EmoteScope.global, type).isNotEmpty;
 
   bool _hasChannelList(String channel, EmoteType type) =>
-      _store
-          .channelCatalog(channel)
-          ?.listFor(EmoteScope.channel, type)
-          .isNotEmpty ??
-      false;
+      _store.channelCatalog(channel)?.listFor(EmoteScope.channel, type).isNotEmpty ?? false;
 
   /// Refetches globals + channels for types with no retained catalog list.
   Future<void> ensureStashed(Set<EmoteType> types) async {
@@ -595,9 +526,7 @@ class EmoteManager implements EmoteLookupSource {
             fetched = true;
           }
         } catch (e) {
-          logDebug(
-            '[EmoteManager] catalog refetch failed for ${type.name}: $e',
-          );
+          logDebug('[EmoteManager] catalog refetch failed for ${type.name}: $e');
         }
       }
       for (final channel in _store.channelNames) {
@@ -614,11 +543,7 @@ class EmoteManager implements EmoteLookupSource {
         String? sevenTvUserId;
         for (final type in missing) {
           try {
-            final fetch = await _fetcher.fetchChannelForProvider(
-              type,
-              broadcasterId,
-              channelName: channel,
-            );
+            final fetch = await _fetcher.fetchChannelForProvider(type, broadcasterId, channelName: channel);
             if (fetch.byProvider.isNotEmpty) {
               byProvider.addAll(fetch.byProvider);
               fetched = true;
@@ -635,11 +560,7 @@ class EmoteManager implements EmoteLookupSource {
         _commitChannel(
           channel,
           channelEpoch,
-          ChannelEmoteFetch(
-            byProvider: byProvider,
-            sevenTvSetId: sevenTvSetId,
-            sevenTvUserId: sevenTvUserId,
-          ),
+          ChannelEmoteFetch(byProvider: byProvider, sevenTvSetId: sevenTvSetId, sevenTvUserId: sevenTvUserId),
           stamp: false,
         );
       }
@@ -657,17 +578,12 @@ class EmoteManager implements EmoteLookupSource {
 
   /// Resolve an emote by ID across all caches, then the personal and account
   /// unlock overlays.
-  Emote? emoteById(String id) => _store.emoteById(
-    id,
-    personal: _viewerPersonal,
-    unlocks: _twitchSets.unlockedEmotes,
-  );
+  Emote? emoteById(String id) => _store.emoteById(id, personal: _viewerPersonal, unlocks: _twitchSets.unlockedEmotes);
 
   Future<void> markEmoteUsed(Emote emote) => _usage.markEmoteUsed(emote);
 
   /// Records several emotes from one sent message as recents in a single batch.
-  Future<void> markEmotesUsed(Iterable<Emote> emotes) =>
-      _usage.markEmotesUsed(emotes);
+  Future<void> markEmotesUsed(Iterable<Emote> emotes) => _usage.markEmotesUsed(emotes);
 
   /// Records emote display for cache eviction scoring. The URL is the one
   /// the current tier downloads, so the score lands on the file on disk.
@@ -680,28 +596,19 @@ class EmoteManager implements EmoteLookupSource {
   Future<List<Emote>> recentEmotes() => _usage.recentEmotes(emoteById);
 
   /// Resolves recents to channel-local codes via [suggestions].
-  List<Emote> resolveRecentsForChannel(
-    List<Emote> recents,
-    List<Emote> suggestions,
-  ) => _usage.resolveRecentsForChannel(recents, suggestions);
+  List<Emote> resolveRecentsForChannel(List<Emote> recents, List<Emote> suggestions) =>
+      _usage.resolveRecentsForChannel(recents, suggestions);
 
   /// Loads global emotes. [force] skips cache, fetches from network.
   /// [onFetchSettled] runs once per provider, success or failure.
-  Future<void> preloadGlobalEmotes({
-    bool force = false,
-    void Function()? onFetchSettled,
-  }) async {
+  Future<void> preloadGlobalEmotes({bool force = false, void Function()? onFetchSettled}) async {
     final epoch = force ? _store.bumpGlobalEpoch() : _store.globalEpoch;
     await _visibility.ensureLoaded();
     if (_store.hasGlobalCache && !force) return;
     final ttl = _fetcher.effectiveTtl();
     EmoteCatalog? cached;
     if (!force) {
-      final loaded = await _persistence.load(
-        'emotes5_global',
-        ttl,
-        fetchTime: _store.globalFetchTime,
-      );
+      final loaded = await _persistence.load('emotes5_global', ttl, fetchTime: _store.globalFetchTime);
       cached = loaded.catalog;
       if (cached != null) {
         if (!_store.seedGlobalFromCache(epoch, cached)) return;
@@ -726,8 +633,7 @@ class EmoteManager implements EmoteLookupSource {
     DataUsageStats.I.recordEmoteList(fromDisk: false);
     final fetch = await _fetcher.enqueue(
       () => _fetcher.fetchAllGlobal(
-        onProvider: (landed) =>
-            _commitGlobal(epoch, landed, partial: true, stamp: false),
+        onProvider: (landed) => _commitGlobal(epoch, landed, partial: true, stamp: false),
         onSettled: onFetchSettled,
       ),
     );
@@ -742,10 +648,8 @@ class EmoteManager implements EmoteLookupSource {
 
   /// Loads the account's Twitch emotes once; later calls re-attach them to
   /// newly joined channels.
-  Future<void> loadUserEmotes(
-    TwitchAuth auth,
-    Map<String, String> openChannelUserIds,
-  ) => _twitchSets.loadUserEmotes(auth, openChannelUserIds);
+  Future<void> loadUserEmotes(TwitchAuth auth, Map<String, String> openChannelUserIds) =>
+      _twitchSets.loadUserEmotes(auth, openChannelUserIds);
 
   /// Clears per-account emote state (account switch).
   void resetUserEmoteState() {
@@ -754,10 +658,8 @@ class EmoteManager implements EmoteLookupSource {
   }
 
   /// Re-fetches the account's Twitch emotes (manual emote reload).
-  Future<void> reloadUserEmotes(
-    TwitchAuth auth,
-    Map<String, String> openChannelUserIds,
-  ) => _twitchSets.reloadUserEmotes(auth, openChannelUserIds);
+  Future<void> reloadUserEmotes(TwitchAuth auth, Map<String, String> openChannelUserIds) =>
+      _twitchSets.reloadUserEmotes(auth, openChannelUserIds);
 
   /// Loads channel emotes. [force] skips cache, fetches from network.
   /// [onFetchSettled] runs once per provider, success or failure.
@@ -767,9 +669,7 @@ class EmoteManager implements EmoteLookupSource {
     bool force = false,
     void Function()? onFetchSettled,
   }) async {
-    final epoch = force
-        ? _store.bumpChannelEpoch(channel)
-        : _store.channelEpoch(channel);
+    final epoch = force ? _store.bumpChannelEpoch(channel) : _store.channelEpoch(channel);
     await _visibility.ensureLoaded();
     if (broadcasterId != null) _channelBroadcasterIds[channel] = broadcasterId;
     final ttl = _fetcher.effectiveTtl();
@@ -785,17 +685,10 @@ class EmoteManager implements EmoteLookupSource {
       // the set as of the last delta and misses edits made while the
       // socket was down.
       bool commit(ChannelEmoteFetch fetch, {bool partial = false}) {
-        if (fetch.byProvider[EmoteType.sevenTv] != null &&
-            _store.channelEpoch(channel) == epoch) {
+        if (fetch.byProvider[EmoteType.sevenTv] != null && _store.channelEpoch(channel) == epoch) {
           _store.dropLiveSevenTv(channel);
         }
-        return _commitChannel(
-          channel,
-          epoch,
-          fetch,
-          partial: partial,
-          stamp: !partial && fetch.failed.isEmpty,
-        );
+        return _commitChannel(channel, epoch, fetch, partial: partial, stamp: !partial && fetch.failed.isEmpty);
       }
 
       final fetch = await _fetcher.enqueue(
@@ -811,18 +704,13 @@ class EmoteManager implements EmoteLookupSource {
       }
       return;
     }
-    final loaded = await _persistence.load(
-      'emotes5_$channel',
-      ttl,
-      fetchTime: _store.channelFetchTime(channel),
-    );
+    final loaded = await _persistence.load('emotes5_$channel', ttl, fetchTime: _store.channelFetchTime(channel));
     final cached = loaded.catalog;
     if (cached != null) {
       if (_store.channelEpoch(channel) != epoch) return;
       // Stored subs are owned by storeUserTwitchEmotes (USERSTATE) and must
       // not leak across account switches through the disk cache.
-      final existingSubs =
-          _store.channelCatalog(channel)?.twitchSubs ?? const <Emote>[];
+      final existingSubs = _store.channelCatalog(channel)?.twitchSubs ?? const <Emote>[];
       _store.seedChannelFromCache(channel, cached, existingSubs);
       final savedAt = loaded.savedAt;
       if (savedAt != null) _savedAt[channel] = savedAt;
@@ -839,28 +727,18 @@ class EmoteManager implements EmoteLookupSource {
       () => _fetcher.fetchAllChannel(
         broadcasterId,
         channelName: channel,
-        onProvider: (landed) =>
-            _commitChannel(channel, epoch, landed, partial: true, stamp: false),
+        onProvider: (landed) => _commitChannel(channel, epoch, landed, partial: true, stamp: false),
         onSettled: onFetchSettled,
       ),
     );
-    final ok = _commitChannel(
-      channel,
-      epoch,
-      fetch,
-      stamp: fetch.failed.isEmpty,
-    );
+    final ok = _commitChannel(channel, epoch, fetch, stamp: fetch.failed.isEmpty);
     if (ok && fetch.failed.isEmpty) {
       await _saveChannel(channel, ttl, _now());
     }
   }
 
   // Persists the channel catalog stamped with [savedAt].
-  Future<void> _saveChannel(
-    String channel,
-    Duration ttl,
-    DateTime savedAt,
-  ) async {
+  Future<void> _saveChannel(String channel, Duration ttl, DateTime savedAt) async {
     final catalog = _store.channelCatalog(channel);
     if (catalog == null) return;
     _savedAt[channel] = savedAt;
@@ -886,12 +764,7 @@ class EmoteManager implements EmoteLookupSource {
   /// in-flight fetch that lands after an evict or forced reload cannot
   /// overwrite newer state. Failed providers feed [takeFetchFailures].
   /// [partial] is one provider landing early (see [EmoteStore.commitGlobal]).
-  bool _commitGlobal(
-    int epoch,
-    GlobalEmoteFetch fetch, {
-    bool partial = false,
-    bool stamp = true,
-  }) {
+  bool _commitGlobal(int epoch, GlobalEmoteFetch fetch, {bool partial = false, bool stamp = true}) {
     if (epoch != _store.globalEpoch) return false;
     for (final _ in fetch.failed) {
       _fetchFailures.add('global emotes');
@@ -899,12 +772,7 @@ class EmoteManager implements EmoteLookupSource {
     // Apply the account catalogue unlock ids here, not in the fetcher, so the
     // fetch stays pure.
     _twitchSets.applyCatalogUnlockIds(fetch.twitchCatalogUnlockIds);
-    final ok = _store.commitGlobal(
-      epoch,
-      fetch,
-      partial: partial,
-      stamp: stamp,
-    );
+    final ok = _store.commitGlobal(epoch, fetch, partial: partial, stamp: stamp);
     if (ok && debugLogEnabled) {
       var n = 0;
       for (final list in fetch.byProvider.values) {
@@ -919,24 +787,12 @@ class EmoteManager implements EmoteLookupSource {
   /// in-flight fetch that lands after an evict or forced resolve cannot
   /// resurrect the channel. Missing providers keep their retained list; the
   /// stored subs and 7TV identity are preserved.
-  bool _commitChannel(
-    String channel,
-    int epoch,
-    ChannelEmoteFetch fetch, {
-    bool partial = false,
-    bool stamp = true,
-  }) {
+  bool _commitChannel(String channel, int epoch, ChannelEmoteFetch fetch, {bool partial = false, bool stamp = true}) {
     if (epoch != _store.channelEpoch(channel)) return false;
     for (final _ in fetch.failed) {
       _fetchFailures.add(channel);
     }
-    final ok = _store.commitChannel(
-      channel,
-      epoch,
-      fetch,
-      partial: partial,
-      stamp: stamp,
-    );
+    final ok = _store.commitChannel(channel, epoch, fetch, partial: partial, stamp: stamp);
     if (ok && debugLogEnabled) {
       var n = 0;
       for (final list in fetch.byProvider.values) {
@@ -953,11 +809,7 @@ class EmoteManager implements EmoteLookupSource {
     for (final e in _store.globalCatalog.globalProviderEmotes()) ' ${e.id}',
     for (final channel in channels)
       if (_store.channelCatalog(channel) case final catalog?)
-        for (final e in [
-          ...catalog.channelProviderEmotes(),
-          ...catalog.twitchSubs,
-        ])
-          '$channel ${e.id}',
+        for (final e in [...catalog.channelProviderEmotes(), ...catalog.twitchSubs]) '$channel ${e.id}',
   };
 
   /// Reconciles the channel's 7TV set against the server. Used when a live
@@ -982,9 +834,7 @@ class EmoteManager implements EmoteLookupSource {
     // Pre-gap deltas are already in the snapshot we are about to fetch or are
     // stale; neither belongs on top of it.
     _store.dropLiveSevenTv(channel);
-    final fetch = await _fetcher.enqueueSevenTv(
-      () => _fetcher.reconcileSevenTv(channel, broadcasterId),
-    );
+    final fetch = await _fetcher.enqueueSevenTv(() => _fetcher.reconcileSevenTv(channel, broadcasterId));
     if (fetch == null || _store.channelEpoch(channel) != epoch) return;
     final deltas = List.of(_sevenTvReconcileDeltas[channel] ?? const []);
     final snapshot = fetch.byProvider[EmoteType.sevenTv];
@@ -1061,28 +911,21 @@ class EmoteManager implements EmoteLookupSource {
   /// bumping the catalog version. Rendered rows ignore every emit.
   void notifyConfigChanged() => _store.notifyConfigChanged();
 
-  void setSevenTvEmoteSetId(String channel, String emoteSetId) =>
-      _store.setSevenTvEmoteSetId(channel, emoteSetId);
+  void setSevenTvEmoteSetId(String channel, String emoteSetId) => _store.setSevenTvEmoteSetId(channel, emoteSetId);
 
-  void setSevenTvUserId(String channel, String userId) =>
-      _store.setSevenTvUserId(channel, userId);
+  void setSevenTvUserId(String channel, String userId) => _store.setSevenTvUserId(channel, userId);
 
-  String? getSevenTvEmoteSetId(String channel) =>
-      _store.getSevenTvEmoteSetId(channel);
+  String? getSevenTvEmoteSetId(String channel) => _store.getSevenTvEmoteSetId(channel);
 
   String? getSevenTvUserId(String channel) => _store.getSevenTvUserId(channel);
 
-  void setSevenTvConnectionIndex(String channel, int index) =>
-      _store.setSevenTvConnectionIndex(channel, index);
+  void setSevenTvConnectionIndex(String channel, int index) => _store.setSevenTvConnectionIndex(channel, index);
 
-  int? getSevenTvConnectionIndex(String channel) =>
-      _store.getSevenTvConnectionIndex(channel);
+  int? getSevenTvConnectionIndex(String channel) => _store.getSevenTvConnectionIndex(channel);
 
-  String? getChannelForSevenTvUser(String userId) =>
-      _store.getChannelForSevenTvUser(userId);
+  String? getChannelForSevenTvUser(String userId) => _store.getChannelForSevenTvUser(userId);
 
-  String? getChannelForSevenTvEmoteSet(String emoteSetId) =>
-      _store.getChannelForSevenTvEmoteSet(emoteSetId);
+  String? getChannelForSevenTvEmoteSet(String emoteSetId) => _store.getChannelForSevenTvEmoteSet(emoteSetId);
 
   // Applies 7TV WS deltas in place; evicts unused from disk cache.
   void updateSevenTvEmotes(
@@ -1123,10 +966,7 @@ class EmoteManager implements EmoteLookupSource {
 
   /// The channel catalog's 7TV entries for [ids], by id, before the delta
   /// removes them.
-  static Map<String, Emote> _removedSevenTv(
-    EmoteCatalog? catalog,
-    List<String> ids,
-  ) {
+  static Map<String, Emote> _removedSevenTv(EmoteCatalog? catalog, List<String> ids) {
     if (catalog == null || ids.isEmpty) return const {};
     final wanted = ids.toSet();
     final out = <String, Emote>{};
@@ -1184,8 +1024,7 @@ class EmoteManager implements EmoteLookupSource {
   bool get _registryFrozen => tier == EmoteFetchTier.low;
 
   @visibleForTesting
-  Future<void> enqueueFetchForTesting(Future<void> Function() action) =>
-      _fetcher.enqueue(action);
+  Future<void> enqueueFetchForTesting(Future<void> Function() action) => _fetcher.enqueue(action);
 
   @visibleForTesting
   Future<void> flushUsageForTesting() => _usage.flushForTesting();
@@ -1195,11 +1034,7 @@ class EmoteManager implements EmoteLookupSource {
     if (channel == null) {
       return _store.globalCatalog.listFor(EmoteScope.global, type).length;
     }
-    return _store
-            .channelCatalog(channel)
-            ?.listFor(EmoteScope.channel, type)
-            .length ??
-        0;
+    return _store.channelCatalog(channel)?.listFor(EmoteScope.channel, type).length ?? 0;
   }
 
   @visibleForTesting
@@ -1213,8 +1048,7 @@ class EmoteManager implements EmoteLookupSource {
   bool _isProviderOn(EmoteType type) => _visibility.isProviderEnabled(type);
 
   /// Prunes persisted registries for left channels.
-  Future<void> pruneStaleChannels(Set<String> activeChannels) =>
-      _persistence.pruneStaleChannels(activeChannels);
+  Future<void> pruneStaleChannels(Set<String> activeChannels) => _persistence.pruneStaleChannels(activeChannels);
 
   /// Empties the emote image disk cache (nuke), then deletes files left
   /// without an index row.
@@ -1255,9 +1089,7 @@ class EmoteManager implements EmoteLookupSource {
   void markEmotesViewed(List<Emote> emotes) {
     // Nothing tier: skip usage tracking.
     if (tier == EmoteFetchTier.nothing) return;
-    _usage.touchAll(
-      emotes.map((e) => EmotePicker.chatPreferredUrl(e)).whereType<String>(),
-    );
+    _usage.touchAll(emotes.map((e) => EmotePicker.chatPreferredUrl(e)).whereType<String>());
     _usage.scheduleFlush();
     final fresh = [
       for (final e in emotes)

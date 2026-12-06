@@ -11,18 +11,15 @@ class WhitelistLinkifier extends Linkifier {
   /// Rejoins fractured links for any host with a path, not just [whitelist].
   final bool joinAll;
 
-  WhitelistLinkifier(
-    List<String> whitelist, {
-    this.fractures = true,
-    this.joinAll = false,
-  }) : _tlds = {
-         for (final e in whitelist)
-           if (!e.contains('.')) e.toLowerCase(),
-       },
-       _domains = {
-         for (final e in whitelist)
-           if (e.contains('.')) e.toLowerCase(),
-       };
+  WhitelistLinkifier(List<String> whitelist, {this.fractures = true, this.joinAll = false})
+    : _tlds = {
+        for (final e in whitelist)
+          if (!e.contains('.')) e.toLowerCase(),
+      },
+      _domains = {
+        for (final e in whitelist)
+          if (e.contains('.')) e.toLowerCase(),
+      };
 
   // Matches fractured link runs; dots allow hugging spaces, a bare slash
   // needs a glued path while a spaced slash keeps fracture mode.
@@ -44,10 +41,7 @@ class WhitelistLinkifier extends Linkifier {
   static bool _gluedToLink(String text, int start) {
     if (start <= 0) return false;
     if (text[start - 1] == '@') return true;
-    return start >= 3 &&
-        text[start - 1] == '/' &&
-        text[start - 2] == '/' &&
-        text[start - 3] == ':';
+    return start >= 3 && text[start - 1] == '/' && text[start - 2] == '/' && text[start - 3] == ':';
   }
 
   /// Host has a real label and a two-letter-or-longer TLD.
@@ -60,10 +54,7 @@ class WhitelistLinkifier extends Linkifier {
   }
 
   @override
-  List<LinkifyElement> parse(
-    List<LinkifyElement> elements,
-    LinkifyOptions options,
-  ) {
+  List<LinkifyElement> parse(List<LinkifyElement> elements, LinkifyOptions options) {
     if (_tlds.isEmpty && _domains.isEmpty && !joinAll) return elements;
     final result = <LinkifyElement>[];
     for (final element in elements) {
@@ -98,46 +89,31 @@ class WhitelistLinkifier extends Linkifier {
       final schemeRaw = glued && fractured && fractures
           ? _schemeSuffix.firstMatch(text.substring(0, m.start))?.group(0)
           : null;
-      if (!raw.contains('.') ||
-          (glued && schemeRaw == null) ||
-          (fractured && !fractures)) {
+      if (!raw.contains('.') || (glued && schemeRaw == null) || (fractured && !fractures)) {
         // Plain word, email/contiguous scheme URL, or fractures off.
         continue;
       }
 
-      final normalized = raw.replaceAllMapped(
-        _spaceAround,
-        (mm) => mm.group(1)!,
-      );
+      final normalized = raw.replaceAllMapped(_spaceAround, (mm) => mm.group(1)!);
       // Sentence dots need a path to count as a fracture.
       final needsPath = _sentenceDot.hasMatch(raw);
       final host = normalized.split('/').first.toLowerCase();
       final tld = host.split('.').last;
       final isWhitelisted =
-          host.contains('.') &&
-          (_tlds.contains(tld) ||
-              _domains.any((d) => host == d || host.endsWith('.$d')));
+          host.contains('.') && (_tlds.contains(tld) || _domains.any((d) => host == d || host.endsWith('.$d')));
       // Any-domain joins still need a path, or prose around sentence dots links.
-      final joinAny =
-          joinAll && normalized.contains('/') && _plausibleHost(normalized);
+      final joinAny = joinAll && normalized.contains('/') && _plausibleHost(normalized);
 
-      if ((!isWhitelisted && !joinAny) ||
-          (needsPath && !normalized.contains('/'))) {
+      if ((!isWhitelisted && !joinAny) || (needsPath && !normalized.contains('/'))) {
         continue;
       }
       // Fold the scheme into the link when fractured after one.
-      final schemeStart = schemeRaw == null
-          ? m.start
-          : m.start - schemeRaw.length;
+      final schemeStart = schemeRaw == null ? m.start : m.start - schemeRaw.length;
       if (schemeStart > lastEnd) {
         out.add(TextElement(text.substring(lastEnd, schemeStart)));
       }
-      final display = schemeRaw == null
-          ? raw
-          : text.substring(schemeStart, end);
-      final url = schemeRaw == null
-          ? 'https://$normalized'
-          : '$schemeRaw$normalized';
+      final display = schemeRaw == null ? raw : text.substring(schemeStart, end);
+      final url = schemeRaw == null ? 'https://$normalized' : '$schemeRaw$normalized';
       if (fractured) {
         out.add(UrlElement(url, display));
       } else {
@@ -212,8 +188,7 @@ class SingleCharDomainLinkifier extends Linkifier {
   // Drops trailing sentence punctuation and any closing paren with no opener.
   static String _trimTrailing(String raw) {
     var s = raw.replaceAll(_trailingPunct, '');
-    while (s.endsWith(')') &&
-        '('.allMatches(s).length < ')'.allMatches(s).length) {
+    while (s.endsWith(')') && '('.allMatches(s).length < ')'.allMatches(s).length) {
       s = s.substring(0, s.length - 1).replaceAll(_trailingPunct, '');
     }
     return s;
@@ -270,8 +245,7 @@ class LongTldLinkifier extends Linkifier {
 
   static String _trimTrailing(String raw) {
     var s = raw.replaceAll(_trailingPunct, '');
-    while (s.endsWith(')') &&
-        '('.allMatches(s).length < ')'.allMatches(s).length) {
+    while (s.endsWith(')') && '('.allMatches(s).length < ')'.allMatches(s).length) {
       s = s.substring(0, s.length - 1).replaceAll(_trailingPunct, '');
     }
     return s;

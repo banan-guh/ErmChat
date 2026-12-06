@@ -45,22 +45,13 @@ void main() {
     // Not awaited: a cancelled stream's close never completes.
     addTearDown(() => unawaited(body.close()));
     final client = MockClient.streaming(
-      (_, _) async => http.StreamedResponse(
-        body.stream,
-        200,
-        headers: {'content-type': contentType},
-        contentLength: contentLength,
-      ),
+      (_, _) async =>
+          http.StreamedResponse(body.stream, 200, headers: {'content-type': contentType}, contentLength: contentLength),
     );
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: ImageEmbedPreview(
-            url: 'https://kappa.lol/abc',
-            maxWidth: 300,
-            maxHeight: 120,
-            client: client,
-          ),
+          body: ImageEmbedPreview(url: 'https://kappa.lol/abc', maxWidth: 300, maxHeight: 120, client: client),
         ),
       ),
     );
@@ -74,21 +65,12 @@ void main() {
     // Not awaited: a cancelled stream's close never completes.
     addTearDown(() => unawaited(body.close()));
     final client = MockClient.streaming(
-      (_, _) async => http.StreamedResponse(
-        body.stream,
-        200,
-        headers: {'content-type': 'image/png'},
-      ),
+      (_, _) async => http.StreamedResponse(body.stream, 200, headers: {'content-type': 'image/png'}),
     );
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: ImageEmbedPreview(
-            url: url,
-            maxWidth: 300,
-            maxHeight: 120,
-            client: client,
-          ),
+          body: ImageEmbedPreview(url: url, maxWidth: 300, maxHeight: 120, client: client),
         ),
       ),
     );
@@ -122,32 +104,18 @@ void main() {
                   child: RowGate(
                     gates: gates,
                     child: ChatMessageTile(
-                      message: TwitchMessage(
-                        login: 'alice',
-                        text: url,
-                        channel: 'c',
-                        messageId: messageId,
-                      ),
+                      message: TwitchMessage(login: 'alice', text: url, channel: 'c', messageId: messageId),
                       channel: 'c',
                       surface: Colors.white,
                       textScale: 1.0,
                       showTimestamp: false,
                       showImages: true,
                       imageHeight: 120,
-                      buildBadgeSpans: (_, _, {double badgeScale = 1.0}) =>
-                          const [],
-                      buildMessageSpans:
-                          (
-                            _,
-                            _,
-                            _, {
-                            colored = false,
-                            textScale = 1.0,
-                            onImageTap,
-                          }) {
-                            captureToggle(onImageTap);
-                            return [TextSpan(text: url)];
-                          },
+                      buildBadgeSpans: (_, _, {double badgeScale = 1.0}) => const [],
+                      buildMessageSpans: (_, _, _, {colored = false, textScale = 1.0, onImageTap}) {
+                        captureToggle(onImageTap);
+                        return [TextSpan(text: url)];
+                      },
                       bodyIsCached: (_, _) => false,
                     ),
                   ),
@@ -162,9 +130,7 @@ void main() {
     return controller;
   }
 
-  testWidgets('videos are rejected by content type or by their first bytes', (
-    tester,
-  ) async {
+  testWidgets('videos are rejected by content type or by their first bytes', (tester) async {
     expect(embedTypeMayBeImage('image/gif'), isTrue);
     expect(embedTypeMayBeImage(''), isTrue);
     expect(embedTypeMayBeImage('application/octet-stream'), isTrue);
@@ -180,11 +146,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
-    final untyped = await pumpPreview(
-      tester,
-      contentType: 'application/octet-stream',
-      contentLength: 10000000,
-    );
+    final untyped = await pumpPreview(tester, contentType: 'application/octet-stream', contentLength: 10000000);
     untyped.add(_mp4Head);
     await settle(tester);
     expect(untyped.hasListener, isFalse);
@@ -203,32 +165,24 @@ void main() {
     expect(ImageEmbedPreview.debugHasRecent(url), isFalse);
   });
 
-  testWidgets('an open preview stays open when new chat rebuilds its row', (
-    tester,
-  ) async {
+  testWidgets('an open preview stays open when new chat rebuilds its row', (tester) async {
     const url = 'https://kappa.lol/abc.png';
     void Function(String)? toggle;
     Widget tile(Key key) => MaterialApp(
       home: Scaffold(
         body: ChatMessageTile(
           key: key,
-          message: TwitchMessage(
-            login: 'alice',
-            text: url,
-            channel: 'c',
-            messageId: 'embed1',
-          ),
+          message: TwitchMessage(login: 'alice', text: url, channel: 'c', messageId: 'embed1'),
           channel: 'c',
           surface: Colors.white,
           textScale: 1.0,
           showTimestamp: false,
           showImages: true,
           buildBadgeSpans: (_, _, {double badgeScale = 1.0}) => const [],
-          buildMessageSpans:
-              (_, _, _, {colored = false, textScale = 1.0, onImageTap}) {
-                toggle = onImageTap;
-                return const [TextSpan(text: url)];
-              },
+          buildMessageSpans: (_, _, _, {colored = false, textScale = 1.0, onImageTap}) {
+            toggle = onImageTap;
+            return const [TextSpan(text: url)];
+          },
           bodyIsCached: (_, _) => false,
         ),
       ),
@@ -239,16 +193,10 @@ void main() {
     expect(find.byType(ImageEmbedPreview), findsOneWidget);
     // A new key stands in for the row losing its element to an arrival.
     await tester.pumpWidget(tile(const ValueKey(2)));
-    expect(
-      find.byType(ImageEmbedPreview),
-      findsOneWidget,
-      reason: 'a rebuilt row keeps its preview open',
-    );
+    expect(find.byType(ImageEmbedPreview), findsOneWidget, reason: 'a rebuilt row keeps its preview open');
   });
 
-  testWidgets('a row past the retain margin releases its embed quietly', (
-    tester,
-  ) async {
+  testWidgets('a row past the retain margin releases its embed quietly', (tester) async {
     const url = 'https://kappa.lol/abc.png';
     await seedEmbedBytes(tester, url);
 

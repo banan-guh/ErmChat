@@ -4,11 +4,7 @@ import '../util/fake_history.dart';
 /// readiness sets and outage flags, answering the manager's readiness
 /// queries through injected connection predicates.
 class ChatReadiness {
-  ChatReadiness({
-    required this.writeConnected,
-    required this.readConnected,
-    required this.readExpected,
-  });
+  ChatReadiness({required this.writeConnected, required this.readConnected, required this.readExpected});
 
   final bool Function() writeConnected;
   final bool Function() readConnected;
@@ -32,8 +28,7 @@ class ChatReadiness {
   bool _wasReadDisconnected = false;
   bool _everConnected = false;
 
-  bool get pipeUp =>
-      writeConnected() && (!_readEverConnected || readConnected());
+  bool get pipeUp => writeConnected() && (!_readEverConnected || readConnected());
 
   bool get everConnected => _everConnected;
 

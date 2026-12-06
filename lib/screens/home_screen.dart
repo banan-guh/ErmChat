@@ -100,11 +100,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   /// before a sheet or page takes it.
   final RouteObserver<ModalRoute<Object?>>? routeObserver;
 
-  const HomeScreen({
-    super.key,
-    this.initialCurrentUserLogin,
-    this.routeObserver,
-  });
+  const HomeScreen({super.key, this.initialCurrentUserLogin, this.routeObserver});
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -114,9 +110,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver, TickerProviderStateMixin, RouteAware {
   static const _mentionsChannel = '@mentions';
 
-  late final ConnectivityService _connectivityService = ref.read(
-    connectivityServiceProvider,
-  );
+  late final ConnectivityService _connectivityService = ref.read(connectivityServiceProvider);
 
   SevenTvEventClient get _sevenTvClient => ref.read(sevenTvClientProvider);
   TwitchApi get _twitchApi => ref.read(twitchApiProvider);
@@ -171,8 +165,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     onPaste: _pasteFromClipboard,
   );
 
-  NotificationService get _notificationService =>
-      ref.read(notificationServiceProvider);
+  NotificationService get _notificationService => ref.read(notificationServiceProvider);
   StreamSubscription<String>? _notificationTapSub;
   StreamSubscription<String>? _apnsTapSub;
   String? _pendingNotificationChannel;
@@ -183,9 +176,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   /// The introduction shows once per install, on phones only. Home stays
   /// blank until it covers the screen. The app root loads prefs first.
-  bool _introPending =
-      (Platform.isAndroid || Platform.isIOS) &&
-      !(Prefs.loaded?.welcomeSeen ?? true);
+  bool _introPending = (Platform.isAndroid || Platform.isIOS) && !(Prefs.loaded?.welcomeSeen ?? true);
 
   final _isMobile = ValueNotifier<bool>(false);
 
@@ -197,20 +188,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     emotes: _emoteManager.channelTabEmotes,
   );
 
-  late final EmoteLookupSource _emoteLookupSource = ref.read(
-    emoteLookupSourceProvider,
-  );
+  late final EmoteLookupSource _emoteLookupSource = ref.read(emoteLookupSourceProvider);
 
-  late final EmoteUsageRegistry _emoteUsage = ref.read(
-    emoteUsageRegistryProvider,
-  );
+  late final EmoteUsageRegistry _emoteUsage = ref.read(emoteUsageRegistryProvider);
 
   TwitchBadgeService get _badgeService => ref.read(badgeServiceProvider);
   PipService get _pipService => ref.read(pipServiceProvider);
-  ThirdPartyBadgeService get _thirdPartyBadgeService =>
-      ref.read(thirdPartyBadgeServiceProvider);
-  SevenTvPaintService get _sevenTvPaintService =>
-      ref.read(sevenTvPaintServiceProvider);
+  ThirdPartyBadgeService get _thirdPartyBadgeService => ref.read(thirdPartyBadgeServiceProvider);
+  SevenTvPaintService get _sevenTvPaintService => ref.read(sevenTvPaintServiceProvider);
   UserStore get _userStore => ref.read(userStoreProvider);
   final _channelNotifier = ValueNotifier<List<String>>([]);
   final _tileCache = <String, Map<String?, Widget>>{};
@@ -233,8 +218,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   BroadcastWidgets get _broadcastWidgets => ref.read(broadcastWidgetsProvider);
 
   /// Whether mod-only menu entries stay on [channel] for the dev setting.
-  bool _devModTools(String channel) =>
-      Settings.devForceModTools.value && _chatConn.hasModRole(channel);
+  bool _devModTools(String channel) => Settings.devForceModTools.value && _chatConn.hasModRole(channel);
 
   // Settings the shell reads. Composer-owned input state (text, reply,
   // suggestions, cooldown) lives in _composer.
@@ -295,10 +279,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     Settings.customChromeThemes,
   ]);
 
-  late final _sevenTvSettings = Listenable.merge([
-    Settings.sevenTvCosmetics,
-    Settings.emoteProvidersDisabled,
-  ]);
+  late final _sevenTvSettings = Listenable.merge([Settings.sevenTvCosmetics, Settings.emoteProvidersDisabled]);
   // True while a manual emote refresh (Reload emotes) is in flight. The
   // connect/reconnect + per-channel-join loading is read live from
   // [_chatLoading] (driven by ChatConnectionManager.connectionStateNotifier),
@@ -306,10 +287,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   final ValueNotifier<bool> _networkBusy = ValueNotifier(false);
   // The composer pip shows one run at a time, an upload before an emote
   // reload. Channel loading uses the busy animation instead of a share.
-  late final ActiveProgress _composerProgress = ActiveProgress([
-    _uploadController.progress,
-    _emotes.signals.progress,
-  ]);
+  late final ActiveProgress _composerProgress = ActiveProgress([_uploadController.progress, _emotes.signals.progress]);
   // Kept so dispose unbinds only the handlers this state installed.
   late final PipService _pip;
   ValueChanged<bool>? _pipChangedHandler;
@@ -335,9 +313,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   _SystemBars _bars = _SystemBars.all;
 
   // The provider owns teardown; the shell only binds PiP and observes it.
-  late final StreamPlayerController _streamPlayer = ref.read(
-    streamPlayerProvider,
-  );
+  late final StreamPlayerController _streamPlayer = ref.read(streamPlayerProvider);
 
   bool _theaterChatVisible = true;
 
@@ -368,8 +344,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   // Aliases for panel-manager constants/state accessed inline in build.
   AnimationController get _panelScaleCtrl => _panelManager.panelScaleCtrl;
-  DraggableScrollableController get _emoteSheetCtrl =>
-      _panelManager.emoteSheetCtrl;
+  DraggableScrollableController get _emoteSheetCtrl => _panelManager.emoteSheetCtrl;
   static const _emoteMaxFraction = PanelManager.emoteMaxFraction;
 
   late final TabController _mentionsTabCtrl;
@@ -433,8 +408,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   late final MessageMenus _menus = MessageMenus(
     findThreadRoot: (msg) => _threads.findThreadRoot(msg),
-    showThreadView: (root) =>
-        _threads.showThreadView(root, switchChannel: true),
+    showThreadView: (root) => _threads.showThreadView(root, switchChannel: true),
     startReply: _composer.startReply,
     canModerate: (msg) {
       final channel = msg.channel;
@@ -443,11 +417,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       return _chatConn.hasModRole(channel);
     },
     pinMessage: (context, msg) async {
-      final result = await _modActions.pinMessage(
-        _twitchAuth,
-        msg.channel!,
-        msg.messageId!,
-      );
+      final result = await _modActions.pinMessage(_twitchAuth, msg.channel!, msg.messageId!);
       if (context.mounted) {
         if (result.ok) {
           AppSnack.show(context, context.l10n.pinned);
@@ -457,11 +427,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       }
     },
     deleteMessage: (context, msg) async {
-      final result = await _modActions.deleteMessage(
-        _twitchAuth,
-        msg.channel!,
-        msg.messageId!,
-      );
+      final result = await _modActions.deleteMessage(_twitchAuth, msg.channel!, msg.messageId!);
       if (context.mounted) {
         if (result.ok) {
           AppSnack.show(context, context.l10n.messageDeleted);
@@ -486,8 +452,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     selectedChannel: () => ref.read(selectedChannelProvider),
     session: _session,
     paintService: _sevenTvPaintService,
-    onUserBlocked: (login) =>
-        _commandHandler.notifyUserBlockChanged(login, blocked: true),
+    onUserBlocked: (login) => _commandHandler.notifyUserBlockChanged(login, blocked: true),
     showWhispersForUser: (login) => _mentions.showWhispersForUser(login),
     onOpenChannel: (login) => _addChannel(login),
     copyMessage: _copyMessageToClipboard,
@@ -632,10 +597,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     composer: _composer,
   );
 
-  late final Listenable _chromeBusy = Listenable.merge([
-    _chrome.joinBusyListenable,
-    _mod.busyCount,
-  ]);
+  late final Listenable _chromeBusy = Listenable.merge([_chrome.joinBusyListenable, _mod.busyCount]);
   bool get _chromeIsBusy => _chrome.joinBusy() || _mod.busyCount.value > 0;
 
   late final ChannelPanels _channels = ChannelPanels(
@@ -654,10 +616,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     search: _search,
     composer: _composer,
     broadcastWidgets: _broadcastWidgets,
-    unpinFor: (channel) =>
-        _chatConn.isModerationActive(channel) || _devModTools(channel)
-        ? (pin) =>
-              _modActions.unpinMessage(_twitchAuth, pin.channel, pin.messageId)
+    unpinFor: (channel) => _chatConn.isModerationActive(channel) || _devModTools(channel)
+        ? (pin) => _modActions.unpinMessage(_twitchAuth, pin.channel, pin.messageId)
         : null,
     homeAppBar: _chrome,
     selectedChannel: () => ref.read(selectedChannelProvider),
@@ -739,8 +699,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // Verb adapters the owners hold as lazy callbacks, reading live shell state.
   void _setStreamState(void Function() fn) => setState(fn);
 
-  void _toggleTheaterChat() =>
-      setState(() => _theaterChatVisible = !_theaterChatVisible);
+  void _toggleTheaterChat() => setState(() => _theaterChatVisible = !_theaterChatVisible);
 
   void _toggleSearch() {
     if (_activePanel == OverlayPanel.modView) return;
@@ -755,9 +714,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _mod.syncTermsToSelected();
   }
 
-  bool get _building =>
-      SchedulerBinding.instance.schedulerPhase ==
-      SchedulerPhase.persistentCallbacks;
+  bool get _building => SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks;
 
   void _afterBuild(VoidCallback fn) {
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -772,9 +729,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       _afterBuild(() => _commitChannelSelection(index, rebuild: rebuild));
       return;
     }
-    final next = index >= 0 && index < _chat.names.length
-        ? _chat.names[index]
-        : null;
+    final next = index >= 0 && index < _chat.names.length ? _chat.names[index] : null;
     if (_splitFirst != null) {
       final split = _splitPair();
       if (split == null) {
@@ -839,9 +794,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// Leaves split from the tab menu, keeping the other pane focused.
   void _closeSplitKeepingOther() {
     final split = _splitPair();
-    final other = split == null
-        ? null
-        : (_splitActive == 0 ? split.second : split.first);
+    final other = split == null ? null : (_splitActive == 0 ? split.second : split.first);
     setState(() {
       _splitFirst = null;
       _splitSecond = null;
@@ -903,19 +856,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
   }
 
-  Future<void> _decideHeld(
-    String channel,
-    TwitchMessage msg,
-    bool allow,
-  ) async {
+  Future<void> _decideHeld(String channel, TwitchMessage msg, bool allow) async {
     final id = msg.messageId;
     if (id == null) return;
-    final result = await _modActions.decideHeldMessage(
-      _twitchAuth,
-      channel,
-      messageId: id,
-      allow: allow,
-    );
+    final result = await _modActions.decideHeldMessage(_twitchAuth, channel, messageId: id, allow: allow);
     if (!mounted) return;
     if (!result.ok) {
       showNotice(modErrorText(result, context.l10n));
@@ -1127,13 +1071,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _chatNotice.show(
       context.l10n.updateAvailableSnack(update.version),
       actionLabel: context.l10n.whatsNewAction,
-      onAction: () => showUpdateSheet(
-        context,
-        updates,
-        update,
-        source,
-        currentVersion: info.version,
-      ),
+      onAction: () => showUpdateSheet(context, updates, update, source, currentVersion: info.version),
       duration: const Duration(seconds: 8),
       queue: true,
     );
@@ -1149,8 +1087,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         fullscreenDialog: true,
         transitionDuration: Duration.zero,
         reverseTransitionDuration: Motion.normal,
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
         pageBuilder: (_, _, _) => IntroScreen(
           twitchAuth: _twitchAuth,
           onJoinChannel: (c) => _addChannel(c, focus: false),
@@ -1170,9 +1107,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final whisperNotify = Settings.whisperNotifications.value;
     if (!mounted) return;
     ref.read(mentionPushProvider.notifier).set(mentionPush);
-    ref
-        .read(notificationPauseProvider.notifier)
-        .restore(prefs.notificationsPausedUntil);
+    ref.read(notificationPauseProvider.notifier).restore(prefs.notificationsPausedUntil);
     setState(() {
       _backgroundService = backgroundService;
       _whisperNotify = whisperNotify;
@@ -1204,9 +1139,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _initNotificationInfra() {
-    _notificationTapSub ??= _notificationService.onNotificationTap.listen(
-      _onNotificationTap,
-    );
+    _notificationTapSub ??= _notificationService.onNotificationTap.listen(_onNotificationTap);
     unawaited(
       _notificationService.init().then((_) {
         final pendingChannel = _notificationService.takePendingLaunchChannel();
@@ -1276,12 +1209,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (!ref.read(backgroundedProvider)) return;
     if (ref.read(notificationPauseProvider.notifier).paused) return;
     if (_notificationTapSub == null || _mentions.isWhispersTabActive) return;
-    unawaited(
-      _notificationService.showWhisperNotification(
-        userName: msg.displayName,
-        message: msg.text,
-      ),
-    );
+    unawaited(_notificationService.showWhisperNotification(userName: msg.displayName, message: msg.text));
   }
 
   Future<void> _initForegroundService() async {
@@ -1309,8 +1237,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       JankLog.stall(
         startUs: vsync,
         endUs: t.timestampInMicroseconds(FramePhase.rasterFinish),
-        waitMs:
-            (t.timestampInMicroseconds(FramePhase.buildStart) - vsync) ~/ 1000,
+        waitMs: (t.timestampInMicroseconds(FramePhase.buildStart) - vsync) ~/ 1000,
         buildMs: t.buildDuration.inMilliseconds,
         rasterMs: t.rasterDuration.inMilliseconds,
         extra:
@@ -1335,8 +1262,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
     // Inactive is still on screen (notification shade, system dialog), so
     // only a hidden app counts as backgrounded for notifications.
-    final backgrounded =
-        state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
+    final backgrounded = state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
     _foreground = !backgrounded;
     ref.read(backgroundedProvider.notifier).set(backgrounded);
     // A missing echo while backgrounded says nothing about the send.
@@ -1419,15 +1345,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   /// Fetches the block list in its own error scope. Null means the call
   /// failed; an empty set is a valid result.
-  Future<Set<String>?> _fetchBlockedUsers() =>
-      _twitchApi.isolateErrors(() => _twitchApi.getBlockedUsers(_twitchAuth));
+  Future<Set<String>?> _fetchBlockedUsers() => _twitchApi.isolateErrors(() => _twitchApi.getBlockedUsers(_twitchAuth));
 
   void _scheduleBlocksRetry() {
     final index = _blocksRetryAttempt;
-    final delay =
-        _blocksRetryDelays[index < _blocksRetryDelays.length
-            ? index
-            : _blocksRetryDelays.length - 1];
+    final delay = _blocksRetryDelays[index < _blocksRetryDelays.length ? index : _blocksRetryDelays.length - 1];
     _blocksRetryAttempt = index + 1;
     _blocksRetryTimer?.cancel();
     _blocksRetryTimer = Timer(delay, () {
@@ -1521,12 +1443,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       signals.banner.add(_chatNotice.show),
       signals.loginExpired.add(_showLoginExpired),
       signals.whisper.add(_mentions.onWhisper),
-      signals.whisperSystem.add(
-        (s) => _mentions.addWhisperSystemMessage(s.channel, s.text),
-      ),
-      signals.whisperSent.add(
-        (s) => _mentions.onWhisperSent(s.target, s.message),
-      ),
+      signals.whisperSystem.add((s) => _mentions.addWhisperSystemMessage(s.channel, s.text)),
+      signals.whisperSent.add((s) => _mentions.onWhisperSent(s.target, s.message)),
       signals.sendNotDelivered.add(_restoreUnsent),
       emoteSignals.snack.add(_chatNotice.show),
       emoteSignals.busy.add((value) {
@@ -1636,9 +1554,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       channel?.moderation.version.removeListener(_modListeners[name]!);
       channel?.threads.version.removeListener(_threadListeners[name]!);
       channel?.messages.mutations.removeListener(_mutationListeners[name]!);
-      channel?.messages.mutations.removeAllListener(
-        _mutationAllListeners[name]!,
-      );
+      channel?.messages.mutations.removeAllListener(_mutationAllListeners[name]!);
       _contentListeners.remove(name);
       _infoListeners.remove(name);
       _modListeners.remove(name);
@@ -1657,28 +1573,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       _chat.channelFor(entry.key)?.info.version.removeListener(entry.value);
     }
     for (final entry in _modListeners.entries) {
-      _chat
-          .channelFor(entry.key)
-          ?.moderation
-          .version
-          .removeListener(entry.value);
+      _chat.channelFor(entry.key)?.moderation.version.removeListener(entry.value);
     }
     for (final entry in _threadListeners.entries) {
       _chat.channelFor(entry.key)?.threads.version.removeListener(entry.value);
     }
     for (final entry in _mutationListeners.entries) {
-      _chat
-          .channelFor(entry.key)
-          ?.messages
-          .mutations
-          .removeListener(entry.value!);
+      _chat.channelFor(entry.key)?.messages.mutations.removeListener(entry.value!);
     }
     for (final entry in _mutationAllListeners.entries) {
-      _chat
-          .channelFor(entry.key)
-          ?.messages
-          .mutations
-          .removeAllListener(entry.value);
+      _chat.channelFor(entry.key)?.messages.mutations.removeAllListener(entry.value);
     }
     _contentListeners.clear();
     _infoListeners.clear();
@@ -1708,8 +1612,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void _onAuthChanged() {
     _syncScopeNotice();
     _mod.refreshOnData(null);
-    final switched =
-        _session.login?.toLowerCase() != _twitchAuth.login?.toLowerCase();
+    final switched = _session.login?.toLowerCase() != _twitchAuth.login?.toLowerCase();
     if (switched) {
       // Account switched (or signed out): drop identity and account-scoped
       // chat state. The remaining resets are HomeScreen side effects.
@@ -1773,8 +1676,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   bool get _chatLoading {
     if (_chatConn.connectPhase != ChatPhase.online) return true;
     for (final channel in _chat.names) {
-      if (!_chatConn.isChannelChatReady(channel) &&
-          !_chatConn.isChannelJoinFailed(channel)) {
+      if (!_chatConn.isChannelChatReady(channel) && !_chatConn.isChannelJoinFailed(channel)) {
         return true;
       }
     }
@@ -1815,14 +1717,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _sevenTvPaintService.enabled = _showNamePaints;
     _thirdPartyBadgeService.showSevenTv = _showNamePaints;
     final disabled = Settings.emoteProvidersDisabled.value ?? const [];
-    _chatConn.applySevenTvSettings(
-      emotes: !disabled.contains(EmoteType.sevenTv.name),
-      cosmetics: _showNamePaints,
-    );
+    _chatConn.applySevenTvSettings(emotes: !disabled.contains(EmoteType.sevenTv.name), cosmetics: _showNamePaints);
   }
 
-  void _applyAnimateGifs() =>
-      EmoteUrlProvider.applyGifsEnabled(Settings.animateGifs.value);
+  void _applyAnimateGifs() => EmoteUrlProvider.applyGifsEnabled(Settings.animateGifs.value);
 
   /// Re-pushes display settings into the span memo, then drops the tile
   /// caches and rebuilds the pages. Cached rows are returned without a
@@ -1940,9 +1838,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void _syncTinyLandscape() {
     final size = MediaQuery.maybeSizeOf(context);
     final tiny =
-        MediaQuery.maybeOrientationOf(context) == Orientation.landscape &&
-        size != null &&
-        size.longestSide < 700;
+        MediaQuery.maybeOrientationOf(context) == Orientation.landscape && size != null && size.longestSide < 700;
     if (tiny && _fullscreenBeforeTiny == null) {
       _fullscreenBeforeTiny = _isFullscreen;
       if (!_isFullscreen) setState(() => _isFullscreen = true);
@@ -1967,13 +1863,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Phones in landscape go fullscreen on their own: every row of height
     // counts. Tablets keep the system bars, since landscape is their default.
     final size = MediaQuery.maybeSizeOf(context);
-    final landscape =
-        MediaQuery.maybeOrientationOf(context) == Orientation.landscape;
+    final landscape = MediaQuery.maybeOrientationOf(context) == Orientation.landscape;
     final phoneLandscape = landscape && size != null && size.shortestSide < 600;
-    final immersive =
-        _isFullscreen ||
-        phoneLandscape ||
-        (_streamPlayer.isTheaterMode && landscape);
+    final immersive = _isFullscreen || phoneLandscape || (_streamPlayer.isTheaterMode && landscape);
     // A stream stacked on top (portrait, under the split width) runs to the
     // screen's top edge, so the status bar steps aside instead of covering it.
     final stackedStream =
@@ -1993,10 +1885,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       case _SystemBars.none:
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
       case _SystemBars.noStatus:
-        SystemChrome.setEnabledSystemUIMode(
-          SystemUiMode.manual,
-          overlays: const [SystemUiOverlay.bottom],
-        );
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: const [SystemUiOverlay.bottom]);
       case _SystemBars.all:
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
@@ -2019,30 +1908,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   double _statusHeightFor(String channel) {
     final hidden = composerStatusHidden(_search);
     if (!_statusInIsland) {
-      return composerStatusHeight(
-        context,
-        _composer,
-        channel,
-        modeRow: _modeRow,
-        hidden: hidden,
-      );
+      return composerStatusHeight(context, _composer, channel, modeRow: _modeRow, hidden: hidden);
     }
-    return composerStatusHeight(
-          context,
-          _composer,
-          channel,
-          modeRow: _modeRow,
-          hidden: hidden,
-          showFailed: false,
-        ) +
-        composerStatusHeight(
-          context,
-          _composer,
-          channel,
-          modeRow: _modeRow,
-          hidden: hidden,
-          showStatus: false,
-        );
+    return composerStatusHeight(context, _composer, channel, modeRow: _modeRow, hidden: hidden, showFailed: false) +
+        composerStatusHeight(context, _composer, channel, modeRow: _modeRow, hidden: hidden, showStatus: false);
   }
 
   /// Whether room modes may ride the island's button row: the row shows.
@@ -2064,11 +1933,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _copyMessageToClipboard(TwitchMessage msg) {
     Clipboard.setData(ClipboardData(text: msg.text));
-    _chatNotice.show(
-      context.l10n.messageCopied,
-      actionLabel: context.l10n.paste,
-      onAction: _chatNotice.paste,
-    );
+    _chatNotice.show(context.l10n.messageCopied, actionLabel: context.l10n.paste, onAction: _chatNotice.paste);
   }
 
   void _copyEmail(String email) {
@@ -2094,11 +1959,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _addChannelDialog() {
-    showAddChannelsDialog(
-      context,
-      isJoined: _chat.contains,
-      onAdd: _addChannel,
-    );
+    showAddChannelsDialog(context, isJoined: _chat.contains, onAdd: _addChannel);
   }
 
   /// Puts the chrome into edit mode on a draft of the current layout.
@@ -2129,9 +1990,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final spec = edit.draft.normalized();
     final prefs = await Prefs.load();
     final themes = [...prefs.customChromeThemes];
-    final current = int.tryParse(
-      prefs.chromeThemeKey.replaceFirst(Prefs.customChromeThemePrefix, ''),
-    );
+    final current = int.tryParse(prefs.chromeThemeKey.replaceFirst(Prefs.customChromeThemePrefix, ''));
     var index = current;
     if (index != null && index < themes.length) {
       themes[index] = spec.copyWith(name: themes[index].name);
@@ -2178,17 +2037,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       context,
       MaterialPageRoute(
         builder: (_) => account
-            ? AccountScreen(
-                twitchAuth: _twitchAuth,
-                onWebSessionChanged: _streamPlayer.reload,
-              )
+            ? AccountScreen(twitchAuth: _twitchAuth, onWebSessionChanged: _streamPlayer.reload)
             : SettingsScreen(
                 twitchAuth: _twitchAuth,
                 onBackgroundServiceChanged: _setBackgroundService,
                 onMentionPushChanged: _setMentionPush,
                 onWhisperNotifyChanged: _setWhisperNotify,
-                onRecentMessagesModeChanged:
-                    _channelManager.setRecentMessagesMode,
+                onRecentMessagesModeChanged: _channelManager.setRecentMessagesMode,
                 onEmoteTierChanged: _emotes.setManualTier,
                 onEmoteCacheMaxChanged: _emotes.applyCacheCap,
                 onEmoteAutoModeChanged: _emotes.applyAutoMode,
@@ -2251,13 +2106,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     required ValueNotifier<double> ratio,
     required Widget header,
     required Widget body,
-  }) => _panelManager.buildOverlaySheet(
-    offstage: offstage,
-    ratio: ratio,
-    header: header,
-    body: body,
-    context: context,
-  );
+  }) => _panelManager.buildOverlaySheet(offstage: offstage, ratio: ratio, header: header, body: body, context: context);
 
   Widget _buildSlideUpContent({
     required DraggableScrollableController controller,
@@ -2271,8 +2120,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     child: child,
   );
 
-  void _onNotificationTap(String channel) =>
-      _queueNotificationTap(channel, fromApns: false);
+  void _onNotificationTap(String channel) => _queueNotificationTap(channel, fromApns: false);
 
   void _queueNotificationTap(String channel, {required bool fromApns}) {
     final name = channel.trim().toLowerCase();
@@ -2347,10 +2195,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     ref.listen(twitchAuthTickProvider, (_, _) => _onAuthChanged());
     ref.listen(connectivityTickProvider, (_, _) => _onConnectivityChanged());
     ref.listen(connectionStateProvider, (_, _) => _onConnectionChanged());
-    ref.listen(
-      reconnectedTickProvider,
-      (_, _) => unawaited(_emotes.refreshSubEmoteOwners()),
-    );
+    ref.listen(reconnectedTickProvider, (_, _) => unawaited(_emotes.refreshSubEmoteOwners()));
     if (_introPending) {
       return ColoredBox(color: Theme.of(context).colorScheme.surface);
     }
@@ -2363,26 +2208,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // it back sits outside the row: on the strip or app bar, or floating
     // where the strip was in fullscreen.
     final layout = _layoutEdit?.draft ?? _chromeTheme;
-    final inputMenu = layout.places(ChromeAction.viewMenu)
-        ? ChromeAction.viewMenu
-        : ChromeAction.overflow;
+    final inputMenu = layout.places(ChromeAction.viewMenu) ? ChromeAction.viewMenu : ChromeAction.overflow;
     final menuOnTop =
         layout.stripActions.contains(inputMenu) ||
-        (layout.header == HeaderStyle.appBar &&
-            layout.appBarActions.contains(inputMenu));
+        (layout.header == HeaderStyle.appBar && layout.appBarActions.contains(inputMenu));
     // With the menu in the row or the field, hiding the input leaves the
     // menu alone, floating at the corner. Fullscreen already floats a field
     // menu where the strip was.
     final menuFloats =
         !_showInput &&
         _layoutEdit == null &&
-        (layout.rowActions.contains(inputMenu) ||
-            (layout.fieldActions.contains(inputMenu) && !_isFullscreen));
+        (layout.rowActions.contains(inputMenu) || (layout.fieldActions.contains(inputMenu) && !_isFullscreen));
     final hasBottomBar =
-        _showInput ||
-        (!menuFloats &&
-            (layout.rowActions.contains(inputMenu) ||
-                !(_isFullscreen || menuOnTop)));
+        _showInput || (!menuFloats && (layout.rowActions.contains(inputMenu) || !(_isFullscreen || menuOnTop)));
     // A compact theme hides the row under the keyboard, leaving the field
     // row. A theme with no row actions drops the row.
     final edit = _layoutEdit;
@@ -2393,14 +2231,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final rowShown = hasBottomBar && _showInput && !rowless;
     final emoteInRow = rowShown && spec.emoteInRow;
     final sendOutside = rowShown && spec.send != SendPlace.field;
-    final fieldStart = [
-      if (!rowShown && spec.emoteInRow) FieldItem.emote,
-      ...spec.fieldStart,
-    ];
-    final fieldEnd = [
-      ...spec.fieldEnd,
-      if (!rowShown && spec.send != SendPlace.field) FieldItem.send,
-    ];
+    final fieldStart = [if (!rowShown && spec.emoteInRow) FieldItem.emote, ...spec.fieldStart];
+    final fieldEnd = [...spec.fieldEnd, if (!rowShown && spec.send != SendPlace.field) FieldItem.send];
     final modeRow = _modeRow;
     final sendButton = ComposerRowButton.send(
       controller: _composer,
@@ -2410,17 +2242,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
     // The editor's chips and drop targets stand in for the real buttons.
     Widget? partSlot(ComposerPart part, PartPlace place) =>
-        edit != null && edit.shows(part, place)
-        ? PartSlot(controller: edit, part: part, place: place)
-        : null;
+        edit != null && edit.shows(part, place) ? PartSlot(controller: edit, part: part, place: place) : null;
     // Watched, not read: the send path clears the reply without a setState.
     final replyMsg = ref.watch(replyToProvider);
-    final replyHeader =
-        _showInput &&
-            replyMsg != null &&
-            _composer.enabled &&
-            !_search.open &&
-            !_mod.termsInputActive
+    final replyHeader = _showInput && replyMsg != null && _composer.enabled && !_search.open && !_mod.termsInputActive
         ? ReplyHeader(message: replyMsg, onDismiss: _composer.clearReply)
         : null;
     // Focus stays out of canPop: the IME owns back while it is up and
@@ -2504,11 +2329,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       composerH: composerH,
                     );
                   },
-              threadPanel: _threads.threadPanel(
-                context,
-                overlaySheet: _buildOverlaySheet,
-                closePanel: _closePanel,
-              ),
+              threadPanel: _threads.threadPanel(context, overlaySheet: _buildOverlaySheet, closePanel: _closePanel),
               mentionsPanel: _mentions.mentionsPanel(
                 context,
                 overlaySheet: _buildOverlaySheet,
@@ -2518,15 +2339,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 context,
                 overlaySheet: _buildOverlaySheet,
                 closePanel: _closePanel,
-                onShowUser: (login) =>
-                    _userSheets.showUserProfile(context, login, null),
+                onShowUser: (login) => _userSheets.showUserProfile(context, login, null),
               ),
-              emotePickerBuilder:
-                  (context, {required sheetBoxHeight, required inset}) =>
-                      _buildEmotePicker(
-                        sheetBoxHeight: sheetBoxHeight,
-                        inset: inset,
-                      ),
+              emotePickerBuilder: (context, {required sheetBoxHeight, required inset}) =>
+                  _buildEmotePicker(sheetBoxHeight: sheetBoxHeight, inset: inset),
               autocomplete: ValueListenableBuilder<List<Suggestion>>(
                 valueListenable: _composer.suggestions,
                 builder: (_, suggestions, _) => AutocompleteDropdown(
@@ -2550,22 +2366,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       actionBuilder: (a) => _chrome.action(
                         context,
                         a,
-                        onCalendar: Settings.archiveEnabled.value
-                            ? _channels.openCalendar
-                            : null,
+                        onCalendar: Settings.archiveEnabled.value ? _channels.openCalendar : null,
                       ),
-                      startSlot: edit == null
-                          ? null
-                          : FieldSideView(
-                              controller: edit,
-                              side: LayoutSlot.fieldStart,
-                            ),
-                      endSlot: edit == null
-                          ? null
-                          : FieldSideView(
-                              controller: edit,
-                              side: LayoutSlot.fieldEnd,
-                            ),
+                      startSlot: edit == null ? null : FieldSideView(controller: edit, side: LayoutSlot.fieldStart),
+                      endSlot: edit == null ? null : FieldSideView(controller: edit, side: LayoutSlot.fieldEnd),
                       readOnly: edit != null,
                       classic: spec.composer == ComposerStyle.classic,
                       modeRow: modeRow,
@@ -2596,10 +2400,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               alignStart: spec.rowStart.isEmpty,
                               // Send down the island's side, with no buttons
                               // between the gap and it.
-                              sendRoom:
-                                  sendOutside &&
-                                      !spec.sendInRow &&
-                                      spec.rowEnd.isEmpty
+                              sendRoom: sendOutside && !spec.sendInRow && spec.rowEnd.isEmpty
                                   ? ChatBody.sideActionWidth
                                   : 0,
                             )
@@ -2614,9 +2415,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               dragTick: _panelDragTick,
                             )
                           : null,
-                      onCalendar: Settings.archiveEnabled.value
-                          ? _channels.openCalendar
-                          : null,
+                      onCalendar: Settings.archiveEnabled.value ? _channels.openCalendar : null,
                     )
                   : null,
               // The channel status line at the island's foot.
@@ -2643,9 +2442,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       mod: _mod,
                       dragTick: _panelDragTick,
                       modeRow: modeRow,
-                      classic:
-                          spec.composer == ComposerStyle.classic ||
-                          _leftAlignedStatus,
+                      classic: spec.composer == ComposerStyle.classic || _leftAlignedStatus,
                       showStatus: !_statusInIsland,
                     )
                   : null,
@@ -2659,9 +2456,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   ? _chrome.action(
                       context,
                       inputMenu,
-                      onCalendar: Settings.archiveEnabled.value
-                          ? _channels.openCalendar
-                          : null,
+                      onCalendar: Settings.archiveEnabled.value ? _channels.openCalendar : null,
                     )
                   : null,
               islandFlush: spec.islandFlush,
@@ -2687,10 +2482,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return channel != null && _chatConn.isChannelChatReady(channel);
   }
 
-  Widget _buildEmotePicker({
-    required double sheetBoxHeight,
-    required EdgeInsets inset,
-  }) {
+  Widget _buildEmotePicker({required double sheetBoxHeight, required EdgeInsets inset}) {
     return Positioned(
       key: const ValueKey('emote_picker'),
       bottom: inset.bottom,

@@ -23,8 +23,7 @@ List<Shadow> paintTextShadows(SevenTvPaint paint) {
 
 /// CSS drop-shadow blur radius -> Flutter [Shadow.blurRadius] with the same
 /// Gaussian sigma (CSS uses radius/2, Flutter radius*0.57735+0.5).
-double _flutterBlur(double radius) =>
-    radius <= 1 ? 0 : (radius - 1) * 0.8660254037844386;
+double _flutterBlur(double radius) => radius <= 1 ? 0 : (radius - 1) * 0.8660254037844386;
 
 /// Username filled with a gradient or image 7TV paint. Paints one paragraph
 /// whose foreground carries the shader, so no ShaderMask layer and no
@@ -68,9 +67,7 @@ class _PaintedUsernameTextState extends State<PaintedUsernameText> {
   Widget build(BuildContext context) {
     // The texture tick repaints the name alone while the row is on screen.
     // Its first frame lands on that same tick, so no rebuild is needed.
-    final ticker = TickerMode.valuesOf(context).enabled
-        ? widget.service.frameTicker(widget.paint)
-        : null;
+    final ticker = TickerMode.valuesOf(context).enabled ? widget.service.frameTicker(widget.paint) : null;
     final style = DefaultTextStyle.of(context).style.merge(widget.baseStyle);
     final textDirection = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
@@ -102,14 +99,9 @@ class _PaintedUsernameTextState extends State<PaintedUsernameText> {
 
   // Measured sizes by text, style and scaler: a texture revision rebuilds the
   // name but never changes its size.
-  static final _sizes =
-      <(String, TextStyle, TextDirection, TextScaler), Size>{};
+  static final _sizes = <(String, TextStyle, TextDirection, TextScaler), Size>{};
 
-  Size _measure(
-    TextStyle style,
-    TextDirection textDirection,
-    TextScaler textScaler,
-  ) {
+  Size _measure(TextStyle style, TextDirection textDirection, TextScaler textScaler) {
     final key = (widget.text, style, textDirection, textScaler);
     final known = _sizes[key];
     if (known != null) return known;
@@ -193,10 +185,7 @@ class _NamePainter extends CustomPainter {
     if (shader == null) {
       span = _fallbackSpan ??= TextSpan(
         text: text,
-        style: _fallbackStyle ??= style.copyWith(
-          color: fallbackColor,
-          shadows: shadows.isEmpty ? null : shadows,
-        ),
+        style: _fallbackStyle ??= style.copyWith(color: fallbackColor, shadows: shadows.isEmpty ? null : shadows),
       );
     } else {
       final foreground = _foreground ??= Paint()
@@ -206,16 +195,10 @@ class _NamePainter extends CustomPainter {
       foreground.shader = shader;
       span = _shaderSpan ??= TextSpan(
         text: text,
-        style: _shaderStyle ??= style.copyWith(
-          foreground: foreground,
-          shadows: shadows.isEmpty ? null : shadows,
-        ),
+        style: _shaderStyle ??= style.copyWith(foreground: foreground, shadows: shadows.isEmpty ? null : shadows),
       );
     }
-    final painter = _painter ??= TextPainter(
-      textDirection: textDirection,
-      textScaler: textScaler,
-    );
+    final painter = _painter ??= TextPainter(textDirection: textDirection, textScaler: textScaler);
     if (!identical(_laidOut, span)) {
       painter.text = span;
       painter.layout();

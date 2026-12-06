@@ -35,9 +35,7 @@ class _AppLogScreenState extends State<AppLogScreen> {
     Clipboard.setData(ClipboardData(text: text));
     AppSnack.show(
       context,
-      copied < entries.length
-          ? 'Copied the newest $copied of ${entries.length} entries'
-          : 'Copied $copied entries',
+      copied < entries.length ? 'Copied the newest $copied of ${entries.length} entries' : 'Copied $copied entries',
     );
   }
 
@@ -50,16 +48,8 @@ class _AppLogScreenState extends State<AppLogScreen> {
     return SettingsPage(
       title: const Text('App log'),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.refresh),
-          tooltip: 'Reload',
-          onPressed: _load,
-        ),
-        IconButton(
-          icon: const Icon(Icons.copy),
-          tooltip: 'Copy newest first',
-          onPressed: _copy,
-        ),
+        IconButton(icon: const Icon(Icons.refresh), tooltip: 'Reload', onPressed: _load),
+        IconButton(icon: const Icon(Icons.copy), tooltip: 'Copy newest first', onPressed: _copy),
       ],
       body: Column(
         children: [
@@ -68,9 +58,7 @@ class _AppLogScreenState extends State<AppLogScreen> {
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                entries == null
-                    ? 'Loading'
-                    : '${entries.length} entries, newest first',
+                entries == null ? 'Loading' : '${entries.length} entries, newest first',
                 style: theme.textTheme.bodySmall,
               ),
             ),
@@ -86,12 +74,7 @@ class _AppLogScreenState extends State<AppLogScreen> {
                       itemCount: entries.length,
                       itemBuilder: (_, i) {
                         final entry = entries[i];
-                        return Text(
-                          entry,
-                          style: entry.endsWith('[LOG] session start')
-                              ? session
-                              : mono,
-                        );
+                        return Text(entry, style: entry.endsWith('[LOG] session start') ? session : mono);
                       },
                     ),
                   ),

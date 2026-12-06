@@ -51,14 +51,7 @@ List<EmotePosition>? parseIrcEmotePositions(
     final adjStart = utf16Start - prefixLen;
     final adjEnd = utf16End - prefixLen;
     if (adjStart < 0 || adjEnd > strippedText.length) continue;
-    positions.add(
-      EmotePosition(
-        emoteId: entry.id,
-        startIndex: adjStart,
-        endIndex: adjEnd,
-        emoteCode: emoteCode,
-      ),
-    );
+    positions.add(EmotePosition(emoteId: entry.id, startIndex: adjStart, endIndex: adjEnd, emoteCode: emoteCode));
   }
   if (positions.isNotEmpty) {
     positions.sort((a, b) => a.startIndex.compareTo(b.startIndex));
@@ -102,14 +95,7 @@ List<GifAttachment>? parseIrcGifPositions(
     final adjStart = utf16Start - prefixLen;
     final adjEnd = utf16End - prefixLen;
     if (adjStart < 0 || adjEnd > strippedText.length) continue;
-    attachments.add(
-      GifAttachment(
-        gifId: gifId,
-        url: url,
-        startIndex: adjStart,
-        endIndex: adjEnd,
-      ),
-    );
+    attachments.add(GifAttachment(gifId: gifId, url: url, startIndex: adjStart, endIndex: adjEnd));
   }
   if (attachments.isNotEmpty) {
     attachments.sort((a, b) => a.startIndex.compareTo(b.startIndex));
@@ -118,10 +104,7 @@ List<GifAttachment>? parseIrcGifPositions(
 }
 
 /// ACTION body when [text] is `\x01ACTION ...\x01`, else [text] unchanged.
-String _actionBody(String text) =>
-    text.startsWith('\x01ACTION ') && text.endsWith('\x01')
-    ? text.substring(8)
-    : text;
+String _actionBody(String text) => text.startsWith('\x01ACTION ') && text.endsWith('\x01') ? text.substring(8) : text;
 
 /// One-pass table of UTF-16 indices by codepoint offset. Index `cp` holds
 /// the UTF-16 index after `cp` code points, so `table[0] == 0` and lookups
@@ -159,9 +142,7 @@ List<MessageBadge>? parseIrcBadges(String? badgesTag, {String? infoTag}) {
     final setId = entry.substring(0, slashIdx);
     final versionId = entry.substring(slashIdx + 1);
     if (setId.isNotEmpty && versionId.isNotEmpty) {
-      badges.add(
-        MessageBadge(setId: setId, versionId: versionId, months: info[setId]),
-      );
+      badges.add(MessageBadge(setId: setId, versionId: versionId, months: info[setId]));
     }
   }
   return badges.isEmpty ? null : badges;
@@ -178,8 +159,7 @@ TwitchMessage parseIrcChatMessage(
   DateTime? timestamp,
   bool isHistory = false,
 }) {
-  final displayName =
-      ircMsg.tags['display-name']?.trim() ?? defaultDisplayName ?? '';
+  final displayName = ircMsg.tags['display-name']?.trim() ?? defaultDisplayName ?? '';
   final ircPrefLogin = ircMsg.prefix != null && ircMsg.prefix!.contains('!')
       ? ircMsg.prefix!.substring(0, ircMsg.prefix!.indexOf('!'))
       : null;
@@ -190,11 +170,9 @@ TwitchMessage parseIrcChatMessage(
 
   final messageId = ircMsg.tags['id'] ?? ircMsg.tags['message-id'];
   // Text is in trailing; no-colon messages use param[1].
-  final text =
-      ircMsg.trailing ?? (ircMsg.params.length > 1 ? ircMsg.params[1] : '');
+  final text = ircMsg.trailing ?? (ircMsg.params.length > 1 ? ircMsg.params[1] : '');
   final ircReplyParentId = ircMsg.tags['reply-parent-msg-id'];
-  final ircReplyThreadRootId =
-      ircMsg.tags['reply-thread-parent-msg-id'] ?? ircReplyParentId;
+  final ircReplyThreadRootId = ircMsg.tags['reply-thread-parent-msg-id'] ?? ircReplyParentId;
 
   // IRC ACTION messages (/me) are wrapped in \x01ACTION ... \x01.
   var isAction = false;
@@ -223,8 +201,7 @@ TwitchMessage parseIrcChatMessage(
       timestamp ??
       (tsMs != null
           ? DateTime.fromMillisecondsSinceEpoch(
-              int.tryParse(tsMs) ??
-                  DateTime.now().toUtc().millisecondsSinceEpoch,
+              int.tryParse(tsMs) ?? DateTime.now().toUtc().millisecondsSinceEpoch,
               isUtc: true,
             )
           : DateTime.now().toUtc());
@@ -238,12 +215,8 @@ TwitchMessage parseIrcChatMessage(
   // when it is the room being read. Only a different id is a mirrored
   // (foreign) message.
   final sourceRoomId = ircMsg.tags['source-room-id'];
-  final sharedChatChannelId = (sourceRoomId != null && sourceRoomId.isNotEmpty)
-      ? sourceRoomId
-      : null;
-  final sourceBroadcasterId =
-      sharedChatChannelId != null &&
-          sharedChatChannelId != ircMsg.tags['room-id']
+  final sharedChatChannelId = (sourceRoomId != null && sourceRoomId.isNotEmpty) ? sourceRoomId : null;
+  final sourceBroadcasterId = sharedChatChannelId != null && sharedChatChannelId != ircMsg.tags['room-id']
       ? sharedChatChannelId
       : null;
   // source-id: stable across mirrored copies; `id` is room-local.
@@ -265,9 +238,7 @@ TwitchMessage parseIrcChatMessage(
   // Emote and gif positions share one codepoint table for the same base text.
   final emotesTag = ircMsg.tags['emotes'];
   final gifsTag = ircMsg.tags['gifs'];
-  final hasPositions =
-      (emotesTag != null && emotesTag.isNotEmpty) ||
-      (gifsTag != null && gifsTag.isNotEmpty);
+  final hasPositions = (emotesTag != null && emotesTag.isNotEmpty) || (gifsTag != null && gifsTag.isNotEmpty);
   final cpToUtf16 = hasPositions ? _cpToUtf16Table(_actionBody(text)) : null;
 
   return TwitchMessage(
@@ -298,16 +269,10 @@ TwitchMessage parseIrcChatMessage(
       prefixLen: prefixLen,
       cpToUtf16: cpToUtf16,
     ),
-    badges: parseIrcBadges(
-      ircMsg.tags['badges'],
-      infoTag: ircMsg.tags['badge-info'],
-    ),
+    badges: parseIrcBadges(ircMsg.tags['badges'], infoTag: ircMsg.tags['badge-info']),
     sourceBroadcasterId: sourceBroadcasterId,
     sharedChatChannelId: sharedChatChannelId,
-    sourceMessageId:
-        (sourceBroadcasterId != null &&
-            sourceMessageId != null &&
-            sourceMessageId.isNotEmpty)
+    sourceMessageId: (sourceBroadcasterId != null && sourceMessageId != null && sourceMessageId.isNotEmpty)
         ? sourceMessageId
         : null,
     isFirstMessage: ircMsg.tags['first-msg'] == '1',

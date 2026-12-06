@@ -21,12 +21,7 @@ import 'set_history.dart';
 
 /// One decoded block of the windowed list.
 class ArchiveWindowBlock {
-  const ArchiveWindowBlock({
-    required this.key,
-    required this.start,
-    required this.end,
-    required this.rows,
-  });
+  const ArchiveWindowBlock({required this.key, required this.start, required this.end, required this.rows});
 
   final int key;
   final DateTime start;
@@ -47,13 +42,7 @@ class MinuteCount {
 
 /// One row of the archive's thread index: a reply root, its newest activity
 /// and reply count, and the root's own author and preview.
-typedef ArchivedThreadRow = ({
-  String rootId,
-  DateTime lastActivity,
-  int replyCount,
-  String author,
-  String preview,
-});
+typedef ArchivedThreadRow = ({String rootId, DateTime lastActivity, int replyCount, String author, String preview});
 
 /// Lowercased texts and sender states a row may match by (both when
 /// [both]), text a system row must hold, the times (epoch ms, inclusive) it
@@ -69,17 +58,12 @@ typedef ArchiveRowFilter = ({
 });
 
 /// Decodes packed blocks; a damaged block yields null instead of throwing.
-Future<List<List<ArchiveRow>?>> decodeOffIsolate(
-  List<Uint8List> blocks,
-  ArchiveRowFilter? keep,
-) => Isolate.run(() => decodeBlocks(blocks, keep));
+Future<List<List<ArchiveRow>?>> decodeOffIsolate(List<Uint8List> blocks, ArchiveRowFilter? keep) =>
+    Isolate.run(() => decodeBlocks(blocks, keep));
 
 /// Rows of each block, or null for a damaged one. With [keep], only rows in
 /// its times that it matches (see [ArchiveRowFilter]).
-List<List<ArchiveRow>?> decodeBlocks(
-  List<Uint8List> blocks, [
-  ArchiveRowFilter? keep,
-]) => [
+List<List<ArchiveRow>?> decodeBlocks(List<Uint8List> blocks, [ArchiveRowFilter? keep]) => [
   for (final b in blocks)
     () {
       try {
@@ -114,13 +98,7 @@ bool _rowMatches(ArchiveRow r, ArchiveRowFilter f) {
 /// [sender] accepts; both when [both]. System rows holding [system] count
 /// too.
 class ArchiveTerms {
-  const ArchiveTerms({
-    this.texts = const [],
-    this.sender,
-    this.userId,
-    this.both = false,
-    this.system,
-  });
+  const ArchiveTerms({this.texts = const [], this.sender, this.userId, this.both = false, this.system});
 
   /// Terms for [q] (see [ChatQuery]).
   factory ArchiveTerms.search(ChatQuery q) {
@@ -130,8 +108,7 @@ class ArchiveTerms {
       sender: user == null
           ? null
           : (login, displayName) =>
-                login.toLowerCase().contains(user) ||
-                (displayName?.toLowerCase().contains(user) ?? false),
+                login.toLowerCase().contains(user) || (displayName?.toLowerCase().contains(user) ?? false),
       both: !q.either && user != null && q.text.isNotEmpty,
       system: q.systemText,
     );
@@ -153,12 +130,7 @@ class ArchiveReader {
   /// The pin kind of a kept day.
   static const dayPin = 'day';
 
-  ArchiveReader(
-    this._store, {
-    this.decode = decodeOffIsolate,
-    this.unsealed = _none,
-    this.sets,
-  });
+  ArchiveReader(this._store, {this.decode = decodeOffIsolate, this.unsealed = _none, this.sets});
 
   static List<TwitchMessage> _none(String channel) => const [];
 
@@ -194,71 +166,50 @@ class ArchiveReader {
 
   /// Unpacks blocks, keeping only rows a filter allows (see
   /// [decodeBlocks]); off the UI isolate by default.
-  final Future<List<List<ArchiveRow>?>> Function(
-    List<Uint8List> blocks,
-    ArchiveRowFilter? keep,
-  )
-  decode;
+  final Future<List<List<ArchiveRow>?>> Function(List<Uint8List> blocks, ArchiveRowFilter? keep) decode;
 
   /// Runs [body] with the open store, or returns [fallback] when the archive
   /// never opened.
-  Future<T> _with<T>(
-    T fallback,
-    Future<T> Function(ArchiveStore store) body,
-  ) async {
+  Future<T> _with<T>(T fallback, Future<T> Function(ArchiveStore store) body) async {
     final store = await _store;
     if (store == null) return fallback;
     return body(store);
   }
 
   /// The newest [limit] rows of [channel], oldest first, for cold start.
-  Future<List<TwitchMessage>> newestRows(String channel, int limit) =>
-      _with(const <TwitchMessage>[], (store) async {
-        if (limit <= 0) {
-          return const [];
-        }
-        final t = SlowTrace('newestRows $channel', limitMs: 300);
-        final edits = await store.edits(channel);
-        t.mark('edits');
-        final blocks = await store.newestBlocks(channel, limit);
-        t.mark('blocks', 'n=${blocks.length}');
-        final decoded = await _decodeAll(
-          channel,
-          blocks,
-          asHistory: true,
-          edits: edits,
-        );
-        t.mark('decodeAll');
-        final rows = [for (final b in decoded) ...b.rows];
-        _sortStable(rows);
-        final out = rows.length > limit
-            ? rows.sublist(rows.length - limit)
-            : rows;
-        t.end('limit=$limit rows=${out.length}');
-        return out;
-      });
+  Future<List<TwitchMessage>> newestRows(String channel, int limit) => _with(const <TwitchMessage>[], (store) async {
+    if (limit <= 0) {
+      return const [];
+    }
+    final t = SlowTrace('newestRows $channel', limitMs: 300);
+    final edits = await store.edits(channel);
+    t.mark('edits');
+    final blocks = await store.newestBlocks(channel, limit);
+    t.mark('blocks', 'n=${blocks.length}');
+    final decoded = await _decodeAll(channel, blocks, asHistory: true, edits: edits);
+    t.mark('decodeAll');
+    final rows = [for (final b in decoded) ...b.rows];
+    _sortStable(rows);
+    final out = rows.length > limit ? rows.sublist(rows.length - limit) : rows;
+    t.end('limit=$limit rows=${out.length}');
+    return out;
+  });
 
   /// Roots with a reply at or after [since] in [channel], most replies first.
   /// [author] and [preview] are the root's own, from its first direct reply.
-  Future<List<ArchivedThreadRow>> recentThreads(
-    String channel,
-    DateTime since, {
-    int limit = 50,
-  }) => _with(const <ArchivedThreadRow>[], (store) async {
-    return [
-      for (final r in await store.recentThreads(channel, since, limit: limit))
-        (
-          rootId: r.rootId,
-          lastActivity: DateTime.fromMillisecondsSinceEpoch(
-            r.lastTs,
-            isUtc: true,
-          ),
-          replyCount: r.replies,
-          author: r.author,
-          preview: r.preview,
-        ),
-    ];
-  });
+  Future<List<ArchivedThreadRow>> recentThreads(String channel, DateTime since, {int limit = 50}) =>
+      _with(const <ArchivedThreadRow>[], (store) async {
+        return [
+          for (final r in await store.recentThreads(channel, since, limit: limit))
+            (
+              rootId: r.rootId,
+              lastActivity: DateTime.fromMillisecondsSinceEpoch(r.lastTs, isUtc: true),
+              replyCount: r.replies,
+              author: r.author,
+              preview: r.preview,
+            ),
+        ];
+      });
 
   /// Replies to [rootId] in [channel] from the blocks the thread index
   /// lists, oldest first. Damaged blocks are skipped.
@@ -297,67 +248,52 @@ class ArchiveReader {
     required int after,
   }) => _with(const <ArchiveWindowBlock>[], (store) async {
     final edits = await store.edits(channel);
-    final blocks = await store.blocksAround(
-      channel,
-      time.millisecondsSinceEpoch,
-      before,
-      after,
-    );
+    final blocks = await store.blocksAround(channel, time.millisecondsSinceEpoch, before, after);
     return _decodeAll(channel, blocks, edits: edits);
   });
 
   /// Rows of every block at [time] plus [before] blocks older and [after]
   /// newer, oldest first, cut to the range those blocks cover completely
   /// (see [ArchiveStore.blocksNear]).
-  Future<List<TwitchMessage>> rowsNear(
-    String channel,
-    DateTime time, {
-    required int before,
-    required int after,
-  }) => _with(const <TwitchMessage>[], (store) async {
-    final t = SlowTrace('rowsNear $channel', limitMs: 300);
-    final edits = await store.edits(channel);
-    t.mark('edits');
-    final near = await store.blocksNear(
-      channel,
-      time.millisecondsSinceEpoch,
-      before,
-      after,
-    );
-    t.mark('blocksNear', 'n=${near.blocks.length}');
-    final at = time.millisecondsSinceEpoch;
-    // With nothing asked for on a side, the read stops at [time] there.
-    final floor = before > 0 ? near.floorTs : at - 1;
-    final ceil = after > 0 ? near.ceilTs : at + 1;
-    bool inRange(TwitchMessage m) {
-      final ts = m.timestamp.millisecondsSinceEpoch;
-      return (floor == null || ts > floor) && (ceil == null || ts < ceil);
-    }
-
-    final decoded = await _decodeAll(channel, near.blocks, edits: edits);
-    t.mark('decodeAll');
-    final rows = [
-      for (final b in decoded)
-        for (final m in b.rows)
-          if (inRange(m)) m,
-      for (final m in unsealed(channel))
-        if (inRange(m)) m,
-    ];
-    _sortStable(rows);
-    t.end('before=$before after=$after rows=${rows.length}');
-    return rows;
-  });
-
-  Future<ArchiveWindowBlock?> blockAt(String channel, int blockKey) =>
-      _with(null, (store) async {
+  Future<List<TwitchMessage>> rowsNear(String channel, DateTime time, {required int before, required int after}) =>
+      _with(const <TwitchMessage>[], (store) async {
+        final t = SlowTrace('rowsNear $channel', limitMs: 300);
         final edits = await store.edits(channel);
-        final block = await store.blockAt(channel, blockKey);
-        if (block == null) {
-          return null;
+        t.mark('edits');
+        final near = await store.blocksNear(channel, time.millisecondsSinceEpoch, before, after);
+        t.mark('blocksNear', 'n=${near.blocks.length}');
+        final at = time.millisecondsSinceEpoch;
+        // With nothing asked for on a side, the read stops at [time] there.
+        final floor = before > 0 ? near.floorTs : at - 1;
+        final ceil = after > 0 ? near.ceilTs : at + 1;
+        bool inRange(TwitchMessage m) {
+          final ts = m.timestamp.millisecondsSinceEpoch;
+          return (floor == null || ts > floor) && (ceil == null || ts < ceil);
         }
-        final decoded = await _decodeAll(channel, [block], edits: edits);
-        return decoded.isEmpty ? null : decoded.first;
+
+        final decoded = await _decodeAll(channel, near.blocks, edits: edits);
+        t.mark('decodeAll');
+        final rows = [
+          for (final b in decoded)
+            for (final m in b.rows)
+              if (inRange(m)) m,
+          for (final m in unsealed(channel))
+            if (inRange(m)) m,
+        ];
+        _sortStable(rows);
+        t.end('before=$before after=$after rows=${rows.length}');
+        return rows;
       });
+
+  Future<ArchiveWindowBlock?> blockAt(String channel, int blockKey) => _with(null, (store) async {
+    final edits = await store.edits(channel);
+    final block = await store.blockAt(channel, blockKey);
+    if (block == null) {
+      return null;
+    }
+    final decoded = await _decodeAll(channel, [block], edits: edits);
+    return decoded.isEmpty ? null : decoded.first;
+  });
 
   /// Buckets of [per] with rows between [from] and [to], oldest first.
   Future<List<MinuteCount>> minuteCounts(
@@ -373,46 +309,37 @@ class ArchiveReader {
       per: per.inMinutes,
     );
     return [
-      for (final c in counts)
-        MinuteCount(
-          DateTime.fromMillisecondsSinceEpoch(c.minute * 60000, isUtc: true),
-          c.count,
-        ),
+      for (final c in counts) MinuteCount(DateTime.fromMillisecondsSinceEpoch(c.minute * 60000, isUtc: true), c.count),
     ];
   });
 
   /// Broadcasts still live or ended at or after [from], oldest first. A live
   /// one ends at [now].
-  Future<List<HistoryStream>> streams(
-    String channel,
-    DateTime from,
-    DateTime now,
-  ) => _with(const <HistoryStream>[], (store) async {
-    final rows = await store.streams(channel, from.millisecondsSinceEpoch);
-    DateTime at(int ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
-    return [
-      for (final r in rows)
-        HistoryStream(
-          id: r.id,
-          start: at(r.startedTs),
-          end: r.endedTs == null ? now : at(r.endedTs!),
-          title: r.title ?? '',
-          game: r.game ?? '',
-          live: r.endedTs == null,
-          vodId: r.vodId,
-        ),
-    ];
-  });
+  Future<List<HistoryStream>> streams(String channel, DateTime from, DateTime now) =>
+      _with(const <HistoryStream>[], (store) async {
+        final rows = await store.streams(channel, from.millisecondsSinceEpoch);
+        DateTime at(int ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+        return [
+          for (final r in rows)
+            HistoryStream(
+              id: r.id,
+              start: at(r.startedTs),
+              end: r.endedTs == null ? now : at(r.endedTs!),
+              title: r.title ?? '',
+              game: r.game ?? '',
+              live: r.endedTs == null,
+              vodId: r.vodId,
+            ),
+        ];
+      });
 
   /// Starts of [channel]'s kept days (see `Archive.setDayKept`).
-  Future<Set<DateTime>> keptDays(String channel) =>
-      _with(const <DateTime>{}, (store) async {
-        return {
-          for (final p in await store.pins(channel))
-            if (p.kind == dayPin)
-              DateTime.fromMillisecondsSinceEpoch(p.startTs, isUtc: true),
-        };
-      });
+  Future<Set<DateTime>> keptDays(String channel) => _with(const <DateTime>{}, (store) async {
+    return {
+      for (final p in await store.pins(channel))
+        if (p.kind == dayPin) DateTime.fromMillisecondsSinceEpoch(p.startTs, isUtc: true),
+    };
+  });
 
   Future<List<ArchiveWindowBlock>> _decodeAll(
     String channel,
@@ -429,10 +356,7 @@ class ArchiveReader {
     final store = (await _store)!;
     final data = [for (final b in blocks) b.data];
     final decoded = await decode(data, keep);
-    t.mark(
-      'decode',
-      'rows=${decoded.fold<int>(0, (n, b) => n + (b?.length ?? 0))}',
-    );
+    t.mark('decode', 'rows=${decoded.fold<int>(0, (n, b) => n + (b?.length ?? 0))}');
     // Only the users this read names; loading a busy channel's whole table
     // here would hold the first rows for seconds.
     final cached = store.cachedTables(channel);
@@ -441,10 +365,7 @@ class ArchiveReader {
         for (final r in rows ?? const <ArchiveRow>[]) r.user,
     ];
     final tables = cached ?? await store.tablesFor(channel, stateIds);
-    t.mark(
-      'tables',
-      '${cached != null ? 'cached' : 'partial'} states=${stateIds.length}',
-    );
+    t.mark('tables', '${cached != null ? 'cached' : 'partial'} states=${stateIds.length}');
     store.noteRead(channel);
     final adapter = ArchiveAdapter(tables);
     var lo = blocks.first.startTs;
@@ -457,11 +378,7 @@ class ArchiveReader {
     // checks each row against its own sender's ranges only.
     final cleared = <String?, List<({int fromTs, int toTs, int? atTs})>>{};
     for (final c in await store.moderation(channel, lo, hi)) {
-      (cleared[c.login] ??= []).add((
-        fromTs: c.fromTs,
-        toTs: c.toTs,
-        atTs: c.atTs,
-      ));
+      (cleared[c.login] ??= []).add((fromTs: c.fromTs, toTs: c.toTs, atTs: c.atTs));
     }
     t.mark('moderation', 'logins=${cleared.length}');
     final all = cleared[null] ?? const [];
@@ -484,32 +401,19 @@ class ArchiveReader {
       for (final r in rows) {
         final edit = r.messageId == null ? null : pending[r.messageId];
         if (edit == ArchiveEdit.remove) continue;
-        final m = adapter.fromRow(
-          r,
-          channel,
-          asHistory: asHistory,
-          defs: defs,
-          sets: drawn,
-          rewrite: rewrite,
-        );
+        final m = adapter.fromRow(r, channel, asHistory: asHistory, defs: defs, sets: drawn, rewrite: rewrite);
         _dropDeadTokens(m, dead);
         // The reconnect grey marks a catch-up in the session it happened.
         m.isBackfill = false;
         if (edit == ArchiveEdit.deleted) m.deleted = true;
         if (!m.isSystem && !m.deleted && cleared.isNotEmpty) {
           final ts = m.timestamp.millisecondsSinceEpoch;
-          bool hit(({int fromTs, int toTs, int? atTs}) c) =>
-              ts >= c.fromTs && ts <= c.toTs;
-          final c =
-              cleared[m.login]?.where(hit).firstOrNull ??
-              all.where(hit).firstOrNull;
+          bool hit(({int fromTs, int toTs, int? atTs}) c) => ts >= c.fromTs && ts <= c.toTs;
+          final c = cleared[m.login]?.where(hit).firstOrNull ?? all.where(hit).firstOrNull;
           if (c != null) {
             m.deleted = true;
             // A range from before action times were kept ends at the action.
-            m.deletedAt = DateTime.fromMillisecondsSinceEpoch(
-              c.atTs ?? c.toTs,
-              isUtc: true,
-            );
+            m.deletedAt = DateTime.fromMillisecondsSinceEpoch(c.atTs ?? c.toTs, isUtc: true);
           }
         }
         messages.add(m);
@@ -549,10 +453,7 @@ class ArchiveReader {
   }
 
   /// The emote definitions [decoded] rows reference, read once per key.
-  Future<Map<String, Emote>> _defsFor(
-    String channel,
-    List<List<ArchiveRow>?> decoded,
-  ) async {
+  Future<Map<String, Emote>> _defsFor(String channel, List<List<ArchiveRow>?> decoded) async {
     final cache = _defs.remove(channel) ?? <String, Emote>{};
     _defs[channel] = cache;
     if (_defs.length > _defsKept) _defs.remove(_defs.keys.first);
@@ -564,10 +465,7 @@ class ArchiveReader {
     };
     if (missing.isEmpty) return cache;
     final store = (await _store)!;
-    for (final MapEntry(:key, :value) in (await store.emoteDefs(
-      channel,
-      missing,
-    )).entries) {
+    for (final MapEntry(:key, :value) in (await store.emoteDefs(channel, missing)).entries) {
       try {
         cache[key] = Emote.fromJson(jsonDecode(value) as Map<String, dynamic>);
       } on Object catch (e) {
@@ -591,14 +489,7 @@ class ArchiveReader {
   }) {
     final q = ChatQuery.parse(query, scope);
     if (q.isEmpty) return Future.value(const []);
-    return find(
-      ArchiveTerms.search(q),
-      q.matches,
-      channels: [channel],
-      limit: limit,
-      before: before,
-      after: after,
-    );
+    return find(ArchiveTerms.search(q), q.matches, channels: [channel], limit: limit, before: before, after: after);
   }
 
   /// Rows by [login] (exact, case-insensitive) in [channel], newest first;
@@ -614,10 +505,7 @@ class ArchiveReader {
     final want = login.toLowerCase();
     return find(
       ArchiveTerms(sender: (l, _) => l.toLowerCase() == want, userId: userId),
-      (m) =>
-          !m.isSystem &&
-          (m.login.toLowerCase() == want ||
-              (userId != null && m.userId == userId)),
+      (m) => !m.isSystem && (m.login.toLowerCase() == want || (userId != null && m.userId == userId)),
       channels: [channel],
       limit: limit,
       before: before,
@@ -644,9 +532,7 @@ class ArchiveReader {
     final afterMs = after?.millisecondsSinceEpoch;
     bool hit(TwitchMessage m) {
       final t = m.timestamp.millisecondsSinceEpoch;
-      return (beforeMs == null || t < beforeMs) &&
-          (afterMs == null || t >= afterMs) &&
-          test(m);
+      return (beforeMs == null || t < beforeMs) && (afterMs == null || t >= afterMs) && test(m);
     }
 
     final names = channels ?? await store.channels();
@@ -655,28 +541,15 @@ class ArchiveReader {
         for (final m in unsealed(c))
           if (hit(m)) m,
     ];
-    final blocks = [
-      ...await _candidates(
-        store,
-        names,
-        terms,
-        beforeTs: beforeMs,
-        afterTs: afterMs,
-      ),
-    ];
+    final blocks = [...await _candidates(store, names, terms, beforeTs: beforeMs, afterTs: afterMs)];
     final forward = after != null;
     final lastMs = beforeMs == null ? null : beforeMs - 1;
-    blocks.sort(
-      forward
-          ? (a, b) => a.start.compareTo(b.start)
-          : (a, b) => b.end.compareTo(a.end),
-    );
+    blocks.sort(forward ? (a, b) => a.start.compareTo(b.start) : (a, b) => b.end.compareTo(a.end));
     // The [limit]th match from the start point; a block starting past it
     // holds nothing nearer.
     int? edge() {
       if (out.length < limit) return null;
-      final ts = [for (final m in out) m.timestamp.millisecondsSinceEpoch]
-        ..sort();
+      final ts = [for (final m in out) m.timestamp.millisecondsSinceEpoch]..sort();
       return forward ? ts[limit - 1] : ts[ts.length - limit];
     }
 
@@ -709,13 +582,7 @@ class ArchiveReader {
           toMs: forward ? _bound(lastMs, e, min) : lastMs,
           threadRoot: null,
         );
-        for (final d in await _decodeAll(
-          c,
-          stored,
-          keep: keep,
-          edits: edits,
-          loadedSets: setLoads[c],
-        )) {
+        for (final d in await _decodeAll(c, stored, keep: keep, edits: edits, loadedSets: setLoads[c])) {
           out.addAll(d.rows.where(hit));
         }
       }
@@ -727,21 +594,14 @@ class ArchiveReader {
         if (m.messageId == null || seen.add(m.messageId!)) m,
     ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
     if (unique.length <= limit) return unique;
-    return forward
-        ? unique.sublist(unique.length - limit)
-        : unique.sublist(0, limit);
+    return forward ? unique.sublist(unique.length - limit) : unique.sublist(0, limit);
   });
 
-  static int? _bound(int? a, int? b, int Function(int, int) pick) =>
-      a == null ? b : (b == null ? a : pick(a, b));
+  static int? _bound(int? a, int? b, int Function(int, int) pick) => a == null ? b : (b == null ? a : pick(a, b));
 
   /// The row-level form of [terms] in [channel]: lowercased texts, and the
   /// sender states it accepts.
-  Future<ArchiveRowFilter> _filter(
-    ArchiveStore store,
-    String channel,
-    ArchiveTerms terms,
-  ) async {
+  Future<ArchiveRowFilter> _filter(ArchiveStore store, String channel, ArchiveTerms terms) async {
     final texts = [for (final t in terms.texts) t.toLowerCase()];
     final system = terms.system?.toLowerCase();
     if (terms.sender == null && terms.userId == null) {
@@ -788,8 +648,7 @@ class ArchiveReader {
   }) async {
     Future<List<List<Set<int>>>> wordSets(Iterable<String> texts) async => [
       for (final text in texts)
-        if (searchWords(text).toSet().toList() case final t when t.isNotEmpty)
-          await store.wordIds(t),
+        if (searchWords(text).toSet().toList() case final t when t.isNotEmpty) await store.wordIds(t),
     ];
     final words = await wordSets(terms.texts);
     final system = await wordSets([?terms.system]);

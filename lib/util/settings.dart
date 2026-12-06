@@ -40,10 +40,7 @@ class Pref<T> extends ChangeNotifier implements ValueListenable<T> {
 
   /// Write [value]; listeners hear at once since the store caches first.
   Future<void> set(T value) async {
-    assert(
-      Settings.all.any((s) => identical(s, this)),
-      '$key is missing from Settings.all',
-    );
+    assert(Settings.all.any((s) => identical(s, this)), '$key is missing from Settings.all');
     final store = _store ?? await Settings.bind();
     final Future<bool> persisted = switch (encode(value)) {
       null => store.remove(key),
@@ -65,8 +62,7 @@ class Pref<T> extends ChangeNotifier implements ValueListenable<T> {
     notifyListeners();
   }
 
-  static bool _same(Object? a, Object? b) =>
-      a is List && b is List ? listEquals(a, b) : a == b;
+  static bool _same(Object? a, Object? b) => a is List && b is List ? listEquals(a, b) : a == b;
 }
 
 /// Where a setting's tile exists; search offers only its own platform's.
@@ -208,8 +204,7 @@ class EnumSetting<E extends Enum> extends Setting<E> {
   final List<E> values;
 
   @override
-  E decode(Object? raw) =>
-      values.firstWhere((e) => e.name == raw, orElse: () => fallback);
+  E decode(Object? raw) => values.firstWhere((e) => e.name == raw, orElse: () => fallback);
 
   @override
   Object? encode(E value) => value.name;
@@ -234,12 +229,10 @@ class ListSetting<L extends List<String>?> extends Setting<L> {
   });
 
   @override
-  L decode(Object? raw) =>
-      raw is List ? raw.cast<String>().toList() as L : fallback;
+  L decode(Object? raw) => raw is List ? raw.cast<String>().toList() as L : fallback;
 
   @override
-  Object? importable(Object? raw) =>
-      raw is List && raw.every((e) => e is String) ? raw.cast<String>() : null;
+  Object? importable(Object? raw) => raw is List && raw.every((e) => e is String) ? raw.cast<String>() : null;
 }
 
 /// How a tap on a chat name copies the username.
@@ -293,14 +286,8 @@ abstract final class Settings {
   // such as device state or a dev flag, is `anchored: false`.
 
   /// A developer flag on the About page: off by default, never exported.
-  static Setting<bool> _devFlag(String key, String id) => Setting(
-    key,
-    false,
-    id: id,
-    page: 'about',
-    anchored: false,
-    exported: false,
-  );
+  static Setting<bool> _devFlag(String key, String id) =>
+      Setting(key, false, id: id, page: 'about', anchored: false, exported: false);
 
   static final themeMode = EnumSetting(
     'themeMode',
@@ -313,13 +300,7 @@ abstract final class Settings {
   );
 
   /// App language tag (`es`, `pt_BR`); null follows the system.
-  static final locale = Setting<String?>(
-    'locale',
-    null,
-    id: 'locale',
-    page: 'language',
-    anchored: false,
-  );
+  static final locale = Setting<String?>('locale', null, id: 'locale', page: 'language', anchored: false);
   static final keepScreenOn = Setting(
     'keep_screen_on',
     true,
@@ -407,12 +388,10 @@ abstract final class Settings {
   );
 
   /// First-fetch page: the default under dynamic fetch, else the manual count.
-  static int get historyFetchLimit =>
-      dynamicFetchOn ? kRecentMessagesLimitDefault : recentMessagesLimit.value;
+  static int get historyFetchLimit => dynamicFetchOn ? kRecentMessagesLimitDefault : recentMessagesLimit.value;
 
   /// Dynamic fetch sizes itself from the archive, so it needs one.
-  static bool get dynamicFetchOn =>
-      historyDynamicFetch.value && archiveEnabled.value;
+  static bool get dynamicFetchOn => historyDynamicFetch.value && archiveEnabled.value;
   static final replyToThreadRoot = Setting(
     'reply_to_thread_root',
     false,
@@ -569,13 +548,7 @@ abstract final class Settings {
     page: 'emotes',
     anchored: false,
   );
-  static final showInput = Setting(
-    'show_input',
-    true,
-    id: 'show_input',
-    page: 'chat',
-    anchored: false,
-  );
+  static final showInput = Setting('show_input', true, id: 'show_input', page: 'chat', anchored: false);
   static final mentionFormat = Setting(
     'mention_format',
     '@name',
@@ -584,13 +557,7 @@ abstract final class Settings {
     section: 'Users',
     keywords: '@ name',
   );
-  static final whatsNewEnabled = Setting(
-    'whats_new_enabled',
-    true,
-    id: 'whats_new',
-    page: 'tools',
-    anchored: false,
-  );
+  static final whatsNewEnabled = Setting('whats_new_enabled', true, id: 'whats_new', page: 'tools', anchored: false);
   static final updateCheckEnabled = Setting(
     'update_check_enabled',
     true,
@@ -609,20 +576,8 @@ abstract final class Settings {
     keywords: 'gif',
     mirrors: {'battery'},
   );
-  static final ffzEffects = Setting(
-    'ffz_effects',
-    true,
-    id: 'ffz_effects',
-    page: 'emotes',
-    anchored: false,
-  );
-  static final bttvModifiers = Setting(
-    'bttv_modifiers',
-    true,
-    id: 'bttv_modifiers',
-    page: 'emotes',
-    anchored: false,
-  );
+  static final ffzEffects = Setting('ffz_effects', true, id: 'ffz_effects', page: 'emotes', anchored: false);
+  static final bttvModifiers = Setting('bttv_modifiers', true, id: 'bttv_modifiers', page: 'emotes', anchored: false);
   static final adaptiveEmoteFps = Setting(
     'adaptive_emote_fps',
     true,
@@ -755,12 +710,7 @@ abstract final class Settings {
     section: 'Layout',
     keywords: 'compact full density',
   );
-  static final customLayoutEnabled = Setting(
-    'custom_layout_enabled',
-    false,
-    id: 'custom_layout',
-    page: 'customLayout',
-  );
+  static final customLayoutEnabled = Setting('custom_layout_enabled', false, id: 'custom_layout', page: 'customLayout');
   static final overrideTightComposer = Setting(
     'override_tight_composer',
     true,
@@ -885,12 +835,7 @@ abstract final class Settings {
     page: 'emotes',
     keywords: 'twitch bttv ffz 7tv effects modifiers paints badges cosmetics',
   );
-  static final emoteAllowUnlisted7tv = Setting(
-    'emote_7tv_allow_unlisted',
-    true,
-    id: 'unlisted_emotes',
-    page: 'emotes',
-  );
+  static final emoteAllowUnlisted7tv = Setting('emote_7tv_allow_unlisted', true, id: 'unlisted_emotes', page: 'emotes');
   static final emoteAllowPersonal7tv = Setting(
     'emote_7tv_allow_personal',
     true,
@@ -899,42 +844,12 @@ abstract final class Settings {
     keywords: 'seventv subscriber',
   );
 
-  static final ttsEnabled = Setting(
-    'tts_enabled',
-    false,
-    id: 'enable_tts',
-    page: 'tts',
-  );
-  static final ttsQueueMode = Setting(
-    'tts_queue_mode',
-    'queue',
-    id: 'tts_queue_mode',
-    page: 'tts',
-  );
-  static final ttsFormatMode = Setting(
-    'tts_format_mode',
-    'userAndMessage',
-    id: 'tts_format',
-    page: 'tts',
-  );
-  static final ttsIgnoreUrls = Setting(
-    'tts_ignore_urls',
-    true,
-    id: 'tts_ignore_urls',
-    page: 'tts',
-  );
-  static final ttsIgnoreEmotes = Setting(
-    'tts_ignore_emotes',
-    true,
-    id: 'tts_ignore_emotes',
-    page: 'tts',
-  );
-  static final ttsForceEnglish = Setting(
-    'tts_force_english',
-    false,
-    id: 'tts_force_english',
-    page: 'tts',
-  );
+  static final ttsEnabled = Setting('tts_enabled', false, id: 'enable_tts', page: 'tts');
+  static final ttsQueueMode = Setting('tts_queue_mode', 'queue', id: 'tts_queue_mode', page: 'tts');
+  static final ttsFormatMode = Setting('tts_format_mode', 'userAndMessage', id: 'tts_format', page: 'tts');
+  static final ttsIgnoreUrls = Setting('tts_ignore_urls', true, id: 'tts_ignore_urls', page: 'tts');
+  static final ttsIgnoreEmotes = Setting('tts_ignore_emotes', true, id: 'tts_ignore_emotes', page: 'tts');
+  static final ttsForceEnglish = Setting('tts_force_english', false, id: 'tts_force_english', page: 'tts');
   static final ttsUserIgnoreList = ListSetting<List<String>>(
     'tts_user_ignore_list',
     const [],
@@ -999,13 +914,7 @@ abstract final class Settings {
   );
 
   /// Rejoins fractured links for any host, not just [linkWhitelist].
-  static final linkJoinAll = Setting(
-    'link_join_all',
-    false,
-    id: 'join_any_domain',
-    page: 'chat',
-    anchored: false,
-  );
+  static final linkJoinAll = Setting('link_join_all', false, id: 'join_any_domain', page: 'chat', anchored: false);
 
   // Never exported: the proxy receives the OAuth token, so an imported file
   // must never point it somewhere else.
@@ -1018,35 +927,19 @@ abstract final class Settings {
     keywords: 'server',
     exported: false,
   );
-  static final proxyUrl = Setting(
-    'proxy_url',
-    '',
-    id: 'proxy_url',
-    page: 'chat',
-    anchored: false,
-    exported: false,
-  );
+  static final proxyUrl = Setting('proxy_url', '', id: 'proxy_url', page: 'chat', anchored: false, exported: false);
 
   /// The next update check reports a fake newer version.
   static final armUpdate = _devFlag('dev_arm_update', 'arm_update');
 
   /// The user card shows mod actions in any channel, live or not.
-  static final forceModActions = _devFlag(
-    'dev_force_mod_actions',
-    'force_mod_actions',
-  );
+  static final forceModActions = _devFlag('dev_force_mod_actions', 'force_mod_actions');
 
   /// The view menu offers the stream on a channel that is not live.
-  static final devShowOfflineStream = _devFlag(
-    'dev_show_offline_stream',
-    'dev_show_offline_stream',
-  );
+  static final devShowOfflineStream = _devFlag('dev_show_offline_stream', 'dev_show_offline_stream');
 
   /// Mod menu entries stay available on owned/moderated channels, sans EventSub.
-  static final devForceModTools = _devFlag(
-    'dev_force_mod_tools',
-    'dev_force_mod_tools',
-  );
+  static final devForceModTools = _devFlag('dev_force_mod_tools', 'dev_force_mod_tools');
 
   static final List<Setting<Object?>> all = [
     themeMode,

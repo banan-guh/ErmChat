@@ -12,12 +12,9 @@ import 'mentions.dart';
 /// live in [Channel]; this owns ordering and drop paths. Identity lives in
 /// `Session`, outside the kernel.
 class Chat {
-  Chat({
-    String mentionsChannel = '@mentions',
-    DateTime Function()? now,
-    this.systemText,
-  }) : _now = now ?? DateTime.now,
-       mentions = Mentions(channel: mentionsChannel, now: now) {
+  Chat({String mentionsChannel = '@mentions', DateTime Function()? now, this.systemText})
+    : _now = now ?? DateTime.now,
+      mentions = Mentions(channel: mentionsChannel, now: now) {
     filter.changed.add(_recountAll);
   }
 
@@ -93,11 +90,7 @@ class Chat {
   }) {
     final target = _channels[channel];
     if (target == null) {
-      return const ReceiveResult(
-        inserted: false,
-        mentioned: false,
-        countMention: false,
-      );
+      return const ReceiveResult(inserted: false, mentioned: false, countMention: false);
     }
     final result = target.receive(
       msg,
@@ -329,10 +322,7 @@ class Chat {
   bool markDeleted(String channel, String messageId) {
     final c = _channels[channel];
     if (c == null) return false;
-    final (:marked, :droppedMentions) = c.markDeleted(
-      messageId,
-      hides: filter.hides,
-    );
+    final (:marked, :droppedMentions) = c.markDeleted(messageId, hides: filter.hides);
     _dropRootMentions(droppedMentions);
     if (marked) touchMentionRow(messageId);
     return marked;
@@ -342,10 +332,7 @@ class Chat {
   bool markUserDeleted(String channel, String user) {
     final c = _channels[channel];
     if (c == null) return false;
-    final (:changed, :droppedMentions) = c.markUserDeleted(
-      user,
-      hides: filter.hides,
-    );
+    final (:changed, :droppedMentions) = c.markUserDeleted(user, hides: filter.hides);
     _dropRootMentions(droppedMentions);
     if (changed) touchAllMentions();
     return changed;
@@ -368,21 +355,10 @@ class Chat {
 
   /// Writes a kernel system row and moves the root total by any counted
   /// mentions the trim dropped.
-  bool addSystemMessage(
-    String channel,
-    String text, {
-    Color? accent,
-    String? messageId,
-    required int maxMessages,
-  }) {
+  bool addSystemMessage(String channel, String text, {Color? accent, String? messageId, required int maxMessages}) {
     final target = _channels[channel];
     if (target == null) return false;
-    final result = target.addSystemMessage(
-      text,
-      accent: accent,
-      messageId: messageId,
-      maxMessages: maxMessages,
-    );
+    final result = target.addSystemMessage(text, accent: accent, messageId: messageId, maxMessages: maxMessages);
     _dropRootMentions(result.droppedMentions);
     return result.added;
   }
@@ -411,11 +387,7 @@ class Chat {
 
   /// Writes a connect-state row and moves the root total by any counted
   /// mentions the trim dropped.
-  bool addConnStatus(
-    String channel,
-    SystemLine status, {
-    required int maxMessages,
-  }) {
+  bool addConnStatus(String channel, SystemLine status, {required int maxMessages}) {
     final target = _channels[channel];
     if (target == null) return false;
     final result = target.addConnStatus(status, maxMessages: maxMessages);
@@ -425,19 +397,10 @@ class Chat {
 
   /// Retro-inserts a redemption header and moves the root total by any
   /// counted mentions the trim dropped.
-  bool insertHeaderAbove(
-    String channel,
-    String targetMessageId,
-    TwitchMessage header, {
-    required int maxMessages,
-  }) {
+  bool insertHeaderAbove(String channel, String targetMessageId, TwitchMessage header, {required int maxMessages}) {
     final target = _channels[channel];
     if (target == null) return false;
-    final result = target.insertHeaderAbove(
-      targetMessageId,
-      header,
-      maxMessages: maxMessages,
-    );
+    final result = target.insertHeaderAbove(targetMessageId, header, maxMessages: maxMessages);
     _dropRootMentions(result.droppedMentions);
     return result.inserted;
   }

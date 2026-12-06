@@ -33,8 +33,7 @@ class EventSubConsumer {
   final Chat chat;
   final EventSubTopics topics;
   final ModerationHub moderation;
-  final void Function(String, String, {Color? accent, String? messageId})
-  onSystemMessage;
+  final void Function(String, String, {Color? accent, String? messageId}) onSystemMessage;
   final void Function(HypeTrainEvent event)? onHypeTrain;
   final void Function(PollEvent event)? onPoll;
   final void Function(PredictionEvent event)? onPrediction;
@@ -116,9 +115,7 @@ class EventSubConsumer {
     );
     onSystemMessage(
       event.channel,
-      created
-          ? formatModActivity(entry, l: strings())
-          : strings().shoutedOutThisChannel(event.fromLogin),
+      created ? formatModActivity(entry, l: strings()) : strings().shoutedOutThisChannel(event.fromLogin),
     );
   }
 
@@ -141,9 +138,7 @@ class EventSubConsumer {
     // channel.moderate already reported this warn with the same data.
     if (moderation.ownsChannel(event.channel)) return;
     final user = event.userLogin;
-    final reason = (event.reason != null && event.reason!.isNotEmpty)
-        ? strings().quotedSuffix(event.reason!)
-        : '';
+    final reason = (event.reason != null && event.reason!.isNotEmpty) ? strings().quotedSuffix(event.reason!) : '';
     if (user.isNotEmpty) {
       chat
           .channelFor(event.channel)
@@ -168,9 +163,7 @@ class EventSubConsumer {
     );
     onSystemMessage(
       event.channel,
-      user.isEmpty
-          ? strings().modWarned(event.moderatorName, user, reason)
-          : formatModActivity(entry, l: strings()),
+      user.isEmpty ? strings().modWarned(event.moderatorName, user, reason) : formatModActivity(entry, l: strings()),
     );
   }
 
@@ -187,8 +180,7 @@ class EventSubConsumer {
     }
     // The resolve copy is skipped while channel.moderate reports it.
     if (moderation.ownsChannel(event.channel)) return;
-    final resolution =
-        (event.resolutionText != null && event.resolutionText!.isNotEmpty)
+    final resolution = (event.resolutionText != null && event.resolutionText!.isNotEmpty)
         ? strings().quotedSuffix(event.resolutionText!)
         : '';
     final entry = ModActivityEntry(
@@ -202,11 +194,7 @@ class EventSubConsumer {
     onSystemMessage(
       event.channel,
       user.isEmpty
-          ? strings().resolvedUnbanRequest(
-              event.moderatorName,
-              user,
-              resolution,
-            )
+          ? strings().resolvedUnbanRequest(event.moderatorName, user, resolution)
           : formatModActivity(entry, l: strings()),
     );
   }
@@ -219,8 +207,7 @@ class EventSubConsumer {
     if (moderation.ownsChannel(event.channel)) return;
     final adding = event.action != AutomodTermsAction.remove;
     final permitted = event.list == 'permitted';
-    final action =
-        '${adding ? 'add' : 'remove'}_${permitted ? 'permitted' : 'blocked'}_term';
+    final action = '${adding ? 'add' : 'remove'}_${permitted ? 'permitted' : 'blocked'}_term';
     final entry = ModActivityEntry(
       at: _now(),
       channel: event.channel,
@@ -269,10 +256,7 @@ class EventSubConsumer {
       );
     }
     if (event.kind == SuspiciousUserKind.message) return;
-    onSystemMessage(
-      event.channel,
-      strings().suspiciousStatusUpdated(event.moderatorName, user),
-    );
+    onSystemMessage(event.channel, strings().suspiciousStatusUpdated(event.moderatorName, user));
   }
 
   // Points complements: reward edits refresh the list, redemptions queue.
@@ -297,8 +281,7 @@ class EventSubConsumer {
     if (!topics.isPointsActive(event.channel)) return;
     final points = chat.channelFor(event.channel)?.points;
     // EventSub sends the status lowercase, unlike Helix's uppercase values.
-    if (event.kind == PointRedemptionKind.add &&
-        event.redemption.status.toLowerCase() == 'unfulfilled') {
+    if (event.kind == PointRedemptionKind.add && event.redemption.status.toLowerCase() == 'unfulfilled') {
       points?.upsertRedemption(event.redemption);
     } else {
       points?.resolveRedemption(event.redemption.id);

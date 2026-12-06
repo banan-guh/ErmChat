@@ -14,9 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Builds a small JPEG carrying an APP1 EXIF segment with an Orientation tag
 /// (6 = rotate 90 CW), spliced in right after the SOI marker.
 Uint8List jpegWithExif({required int width, required int height}) {
-  final base = Uint8List.fromList(
-    img.encodeJpg(img.Image(width: width, height: height)),
-  );
+  final base = Uint8List.fromList(img.encodeJpg(img.Image(width: width, height: height)));
   expect(base[0], 0xFF);
   expect(base[1], 0xD8);
 
@@ -113,12 +111,7 @@ void main() {
         final progress = <double>[];
         UploadResult? result;
         MediaUploader(client: _PacedClient(const Duration(seconds: 5)))
-            .uploadBytes(
-              bytes,
-              filename: 'big.png',
-              mimeType: 'image/png',
-              onProgress: progress.add,
-            )
+            .uploadBytes(bytes, filename: 'big.png', mimeType: 'image/png', onProgress: progress.add)
             .then((r) => result = r);
         async.elapse(const Duration(minutes: 1));
         expect(
@@ -133,12 +126,12 @@ void main() {
         expect(progress.last, 1.0);
 
         Object? error;
-        MediaUploader(client: _PacedClient(const Duration(seconds: 31)))
-            .uploadBytes(bytes, filename: 'big.png', mimeType: 'image/png')
-            .catchError((Object e) {
-              error = e;
-              return const UploadResult(imageLink: '');
-            });
+        MediaUploader(
+          client: _PacedClient(const Duration(seconds: 31)),
+        ).uploadBytes(bytes, filename: 'big.png', mimeType: 'image/png').catchError((Object e) {
+          error = e;
+          return const UploadResult(imageLink: '');
+        });
         async.elapse(const Duration(seconds: 40));
         expect(error, isA<TimeoutException>());
       });
@@ -162,11 +155,7 @@ void main() {
     });
 
     test('substitutes nested pattern tokens', () async {
-      final uploader = MediaUploader(
-        client: MockClient(
-          (_) async => http.Response('{"id":"abc","ext":".png"}', 200),
-        ),
-      );
+      final uploader = MediaUploader(client: MockClient((_) async => http.Response('{"id":"abc","ext":".png"}', 200)));
       await uploader.saveConfig(
         const UploaderConfig(
           uploadUrl: 'https://example.com/upload',
@@ -184,9 +173,7 @@ void main() {
     });
 
     test('throws on non-2xx responses', () async {
-      final uploader = MediaUploader(
-        client: MockClient((_) async => http.Response('oops', 500)),
-      );
+      final uploader = MediaUploader(client: MockClient((_) async => http.Response('oops', 500)));
       final file = await tempUploadFile();
 
       expect(uploader.uploadMedia(file), throwsA(isA<HttpException>()));
@@ -204,9 +191,7 @@ void main() {
           return http.Response('https://litterbox.catbox.moe/abc.png', 200);
         }),
       );
-      await uploader.saveConfig(
-        uploaderPresets.firstWhere((p) => p.id == 'litterbox').config,
-      );
+      await uploader.saveConfig(uploaderPresets.firstWhere((p) => p.id == 'litterbox').config);
       final file = await tempUploadFile();
 
       final result = await uploader.uploadMedia(file);
@@ -216,24 +201,9 @@ void main() {
 
     test('host presets match their documented responses', () async {
       final cases = <(String, String, String, String)>[
-        (
-          'kappalol',
-          '{"link":"https://kappalol.com/abc"}',
-          'https://kappalol.com/abc',
-          'file',
-        ),
-        (
-          'nuuls',
-          'https://i.nuuls.com/abc',
-          'https://i.nuuls.com/abc',
-          'attachment',
-        ),
-        (
-          'olrite',
-          '{"success":true,"url":"https://olrite.lol/abc"}',
-          'https://olrite.lol/abc',
-          'file',
-        ),
+        ('kappalol', '{"link":"https://kappalol.com/abc"}', 'https://kappalol.com/abc', 'file'),
+        ('nuuls', 'https://i.nuuls.com/abc', 'https://i.nuuls.com/abc', 'attachment'),
+        ('olrite', '{"success":true,"url":"https://olrite.lol/abc"}', 'https://olrite.lol/abc', 'file'),
       ];
       for (final (id, body, expected, field) in cases) {
         final config = uploaderPresets.firstWhere((p) => p.id == id).config;
@@ -252,24 +222,16 @@ void main() {
 
         final result = await uploader.uploadMedia(file);
 
-        expect(
-          result.imageLink,
-          expected,
-          reason: '$id misparses its response',
-        );
+        expect(result.imageLink, expected, reason: '$id misparses its response');
       }
     });
   });
 
   group('MediaUploader recent uploads', () {
     test('addRecent keeps every entry so delete links survive', () async {
-      final uploader = MediaUploader(
-        client: MockClient((_) async => http.Response('', 200)),
-      );
+      final uploader = MediaUploader(client: MockClient((_) async => http.Response('', 200)));
       for (var i = 0; i < 60; i++) {
-        await uploader.addRecent(
-          UploadResult(imageLink: 'https://kappa.lol/$i', deleteLink: null),
-        );
+        await uploader.addRecent(UploadResult(imageLink: 'https://kappa.lol/$i', deleteLink: null));
       }
 
       final uploads = await uploader.recentUploads();
@@ -296,9 +258,6 @@ class _PacedClient extends http.BaseClient {
       await Future<void>.delayed(gap);
       if (aborted) throw http.RequestAbortedException(request.url);
     }
-    return http.StreamedResponse(
-      Stream.value('{"link":"https://kappa.lol/ok"}'.codeUnits),
-      200,
-    );
+    return http.StreamedResponse(Stream.value('{"link":"https://kappa.lol/ok"}'.codeUnits), 200);
   }
 }

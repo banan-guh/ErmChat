@@ -5,8 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-const _unjoined =
-    '{"messages":[],"error":"not joined","error_code":"channel_not_joined"}';
+const _unjoined = '{"messages":[],"error":"not joined","error_code":"channel_not_joined"}';
 
 const _payload =
     '{"messages":["@rm-received-ts=1700000000000;historical=1;id=m1;'
@@ -70,16 +69,12 @@ void main() {
         mode: RecentMessagesMode.custom,
         customUrl: 'https://history.example.com/api/v2/recent-messages',
       ),
-      client: MockClient(
-        (_) async => http.Response(stale ? _stalePayload : _payload, 200),
-      ),
+      client: MockClient((_) async => http.Response(stale ? _stalePayload : _payload, 200)),
     )..recoveryNotices.add(notices.add);
 
     await service.fetchRecent('test');
     await service.fetchRecent('test');
-    expect(notices, [
-      (channel: 'test', provider: 'history.example.com'),
-    ], reason: 'one notice per outage');
+    expect(notices, [(channel: 'test', provider: 'history.example.com')], reason: 'one notice per outage');
 
     stale = false;
     await service.fetchRecent('test');

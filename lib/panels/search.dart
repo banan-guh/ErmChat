@@ -30,12 +30,7 @@ class ChatSearchFilter {
 
   bool get isActive => query.trim().isNotEmpty;
 
-  ChatSearchFilter copyWith({
-    String? query,
-    ChatSearchScope? scope,
-    ChatSearchDisplay? display,
-    ChatSearchLive? live,
-  }) {
+  ChatSearchFilter copyWith({String? query, ChatSearchScope? scope, ChatSearchDisplay? display, ChatSearchLive? live}) {
     return ChatSearchFilter(
       query: query ?? this.query,
       scope: scope ?? this.scope,
@@ -101,13 +96,11 @@ class SearchPanels {
     field.dispose();
   }
 
-  ValueNotifier<int> channelVersion(String channel) =>
-      _versions.putIfAbsent(channel, () => ValueNotifier(0));
+  ValueNotifier<int> channelVersion(String channel) => _versions.putIfAbsent(channel, () => ValueNotifier(0));
 
   void _bump(String channel) => channelVersion(channel).value++;
 
-  ChatSearchFilter stateFor(String channel) =>
-      _filters[channel] ?? const ChatSearchFilter();
+  ChatSearchFilter stateFor(String channel) => _filters[channel] ?? const ChatSearchFilter();
   // Filtered rows for ChatView. Dim mode returns the full base list;
   // non-matches fade per tile via dimPredicate.
   List<TwitchMessage> visibleMessages(String channel) {
@@ -116,34 +109,21 @@ class SearchPanels {
     final version = messages?.version.value ?? 0;
     final frozen = _frozen[channel];
     final cached = _visibleCache[channel];
-    if (cached != null &&
-        cached.matches(filter: filter, version: version, frozen: frozen)) {
+    if (cached != null && cached.matches(filter: filter, version: version, frozen: frozen)) {
       return cached.rows;
     }
-    final items = (messages?.chatRows ?? const <TwitchMessage>[])
-        .where((m) => !m.isHeld)
-        .toList();
+    final items = (messages?.chatRows ?? const <TwitchMessage>[]).where((m) => !m.isHeld).toList();
     late final List<TwitchMessage> rows;
     if (!open || !filter.isActive) {
       rows = items;
     } else {
       final q = ChatQuery.parse(filter.query, filter.scope);
-      var base = filter.live == ChatSearchLive.pause
-          ? (frozen ?? const <TwitchMessage>[])
-          : items;
+      var base = filter.live == ChatSearchLive.pause ? (frozen ?? const <TwitchMessage>[]) : items;
       if (filter.live == ChatSearchLive.pause) {
         // Drops rows evicted by truncation/deletes while frozen.
-        base = base
-            .where(
-              (m) =>
-                  m.messageId == null ||
-                  (messages?.containsId(m.messageId!) ?? false),
-            )
-            .toList();
+        base = base.where((m) => m.messageId == null || (messages?.containsId(m.messageId!) ?? false)).toList();
       }
-      rows = filter.display == ChatSearchDisplay.dim
-          ? base
-          : base.where(q.matches).toList();
+      rows = filter.display == ChatSearchDisplay.dim ? base : base.where(q.matches).toList();
     }
     _visibleCache[channel] = _SearchCache(
       query: filter.query,
@@ -195,11 +175,8 @@ class SearchPanels {
         if (!open || !isMounted()) return;
         // A closing menu hands focus back to the shared node, so focus alone
         // is a no-op and the swapped-in field must open its own keyboard.
-        final editable = focusNode.context
-            ?.findAncestorStateOfType<EditableTextState>();
-        editable == null
-            ? focusNode.requestFocus()
-            : editable.requestKeyboard();
+        final editable = focusNode.context?.findAncestorStateOfType<EditableTextState>();
+        editable == null ? focusNode.requestFocus() : editable.requestKeyboard();
       });
     }
   }
@@ -255,9 +232,7 @@ class SearchPanels {
   void setLive(String channel, ChatSearchLive live) {
     _filters[channel] = stateFor(channel).copyWith(live: live);
     if (live == ChatSearchLive.pause) {
-      _frozen[channel] = List.of(
-        chat.channelFor(channel)?.messages.chatRows ?? const [],
-      );
+      _frozen[channel] = List.of(chat.channelFor(channel)?.messages.chatRows ?? const []);
     } else {
       _frozen.remove(channel);
     }
@@ -364,43 +339,19 @@ class SearchPanels {
           final filter = stateFor(selectedChannel() ?? '');
           return [
             _menuHeader(l10n.filterHeader),
-            _menuRow(
-              value: 'scope_all',
-              label: l10n.filterAll,
-              checked: filter.scope == ChatSearchScope.all,
-            ),
+            _menuRow(value: 'scope_all', label: l10n.filterAll, checked: filter.scope == ChatSearchScope.all),
             _menuRow(
               value: 'scope_messages',
               label: l10n.sectionMessages,
               checked: filter.scope == ChatSearchScope.messages,
             ),
-            _menuRow(
-              value: 'scope_chatters',
-              label: l10n.tabUsers,
-              checked: filter.scope == ChatSearchScope.chatters,
-            ),
+            _menuRow(value: 'scope_chatters', label: l10n.tabUsers, checked: filter.scope == ChatSearchScope.chatters),
             const PopupMenuDivider(height: _menuDivH),
-            _menuRow(
-              value: 'display_hide',
-              label: l10n.filterHide,
-              checked: filter.display == ChatSearchDisplay.hide,
-            ),
-            _menuRow(
-              value: 'display_dim',
-              label: l10n.filterDim,
-              checked: filter.display == ChatSearchDisplay.dim,
-            ),
+            _menuRow(value: 'display_hide', label: l10n.filterHide, checked: filter.display == ChatSearchDisplay.hide),
+            _menuRow(value: 'display_dim', label: l10n.filterDim, checked: filter.display == ChatSearchDisplay.dim),
             const PopupMenuDivider(height: _menuDivH),
-            _menuRow(
-              value: 'live_stream',
-              label: l10n.filterStream,
-              checked: filter.live == ChatSearchLive.stream,
-            ),
-            _menuRow(
-              value: 'live_pause',
-              label: l10n.pause,
-              checked: filter.live == ChatSearchLive.pause,
-            ),
+            _menuRow(value: 'live_stream', label: l10n.filterStream, checked: filter.live == ChatSearchLive.stream),
+            _menuRow(value: 'live_pause', label: l10n.pause, checked: filter.live == ChatSearchLive.pause),
           ];
         },
         child: SizedBox(
@@ -423,20 +374,13 @@ class SearchPanels {
         height: _menuHeaderH,
         child: Align(
           alignment: Alignment.centerLeft,
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
+          child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ),
       ),
     );
   }
 
-  PopupMenuItem<String> _menuRow({
-    required String value,
-    required String label,
-    required bool checked,
-  }) {
+  PopupMenuItem<String> _menuRow({required String value, required String label, required bool checked}) {
     return PopupMenuItem<String>(
       value: value,
       height: _menuRowH,
@@ -444,10 +388,7 @@ class SearchPanels {
         height: _menuRowH,
         child: Row(
           children: [
-            SizedBox(
-              width: 24,
-              child: checked ? const Icon(Icons.done, size: 18) : null,
-            ),
+            SizedBox(width: 24, child: checked ? const Icon(Icons.done, size: 18) : null),
             Text(label),
           ],
         ),
@@ -477,11 +418,7 @@ class _SearchCache {
   final List<TwitchMessage>? frozen;
   final List<TwitchMessage> rows;
 
-  bool matches({
-    required ChatSearchFilter filter,
-    required int version,
-    required List<TwitchMessage>? frozen,
-  }) =>
+  bool matches({required ChatSearchFilter filter, required int version, required List<TwitchMessage>? frozen}) =>
       query == filter.query &&
       scope == filter.scope &&
       display == filter.display &&

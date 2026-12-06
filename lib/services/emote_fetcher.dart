@@ -16,11 +16,7 @@ const defaultEmoteFetchStagger = Duration(milliseconds: 250);
 
 /// Provider lists from one global fetch; empty lists are omitted so commits keep retained lists.
 class GlobalEmoteFetch {
-  const GlobalEmoteFetch({
-    this.byProvider = const {},
-    this.failed = const {},
-    this.twitchCatalogUnlockIds = const {},
-  });
+  const GlobalEmoteFetch({this.byProvider = const {}, this.failed = const {}, this.twitchCatalogUnlockIds = const {}});
 
   final Map<EmoteType, List<Emote>> byProvider;
   final Set<EmoteType> failed;
@@ -77,19 +73,13 @@ class EmoteFetcher {
   final bool Function() _isMobile;
   late final Duration _fetchStagger;
 
-  final Future<SevenTvChannelResponse> Function(String channelId)
-  _sevenTvChannelFetcher;
+  final Future<SevenTvChannelResponse> Function(String channelId) _sevenTvChannelFetcher;
   final Future<List<Emote>> Function() _sevenTvGlobalFetcher;
   final Future<List<String>> Function(String twitchId) _sevenTvOwnedSetIds;
   final Future<List<Emote>> Function(String setId) _sevenTvEmoteSetFetcher;
   final Future<bool?> Function(String emoteId) _sevenTvEmoteExists;
-  final Future<Map<String, String>?> Function(TwitchAuth auth, List<String> ids)
-  _resolveOwnerLogins;
-  final Future<Map<String, List<Emote>>> Function(
-    String userId, {
-    String? accessToken,
-  })
-  _fetchUserEmotes;
+  final Future<Map<String, String>?> Function(TwitchAuth auth, List<String> ids) _resolveOwnerLogins;
+  final Future<Map<String, List<Emote>>> Function(String userId, {String? accessToken}) _fetchUserEmotes;
 
   EmoteFetcher({
     required EmoteFetchTier Function() tier,
@@ -97,36 +87,23 @@ class EmoteFetcher {
     required String? Function() accessToken,
     bool Function()? isMobile,
     Duration fetchStagger = defaultEmoteFetchStagger,
-    Future<SevenTvChannelResponse> Function(String channelId)?
-    sevenTvChannelFetcher,
+    Future<SevenTvChannelResponse> Function(String channelId)? sevenTvChannelFetcher,
     Future<List<Emote>> Function()? sevenTvGlobalFetcher,
     Future<List<String>> Function(String twitchId)? sevenTvOwnedSetIds,
     Future<List<Emote>> Function(String setId)? sevenTvEmoteSetFetcher,
     Future<bool?> Function(String emoteId)? sevenTvEmoteExists,
-    Future<Map<String, String>?> Function(TwitchAuth auth, List<String> ids)?
-    resolveOwnerLogins,
-    Future<Map<String, List<Emote>>> Function(
-      String userId, {
-      String? accessToken,
-    })?
-    fetchUserEmotes,
+    Future<Map<String, String>?> Function(TwitchAuth auth, List<String> ids)? resolveOwnerLogins,
+    Future<Map<String, List<Emote>>> Function(String userId, {String? accessToken})? fetchUserEmotes,
   }) : _isMobile = isMobile ?? (() => false),
        _sevenTvChannelFetcher =
-           sevenTvChannelFetcher ??
-           ((String channelId) =>
-               SevenTvEmoteProvider.fetchChannelResponse(channelId)),
-       _sevenTvGlobalFetcher =
-           sevenTvGlobalFetcher ?? (() => SevenTvEmoteProvider.fetchGlobal()),
-       _sevenTvOwnedSetIds =
-           sevenTvOwnedSetIds ?? SevenTvEmoteProvider.fetchOwnedSetIds,
+           sevenTvChannelFetcher ?? ((String channelId) => SevenTvEmoteProvider.fetchChannelResponse(channelId)),
+       _sevenTvGlobalFetcher = sevenTvGlobalFetcher ?? (() => SevenTvEmoteProvider.fetchGlobal()),
+       _sevenTvOwnedSetIds = sevenTvOwnedSetIds ?? SevenTvEmoteProvider.fetchOwnedSetIds,
        _sevenTvEmoteSetFetcher =
-           sevenTvEmoteSetFetcher ??
-           ((String setId) => SevenTvEmoteProvider.fetchEmoteSet(setId)),
+           sevenTvEmoteSetFetcher ?? ((String setId) => SevenTvEmoteProvider.fetchEmoteSet(setId)),
        _sevenTvEmoteExists = sevenTvEmoteExists ?? SevenTvEmoteProvider.exists,
-       _resolveOwnerLogins =
-           resolveOwnerLogins ?? TwitchApi().getUserLoginsByIds,
-       _fetchUserEmotes =
-           fetchUserEmotes ?? TwitchEmoteProvider.fetchUserEmotes {
+       _resolveOwnerLogins = resolveOwnerLogins ?? TwitchApi().getUserLoginsByIds,
+       _fetchUserEmotes = fetchUserEmotes ?? TwitchEmoteProvider.fetchUserEmotes {
     _tier = tier;
     _isProviderEnabled = isProviderEnabled;
     _accessToken = accessToken;
@@ -134,14 +111,11 @@ class EmoteFetcher {
   }
 
   /// Runs [action] behind the shared gate after the stagger; queued work at teardown is dropped.
-  Future<T> enqueue<T>(Future<T> Function() action) =>
-      _enqueueOn(_fetchGate, action);
+  Future<T> enqueue<T>(Future<T> Function() action) => _enqueueOn(_fetchGate, action);
 
-  Future<T> enqueueTwitch<T>(Future<T> Function() action) =>
-      _enqueueOn(_twitchGate, action);
+  Future<T> enqueueTwitch<T>(Future<T> Function() action) => _enqueueOn(_twitchGate, action);
 
-  Future<T> enqueueSevenTv<T>(Future<T> Function() action) =>
-      _enqueueOn(_sevenTvGate, action);
+  Future<T> enqueueSevenTv<T>(Future<T> Function() action) => _enqueueOn(_sevenTvGate, action);
 
   Future<T> _enqueueOn<T>(Semaphore gate, Future<T> Function() action) {
     if (_disposed) {
@@ -178,9 +152,7 @@ class EmoteFetcher {
       onProvider?.call(
         GlobalEmoteFetch(
           byProvider: {type: emotes},
-          twitchCatalogUnlockIds: type == EmoteType.twitch
-              ? unlockIds
-              : const {},
+          twitchCatalogUnlockIds: type == EmoteType.twitch ? unlockIds : const {},
         ),
       );
     }
@@ -198,15 +170,8 @@ class EmoteFetcher {
       (EmoteType.ffz, FfzEmoteProvider.fetchGlobal),
       (EmoteType.sevenTv, _sevenTvGlobalFetcher),
     ];
-    final failed = await _fetchConcurrent(
-      _providerCalls(fetches, landed, onSettled: onSettled),
-      maxConcurrent: 2,
-    );
-    return GlobalEmoteFetch(
-      byProvider: results,
-      failed: failed,
-      twitchCatalogUnlockIds: unlockIds,
-    );
+    final failed = await _fetchConcurrent(_providerCalls(fetches, landed, onSettled: onSettled), maxConcurrent: 2);
+    return GlobalEmoteFetch(byProvider: results, failed: failed, twitchCatalogUnlockIds: unlockIds);
   }
 
   /// Fetches every enabled channel provider list plus the 7TV identity.
@@ -231,9 +196,7 @@ class EmoteFetcher {
           byProvider: {type: emotes},
           sevenTvSetId: type == EmoteType.sevenTv ? sevenTvSetId : null,
           sevenTvUserId: type == EmoteType.sevenTv ? sevenTvUserId : null,
-          sevenTvConnectionIndex: type == EmoteType.sevenTv
-              ? sevenTvConnectionIndex
-              : null,
+          sevenTvConnectionIndex: type == EmoteType.sevenTv ? sevenTvConnectionIndex : null,
         ),
       );
     }
@@ -260,17 +223,12 @@ class EmoteFetcher {
           final resp = await _sevenTvChannelFetcher(broadcasterId);
           sevenTvSetId = resp.emoteSetId;
           sevenTvUserId = resp.userId;
-          sevenTvConnectionIndex = resp.connectionIndex >= 0
-              ? resp.connectionIndex
-              : null;
+          sevenTvConnectionIndex = resp.connectionIndex >= 0 ? resp.connectionIndex : null;
           return resp.emotes;
         },
       ),
     ];
-    final failed = await _fetchConcurrent(
-      _providerCalls(fetches, landed, onSettled: onSettled),
-      maxConcurrent: 3,
-    );
+    final failed = await _fetchConcurrent(_providerCalls(fetches, landed, onSettled: onSettled), maxConcurrent: 3);
     return ChannelEmoteFetch(
       byProvider: results,
       failed: failed,
@@ -286,10 +244,7 @@ class EmoteFetcher {
     try {
       final twitch = await _fetchTwitchGlobal();
       if (twitch.emotes.isEmpty) return null;
-      return GlobalEmoteFetch(
-        byProvider: {EmoteType.twitch: twitch.emotes},
-        twitchCatalogUnlockIds: twitch.unlockIds,
-      );
+      return GlobalEmoteFetch(byProvider: {EmoteType.twitch: twitch.emotes}, twitchCatalogUnlockIds: twitch.unlockIds);
     } catch (e) {
       logDebug('[EmoteFetcher] twitch global refresh failed: $e');
       return null;
@@ -297,10 +252,7 @@ class EmoteFetcher {
   }
 
   /// Twitch-only channel refresh. Null on skip or failure.
-  Future<ChannelEmoteFetch?> refreshTwitchChannel(
-    String channel,
-    String? broadcasterId,
-  ) async {
+  Future<ChannelEmoteFetch?> refreshTwitchChannel(String channel, String? broadcasterId) async {
     if (broadcasterId == null) return null;
     if (!_isProviderEnabled(EmoteType.twitch)) return null;
     try {
@@ -320,10 +272,7 @@ class EmoteFetcher {
   }
 
   /// Current 7TV set for reconcile (medium/high).
-  Future<ChannelEmoteFetch?> reconcileSevenTv(
-    String channel,
-    String broadcasterId,
-  ) async {
+  Future<ChannelEmoteFetch?> reconcileSevenTv(String channel, String broadcasterId) async {
     if (_tier().index < EmoteFetchTier.medium.index) return null;
     if (!_isProviderEnabled(EmoteType.sevenTv)) return null;
     try {
@@ -332,9 +281,7 @@ class EmoteFetcher {
         byProvider: _providerMap(EmoteType.sevenTv, resp.emotes),
         sevenTvSetId: resp.emoteSetId,
         sevenTvUserId: resp.userId,
-        sevenTvConnectionIndex: resp.connectionIndex >= 0
-            ? resp.connectionIndex
-            : null,
+        sevenTvConnectionIndex: resp.connectionIndex >= 0 ? resp.connectionIndex : null,
       );
     } catch (e) {
       logDebug('[EmoteFetcher] 7TV reconcile failed for $channel: $e');
@@ -353,27 +300,17 @@ class EmoteFetcher {
         );
       case EmoteType.bttv:
         final emotes = await BttvEmoteProvider.fetchGlobal();
-        return GlobalEmoteFetch(
-          byProvider: _providerMap(EmoteType.bttv, emotes),
-        );
+        return GlobalEmoteFetch(byProvider: _providerMap(EmoteType.bttv, emotes));
       case EmoteType.ffz:
         final emotes = await FfzEmoteProvider.fetchGlobal();
-        return GlobalEmoteFetch(
-          byProvider: _providerMap(EmoteType.ffz, emotes),
-        );
+        return GlobalEmoteFetch(byProvider: _providerMap(EmoteType.ffz, emotes));
       case EmoteType.sevenTv:
         final emotes = await _sevenTvGlobalFetcher();
-        return GlobalEmoteFetch(
-          byProvider: _providerMap(EmoteType.sevenTv, emotes),
-        );
+        return GlobalEmoteFetch(byProvider: _providerMap(EmoteType.sevenTv, emotes));
     }
   }
 
-  Future<ChannelEmoteFetch> fetchChannelForProvider(
-    EmoteType type,
-    String broadcasterId, {
-    String? channelName,
-  }) async {
+  Future<ChannelEmoteFetch> fetchChannelForProvider(EmoteType type, String broadcasterId, {String? channelName}) async {
     switch (type) {
       case EmoteType.twitch:
         final fetched = await TwitchEmoteProvider.fetchChannel(
@@ -382,37 +319,27 @@ class EmoteFetcher {
           channelName: channelName,
         );
         final nonSub = fetched.where((e) => !isTwitchSub(e)).toList();
-        return ChannelEmoteFetch(
-          byProvider: _providerMap(EmoteType.twitch, nonSub),
-        );
+        return ChannelEmoteFetch(byProvider: _providerMap(EmoteType.twitch, nonSub));
       case EmoteType.bttv:
         final emotes = await BttvEmoteProvider.fetchChannel(broadcasterId);
-        return ChannelEmoteFetch(
-          byProvider: _providerMap(EmoteType.bttv, emotes),
-        );
+        return ChannelEmoteFetch(byProvider: _providerMap(EmoteType.bttv, emotes));
       case EmoteType.ffz:
         final emotes = await FfzEmoteProvider.fetchChannel(broadcasterId);
-        return ChannelEmoteFetch(
-          byProvider: _providerMap(EmoteType.ffz, emotes),
-        );
+        return ChannelEmoteFetch(byProvider: _providerMap(EmoteType.ffz, emotes));
       case EmoteType.sevenTv:
         final resp = await _sevenTvChannelFetcher(broadcasterId);
         return ChannelEmoteFetch(
           byProvider: _providerMap(EmoteType.sevenTv, resp.emotes),
           sevenTvSetId: resp.emoteSetId,
           sevenTvUserId: resp.userId,
-          sevenTvConnectionIndex: resp.connectionIndex >= 0
-              ? resp.connectionIndex
-              : null,
+          sevenTvConnectionIndex: resp.connectionIndex >= 0 ? resp.connectionIndex : null,
         );
     }
   }
 
   /// Single-provider map; empty lists retain the previous list.
-  static Map<EmoteType, List<Emote>> _providerMap(
-    EmoteType type,
-    List<Emote> emotes,
-  ) => emotes.isEmpty ? const {} : {type: emotes};
+  static Map<EmoteType, List<Emote>> _providerMap(EmoteType type, List<Emote> emotes) =>
+      emotes.isEmpty ? const {} : {type: emotes};
 
   /// TTL varies by tier and connectivity (longer on cellular).
   Duration effectiveTtl() {
@@ -439,30 +366,21 @@ class EmoteFetcher {
     });
   }
 
-  Future<List<String>> fetchSevenTvOwnedSetIds(String twitchId) =>
-      _sevenTvOwnedSetIds(twitchId);
+  Future<List<String>> fetchSevenTvOwnedSetIds(String twitchId) => _sevenTvOwnedSetIds(twitchId);
 
-  Future<Map<String, List<Emote>>> fetchUserEmotes(
-    String userId, {
-    String? accessToken,
-  }) => _fetchUserEmotes(userId, accessToken: accessToken);
+  Future<Map<String, List<Emote>>> fetchUserEmotes(String userId, {String? accessToken}) =>
+      _fetchUserEmotes(userId, accessToken: accessToken);
 
-  Future<Map<String, String>?> resolveOwnerLogins(
-    TwitchAuth auth,
-    List<String> ids,
-  ) => _resolveOwnerLogins(auth, ids);
+  Future<Map<String, String>?> resolveOwnerLogins(TwitchAuth auth, List<String> ids) => _resolveOwnerLogins(auth, ids);
 
   /// Defaults plus the unlockable catalogue (broadcaster_id=0).
-  Future<({List<Emote> emotes, Set<String> unlockIds})>
-  _fetchTwitchGlobal() async {
+  Future<({List<Emote> emotes, Set<String> unlockIds})> _fetchTwitchGlobal() async {
     List<Emote> defaults = const [];
     Object? defaultsError;
     List<Emote> unlockable = const [];
     Future<List<Emote>> getDefaults() async {
       try {
-        return await TwitchEmoteProvider.fetchGlobal(
-          accessToken: _accessToken(),
-        );
+        return await TwitchEmoteProvider.fetchGlobal(accessToken: _accessToken());
       } catch (e) {
         defaultsError = e;
         return const [];
@@ -471,19 +389,14 @@ class EmoteFetcher {
 
     Future<List<Emote>> getUnlockable() async {
       try {
-        return await TwitchEmoteProvider.fetchGlobalUnlockable(
-          accessToken: _accessToken(),
-        );
+        return await TwitchEmoteProvider.fetchGlobalUnlockable(accessToken: _accessToken());
       } catch (e) {
         logDebug('[EmoteFetcher] global unlockable emotes failed: $e');
         return const [];
       }
     }
 
-    final results = await Future.wait([
-      getDefaults(),
-      getUnlockable(),
-    ], eagerError: false);
+    final results = await Future.wait([getDefaults(), getUnlockable()], eagerError: false);
     defaults = results[0];
     unlockable = results[1];
     if (defaultsError != null && defaults.isEmpty && unlockable.isEmpty) {

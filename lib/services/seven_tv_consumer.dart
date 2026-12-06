@@ -66,10 +66,7 @@ class SevenTvConsumer {
       emoteManager.applyViewerPersonalSetUpdate(
         setId: event.emoteSetId,
         added: event.added
-            .map(
-              (e) =>
-                  SevenTvEmoteProvider.parseSingleEmote(e.raw, personal: true),
-            )
+            .map((e) => SevenTvEmoteProvider.parseSingleEmote(e.raw, personal: true))
             .whereType<Emote>()
             .toList(),
         removedIds: event.removed.map((e) => e.id).toList(),
@@ -86,10 +83,7 @@ class SevenTvConsumer {
       emoteManager.applyForeignPersonalSetUpdate(
         setId: event.emoteSetId,
         added: event.added
-            .map(
-              (e) =>
-                  SevenTvEmoteProvider.parseSingleEmote(e.raw, personal: true),
-            )
+            .map((e) => SevenTvEmoteProvider.parseSingleEmote(e.raw, personal: true))
             .whereType<Emote>()
             .toList(),
         removedIds: event.removed.map((e) => e.id).toList(),
@@ -128,10 +122,7 @@ class SevenTvConsumer {
       onSystemMessage(channel, l.sevenTvEmoteRemoved(actor, e.name));
     }
     for (final e in event.renamed) {
-      onSystemMessage(
-        channel,
-        l.sevenTvEmoteRenamed(actor, e.oldName, e.newName),
-      );
+      onSystemMessage(channel, l.sevenTvEmoteRenamed(actor, e.oldName, e.newName));
     }
   }
 
@@ -162,9 +153,7 @@ class SevenTvConsumer {
     // The active set is per connection. A switch on another platform belongs
     // to the same 7TV user but not this Twitch channel.
     final connection = emoteManager.getSevenTvConnectionIndex(channel);
-    if (connection != null &&
-        event.connectionIndex >= 0 &&
-        event.connectionIndex != connection) {
+    if (connection != null && event.connectionIndex >= 0 && event.connectionIndex != connection) {
       logDebug(
         '7TV: ignored set switch on connection ${event.connectionIndex} '
         'for $channel',
@@ -183,9 +172,6 @@ class SevenTvConsumer {
     if (debugLogEnabled) JankLog.note('7tv switch $channel');
 
     final l = strings();
-    onSystemMessage(
-      channel,
-      l.sevenTvSetSwitched(event.actor ?? l.sevenTvSomeUser),
-    );
+    onSystemMessage(channel, l.sevenTvSetSwitched(event.actor ?? l.sevenTvSomeUser));
   }
 }

@@ -196,8 +196,7 @@ final Map<String, String Function(AppLocalizations)> _sections = {
 };
 
 /// [id]'s title in [l], or its id when it has none.
-String _titleOf(String id, AppLocalizations l) =>
-    _titles[id]?.call(l) ?? _enTitleOf(id);
+String _titleOf(String id, AppLocalizations l) => _titles[id]?.call(l) ?? _enTitleOf(id);
 
 String _enPathOf(String page, String? section) {
   final label = SettingsPageId.values.byName(page).label;
@@ -206,9 +205,7 @@ String _enPathOf(String page, String? section) {
 
 String _pathOf(String page, String? section, AppLocalizations l) {
   final label = SettingsPageId.values.byName(page).labelOf(l);
-  return section == null
-      ? label
-      : '$label › ${_sections[section]?.call(l) ?? section}';
+  return section == null ? label : '$label › ${_sections[section]?.call(l) ?? section}';
 }
 
 extension SettingSearch on Setting<Object?> {
@@ -224,13 +221,7 @@ extension SettingSearch on Setting<Object?> {
 
 /// Row with no stored value; opens a page, sheet, or section.
 class SettingsRow {
-  const SettingsRow(
-    this.id,
-    this.page, {
-    this.section,
-    this.keywords = '',
-    this.anchored = true,
-  });
+  const SettingsRow(this.id, this.page, {this.section, this.keywords = '', this.anchored = true});
 
   final String id;
   final SettingsPageId page;
@@ -263,12 +254,7 @@ class SettingsRow {
     keywords: 'login log out switch',
     anchored: false,
   );
-  static const about = SettingsRow(
-    'about',
-    SettingsPageId.about,
-    keywords: 'version licenses',
-    anchored: false,
-  );
+  static const about = SettingsRow('about', SettingsPageId.about, keywords: 'version licenses', anchored: false);
   static const language = SettingsRow(
     'language',
     SettingsPageId.language,
@@ -295,34 +281,15 @@ class SettingsRow {
     section: 'Images',
     keywords: 'preview host domain whitelist',
   );
-  static const macros = SettingsRow(
-    'macros',
-    SettingsPageId.chat,
-    section: 'Typing',
-    keywords: 'commands shortcuts',
-  );
-  static const dataUsage = SettingsRow(
-    'data_usage',
-    SettingsPageId.data,
-    keywords: 'bandwidth mobile data bytes',
-  );
+  static const macros = SettingsRow('macros', SettingsPageId.chat, section: 'Typing', keywords: 'commands shortcuts');
+  static const dataUsage = SettingsRow('data_usage', SettingsPageId.data, keywords: 'bandwidth mobile data bytes');
   static const notifications = SettingsRow(
     'notifications',
     SettingsPageId.highlights,
     keywords: 'push alert mute pause snooze do not disturb dnd',
   );
-  static const tts = SettingsRow(
-    'tts',
-    SettingsPageId.tools,
-    section: 'Chat',
-    keywords: 'tts read aloud voice',
-  );
-  static const uploader = SettingsRow(
-    'uploader',
-    SettingsPageId.tools,
-    section: 'Chat',
-    keywords: 'upload',
-  );
+  static const tts = SettingsRow('tts', SettingsPageId.tools, section: 'Chat', keywords: 'tts read aloud voice');
+  static const uploader = SettingsRow('uploader', SettingsPageId.tools, section: 'Chat', keywords: 'upload');
   static const settingsBackup = SettingsRow(
     'settings_backup',
     SettingsPageId.tools,
@@ -335,70 +302,29 @@ class SettingsRow {
     section: 'Help',
     keywords: 'status websocket ping uptime servers connection',
   );
-  static const ttsEngine = SettingsRow(
-    'tts_engine',
-    SettingsPageId.tts,
-    keywords: 'voice',
-  );
-  static const recentUploads = SettingsRow(
-    'recent_uploads',
-    SettingsPageId.uploader,
-  );
+  static const ttsEngine = SettingsRow('tts_engine', SettingsPageId.tts, keywords: 'voice');
+  static const recentUploads = SettingsRow('recent_uploads', SettingsPageId.uploader);
 
-  static const highlightKeywords = SettingsRow(
-    'keywords',
-    SettingsPageId.highlights,
-    keywords: 'words ping alert',
-  );
-  static const highlightUsers = SettingsRow(
-    'highlight_users',
-    SettingsPageId.highlights,
-    keywords: 'highlight people',
-  );
-  static const dontHighlight = SettingsRow(
-    'dont_highlight',
-    SettingsPageId.highlights,
-    keywords: 'blacklist',
-  );
-  static const badges = SettingsRow(
-    'badges',
-    SettingsPageId.highlights,
-    section: 'Events',
-    keywords: 'mod vip sub',
-  );
+  static const highlightKeywords = SettingsRow('keywords', SettingsPageId.highlights, keywords: 'words ping alert');
+  static const highlightUsers = SettingsRow('highlight_users', SettingsPageId.highlights, keywords: 'highlight people');
+  static const dontHighlight = SettingsRow('dont_highlight', SettingsPageId.highlights, keywords: 'blacklist');
+  static const badges = SettingsRow('badges', SettingsPageId.highlights, section: 'Events', keywords: 'mod vip sub');
   static const myUsername = SettingsRow(
     'my_username',
     SettingsPageId.highlights,
     section: 'Mentions',
     keywords: 'ping',
   );
-  static const repliesToMe = SettingsRow(
-    'replies_to_me',
-    SettingsPageId.highlights,
-    section: 'Mentions',
-  );
-  static const threadsImIn = SettingsRow(
-    'threads_im_in',
-    SettingsPageId.highlights,
-    section: 'Mentions',
-  );
-  static const firstMessages = SettingsRow(
-    'first_messages',
-    SettingsPageId.highlights,
-    section: 'Events',
-  );
+  static const repliesToMe = SettingsRow('replies_to_me', SettingsPageId.highlights, section: 'Mentions');
+  static const threadsImIn = SettingsRow('threads_im_in', SettingsPageId.highlights, section: 'Mentions');
+  static const firstMessages = SettingsRow('first_messages', SettingsPageId.highlights, section: 'Events');
   static const redemptions = SettingsRow(
     'redemptions',
     SettingsPageId.highlights,
     section: 'Events',
     keywords: 'rewards',
   );
-  static const hypeChat = SettingsRow(
-    'hype_chat',
-    SettingsPageId.highlights,
-    section: 'Events',
-    keywords: 'paid',
-  );
+  static const hypeChat = SettingsRow('hype_chat', SettingsPageId.highlights, section: 'Events', keywords: 'paid');
   static const automodHighlight = SettingsRow(
     'automod_highlight',
     SettingsPageId.highlights,
@@ -484,12 +410,7 @@ class _SettingsTargetState extends State<SettingsTarget> {
     if (position == null || position.pixels >= position.maxScrollExtent) {
       return;
     }
-    position.jumpTo(
-      math.min(
-        position.pixels + position.viewportDimension * 0.8,
-        position.maxScrollExtent,
-      ),
-    );
+    position.jumpTo(math.min(position.pixels + position.viewportDimension * 0.8, position.maxScrollExtent));
     WidgetsBinding.instance.addPostFrameCallback(_seek);
   }
 
@@ -514,13 +435,9 @@ class SettingAnchor extends StatefulWidget {
   State<SettingAnchor> createState() => _SettingAnchorState();
 }
 
-class _SettingAnchorState extends State<SettingAnchor>
-    with SingleTickerProviderStateMixin {
+class _SettingAnchorState extends State<SettingAnchor> with SingleTickerProviderStateMixin {
   _SettingsTargetState? _target;
-  late final _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1600),
-  );
+  late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
 
   @override
   void didChangeDependencies() {
@@ -531,12 +448,7 @@ class _SettingAnchorState extends State<SettingAnchor>
     if (target == null || !target._register(widget.id, context)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await Scrollable.ensureVisible(
-        context,
-        alignment: 0.3,
-        duration: Motion.normal,
-        curve: Motion.enter,
-      );
+      await Scrollable.ensureVisible(context, alignment: 0.3, duration: Motion.normal, curve: Motion.enter);
       if (mounted) unawaited(_pulse.forward(from: 0));
     });
   }
@@ -556,9 +468,7 @@ class _SettingAnchorState extends State<SettingAnchor>
       child: widget.child,
       builder: (context, child) {
         final t = _pulse.value;
-        final strength = t == 0 || t == 1
-            ? 0.0
-            : math.sin(t * 2 * math.pi).abs();
+        final strength = t == 0 || t == 1 ? 0.0 : math.sin(t * 2 * math.pi).abs();
         return ColoredBox(
           color: color.withValues(alpha: 0.16 * strength),
           child: child,
@@ -568,13 +478,7 @@ class _SettingAnchorState extends State<SettingAnchor>
   }
 }
 
-typedef _Hit = ({
-  String id,
-  SettingsPageId page,
-  bool anchored,
-  String title,
-  String path,
-});
+typedef _Hit = ({String id, SettingsPageId page, bool anchored, String title, String path});
 
 /// Search page focused from the first frame, unlike showSearch. Every word
 /// must match title, location, or keywords across [Settings.all] and
@@ -598,11 +502,7 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
   }
 
   List<_Hit> get _hits {
-    final words = _query.text
-        .toLowerCase()
-        .split(' ')
-        .where((w) => w.isNotEmpty)
-        .toList();
+    final words = _query.text.toLowerCase().split(' ').where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return const [];
     final l = context.l10n;
     final hits = <_Hit>[];
@@ -641,8 +541,7 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            hit.anchored ? SettingsTarget(id: hit.id, child: page) : page,
+        builder: (_) => hit.anchored ? SettingsTarget(id: hit.id, child: page) : page,
       ),
     );
   }
@@ -660,10 +559,7 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
           onSubmitted: (_) {
             if (hits.isNotEmpty) _open(hits.first);
           },
-          decoration: InputDecoration(
-            hintText: context.l10n.searchSettings,
-            border: InputBorder.none,
-          ),
+          decoration: InputDecoration(hintText: context.l10n.searchSettings, border: InputBorder.none),
         ),
         actions: [
           if (_query.text.isNotEmpty)
@@ -679,18 +575,11 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
         child: _query.text.trim().isEmpty
             ? const SizedBox.shrink()
             : hits.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(context.l10n.noMatches),
-              )
+            ? Padding(padding: const EdgeInsets.all(24), child: Text(context.l10n.noMatches))
             : ListView(
                 children: [
                   for (final hit in hits)
-                    ListTile(
-                      title: Text(hit.title),
-                      subtitle: Text(hit.path),
-                      onTap: () => _open(hit),
-                    ),
+                    ListTile(title: Text(hit.title), subtitle: Text(hit.path), onTap: () => _open(hit)),
                 ],
               ),
       ),

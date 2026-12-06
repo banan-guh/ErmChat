@@ -14,10 +14,7 @@ class SheetGrabber extends StatelessWidget {
       child: Container(
         width: width,
         height: 4,
-        decoration: BoxDecoration(
-          color: Colors.grey.shade400,
-          borderRadius: BorderRadius.circular(Radii.small),
-        ),
+        decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(Radii.small)),
       ),
     );
   }

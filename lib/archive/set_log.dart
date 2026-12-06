@@ -7,13 +7,10 @@ import 'dart:typed_data';
 final _setZlib = ZLibCodec(level: 6);
 
 /// Compresses an observation's definition JSON for storage.
-Uint8List packSetJson(String json) =>
-    Uint8List.fromList(_setZlib.encode(utf8.encode(json)));
+Uint8List packSetJson(String json) => Uint8List.fromList(_setZlib.encode(utf8.encode(json)));
 
 /// A stored definition JSON, from a compressed blob or an older text row.
-String unpackSetJson(Object stored) => stored is String
-    ? stored
-    : utf8.decode(_setZlib.decode(stored as List<int>));
+String unpackSetJson(Object stored) => stored is String ? stored : utf8.decode(_setZlib.decode(stored as List<int>));
 
 /// One observation of a set (a provider's emotes, a channel's badges): what
 /// a fetch returned at [atMs], stored as a diff against the observation
@@ -30,15 +27,7 @@ class SetObservation {
     required String hash,
   }) => SetObservation._(atMs, seenMs, full, added, null, removed, hash);
 
-  SetObservation._(
-    this.atMs,
-    this.seenMs,
-    this.full,
-    this._added,
-    this._stored,
-    this.removed,
-    this.hash,
-  );
+  SetObservation._(this.atMs, this.seenMs, this.full, this._added, this._stored, this.removed, this.hash);
 
   final int atMs;
   final int seenMs;
@@ -55,31 +44,19 @@ class SetObservation {
   /// A stored snapshot decodes on first read, so one that is never replayed
   /// costs no parse.
   Map<String, String> get added =>
-      _added ??
-      (_decoded ??=
-          (jsonDecode(unpackSetJson(_stored!)) as Map<String, dynamic>)
-              .cast<String, String>());
+      _added ?? (_decoded ??= (jsonDecode(unpackSetJson(_stored!)) as Map<String, dynamic>).cast<String, String>());
 
   final List<String> removed;
   final String hash;
 
-  String get addedJson =>
-      _stored != null ? unpackSetJson(_stored) : jsonEncode(_added!);
+  String get addedJson => _stored != null ? unpackSetJson(_stored) : jsonEncode(_added!);
   String get removedJson => jsonEncode(removed);
 
   /// This observation with only [seenMs] replaced; every other field, and
   /// the maps and lists it shares, are carried over unchanged.
   SetObservation _withSeen(int ms) {
     final stored = _stored;
-    return SetObservation._(
-      atMs,
-      ms,
-      full,
-      stored != null ? null : _added,
-      stored,
-      removed,
-      hash,
-    );
+    return SetObservation._(atMs, ms, full, stored != null ? null : _added, stored, removed, hash);
   }
 
   static SetObservation fromStored({
@@ -89,15 +66,7 @@ class SetObservation {
     required Object added,
     required String removed,
     required String hash,
-  }) => SetObservation._(
-    atMs,
-    seenMs,
-    full,
-    null,
-    added,
-    (jsonDecode(removed) as List<dynamic>).cast<String>(),
-    hash,
-  );
+  }) => SetObservation._(atMs, seenMs, full, null, added, (jsonDecode(removed) as List<dynamic>).cast<String>(), hash);
 
   static SetObservation fromJson({
     required int atMs,
@@ -106,14 +75,7 @@ class SetObservation {
     required String added,
     required String removed,
     required String hash,
-  }) => fromStored(
-    atMs: atMs,
-    seenMs: seenMs,
-    full: full,
-    added: added,
-    removed: removed,
-    hash: hash,
-  );
+  }) => fromStored(atMs: atMs, seenMs: seenMs, full: full, added: added, removed: removed, hash: hash);
 }
 
 /// The observations of one set, oldest first, replayed into the set as it
@@ -159,10 +121,7 @@ class SetLog {
     _sinceFull = o.full ? 0 : _sinceFull + 1;
   }
 
-  static Map<String, String> _replay(
-    Map<String, String> base,
-    SetObservation o,
-  ) {
+  static Map<String, String> _replay(Map<String, String> base, SetObservation o) {
     final next = {...base};
     for (final key in o.removed) {
       next.remove(key);
@@ -172,8 +131,7 @@ class SetLog {
   }
 
   /// The set as observed at [ms]: empty before the first observation.
-  Map<String, String> at(int ms) =>
-      _rows.isEmpty || ms < _rows.first.atMs ? {} : stateAt(indexAt(ms));
+  Map<String, String> at(int ms) => _rows.isEmpty || ms < _rows.first.atMs ? {} : stateAt(indexAt(ms));
 
   /// The row in force at [ms]: the newest at or before it, or the first
   /// when [ms] is older than every row (the nearest knowledge). -1 when
@@ -209,16 +167,11 @@ class SetLog {
   /// to store, or null when the set is unchanged (the caller moves the last
   /// one's [SetObservation.seenMs] instead). Nothing is applied until
   /// [add].
-  Future<SetObservation?> diff(Map<String, String> items, int atMs) =>
-      diffKeys(items.keys, (key) => items[key]!, atMs);
+  Future<SetObservation?> diff(Map<String, String> items, int atMs) => diffKeys(items.keys, (key) => items[key]!, atMs);
 
   /// [diff] for a set whose definitions cost more to encode than to keep, so
   /// [encode] runs only for the keys the observation stores.
-  Future<SetObservation?> diffKeys(
-    Iterable<String> keys,
-    String Function(String key) encode,
-    int atMs,
-  ) async {
+  Future<SetObservation?> diffKeys(Iterable<String> keys, String Function(String key) encode, int atMs) async {
     final present = keys.toSet();
     final removed = [
       for (final k in _latest.keys)

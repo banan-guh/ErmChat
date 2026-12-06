@@ -64,12 +64,7 @@ class EmoteCacheBudget {
     if (fits(total)) return const [];
     // Score once per row; the sorts compare the cached values.
     final scored = [
-      for (final object in objects)
-        (
-          object: object,
-          score: score(object, now),
-          grace: _withinGrace(object, now),
-        ),
+      for (final object in objects) (object: object, score: score(object, now), grace: _withinGrace(object, now)),
     ]..sort((a, b) => a.score.compareTo(b.score));
     final victims = <CacheObject>[];
     for (final candidate in scored) {
@@ -97,8 +92,7 @@ class EmoteCacheBudget {
   double score(CacheObject object, DateTime now) {
     final scored = policy?.score(object.url);
     if (scored != null) return scored;
-    final stored =
-        object.touched ?? DateTime.fromMillisecondsSinceEpoch(object.id ?? 0);
+    final stored = object.touched ?? DateTime.fromMillisecondsSinceEpoch(object.id ?? 0);
     final hours = math.max(0, now.difference(stored).inHours);
     return math.exp(-hours / _fallbackHalfLife.inHours.toDouble());
   }
@@ -125,8 +119,7 @@ class EmoteCacheBudget {
 /// so every download lands on disk and the cache trims itself in the
 /// background.
 class EmoteCacheRepository implements CacheInfoRepository {
-  EmoteCacheRepository(this._inner, this.budget, {DateTime Function()? now})
-    : now = now ?? DateTime.now;
+  EmoteCacheRepository(this._inner, this.budget, {DateTime Function()? now}) : now = now ?? DateTime.now;
 
   final CacheInfoRepository _inner;
   final DateTime Function() now;
@@ -165,8 +158,7 @@ class EmoteCacheRepository implements CacheInfoRepository {
   /// File count and summed length from one SQL aggregate, plus rows with no
   /// recorded length. Returns null when the inner repository is not SQLite,
   /// so the caller enumerates every row instead.
-  Future<({int count, int bytes, List<CacheObject> unknownLength})?>
-  aggregate() async {
+  Future<({int count, int bytes, List<CacheObject> unknownLength})?> aggregate() async {
     final inner = _inner;
     final db = inner is CacheObjectProvider ? inner.db : null;
     if (db == null) return null;
@@ -177,10 +169,7 @@ class EmoteCacheRepository implements CacheInfoRepository {
         'COALESCE(SUM(${CacheObject.columnLength}), 0) AS bytes '
         'FROM cacheObject WHERE ${CacheObject.columnLength} IS NOT NULL',
       );
-      final unknown = await db.query(
-        'cacheObject',
-        where: '${CacheObject.columnLength} IS NULL',
-      );
+      final unknown = await db.query('cacheObject', where: '${CacheObject.columnLength} IS NULL');
       final row = rows.first;
       return (
         count: (row['count'] as num).toInt(),
@@ -221,14 +210,11 @@ class EmoteCacheRepository implements CacheInfoRepository {
   Future<bool> open() => _inner.open();
 
   @override
-  Future<dynamic> updateOrInsert(CacheObject cacheObject) =>
-      _inner.updateOrInsert(cacheObject);
+  Future<dynamic> updateOrInsert(CacheObject cacheObject) => _inner.updateOrInsert(cacheObject);
 
   @override
-  Future<CacheObject> insert(
-    CacheObject cacheObject, {
-    bool setTouchedToNow = true,
-  }) => _inner.insert(cacheObject, setTouchedToNow: setTouchedToNow);
+  Future<CacheObject> insert(CacheObject cacheObject, {bool setTouchedToNow = true}) =>
+      _inner.insert(cacheObject, setTouchedToNow: setTouchedToNow);
 
   @override
   Future<CacheObject?> get(String key) => _inner.get(key);
@@ -247,8 +233,7 @@ class EmoteCacheRepository implements CacheInfoRepository {
   Future<List<CacheObject>> getAllObjects() => _inner.getAllObjects();
 
   @override
-  Future<List<CacheObject>> getOldObjects(Duration maxAge) =>
-      _inner.getOldObjects(maxAge);
+  Future<List<CacheObject>> getOldObjects(Duration maxAge) => _inner.getOldObjects(maxAge);
 
   @override
   Future<bool> close() => _inner.close();
@@ -271,14 +256,8 @@ class _EmoteFileService extends FileService {
   set concurrentFetches(int value) => _inner.concurrentFetches = value;
 
   @override
-  Future<FileServiceResponse> get(
-    String url, {
-    Map<String, String>? headers,
-  }) async {
-    final response = await _inner.get(
-      url,
-      headers: {'User-Agent': 'ermchat', ...?headers},
-    );
+  Future<FileServiceResponse> get(String url, {Map<String, String>? headers}) async {
+    final response = await _inner.get(url, headers: {'User-Agent': 'ermchat', ...?headers});
     return _CountedResponse(response);
   }
 }
@@ -320,21 +299,14 @@ class _CountedResponse implements FileServiceResponse {
 /// usage priority in the background, so the cap is soft for up to one
 /// cleanup interval. [enforceNow] (settings Apply / startup) trims at once.
 class EmoteCacheManager extends CacheManager {
-  factory EmoteCacheManager([Config? config]) =>
-      EmoteCacheManager._build(config ?? _defaultConfig());
+  factory EmoteCacheManager([Config? config]) => EmoteCacheManager._build(config ?? _defaultConfig());
 
   @visibleForTesting
-  factory EmoteCacheManager.forTesting(
-    Config config, {
-    DateTime Function()? now,
-  }) => EmoteCacheManager._build(config, now);
+  factory EmoteCacheManager.forTesting(Config config, {DateTime Function()? now}) =>
+      EmoteCacheManager._build(config, now);
 
   factory EmoteCacheManager._build(Config config, [DateTime Function()? now]) {
-    final repo = EmoteCacheRepository(
-      config.repo,
-      EmoteCacheBudget(),
-      now: now,
-    );
+    final repo = EmoteCacheRepository(config.repo, EmoteCacheBudget(), now: now);
     return EmoteCacheManager._(
       repo,
       Config(
@@ -418,22 +390,14 @@ class EmoteCacheManager extends CacheManager {
   ///
   /// A killed download can leave a file before its row exists, which [stats]
   /// cannot see. Files touched within [minAge] stay for that window.
-  Future<int?> sweepOrphans({
-    Duration minAge = const Duration(hours: 1),
-  }) async {
+  Future<int?> sweepOrphans({Duration minAge = const Duration(hours: 1)}) async {
     try {
       await _repo.open();
-      final tracked = {
-        for (final object in await _repo.getAllObjects()) object.relativePath,
-      };
-      final directory = (await config.fileSystem.createFile(
-        'sweep',
-      )).parent.path;
+      final tracked = {for (final object in await _repo.getAllObjects()) object.relativePath};
+      final directory = (await config.fileSystem.createFile('sweep')).parent.path;
       final cutoff = _repo.now().subtract(minAge).millisecondsSinceEpoch;
       final dbName = '${config.cacheKey}.db';
-      return await Isolate.run(
-        () => _deleteOrphanFiles(directory, tracked, cutoff, dbName),
-      );
+      return await Isolate.run(() => _deleteOrphanFiles(directory, tracked, cutoff, dbName));
     } catch (e) {
       logDebug('[EmoteCacheManager] orphan sweep failed: $e');
       return null;
@@ -479,19 +443,12 @@ class EmoteCacheManager extends CacheManager {
 /// Deletes files under [directory] that are neither tracked nor a cache
 /// database file, last modified before [cutoffMs]. Runs on its own isolate so
 /// the scan does not block the UI.
-int _deleteOrphanFiles(
-  String directory,
-  Set<String> tracked,
-  int cutoffMs,
-  String dbName,
-) {
+int _deleteOrphanFiles(String directory, Set<String> tracked, int cutoffMs, String dbName) {
   var deleted = 0;
   for (final entity in Directory(directory).listSync(followLinks: false)) {
     if (entity is! File) continue;
     final name = entity.uri.pathSegments.last;
-    if (tracked.contains(name) ||
-        name == dbName ||
-        name.startsWith('$dbName-')) {
+    if (tracked.contains(name) || name == dbName || name.startsWith('$dbName-')) {
       continue;
     }
     try {

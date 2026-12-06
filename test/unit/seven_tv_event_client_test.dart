@@ -43,14 +43,13 @@ class _RecordingSevenTv extends SevenTvEventClient {
   }
 }
 
-int _subscriptionFrames(FakeWebSocketChannel channel) =>
-    channel.sent.where((line) {
-      try {
-        return (jsonDecode(line) as Map)['op'] == 35;
-      } catch (_) {
-        return false;
-      }
-    }).length;
+int _subscriptionFrames(FakeWebSocketChannel channel) => channel.sent.where((line) {
+  try {
+    return (jsonDecode(line) as Map)['op'] == 35;
+  } catch (_) {
+    return false;
+  }
+}).length;
 
 void main() {
   test('a raw socket is not connected until hello', () {
@@ -58,11 +57,7 @@ void main() {
       final client = _RecordingSevenTv();
       client.connect();
       async.flushMicrotasks();
-      expect(
-        client.isConnected,
-        isFalse,
-        reason: 'the websocket upgrade alone is not a 7TV session',
-      );
+      expect(client.isConnected, isFalse, reason: 'the websocket upgrade alone is not a 7TV session');
       expect(client.isReconnecting, isTrue);
 
       client.channels.single.push(_hello);
@@ -83,11 +78,7 @@ void main() {
       async.flushMicrotasks();
       expect(client.isStale, isFalse);
       now = now.add(const Duration(minutes: 5));
-      expect(
-        client.isStale,
-        isTrue,
-        reason: 'no heartbeat for 3x the 30s interval',
-      );
+      expect(client.isStale, isTrue, reason: 'no heartbeat for 3x the 30s interval');
       client.dispose();
       async.flushTimers();
     });
@@ -109,11 +100,7 @@ void main() {
       expect(client.isRateLimited, isTrue);
 
       async.elapse(const Duration(seconds: 5));
-      expect(
-        client.openAttempts,
-        1,
-        reason: 'the fatal retry must not bypass the rate-limit backoff',
-      );
+      expect(client.openAttempts, 1, reason: 'the fatal retry must not bypass the rate-limit backoff');
 
       // Wait out the rate limit, but answer the next hello before its
       // own timeout so only one redial is counted.
@@ -126,11 +113,7 @@ void main() {
       final second = client.channels.last;
       second.push(_hello);
       async.flushMicrotasks();
-      expect(
-        _subscriptionFrames(second),
-        1,
-        reason: 'a rate limit must not drop a live subscription',
-      );
+      expect(_subscriptionFrames(second), 1, reason: 'a rate limit must not drop a live subscription');
       client.dispose();
       async.flushTimers();
     });
@@ -160,11 +143,7 @@ void main() {
       expect(client.openAttempts, 1);
 
       async.elapse(const Duration(seconds: 15));
-      expect(
-        client.openAttempts,
-        greaterThan(1),
-        reason: 'a half-open upgrade must not stay connected forever',
-      );
+      expect(client.openAttempts, greaterThan(1), reason: 'a half-open upgrade must not stay connected forever');
       client.dispose();
       async.flushTimers();
     });
@@ -207,11 +186,7 @@ void main() {
       async.flushMicrotasks();
 
       async.elapse(const Duration(seconds: 5));
-      expect(
-        client.openAttempts,
-        greaterThan(1),
-        reason: 'one bad object must not leave the whole feed dead for 30s',
-      );
+      expect(client.openAttempts, greaterThan(1), reason: 'one bad object must not leave the whole feed dead for 30s');
       client.dispose();
       async.flushTimers();
     });
@@ -229,11 +204,7 @@ void main() {
       channel.push(_hello);
       async.flushMicrotasks();
 
-      expect(
-        _subscriptionFrames(channel),
-        2,
-        reason: 'one failed write must not abandon the remaining subscriptions',
-      );
+      expect(_subscriptionFrames(channel), 2, reason: 'one failed write must not abandon the remaining subscriptions');
       client.dispose();
       async.flushTimers();
     });
@@ -258,27 +229,15 @@ void main() {
       expect(client.subscriptionLimit, 2);
       expect(_subscriptionFrames(channel), 2);
       expect(client.subscriptionSentCount, 2);
-      expect(
-        client.intendedSubscriptionCount,
-        3,
-        reason: 'the third set is still wanted but could not be sent',
-      );
+      expect(client.intendedSubscriptionCount, 3, reason: 'the third set is still wanted but could not be sent');
       expect(client.missingSubscriptionCount, 1);
 
       client.subscribeEmoteSet('set4');
-      expect(
-        _subscriptionFrames(channel),
-        2,
-        reason: 'the cap must drop subscriptions past the limit',
-      );
+      expect(_subscriptionFrames(channel), 2, reason: 'the cap must drop subscriptions past the limit');
 
       client.unsubscribeEmoteSet('set1');
       client.subscribeEmoteSet('set5');
-      expect(
-        _subscriptionFrames(channel),
-        3,
-        reason: 'an unsubscribe frees its slot for the next subscription',
-      );
+      expect(_subscriptionFrames(channel), 3, reason: 'an unsubscribe frees its slot for the next subscription');
       client.dispose();
       async.flushTimers();
     });
@@ -312,11 +271,7 @@ void main() {
       }
       client.channels.last.push(_hello);
       async.flushMicrotasks();
-      expect(
-        client.takeMissedEventGap(),
-        isFalse,
-        reason: 'a server handoff is not a missed-event gap',
-      );
+      expect(client.takeMissedEventGap(), isFalse, reason: 'a server handoff is not a missed-event gap');
       client.dispose();
       async.flushTimers();
     });

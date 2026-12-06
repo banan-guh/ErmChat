@@ -52,17 +52,11 @@ class _TestEventSub extends EventSubService {
   int opened = 0;
 
   @override
-  WebSocketChannel openChannel(String url) =>
-      channels[(opened++).clamp(0, channels.length - 1)];
+  WebSocketChannel openChannel(String url) => channels[(opened++).clamp(0, channels.length - 1)];
 }
 
 class _TestService extends IrcService {
-  _TestService(
-    this.channels, {
-    this.onOpen,
-    super.connectivityService,
-    super.joinBudget,
-  });
+  _TestService(this.channels, {this.onOpen, super.connectivityService, super.joinBudget});
 
   final List<FakeWebSocketChannel> channels;
   final void Function()? onOpen;
@@ -99,13 +93,12 @@ class _RoutedReadService extends IrcReadService {
   }
 }
 
-Map<String, dynamic> _welcome({String id = 'session-test', int timeout = 10}) =>
-    {
-      'metadata': {'message_type': 'session_welcome'},
-      'payload': {
-        'session': {'id': id, 'keepalive_timeout_seconds': timeout},
-      },
-    };
+Map<String, dynamic> _welcome({String id = 'session-test', int timeout = 10}) => {
+  'metadata': {'message_type': 'session_welcome'},
+  'payload': {
+    'session': {'id': id, 'keepalive_timeout_seconds': timeout},
+  },
+};
 
 Map<String, dynamic> _hello({int heartbeatInterval = 30000}) => {
   'op': 1,
@@ -152,12 +145,7 @@ Map<String, dynamic> _userUpdate({
           'index': connectionIndex,
           'nested': true,
           'value': [
-            {
-              'key': 'emote_set_id',
-              'type': 'string',
-              'value': newEmoteSetId,
-              'old_value': oldEmoteSetId,
-            },
+            {'key': 'emote_set_id', 'type': 'string', 'value': newEmoteSetId, 'old_value': oldEmoteSetId},
           ],
         },
       ],
@@ -166,25 +154,19 @@ Map<String, dynamic> _userUpdate({
   },
 };
 
-TwitchMessage _msg(String id, String text, {String? replyToParentId}) =>
-    TwitchMessage(
-      login: 'user',
-      text: text,
-      messageId: id,
-      channel: 'test',
-      replyToParentId: replyToParentId,
-      replyToUser: replyToParentId != null ? 'parent' : null,
-      replyToText: replyToParentId != null ? 'parent text' : null,
-    );
+TwitchMessage _msg(String id, String text, {String? replyToParentId}) => TwitchMessage(
+  login: 'user',
+  text: text,
+  messageId: id,
+  channel: 'test',
+  replyToParentId: replyToParentId,
+  replyToUser: replyToParentId != null ? 'parent' : null,
+  replyToText: replyToParentId != null ? 'parent text' : null,
+);
 
 /// Modern Twitch-style reply: carries the explicit thread-root tag the store
 /// indexes on, in addition to the direct-parent reference.
-TwitchMessage _taggedMsg(
-  String id,
-  String text, {
-  required String rootId,
-  String? parentId,
-}) => TwitchMessage(
+TwitchMessage _taggedMsg(String id, String text, {required String rootId, String? parentId}) => TwitchMessage(
   login: 'user',
   text: text,
   messageId: id,
@@ -225,12 +207,7 @@ class _RecordingIrc extends _TestIrc {
   final sent = <(String?, String)>[];
 
   @override
-  void sendMessage(
-    String channelName,
-    String text, {
-    String? replyParentMessageId,
-    String? clientNonce,
-  }) {
+  void sendMessage(String channelName, String text, {String? replyParentMessageId, String? clientNonce}) {
     sent.add((username, text));
   }
 }
@@ -249,11 +226,7 @@ class _LoopIrcRead extends IrcReadService {
 }
 
 class _StaleEventSub extends _NoopEventSub {
-  _StaleEventSub({
-    this.stale = false,
-    this.connected = true,
-    this.reconnecting = false,
-  });
+  _StaleEventSub({this.stale = false, this.connected = true, this.reconnecting = false});
 
   final bool stale;
   final bool connected;
@@ -276,12 +249,7 @@ class _StaleEventSub extends _NoopEventSub {
 }
 
 class _StaleSevenTv extends SevenTvEventClient {
-  _StaleSevenTv({
-    this.stale = false,
-    this.connected = true,
-    this.reconnecting = false,
-    this.rateLimited = false,
-  });
+  _StaleSevenTv({this.stale = false, this.connected = true, this.reconnecting = false, this.rateLimited = false});
 
   final bool stale;
   final bool connected;
@@ -319,29 +287,21 @@ class _TestSevenTv extends SevenTvEventClient {
 }
 
 class _TestIrc extends IrcService {
-  final _statusCtrl = StreamController<IrcConnectionStatus>.broadcast(
-    sync: true,
-  );
+  final _statusCtrl = StreamController<IrcConnectionStatus>.broadcast(sync: true);
   bool alive = true;
   int connectCalls = 0;
   int openAttempts = 0;
   FakeWebSocketChannel? _stubChannel;
 
   @override
-  Future<void> connect({
-    required String username,
-    required String accessToken,
-    bool useProxy = true,
-  }) async {
+  Future<void> connect({required String username, required String accessToken, bool useProxy = true}) async {
     connectCalls++;
     this.username = username.toLowerCase();
     token = accessToken;
   }
 
   @override
-  Future<bool> checkAlive({
-    Duration timeout = const Duration(seconds: 5),
-  }) async => alive;
+  Future<bool> checkAlive({Duration timeout = const Duration(seconds: 5)}) async => alive;
 
   @override
   Future<WebSocketChannel> openChannel() async {
@@ -375,11 +335,7 @@ class _TestIrc extends IrcService {
 
 class _NoopIrcRead extends IrcReadService {
   @override
-  Future<void> connect({
-    required String username,
-    required String accessToken,
-    bool useProxy = true,
-  }) async {}
+  Future<void> connect({required String username, required String accessToken, bool useProxy = true}) async {}
 
   /// Feeds a ROOMSTATE through the real dispatch path so readiness tracking
   /// sees the read side confirm like production traffic.
@@ -390,9 +346,7 @@ class _NoopIrcRead extends IrcReadService {
 }
 
 class _TestIrcRead extends IrcReadService {
-  final _statusCtrl = StreamController<IrcConnectionStatus>.broadcast(
-    sync: true,
-  );
+  final _statusCtrl = StreamController<IrcConnectionStatus>.broadcast(sync: true);
 
   bool fakeConnected = false;
 
@@ -407,11 +361,7 @@ class _TestIrcRead extends IrcReadService {
   }
 
   @override
-  Future<void> connect({
-    required String username,
-    required String accessToken,
-    bool useProxy = true,
-  }) async {}
+  Future<void> connect({required String username, required String accessToken, bool useProxy = true}) async {}
 
   @override
   Stream<IrcConnectionStatus> get onStatus => _statusCtrl.stream;
@@ -434,8 +384,7 @@ class _TestIrcRead extends IrcReadService {
 /// EmoteManager that records viewed emotes and feeds a fake channel cache, so
 /// usage tracking is observable without fetching.
 class _SpyEmoteManager extends EmoteManager {
-  _SpyEmoteManager({required super.tier})
-    : super(fetchStagger: Duration.zero, cacheCapMb: 0);
+  _SpyEmoteManager({required super.tier}) : super(fetchStagger: Duration.zero, cacheCapMb: 0);
 
   static const _emote = Emote(
     id: 'e1',
@@ -456,12 +405,10 @@ class _SpyEmoteManager extends EmoteManager {
   Emote? emoteById(String id) => id == _emote.id ? _emote : null;
 
   @override
-  EmoteLookup? byCode(String channel) =>
-      EmoteLookup(byCode: const {'E1': _emote}, suggestions: const [_emote]);
+  EmoteLookup? byCode(String channel) => EmoteLookup(byCode: const {'E1': _emote}, suggestions: const [_emote]);
 
   @override
-  EmoteLookup? byCodeForSender(String channel, String? senderTwitchId) =>
-      byCode(channel);
+  EmoteLookup? byCodeForSender(String channel, String? senderTwitchId) => byCode(channel);
 }
 
 /// SevenTvEventClient that counts subscribe calls, so channel-setup dedup
@@ -518,19 +465,12 @@ class _CachedEmoteManager extends EmoteManager {
   }
 
   @override
-  Future<void> loadUserEmotes(
-    TwitchAuth auth,
-    Map<String, String> openChannelUserIds,
-  ) async {}
+  Future<void> loadUserEmotes(TwitchAuth auth, Map<String, String> openChannelUserIds) async {}
 }
 
 class _NoopBadgeService extends TwitchBadgeService {
   @override
-  Future<void> fetchChannelBadges(
-    TwitchAuth auth,
-    String broadcasterId,
-    String channel,
-  ) async {}
+  Future<void> fetchChannelBadges(TwitchAuth auth, String broadcasterId, String channel) async {}
 }
 
 ChatConnectionManager _makeConn({
@@ -568,17 +508,12 @@ ChatConnectionManager _makeConn({
       session: session,
       bridge: ChatViewBridge(
         mentionsChannel: '@mentions',
-        onSystemMessage:
-            (c, t, {Color? accent, String? messageId, bool keep = false}) {},
+        onSystemMessage: (c, t, {Color? accent, String? messageId, bool keep = false}) {},
         onConnStatus: (c, s) {},
         getSelectedChannel: () => null,
         getMaxMessagesPerChannel: () => maxMessages,
       ),
-      sinks: ChatSinks(
-        onCommand: (t, c, a) {},
-        getReplyToMsg: () => null,
-        setReplyToMsg: (v) {},
-      ),
+      sinks: ChatSinks(onCommand: (t, c, a) {}, getReplyToMsg: () => null, setReplyToMsg: (v) {}),
     ),
   );
 }
@@ -591,8 +526,7 @@ ChatConnectionManager _makeReconnectConn({
   List<String>? channels,
   Map<String, List<TwitchMessage>>? channelMessages,
   Map<String, String>? chatStatus,
-  void Function(String, String, {Color? accent, String? messageId, bool keep})?
-  onSystemMessage,
+  void Function(String, String, {Color? accent, String? messageId, bool keep})? onSystemMessage,
   void Function(String, SystemLine)? onConnStatus,
   String? currentUserLogin,
   void Function(HypeTrainEvent event)? onHypeTrain,
@@ -644,9 +578,7 @@ ChatConnectionManager _makeReconnectConn({
       session: effectiveSession,
       bridge: ChatViewBridge(
         mentionsChannel: '@mentions',
-        onSystemMessage:
-            onSystemMessage ??
-            (c, t, {Color? accent, String? messageId, bool keep = false}) {},
+        onSystemMessage: onSystemMessage ?? (c, t, {Color? accent, String? messageId, bool keep = false}) {},
         onConnStatus: onConnStatus ?? (c, s) {},
         getSelectedChannel: () => null,
         getMaxMessagesPerChannel: () => 100,
@@ -666,19 +598,13 @@ void main() {
   group('proxy routing', () {
     test('anonymous connects skip the proxy', () {
       fakeAsync((async) {
-        final service = _TestReadService([
-          FakeWebSocketChannel(),
-        ], wsUrlOverride: 'ws://proxy.test/ws');
+        final service = _TestReadService([FakeWebSocketChannel()], wsUrlOverride: 'ws://proxy.test/ws');
         service.connect(username: 'user', accessToken: 'token');
         async.flushMicrotasks();
         expect(service.socketUri.host, 'proxy.test');
 
         service.disconnect();
-        service.connect(
-          username: 'justinfan1234',
-          accessToken: 'anonymous',
-          useProxy: false,
-        );
+        service.connect(username: 'justinfan1234', accessToken: 'anonymous', useProxy: false);
         async.flushMicrotasks();
         expect(service.socketUri.host, 'irc-ws.chat.twitch.tv');
         service.dispose();
@@ -732,19 +658,13 @@ void main() {
         async.flushMicrotasks();
         expect(times.length, greaterThanOrEqualTo(6), reason: 'keeps retrying');
 
-        final gaps = [
-          for (var i = 1; i < times.length; i++) times[i] - times[i - 1],
-        ];
+        final gaps = [for (var i = 1; i < times.length; i++) times[i] - times[i - 1]];
         // 1s, 2s, 4s, then 8s (all with ±25% jitter).
         expect(gaps[0].inMilliseconds, inInclusiveRange(700, 1300));
         expect(gaps[1].inMilliseconds, inInclusiveRange(1400, 2600));
         expect(gaps[2].inMilliseconds, inInclusiveRange(2800, 5200));
         expect(gaps[3].inMilliseconds, inInclusiveRange(5600, 10400));
-        expect(
-          gaps[4].inMilliseconds,
-          inInclusiveRange(5600, 10400),
-          reason: 'capped at 8s',
-        );
+        expect(gaps[4].inMilliseconds, inInclusiveRange(5600, 10400), reason: 'capped at 8s');
 
         // Never gives up: keeps retrying long after the old 8-attempt cap.
         async.elapse(const Duration(seconds: 60));
@@ -794,18 +714,10 @@ void main() {
         final service = _TestService([FakeWebSocketChannel(failReady: true)]);
         service.connect(username: 'user', accessToken: 'token');
         async.flushMicrotasks();
-        expect(
-          service.isConnected,
-          isFalse,
-          reason: 'failed handshake must not look connected',
-        );
+        expect(service.isConnected, isFalse, reason: 'failed handshake must not look connected');
 
         async.elapse(const Duration(milliseconds: 1250));
-        expect(
-          service.openAttempts,
-          2,
-          reason: 'reconnect must not bail on the stale socket',
-        );
+        expect(service.openAttempts, 2, reason: 'reconnect must not bail on the stale socket');
 
         service.dispose();
       });
@@ -833,17 +745,9 @@ void main() {
           }
           async.elapse(const Duration(seconds: 31));
           if (answer) {
-            expect(
-              statuses,
-              isNot(contains(IrcConnectionStatus.disconnected)),
-              reason: name,
-            );
+            expect(statuses, isNot(contains(IrcConnectionStatus.disconnected)), reason: name);
           } else {
-            expect(
-              statuses,
-              contains(IrcConnectionStatus.disconnected),
-              reason: name,
-            );
+            expect(statuses, contains(IrcConnectionStatus.disconnected), reason: name);
             async.elapse(const Duration(milliseconds: 1250));
             expect(service.openAttempts, 2, reason: name);
           }
@@ -879,16 +783,8 @@ void main() {
 
   group('checkAlive', () {
     for (final (name, push, expectTrue) in [
-      (
-        'returns true when a PONG echoes the probe token',
-        ':tmi.twitch.tv PONG tmi.twitch.tv :alive-check-0',
-        true,
-      ),
-      (
-        'a stale keepalive PONG does not satisfy an in-flight probe',
-        'PONG :tmi.twitch.tv',
-        null,
-      ),
+      ('returns true when a PONG echoes the probe token', ':tmi.twitch.tv PONG tmi.twitch.tv :alive-check-0', true),
+      ('a stale keepalive PONG does not satisfy an in-flight probe', 'PONG :tmi.twitch.tv', null),
       ('returns false on timeout when no PONG arrives', null, false),
     ]) {
       test(name, () {
@@ -954,9 +850,7 @@ void main() {
     // socket BEFORE emitting `disconnected`, or the hint flickers to
     // "connected" for a frame during a disconnect (disconnect -> connect ->
     // disconnect).
-    void expectDisconnectedWithSocketCleared(
-      void Function(FakeAsync async, _TestService service) trigger,
-    ) {
+    void expectDisconnectedWithSocketCleared(void Function(FakeAsync async, _TestService service) trigger) {
       fakeAsync((async) {
         final channel = FakeWebSocketChannel();
         final service = _TestService([channel]);
@@ -1006,11 +900,7 @@ void main() {
 
         // openChannel resolved and assigned nothing yet: the handshake is
         // still in flight, so the socket must not look connected yet.
-        expect(
-          service.isConnected,
-          isFalse,
-          reason: 'type bar hint must not flip to connected mid-handshake',
-        );
+        expect(service.isConnected, isFalse, reason: 'type bar hint must not flip to connected mid-handshake');
 
         ready.complete();
         async.flushMicrotasks();
@@ -1043,11 +933,7 @@ void main() {
 
         async.elapse(const Duration(milliseconds: 1250));
         expect(service.openAttempts, 2);
-        expect(
-          service.isConnected,
-          isTrue,
-          reason: 'the next attempt connects because the lock was released',
-        );
+        expect(service.isConnected, isTrue, reason: 'the next attempt connects because the lock was released');
 
         service.dispose();
         hanging.dispose();
@@ -1062,9 +948,7 @@ void main() {
         // its own virtual time, not DateTime.now().
         var fakeNow = DateTime(2026, 1, 1);
         final channel = FakeWebSocketChannel();
-        final service = _TestService([
-          channel,
-        ], joinBudget: JoinRateLimiter(now: () => fakeNow));
+        final service = _TestService([channel], joinBudget: JoinRateLimiter(now: () => fakeNow));
         service.connect(username: 'user', accessToken: 'token');
         async.flushMicrotasks();
 
@@ -1108,12 +992,7 @@ void main() {
         // unconfirmed channel under the fakeAsync clock, so count distinct).
         final joined = <String>{};
         for (final line in channel.sent.where((l) => l.startsWith('JOIN #'))) {
-          joined.addAll(
-            line
-                .substring('JOIN #'.length)
-                .split(',')
-                .map((c) => c.startsWith('#') ? c.substring(1) : c),
-          );
+          joined.addAll(line.substring('JOIN #'.length).split(',').map((c) => c.startsWith('#') ? c.substring(1) : c));
         }
         expect(joined.length, 25);
 
@@ -1184,11 +1063,7 @@ void main() {
           limiter.enqueue(c, IrcSocketRole.read);
         }
         await Future.delayed(Duration.zero);
-        expect(
-          sent.expand((batch) => batch),
-          expected,
-          reason: 'bypass $bypass',
-        );
+        expect(sent.expand((batch) => batch), expected, reason: 'bypass $bypass');
         limiter.clear();
       }
     });
@@ -1227,17 +1102,12 @@ void main() {
                     .map((c) => c.startsWith('#') ? c.substring(1) : c)
                     .length
               : 0;
-          return writeChannel.sent.fold(0, (s, l) => s + from(l)) +
-              readChannel.sent.fold(0, (s, l) => s + from(l));
+          return writeChannel.sent.fold(0, (s, l) => s + from(l)) + readChannel.sent.fold(0, (s, l) => s + from(l));
         }
 
         // First tick sends one batch (6) of the head role; the role switch
         // ends the tick, so read waits for the next one.
-        expect(
-          totalJoinedChannels(),
-          6,
-          reason: 'the shared bucket caps both sockets',
-        );
+        expect(totalJoinedChannels(), 6, reason: 'the shared bucket caps both sockets');
 
         // Echo ROOMSTATE like the real server so sweeps stay quiet.
         void confirmEchoes() {
@@ -1276,25 +1146,15 @@ void main() {
         // Sweeps may legitimately re-send a channel whose echo had not been
         // fed back yet; every channel must be joined at least once.
         final joinedWrite = <String>{};
-        for (final line in writeChannel.sent.where(
-          (l) => l.startsWith('JOIN #'),
-        )) {
+        for (final line in writeChannel.sent.where((l) => l.startsWith('JOIN #'))) {
           joinedWrite.addAll(
-            line
-                .substring('JOIN #'.length)
-                .split(',')
-                .map((c) => c.startsWith('#') ? c.substring(1) : c),
+            line.substring('JOIN #'.length).split(',').map((c) => c.startsWith('#') ? c.substring(1) : c),
           );
         }
         final joinedRead = <String>{};
-        for (final line in readChannel.sent.where(
-          (l) => l.startsWith('JOIN #'),
-        )) {
+        for (final line in readChannel.sent.where((l) => l.startsWith('JOIN #'))) {
           joinedRead.addAll(
-            line
-                .substring('JOIN #'.length)
-                .split(',')
-                .map((c) => c.startsWith('#') ? c.substring(1) : c),
+            line.substring('JOIN #'.length).split(',').map((c) => c.startsWith('#') ? c.substring(1) : c),
           );
         }
         expect(joinedWrite.length, 12);
@@ -1307,42 +1167,35 @@ void main() {
       });
     });
 
-    test(
-      'a unit whose sockets all fail stays queued without consuming tokens',
-      () {
-        fakeAsync((async) {
-          final clock = DateTime(2026, 1, 1);
-          var fakeNow = clock;
-          final budget = JoinRateLimiter(now: () => fakeNow);
-          var attempts = 0;
-          budget.registerHandler(IrcSocketRole.write, (_) {
-            attempts++;
-            return false; // socket down
-          });
-
-          budget.enqueue('chan', IrcSocketRole.write);
-          async.flushMicrotasks();
-          expect(attempts, 1, reason: 'the pump attempted the unit');
-          expect(
-            budget.availableTokens,
-            20,
-            reason: 'a failed send must not consume a token',
-          );
-
-          // The socket comes back: the SAME unit completes on a later pump.
-          budget.registerHandler(IrcSocketRole.write, (_) {
-            attempts++;
-            return true;
-          });
-          fakeNow = fakeNow.add(const Duration(milliseconds: 3100));
-          async.elapse(const Duration(milliseconds: 3100));
-          async.flushMicrotasks();
-
-          expect(attempts, 2);
-          expect(budget.availableTokens, closeTo(19, 0.001));
+    test('a unit whose sockets all fail stays queued without consuming tokens', () {
+      fakeAsync((async) {
+        final clock = DateTime(2026, 1, 1);
+        var fakeNow = clock;
+        final budget = JoinRateLimiter(now: () => fakeNow);
+        var attempts = 0;
+        budget.registerHandler(IrcSocketRole.write, (_) {
+          attempts++;
+          return false; // socket down
         });
-      },
-    );
+
+        budget.enqueue('chan', IrcSocketRole.write);
+        async.flushMicrotasks();
+        expect(attempts, 1, reason: 'the pump attempted the unit');
+        expect(budget.availableTokens, 20, reason: 'a failed send must not consume a token');
+
+        // The socket comes back: the SAME unit completes on a later pump.
+        budget.registerHandler(IrcSocketRole.write, (_) {
+          attempts++;
+          return true;
+        });
+        fakeNow = fakeNow.add(const Duration(milliseconds: 3100));
+        async.elapse(const Duration(milliseconds: 3100));
+        async.flushMicrotasks();
+
+        expect(attempts, 2);
+        expect(budget.availableTokens, closeTo(19, 0.001));
+      });
+    });
   });
 
   group('ROOMSTATE rejoin sweep', () {
@@ -1355,8 +1208,7 @@ void main() {
 
         service.join('abc');
         async.flushMicrotasks();
-        List<String> joins() =>
-            channel.sent.where((l) => l == 'JOIN #abc').toList();
+        List<String> joins() => channel.sent.where((l) => l == 'JOIN #abc').toList();
         expect(joins(), hasLength(1));
 
         // No ROOMSTATE echoed: the sweep re-JOINs after the confirm window.
@@ -1369,11 +1221,7 @@ void main() {
         async.flushMicrotasks();
         async.elapse(const Duration(seconds: 22));
         async.flushMicrotasks();
-        expect(
-          joins(),
-          hasLength(2),
-          reason: 'a confirmed channel is never re-sent',
-        );
+        expect(joins(), hasLength(2), reason: 'a confirmed channel is never re-sent');
 
         service.dispose();
         channel.dispose();
@@ -1393,8 +1241,7 @@ void main() {
 
         service.join('dead');
         async.flushMicrotasks();
-        List<String> joins() =>
-            channel.sent.where((l) => l == 'JOIN #dead').toList();
+        List<String> joins() => channel.sent.where((l) => l == 'JOIN #dead').toList();
         expect(joins(), hasLength(1));
 
         channel.push(
@@ -1412,11 +1259,7 @@ void main() {
           ':This channel has been suspended or closed.',
         );
         async.flushMicrotasks();
-        expect(
-          failures,
-          hasLength(1),
-          reason: 'one refusal per channel per socket',
-        );
+        expect(failures, hasLength(1), reason: 'one refusal per channel per socket');
 
         // ...and neither the sweep nor the slow retry re-sends a refused
         // JOIN: every retry would only repeat the notice.
@@ -1439,8 +1282,7 @@ void main() {
 
         service.join('ghost');
         async.flushMicrotasks();
-        List<String> joins() =>
-            channel.sent.where((l) => l == 'JOIN #ghost').toList();
+        List<String> joins() => channel.sent.where((l) => l == 'JOIN #ghost').toList();
 
         // Fast sweep: 4 re-JOIN rounds (t=10s..40s), no failure yet.
         async.elapse(const Duration(seconds: 45));
@@ -1481,8 +1323,7 @@ void main() {
 
         service.join('ghost');
         async.flushMicrotasks();
-        List<String> joins() =>
-            channel.sent.where((l) => l == 'JOIN #ghost').toList();
+        List<String> joins() => channel.sent.where((l) => l == 'JOIN #ghost').toList();
 
         // Exhaust the fast sweep (failure at t=50s), first slow retry at
         // t=110s.
@@ -1493,11 +1334,7 @@ void main() {
         channel.push('@room-id=1 :tmi.twitch.tv ROOMSTATE #ghost');
         async.flushMicrotasks();
         async.elapse(const Duration(minutes: 20));
-        expect(
-          joins(),
-          hasLength(6),
-          reason: 'a confirmed channel is never retried',
-        );
+        expect(joins(), hasLength(6), reason: 'a confirmed channel is never retried');
 
         service.dispose();
         channel.dispose();
@@ -1551,11 +1388,7 @@ void main() {
         async.flushMicrotasks();
         service.part('gone');
         async.elapse(const Duration(seconds: 15));
-        expect(
-          timedOut,
-          isEmpty,
-          reason: 'confirmed and parted never time out',
-        );
+        expect(timedOut, isEmpty, reason: 'confirmed and parted never time out');
 
         service.join('late');
         async.flushMicrotasks();
@@ -1568,39 +1401,36 @@ void main() {
   });
 
   group('connectivity accelerator', () {
-    test(
-      'coming back online wakes the backoff early while an offline blip never stops the retry loop',
-      () {
-        fakeAsync((async) {
-          final conn = ConnectivityService();
-          conn.debugSetResults(const [ConnectivityResult.none]);
-          final times = <Duration>[];
-          final service = _TestService(
-            [FakeWebSocketChannel(failReady: true)],
-            connectivityService: conn,
-            onOpen: () => times.add(async.elapsed),
-          );
-          service.connect(username: 'user', accessToken: 'token');
-          async.flushMicrotasks();
-          expect(times, hasLength(1));
-          async.elapse(const Duration(milliseconds: 200));
-          expect(times, hasLength(1));
-          conn.debugSetResults(const [ConnectivityResult.wifi]);
-          async.flushMicrotasks();
-          expect(times, hasLength(2));
-          expect(
-            times[1],
-            lessThan(const Duration(milliseconds: 900)),
-            reason: 'the backoff wait must be shortened, not run out',
-          );
-          conn.debugSetResults(const [ConnectivityResult.none]);
-          async.elapse(const Duration(seconds: 30));
-          expect(times.length, greaterThanOrEqualTo(4));
-          service.dispose();
-          conn.dispose();
-        });
-      },
-    );
+    test('coming back online wakes the backoff early while an offline blip never stops the retry loop', () {
+      fakeAsync((async) {
+        final conn = ConnectivityService();
+        conn.debugSetResults(const [ConnectivityResult.none]);
+        final times = <Duration>[];
+        final service = _TestService(
+          [FakeWebSocketChannel(failReady: true)],
+          connectivityService: conn,
+          onOpen: () => times.add(async.elapsed),
+        );
+        service.connect(username: 'user', accessToken: 'token');
+        async.flushMicrotasks();
+        expect(times, hasLength(1));
+        async.elapse(const Duration(milliseconds: 200));
+        expect(times, hasLength(1));
+        conn.debugSetResults(const [ConnectivityResult.wifi]);
+        async.flushMicrotasks();
+        expect(times, hasLength(2));
+        expect(
+          times[1],
+          lessThan(const Duration(milliseconds: 900)),
+          reason: 'the backoff wait must be shortened, not run out',
+        );
+        conn.debugSetResults(const [ConnectivityResult.none]);
+        async.elapse(const Duration(seconds: 30));
+        expect(times.length, greaterThanOrEqualTo(4));
+        service.dispose();
+        conn.dispose();
+      });
+    });
   });
 
   late IrcReadService service;
@@ -1619,14 +1449,8 @@ void main() {
   Future<void> flush() => Future<void>.delayed(Duration.zero);
 
   test('a command with an empty first param is ignored', () {
-    expect(
-      () => service.handleLine(':tmi.twitch.tv CLEARMSG  :x'),
-      returnsNormally,
-    );
-    expect(
-      () => service.handleLine(':tmi.twitch.tv PRIVMSG  :x'),
-      returnsNormally,
-    );
+    expect(() => service.handleLine(':tmi.twitch.tv CLEARMSG  :x'), returnsNormally);
+    expect(() => service.handleLine(':tmi.twitch.tv PRIVMSG  :x'), returnsNormally);
   });
 
   group('moderation lines', () {
@@ -1634,17 +1458,11 @@ void main() {
       final events = <IrcMessageDeletedEvent>[];
       decoder.onMessageDeleted.listen(events.add);
 
-      service.handleLine(
-        '@login=forsen;target-msg-id=abc-123 :tmi.twitch.tv CLEARMSG #xqc :bad message',
-      );
+      service.handleLine('@login=forsen;target-msg-id=abc-123 :tmi.twitch.tv CLEARMSG #xqc :bad message');
       // No target-msg-id: ignored.
-      service.handleLine(
-        '@login=forsen :tmi.twitch.tv CLEARMSG #xqc :bad message',
-      );
+      service.handleLine('@login=forsen :tmi.twitch.tv CLEARMSG #xqc :bad message');
       // No login: the user defaults to unknown.
-      service.handleLine(
-        '@target-msg-id=xyz :tmi.twitch.tv CLEARMSG #xqc :deleted',
-      );
+      service.handleLine('@target-msg-id=xyz :tmi.twitch.tv CLEARMSG #xqc :deleted');
       await flush();
 
       expect(events, hasLength(2));
@@ -1662,21 +1480,13 @@ void main() {
       decoder.onChannelClear.listen(clears.add);
 
       service.handleLine(':tmi.twitch.tv CLEARCHAT #xqc :forsen');
-      service.handleLine(
-        '@ban-duration=300;target-user-id=12345 :tmi.twitch.tv CLEARCHAT #xqc :forsen',
-      );
+      service.handleLine('@ban-duration=300;target-user-id=12345 :tmi.twitch.tv CLEARCHAT #xqc :forsen');
       service.handleLine(':tmi.twitch.tv CLEARCHAT #xqc');
       await flush();
 
       expect(bans, hasLength(2));
-      expect(
-        (bans[0].user, bans[0].isTimeout, bans[0].duration),
-        ('forsen', false, null),
-      );
-      expect(
-        (bans[1].user, bans[1].isTimeout, bans[1].duration),
-        ('forsen', true, 300),
-      );
+      expect((bans[0].user, bans[0].isTimeout, bans[0].duration), ('forsen', false, null));
+      expect((bans[1].user, bans[1].isTimeout, bans[1].duration), ('forsen', true, 300));
       expect(clears.single.channel, 'xqc');
     });
   });
@@ -1688,13 +1498,9 @@ void main() {
       decoder.onSelfModerator.listen(roles.add);
       decoder.onMessage.listen((_) => messageCount++);
 
-      service.handleLine(
-        '@badges=moderator/1;mod=1 :tmi.twitch.tv USERSTATE #xqc',
-      );
+      service.handleLine('@badges=moderator/1;mod=1 :tmi.twitch.tv USERSTATE #xqc');
       service.handleLine('@badges=;mod=0 :tmi.twitch.tv USERSTATE #xqc');
-      service.handleLine(
-        '@badges=broadcaster/1;mod=0 :tmi.twitch.tv USERSTATE #me',
-      );
+      service.handleLine('@badges=broadcaster/1;mod=0 :tmi.twitch.tv USERSTATE #me');
       // GLOBALUSERSTATE carries no channel, so no role change.
       service.handleLine('@badges=;mod=0 :tmi.twitch.tv GLOBALUSERSTATE');
       await flush();
@@ -1711,9 +1517,7 @@ void main() {
         '@badges=;client-nonce=abc123;id=def-456;mod=0 '
         ':tmi.twitch.tv USERSTATE #xqc',
       );
-      service.handleLine(
-        '@badges=;client-nonce=zzz :tmi.twitch.tv GLOBALUSERSTATE',
-      );
+      service.handleLine('@badges=;client-nonce=zzz :tmi.twitch.tv GLOBALUSERSTATE');
       await flush();
 
       expect(states, [('xqc', 'def-456', 'abc123')]);
@@ -1739,9 +1543,7 @@ void main() {
       expect(userNotices.single.announcementColor, 'GREEN');
       expect(userNotices.single.emotePositions!.single.emoteCode, 'PogChamp');
 
-      service.handleLine(
-        '@msg-id=slow_on :tmi.twitch.tv NOTICE #xqc :This room is now in slow mode.',
-      );
+      service.handleLine('@msg-id=slow_on :tmi.twitch.tv NOTICE #xqc :This room is now in slow mode.');
       await flush();
       expect(notices.single.msgId, 'slow_on');
       expect(userNotices, hasLength(1));
@@ -1773,22 +1575,17 @@ void main() {
       expect(esService.sessionId, 'c');
     });
 
-    test(
-      'waitForSession completes on welcome or returns the current',
-      () async {
-        final future = esService.waitForSession();
-        esService.handleRawMessage(_welcome(id: 'sess-completer'));
-        expect(await future, 'sess-completer');
-        expect(await esService.waitForSession(), 'sess-completer');
-      },
-    );
+    test('waitForSession completes on welcome or returns the current', () async {
+      final future = esService.waitForSession();
+      esService.handleRawMessage(_welcome(id: 'sess-completer'));
+      expect(await future, 'sess-completer');
+      expect(await esService.waitForSession(), 'sess-completer');
+    });
 
     test('isStale follows the injected clock', () {
       fakeAsync((async) {
         var now = DateTime(2026, 1, 1);
-        final service = _TestEventSub([
-          FakeWebSocketChannel(),
-        ], clock: () => now);
+        final service = _TestEventSub([FakeWebSocketChannel()], clock: () => now);
         service.connect();
         async.flushMicrotasks();
         service.handleRawMessage(_welcome(id: 'stale-check'));
@@ -1885,10 +1682,7 @@ void main() {
       expect(emoteEvents, hasLength(2));
       final event = emoteEvents[0];
       expect(event.emoteSetId, 'set123');
-      expect(event.added.map((e) => (e.id, e.name)), [
-        ('a1', 'Emote1'),
-        ('a2', 'Emote2'),
-      ]);
+      expect(event.added.map((e) => (e.id, e.name)), [('a1', 'Emote1'), ('a2', 'Emote2')]);
       expect(event.removed.single.id, 'r1');
       expect(event.renamed.single.newName, 'RenamedNew');
       expect(event.renamed.single.oldName, 'RenamedOld');
@@ -1901,16 +1695,9 @@ void main() {
     test('user.update reports emote set switches only', () {
       client.handleRawMessage(_hello());
       client.handleRawMessage(
-        _userUpdate(
-          userId: 'user123',
-          newEmoteSetId: 'newset',
-          oldEmoteSetId: 'oldset',
-          actor: 'streamer',
-        ),
+        _userUpdate(userId: 'user123', newEmoteSetId: 'newset', oldEmoteSetId: 'oldset', actor: 'streamer'),
       );
-      client.handleRawMessage(
-        _userUpdate(userId: 'u2', newEmoteSetId: 'a', oldEmoteSetId: 'b'),
-      );
+      client.handleRawMessage(_userUpdate(userId: 'u2', newEmoteSetId: 'a', oldEmoteSetId: 'b'));
       for (final changes in [
         [
           {'key': 'other_field', 'value': 'foo', 'old_value': 'bar'},
@@ -1970,38 +1757,35 @@ void main() {
     // Shipped bug: a socket that died while offline kept its dead channel,
     // and the back-online listener only dialed with no channel, so nothing
     // reconnected until the 30s watchdog.
-    test(
-      'EventSub reconnects when the network returns after an offline drop',
-      () {
-        fakeAsync((async) {
-          final conn = ConnectivityService();
-          conn.debugSetResults(const [ConnectivityResult.wifi]);
-          final first = FakeWebSocketChannel();
-          final c = _TestEventSub([
-            first,
-            FakeWebSocketChannel(failReady: true),
-            FakeWebSocketChannel(),
-          ], connectivityService: conn);
-          c.connect();
-          async.flushMicrotasks();
-          expect(c.isConnected, isTrue);
+    test('EventSub reconnects when the network returns after an offline drop', () {
+      fakeAsync((async) {
+        final conn = ConnectivityService();
+        conn.debugSetResults(const [ConnectivityResult.wifi]);
+        final first = FakeWebSocketChannel();
+        final c = _TestEventSub([
+          first,
+          FakeWebSocketChannel(failReady: true),
+          FakeWebSocketChannel(),
+        ], connectivityService: conn);
+        c.connect();
+        async.flushMicrotasks();
+        expect(c.isConnected, isTrue);
 
-          conn.debugSetResults(const [ConnectivityResult.none]);
-          first.failNow();
-          async.flushMicrotasks();
-          expect(c.isConnected, isFalse, reason: 'the dead socket is dropped');
+        conn.debugSetResults(const [ConnectivityResult.none]);
+        first.failNow();
+        async.flushMicrotasks();
+        expect(c.isConnected, isFalse, reason: 'the dead socket is dropped');
 
-          async.elapse(const Duration(milliseconds: 1500));
-          expect(c.opened, 2, reason: 'offline retries keep going');
-          conn.debugSetResults(const [ConnectivityResult.wifi]);
-          async.flushMicrotasks();
-          expect(c.opened, 3, reason: 'back online dials at once');
-          expect(c.isConnected, isTrue);
-          c.dispose();
-          conn.dispose();
-        });
-      },
-    );
+        async.elapse(const Duration(milliseconds: 1500));
+        expect(c.opened, 2, reason: 'offline retries keep going');
+        conn.debugSetResults(const [ConnectivityResult.wifi]);
+        async.flushMicrotasks();
+        expect(c.opened, 3, reason: 'back online dials at once');
+        expect(c.isConnected, isTrue);
+        c.dispose();
+        conn.dispose();
+      });
+    });
 
     test('events after dispose are ignored', () {
       client.handleRawMessage(_hello());
@@ -2026,9 +1810,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('truncate trims to maxMessages and no-ops under the limit', () {
     for (final (count, expected) in [(25, 10), (5, 5)]) {
-      final msgs = <String, List<TwitchMessage>>{
-        'test': List.generate(count, (i) => _msg('m$i', 'msg $i')),
-      };
+      final msgs = <String, List<TwitchMessage>>{'test': List.generate(count, (i) => _msg('m$i', 'msg $i'))};
       final conn = _makeConn(channelMessages: msgs, maxMessages: 10);
       conn.chat.channelFor('test')!.truncate(10);
       expect(conn.chat.channelFor('test')!.messages.length, expected);
@@ -2047,44 +1829,31 @@ void main() {
       };
       final conn = _makeConn(channelMessages: msgs, maxMessages: 10);
       conn.chat.channelFor('test')!.truncate(10);
-      final ids = conn.chat
-          .channelFor('test')!
-          .messages
-          .items
-          .map((m) => m.messageId)
-          .toSet();
+      final ids = conn.chat.channelFor('test')!.messages.items.map((m) => m.messageId).toSet();
       for (final id in ['parent', 'child', 'grand']) {
         expect(ids.contains(id), keepParent, reason: '$id at $fillers fillers');
       }
     }
   });
 
-  test(
-    'handles multiple independent threads with one inside and one outside the limit',
-    () {
-      for (final (fillers, keepB) in [(6, true), (8, false)]) {
-        final msgs = <String, List<TwitchMessage>>{
-          'test': [
-            ...List.generate(fillers, (i) => _msg('f$i', 'filler $i')),
-            _msg('aChild', 'reply', replyToParentId: 'aParent'),
-            _msg('aParent', 'root A'),
-            _msg('bChild', 'reply', replyToParentId: 'bParent'),
-            _msg('bParent', 'root B'),
-          ],
-        };
-        final conn = _makeConn(channelMessages: msgs, maxMessages: 10);
-        conn.chat.channelFor('test')!.truncate(10);
-        final ids = conn.chat
-            .channelFor('test')!
-            .messages
-            .items
-            .map((m) => m.messageId)
-            .toSet();
-        expect(ids.contains('aParent'), isTrue, reason: 'thread A stays');
-        expect(ids.contains('bParent'), keepB, reason: 'thread B keeps $keepB');
-      }
-    },
-  );
+  test('handles multiple independent threads with one inside and one outside the limit', () {
+    for (final (fillers, keepB) in [(6, true), (8, false)]) {
+      final msgs = <String, List<TwitchMessage>>{
+        'test': [
+          ...List.generate(fillers, (i) => _msg('f$i', 'filler $i')),
+          _msg('aChild', 'reply', replyToParentId: 'aParent'),
+          _msg('aParent', 'root A'),
+          _msg('bChild', 'reply', replyToParentId: 'bParent'),
+          _msg('bParent', 'root B'),
+        ],
+      };
+      final conn = _makeConn(channelMessages: msgs, maxMessages: 10);
+      conn.chat.channelFor('test')!.truncate(10);
+      final ids = conn.chat.channelFor('test')!.messages.items.map((m) => m.messageId).toSet();
+      expect(ids.contains('aParent'), isTrue, reason: 'thread A stays');
+      expect(ids.contains('bParent'), keepB, reason: 'thread B keeps $keepB');
+    }
+  });
 
   group('thread stress', () {
     test('deeply nested chain pins 20 newest members', () {
@@ -2096,12 +1865,7 @@ void main() {
       const fillerCount = 50;
       final msgs = <String, List<TwitchMessage>>{
         'test': [
-          for (var i = chainLen - 1; i >= 0; i--)
-            _msg(
-              'r$i',
-              'reply $i',
-              replyToParentId: i > 0 ? 'r${i - 1}' : null,
-            ),
+          for (var i = chainLen - 1; i >= 0; i--) _msg('r$i', 'reply $i', replyToParentId: i > 0 ? 'r${i - 1}' : null),
           for (var i = 0; i < fillerCount; i++) _msg('f$i', 'filler $i'),
         ],
       };
@@ -2139,13 +1903,7 @@ void main() {
           _msg('root', 'root'),
           for (var i = 0; i < limit; i++) _msg('f$i', 'filler $i'),
           for (var i = 0; i < limit; i++)
-            TwitchMessage(
-              login: '',
-              text: 'sys $i',
-              messageId: 's$i',
-              channel: 'test',
-              isSystem: true,
-            ),
+            TwitchMessage(login: '', text: 'sys $i', messageId: 's$i', channel: 'test', isSystem: true),
         ],
       };
       final conn = _makeConn(channelMessages: msgs, maxMessages: limit);
@@ -2190,14 +1948,7 @@ void main() {
       conn.onMessage(_msg('r1', 'root'));
       conn.onMessage(_taggedMsg('c1', 'child', rootId: 'r1'));
 
-      expect(
-        conn.chat
-            .channelFor('test')!
-            .threads
-            .threadFor('r1')!
-            .map((m) => m.messageId),
-        ['r1', 'c1'],
-      );
+      expect(conn.chat.channelFor('test')!.threads.threadFor('r1')!.map((m) => m.messageId), ['r1', 'c1']);
 
       // Double delivery stays idempotent.
       final testChannel = conn.chat.channelFor('test')!;
@@ -2205,14 +1956,7 @@ void main() {
         _msg('r1', 'root'),
         _taggedMsg('c1', 'child', rootId: 'r1'),
       ], lookupRoot: testChannel.messages.byId);
-      expect(
-        conn.chat
-            .channelFor('test')!
-            .threads
-            .threadFor('r1')!
-            .map((m) => m.messageId),
-        ['r1', 'c1'],
-      );
+      expect(conn.chat.channelFor('test')!.threads.threadFor('r1')!.map((m) => m.messageId), ['r1', 'c1']);
     });
 
     test('decay drops evicted replies but keeps the pinned root openable', () {
@@ -2224,11 +1968,7 @@ void main() {
       };
       final conn = _makeConn(channelMessages: msgs, maxMessages: 10);
       final testChannel = conn.chat.channelFor('test')!;
-      testChannel.threads.index([
-        root,
-        c1,
-        c2,
-      ], lookupRoot: testChannel.messages.byId);
+      testChannel.threads.index([root, c1, c2], lookupRoot: testChannel.messages.byId);
 
       // Everything (root included) gets evicted from the chat buffer.
       testChannel.threads.decay([c1, c2, root]);
@@ -2277,11 +2017,7 @@ void main() {
       // Cap 10 gives slack 2: the buffer may hold 12 before a trim runs.
       conn.onMessage(_msg('b1', 'burst 1'));
       conn.onMessage(_msg('b2', 'burst 2'));
-      expect(
-        messages.length,
-        12,
-        reason: 'inside the slack, live messages do not trim per message',
-      );
+      expect(messages.length, 12, reason: 'inside the slack, live messages do not trim per message');
       expect(messages.chatRows.length, 10, reason: 'chat never shows past cap');
 
       conn.onMessage(_msg('b3', 'burst 3'));
@@ -2291,10 +2027,7 @@ void main() {
 
   group('own message tags', () {
     ChatConnectionManager connWith(Map<String, String> tags, String text) {
-      final conn = _makeConn(
-        channelMessages: <String, List<TwitchMessage>>{'test': []},
-        maxMessages: 100,
-      );
+      final conn = _makeConn(channelMessages: <String, List<TwitchMessage>>{'test': []}, maxMessages: 100);
       conn.onOwnIrcMessage(
         IrcMessage(
           tags: tags,
@@ -2307,21 +2040,13 @@ void main() {
       return conn;
     }
 
-    TwitchMessage first(ChatConnectionManager c) =>
-        c.chat.channelFor('test')!.messages.items.first;
+    TwitchMessage first(ChatConnectionManager c) => c.chat.channelFor('test')!.messages.items.first;
 
     test('badges parse from the tag, absent tag leaves them null', () {
       final withBadges = first(
-        connWith({
-          'badges': 'broadcaster/1,subscriber/12',
-          'display-name': 'TestUser',
-          'id': 'msg1',
-        }, 'hello'),
+        connWith({'badges': 'broadcaster/1,subscriber/12', 'display-name': 'TestUser', 'id': 'msg1'}, 'hello'),
       );
-      expect(withBadges.badges!.map((b) => b.setId), [
-        'broadcaster',
-        'subscriber',
-      ]);
+      expect(withBadges.badges!.map((b) => b.setId), ['broadcaster', 'subscriber']);
       expect(first(connWith({'id': 'msg2'}, 'hello')).badges, isNull);
     });
 
@@ -2330,25 +2055,14 @@ void main() {
       expect(plain.text, 'waves');
       expect(plain.isAction, isTrue);
 
-      final withEmote = first(
-        connWith({
-          'id': 'me2',
-          'emotes': '123:0-7',
-        }, '\x01ACTION PogChamp hi\x01'),
-      );
+      final withEmote = first(connWith({'id': 'me2', 'emotes': '123:0-7'}, '\x01ACTION PogChamp hi\x01'));
       expect(withEmote.text, 'PogChamp hi');
       final pos = withEmote.emotePositions!.single;
       expect((pos.emoteCode, pos.startIndex, pos.endIndex), ('PogChamp', 0, 8));
     });
 
     test('cheers carry bits and the purple accent, plain lines do not', () {
-      final cheer = first(
-        connWith({
-          'badges': 'bits/1000',
-          'bits': '100',
-          'id': 'msg-cheer',
-        }, 'Cheer100 take my bits'),
-      );
+      final cheer = first(connWith({'badges': 'bits/1000', 'bits': '100', 'id': 'msg-cheer'}, 'Cheer100 take my bits'));
       expect(cheer.bitsAmount, 100);
       expect(cheer.systemAccent, const Color(0xFF7C47D1));
       expect(cheer.text, 'Cheer100 take my bits');
@@ -2381,16 +2095,10 @@ void main() {
       }
       if (url.contains('/helix/chat/messages')) {
         helixChatSends++;
-        return http.Response(
-          '{"data":[{"is_sent":true,"message_id":"mid-1"}]}',
-          200,
-        );
+        return http.Response('{"data":[{"is_sent":true,"message_id":"mid-1"}]}', 200);
       }
       if (url.contains('/helix/users')) {
-        return http.Response(
-          '{"data":[{"id":"999","login":"test","display_name":"Test"}]}',
-          200,
-        );
+        return http.Response('{"data":[{"id":"999","login":"test","display_name":"Test"}]}', 200);
       }
       return http.Response('{}', 200);
     }
@@ -2409,30 +2117,21 @@ void main() {
           onReconnected: () {},
           client: MockClient((request) async {
             if (request.url.path == '/helix/users') return userResponse.future;
-            return http.Response(
-              '{"login":"alice","user_id":"111","expires_in":3600,"scopes":[]}',
-              200,
-            );
+            return http.Response('{"login":"alice","user_id":"111","expires_in":3600,"scopes":[]}', 200);
           }),
         );
         conn.connect();
         async.flushMicrotasks();
 
         auth.markActiveExpired();
-        userResponse.complete(
-          http.Response('{"data":[{"id":"111","login":"alice"}]}', 200),
-        );
+        userResponse.complete(http.Response('{"data":[{"id":"111","login":"alice"}]}', 200));
         async.flushMicrotasks();
 
         expect(auth.login, isNull);
         expect(auth.userId, isNull);
         expect(conn.config.session.login, isNull);
         expect(irc.connectCalls, 1, reason: 'expired auth falls back once');
-        expect(
-          irc.token,
-          'anonymous',
-          reason: 'the dead token is never dialed',
-        );
+        expect(irc.token, 'anonymous', reason: 'the dead token is never dialed');
 
         conn.dispose();
         irc.dispose();
@@ -2470,10 +2169,7 @@ void main() {
               pending.add(response);
               return response.future;
             }
-            return http.Response(
-              '{"message":"Unauthorized","status":401}',
-              401,
-            );
+            return http.Response('{"message":"Unauthorized","status":401}', 401);
           }),
         );
         conn.connect();
@@ -2554,11 +2250,7 @@ void main() {
       await conn.connect();
 
       expect(irc.username, 'bob');
-      expect(
-        conn.readDecoder.selfBadges,
-        isEmpty,
-        reason: "alice's badges must not bypass bob's slow mode",
-      );
+      expect(conn.readDecoder.selfBadges, isEmpty, reason: "alice's badges must not bypass bob's slow mode");
       expect(conn.sender.hasWireText, isFalse);
 
       // The new socket is up but #test is not re-joined yet. The write socket
@@ -2616,55 +2308,41 @@ void main() {
       conn.dispose();
     });
 
-    test(
-      're-subscribe clears stale readiness so the input stays disabled',
-      () async {
-        final irc = _RecordingIrc();
-        final auth = TwitchAuth();
-        auth.setUser('alice', '111');
-        auth.setCredentials(accessToken: 'token_a');
-        final readConn = _NoopIrcRead();
-        final chat = Chat();
-        chat.ensure('test');
-        chat.channelFor('test')?.info.setBroadcasterId('999');
-        final conn = _makeReconnectConn(
-          eventSub: _NoopEventSub(),
-          irc: irc,
-          ircRead: readConn,
-          currentUserLogin: 'alice',
-          auth: auth,
-          chat: chat,
-          onReconnected: () {},
-          client: http_testing.MockClient(
-            (request) async => http.Response(
-              '{"data":[{"id":"999","login":"test","display_name":"Test"}]}',
-              200,
-            ),
-          ),
-        );
-        await conn.connect();
-        irc.emitConnected();
-        irc.handleLine('@room-id=1 :tmi.twitch.tv ROOMSTATE #test');
-        readConn.confirmJoin('test');
-        await Future<void>.delayed(Duration.zero);
-        expect(
-          conn.isChannelChatReady('test'),
-          isTrue,
-          reason: 'ready once the read JOIN confirms',
-        );
+    test('re-subscribe clears stale readiness so the input stays disabled', () async {
+      final irc = _RecordingIrc();
+      final auth = TwitchAuth();
+      auth.setUser('alice', '111');
+      auth.setCredentials(accessToken: 'token_a');
+      final readConn = _NoopIrcRead();
+      final chat = Chat();
+      chat.ensure('test');
+      chat.channelFor('test')?.info.setBroadcasterId('999');
+      final conn = _makeReconnectConn(
+        eventSub: _NoopEventSub(),
+        irc: irc,
+        ircRead: readConn,
+        currentUserLogin: 'alice',
+        auth: auth,
+        chat: chat,
+        onReconnected: () {},
+        client: http_testing.MockClient(
+          (request) async => http.Response('{"data":[{"id":"999","login":"test","display_name":"Test"}]}', 200),
+        ),
+      );
+      await conn.connect();
+      irc.emitConnected();
+      irc.handleLine('@room-id=1 :tmi.twitch.tv ROOMSTATE #test');
+      readConn.confirmJoin('test');
+      await Future<void>.delayed(Duration.zero);
+      expect(conn.isChannelChatReady('test'), isTrue, reason: 'ready once the read JOIN confirms');
 
-        // Re-subscribe must drop stale membership so the composer stays disabled
-        // during the pending re-join instead of letting a PRIVMSG vanish.
-        await conn.subscribeChannel('test');
-        expect(
-          conn.isChannelChatReady('test'),
-          isFalse,
-          reason: 'stale readiness cleared on re-subscribe',
-        );
+      // Re-subscribe must drop stale membership so the composer stays disabled
+      // during the pending re-join instead of letting a PRIVMSG vanish.
+      await conn.subscribeChannel('test');
+      expect(conn.isChannelChatReady('test'), isFalse, reason: 'stale readiness cleared on re-subscribe');
 
-        conn.dispose();
-      },
-    );
+      conn.dispose();
+    });
 
     test('read-socket auth failure triggers re-auth', () async {
       final expired = <String>[];
@@ -2684,35 +2362,21 @@ void main() {
         auth: auth,
         chat: chat,
         onReconnected: () {},
-        onSystemMessage:
-            (c, t, {Color? accent, String? messageId, bool keep = false}) {
-              if (t.startsWith('Login expired')) expired.add(t);
-            },
+        onSystemMessage: (c, t, {Color? accent, String? messageId, bool keep = false}) {
+          if (t.startsWith('Login expired')) expired.add(t);
+        },
         client: http_testing.MockClient(
-          (request) async => http.Response(
-            '{"data":[{"id":"999","login":"test","display_name":"Test"}]}',
-            200,
-          ),
+          (request) async => http.Response('{"data":[{"id":"999","login":"test","display_name":"Test"}]}', 200),
         ),
       );
       await conn.connect();
-      readConn.handleLine(
-        ':tmi.twitch.tv NOTICE * :Login authentication failed',
-      );
+      readConn.handleLine(':tmi.twitch.tv NOTICE * :Login authentication failed');
       await Future<void>.delayed(Duration.zero);
-      expect(
-        auth.isActiveExpired,
-        isTrue,
-        reason: 'read-side login failure must mark the token expired',
-      );
+      expect(auth.isActiveExpired, isTrue, reason: 'read-side login failure must mark the token expired');
       // Shipped bug: the next connect re-seeded the dead login and redialed
       // with it, so chat stayed dead until a manual re-login.
       await conn.connect();
-      expect(
-        irc.token,
-        'anonymous',
-        reason: 'an expired token must fall back to anonymous',
-      );
+      expect(irc.token, 'anonymous', reason: 'an expired token must fall back to anonymous');
       // Shipped bug: the anonymous swap re-armed expiry, so the twin
       // socket's late failure for the same token posted a second line.
       irc.handleLine(':tmi.twitch.tv NOTICE * :Login authentication failed');
@@ -2745,34 +2409,22 @@ void main() {
         twitchAuth: TwitchAuth(),
         chat: chat,
         session: Session(),
-        onSystemMessage:
-            (c, t, {Color? accent, String? messageId, bool keep = false}) {
-              messages.add(t);
-              ghost.addSystem(t, messageId: messageId);
-            },
+        onSystemMessage: (c, t, {Color? accent, String? messageId, bool keep = false}) {
+          messages.add(t);
+          ghost.addSystem(t, messageId: messageId);
+        },
         connectionStateNotifier: ValueNotifier(0),
         ensureCurrentUser: (_) async => null,
       );
       setup.handleJoinTimedOut('ghost');
       setup.handleJoinTimedOut('ghost');
-      setup.handleJoinFailed(
-        IrcJoinFailureEvent(
-          channel: 'ghost',
-          reason: JoinFailureReason.noResponse,
-        ),
-      );
+      setup.handleJoinFailed(IrcJoinFailureEvent(channel: 'ghost', reason: JoinFailureReason.noResponse));
       expect(messages, hasLength(1), reason: 'one notice per failed join');
       expect(messages.single, contains('#ghost'));
 
-      setup.handleRoomState(
-        IrcRoomStateEvent(channel: 'ghost', tags: const {'room-id': '1'}),
-      );
+      setup.handleRoomState(IrcRoomStateEvent(channel: 'ghost', tags: const {'room-id': '1'}));
       expect(messages, hasLength(1), reason: 'no separate joined line');
-      expect(
-        ghost.items.where((m) => m.isSystem),
-        isEmpty,
-        reason: 'the confirmed join removes its failure row',
-      );
+      expect(ghost.items.where((m) => m.isSystem), isEmpty, reason: 'the confirmed join removes its failure row');
       setup.dispose();
     });
 
@@ -2794,11 +2446,7 @@ void main() {
       await auth.clear();
       await conn.connect();
 
-      expect(
-        eventSub.disconnectCalls,
-        1,
-        reason: 'the departed account must not keep receiving events',
-      );
+      expect(eventSub.disconnectCalls, 1, reason: 'the departed account must not keep receiving events');
 
       conn.dispose();
     });
@@ -2833,10 +2481,7 @@ void main() {
       readDecoder = IrcChatDecoder(ircRead.onIrcMessage);
       api = TwitchApi(
         client: http_testing.MockClient(
-          (request) async => http.Response(
-            '{"data":[{"id":"999","login":"test","display_name":"Test"}]}',
-            200,
-          ),
+          (request) async => http.Response('{"data":[{"id":"999","login":"test","display_name":"Test"}]}', 200),
         ),
       );
       eventSub = EventSubService();
@@ -2883,10 +2528,7 @@ void main() {
     });
 
     test('concurrent subscribes send once', () async {
-      await Future.wait([
-        setup.subscribeChannel('test'),
-        setup.subscribeChannel('test'),
-      ]);
+      await Future.wait([setup.subscribeChannel('test'), setup.subscribeChannel('test')]);
       await Future<void>.delayed(Duration.zero);
       expect(sevenTv.emoteSetSubscribes, 1);
       expect(sevenTv.userSubscribes, 1);
@@ -2912,11 +2554,7 @@ void main() {
         (1, 1),
         reason: 'emotes off: no emote set or user feed comes back',
       );
-      expect(
-        sevenTv.channelSubscribes,
-        2,
-        reason: 'paints and badges keep the channel feed',
-      );
+      expect(sevenTv.channelSubscribes, 2, reason: 'paints and badges keep the channel feed');
       expect(sevenTv.enabled, isTrue);
 
       setup.applySevenTvSettings(emotes: false, cosmetics: false);
@@ -3011,11 +2649,7 @@ void main() {
         ':tmi.twitch.tv NOTICE * :Login authentication failed',
         true,
       ),
-      (
-        'other NOTICE * messages do not stop the read loop',
-        ':tmi.twitch.tv NOTICE * :Some other notice',
-        false,
-      ),
+      ('other NOTICE * messages do not stop the read loop', ':tmi.twitch.tv NOTICE * :Some other notice', false),
     ]) {
       test(name, () {
         fakeAsync((async) {
@@ -3031,11 +2665,7 @@ void main() {
           async.elapse(const Duration(seconds: 5));
           if (fatal) {
             expect(service.openAttempts, attemptsBefore, reason: name);
-            expect(
-              statuses.last,
-              IrcConnectionStatus.disconnected,
-              reason: name,
-            );
+            expect(statuses.last, IrcConnectionStatus.disconnected, reason: name);
             expect(service.isConnected, isFalse, reason: name);
           } else {
             expect(service.openAttempts, 1, reason: name);
@@ -3049,45 +2679,34 @@ void main() {
   });
 
   group('reconnect callback', () {
-    test(
-      'fires once per read-socket recovery, never for the write socket',
-      () async {
-        var calls = 0;
-        final irc = _TestIrc();
-        final read = _TestIrcRead();
-        final conn = _makeReconnectConn(
-          eventSub: _NoopEventSub(),
-          irc: irc,
-          ircRead: read,
-          onReconnected: () => calls++,
-        );
-        await conn.connect();
-        irc.emitConnected();
-        read.emitConnected();
-        expect(calls, 0, reason: 'first connect must not trigger a re-fetch');
+    test('fires once per read-socket recovery, never for the write socket', () async {
+      var calls = 0;
+      final irc = _TestIrc();
+      final read = _TestIrcRead();
+      final conn = _makeReconnectConn(eventSub: _NoopEventSub(), irc: irc, ircRead: read, onReconnected: () => calls++);
+      await conn.connect();
+      irc.emitConnected();
+      read.emitConnected();
+      expect(calls, 0, reason: 'first connect must not trigger a re-fetch');
 
-        irc.emitDisconnected();
-        irc.emitConnected();
-        expect(calls, 0, reason: 'chat never stopped: the read socket held');
+      irc.emitDisconnected();
+      irc.emitConnected();
+      expect(calls, 0, reason: 'chat never stopped: the read socket held');
 
-        // A blip drops both; only the read socket's return refills chat.
-        irc.emitDisconnected();
-        read.emitDisconnected();
-        irc.emitConnected();
-        read.emitConnected();
-        expect(calls, 1, reason: 'one blip must fetch history once');
-        read.emitConnected();
-        expect(calls, 1, reason: 'repeated status must not fire');
-        conn.dispose();
-      },
-    );
+      // A blip drops both; only the read socket's return refills chat.
+      irc.emitDisconnected();
+      read.emitDisconnected();
+      irc.emitConnected();
+      read.emitConnected();
+      expect(calls, 1, reason: 'one blip must fetch history once');
+      read.emitConnected();
+      expect(calls, 1, reason: 'repeated status must not fire');
+      conn.dispose();
+    });
   });
 
   group('USERNOTICE routing', () {
-    Future<
-      (ChatConnectionManager, _TestIrcRead, List<(String, String, Color?)>)
-    >
-    makeConn() async {
+    Future<(ChatConnectionManager, _TestIrcRead, List<(String, String, Color?)>)> makeConn() async {
       final ircRead = _TestIrcRead();
       final systemMessages = <(String, String, Color?)>[];
       final conn = _makeReconnectConn(
@@ -3096,10 +2715,9 @@ void main() {
         ircRead: ircRead,
         onReconnected: () {},
         channelMessages: <String, List<TwitchMessage>>{},
-        onSystemMessage:
-            (c, t, {Color? accent, String? messageId, bool keep = false}) {
-              systemMessages.add((c, t, accent));
-            },
+        onSystemMessage: (c, t, {Color? accent, String? messageId, bool keep = false}) {
+          systemMessages.add((c, t, accent));
+        },
       );
       conn.chat.ensure('test');
       await conn.connect();
@@ -3144,70 +2762,69 @@ void main() {
       conn.dispose();
     });
 
-    for (final (name, line, text, accent, childText)
-        in <(String, String, String, Color, String?)>[
-          (
-            'missing announcement color falls back to PRIMARY',
-            '@msg-id=announcement;login=mm2pl;display-name=Mm2PL;system-msg=;'
-                ':tmi.twitch.tv USERNOTICE #test :hi',
-            'Announcement',
-            const Color(0xFF7C47D1),
-            'hi',
-          ),
-          (
-            'announcement without text renders only the label',
-            '@msg-id=announcement;msg-param-color=ORANGE;login=mm2pl;'
-                'system-msg=;:tmi.twitch.tv USERNOTICE #test',
-            'Announcement',
-            const Color(0xFFFF6F00),
-            null,
-          ),
-          (
-            'resub with text renders label plus child message',
-            '@msg-id=resub;system-msg=ronni\\shas\\ssubscribed!;login=ronni;'
-                'display-name=ronni;id=abc;user-id=456;'
-                ':tmi.twitch.tv USERNOTICE #test :Great Kappa!',
-            'ronni has subscribed!',
-            const Color(0xFF7C47D1),
-            'Great Kappa!',
-          ),
-          (
-            'modiversary names the sender and keeps its body',
-            '@msg-id=modiversary;system-msg=has\\sbeen\\sa\\smoderator\\sfor\\s24'
-                '\\smonths!;login=bluelava;display-name=BlueLava;id=mod;'
-                'user-id=456;:tmi.twitch.tv USERNOTICE #test '
-                ":I'm celebrating my 9 year Mod Anniversary!",
-            'BlueLava has been a moderator for 24 months!',
-            const Color(0xFF7C47D1),
-            "I'm celebrating my 9 year Mod Anniversary!",
-          ),
-          (
-            'subgift without text stays a single system message',
-            '@msg-id=subgift;system-msg=TWW2\\sgifted\\sa\\sTier\\s1\\ssub\\sto'
-                '\\sMr_Woodchuck!;login=tww2;display-name=TWW2;'
-                ':tmi.twitch.tv USERNOTICE #test',
-            'TWW2 gifted a Tier 1 sub to Mr_Woodchuck!',
-            const Color(0xFF7C47D1),
-            null,
-          ),
-          (
-            'watch streak highlights with the purple accent',
-            '@msg-id=viewermilestone;system-msg=ronni\\shas\\sreached\\sa\\swatch'
-                '\\sstreak\\sof\\s3!;login=ronni;display-name=ronni;'
-                ':tmi.twitch.tv USERNOTICE #test',
-            'ronni has reached a watch streak of 3!',
-            const Color(0xFF7C47D1),
-            null,
-          ),
-          (
-            'raid highlights with the purple accent',
-            '@msg-id=raid;system-msg=ronni\\sis\\sraiding\\sxqc!;login=ronni;'
-                'display-name=ronni;:tmi.twitch.tv USERNOTICE #test',
-            'ronni is raiding xqc!',
-            const Color(0xFF7C47D1),
-            null,
-          ),
-        ]) {
+    for (final (name, line, text, accent, childText) in <(String, String, String, Color, String?)>[
+      (
+        'missing announcement color falls back to PRIMARY',
+        '@msg-id=announcement;login=mm2pl;display-name=Mm2PL;system-msg=;'
+            ':tmi.twitch.tv USERNOTICE #test :hi',
+        'Announcement',
+        const Color(0xFF7C47D1),
+        'hi',
+      ),
+      (
+        'announcement without text renders only the label',
+        '@msg-id=announcement;msg-param-color=ORANGE;login=mm2pl;'
+            'system-msg=;:tmi.twitch.tv USERNOTICE #test',
+        'Announcement',
+        const Color(0xFFFF6F00),
+        null,
+      ),
+      (
+        'resub with text renders label plus child message',
+        '@msg-id=resub;system-msg=ronni\\shas\\ssubscribed!;login=ronni;'
+            'display-name=ronni;id=abc;user-id=456;'
+            ':tmi.twitch.tv USERNOTICE #test :Great Kappa!',
+        'ronni has subscribed!',
+        const Color(0xFF7C47D1),
+        'Great Kappa!',
+      ),
+      (
+        'modiversary names the sender and keeps its body',
+        '@msg-id=modiversary;system-msg=has\\sbeen\\sa\\smoderator\\sfor\\s24'
+            '\\smonths!;login=bluelava;display-name=BlueLava;id=mod;'
+            'user-id=456;:tmi.twitch.tv USERNOTICE #test '
+            ":I'm celebrating my 9 year Mod Anniversary!",
+        'BlueLava has been a moderator for 24 months!',
+        const Color(0xFF7C47D1),
+        "I'm celebrating my 9 year Mod Anniversary!",
+      ),
+      (
+        'subgift without text stays a single system message',
+        '@msg-id=subgift;system-msg=TWW2\\sgifted\\sa\\sTier\\s1\\ssub\\sto'
+            '\\sMr_Woodchuck!;login=tww2;display-name=TWW2;'
+            ':tmi.twitch.tv USERNOTICE #test',
+        'TWW2 gifted a Tier 1 sub to Mr_Woodchuck!',
+        const Color(0xFF7C47D1),
+        null,
+      ),
+      (
+        'watch streak highlights with the purple accent',
+        '@msg-id=viewermilestone;system-msg=ronni\\shas\\sreached\\sa\\swatch'
+            '\\sstreak\\sof\\s3!;login=ronni;display-name=ronni;'
+            ':tmi.twitch.tv USERNOTICE #test',
+        'ronni has reached a watch streak of 3!',
+        const Color(0xFF7C47D1),
+        null,
+      ),
+      (
+        'raid highlights with the purple accent',
+        '@msg-id=raid;system-msg=ronni\\sis\\sraiding\\sxqc!;login=ronni;'
+            'display-name=ronni;:tmi.twitch.tv USERNOTICE #test',
+        'ronni is raiding xqc!',
+        const Color(0xFF7C47D1),
+        null,
+      ),
+    ]) {
       test(name, () async {
         final (conn, ircRead, systemMessages) = await makeConn();
         ircRead.handleLine(line);
@@ -3246,11 +2863,7 @@ void main() {
     }
 
     for (final (name, badge, expectCooldown) in [
-      (
-        'slow mode arms a countdown after your own accepted message',
-        null,
-        true,
-      ),
+      ('slow mode arms a countdown after your own accepted message', null, true),
       ('slow-exempt badges skip the slow-mode countdown', 'moderator', false),
     ]) {
       test(name, () async {
@@ -3265,23 +2878,13 @@ void main() {
         expect(conn.remainingSlowCooldown('test'), isNull, reason: name);
 
         ircRead.username = 'viewer';
-        ircRead.handleLine(
-          ':viewer!viewer@viewer.tmi.twitch.tv PRIVMSG #test :hi',
-        );
+        ircRead.handleLine(':viewer!viewer@viewer.tmi.twitch.tv PRIVMSG #test :hi');
         await Future<void>.delayed(Duration.zero);
         if (expectCooldown) {
-          expect(
-            conn.remainingSlowCooldown('test'),
-            inInclusiveRange(25, 31),
-            reason: name,
-          );
+          expect(conn.remainingSlowCooldown('test'), inInclusiveRange(25, 31), reason: name);
           // A follow-up that never echoes (slow-rejected) keeps the window.
           await conn.doSendMessage('again', 'test');
-          expect(
-            conn.remainingSlowCooldown('test'),
-            inInclusiveRange(25, 31),
-            reason: name,
-          );
+          expect(conn.remainingSlowCooldown('test'), inInclusiveRange(25, 31), reason: name);
         } else {
           expect(conn.remainingSlowCooldown('test'), isNull, reason: name);
         }
@@ -3293,9 +2896,7 @@ void main() {
       final (conn, ircRead) = await makeConn();
       ircRead.handleLine('@room-id=1;slow=3 :tmi.twitch.tv ROOMSTATE #test');
       ircRead.username = 'viewer';
-      ircRead.handleLine(
-        ':viewer!viewer@viewer.tmi.twitch.tv PRIVMSG #test :hi',
-      );
+      ircRead.handleLine(':viewer!viewer@viewer.tmi.twitch.tv PRIVMSG #test :hi');
       await Future<void>.delayed(Duration.zero);
       expect(conn.remainingSlowCooldown('test'), 3);
       conn.dispose();
@@ -3304,15 +2905,11 @@ void main() {
     test('own timeout arms the countdown, other timeouts do not', () async {
       final (conn, ircRead) = await makeConn();
 
-      ircRead.handleLine(
-        '@ban-duration=60 :tmi.twitch.tv CLEARCHAT #test :forsen',
-      );
+      ircRead.handleLine('@ban-duration=60 :tmi.twitch.tv CLEARCHAT #test :forsen');
       await Future<void>.delayed(Duration.zero);
       expect(conn.remainingSelfTimeout('test'), isNull);
 
-      ircRead.handleLine(
-        '@ban-duration=600 :tmi.twitch.tv CLEARCHAT #test :viewer',
-      );
+      ircRead.handleLine('@ban-duration=600 :tmi.twitch.tv CLEARCHAT #test :viewer');
       await Future<void>.delayed(Duration.zero);
       expect(conn.remainingSelfTimeout('test'), inInclusiveRange(595, 601));
       conn.dispose();
@@ -3368,11 +2965,7 @@ void main() {
       );
 
       badges = {'moderator'};
-      expect(
-        sender.repeatDelay('test'),
-        const Duration(milliseconds: 330),
-        reason: 'mods get the 100 per 30s pace',
-      );
+      expect(sender.repeatDelay('test'), const Duration(milliseconds: 330), reason: 'mods get the 100 per 30s pace');
       expect(
         sender.repeatDelay('test', gap: const Duration(seconds: 3)),
         const Duration(milliseconds: 330),
@@ -3409,33 +3002,24 @@ void main() {
       irc.dispose();
     });
 
-    test(
-      'own timeout clears on zero duration and on an accepted echo',
-      () async {
-        final (conn, ircRead) = await makeConn();
+    test('own timeout clears on zero duration and on an accepted echo', () async {
+      final (conn, ircRead) = await makeConn();
 
-        // An already-elapsed timeout clears instead of counting down.
-        ircRead.handleLine(
-          '@ban-duration=0 :tmi.twitch.tv CLEARCHAT #test :viewer',
-        );
-        await Future<void>.delayed(Duration.zero);
-        expect(conn.remainingSelfTimeout('test'), isNull);
+      // An already-elapsed timeout clears instead of counting down.
+      ircRead.handleLine('@ban-duration=0 :tmi.twitch.tv CLEARCHAT #test :viewer');
+      await Future<void>.delayed(Duration.zero);
+      expect(conn.remainingSelfTimeout('test'), isNull);
 
-        // A successful own-message echo heals a stale self-timeout gate.
-        ircRead.handleLine(
-          '@ban-duration=600 :tmi.twitch.tv CLEARCHAT #test :viewer',
-        );
-        await Future<void>.delayed(Duration.zero);
-        expect(conn.remainingSelfTimeout('test'), isNotNull);
-        ircRead.username = 'viewer';
-        ircRead.handleLine(
-          ':viewer!viewer@viewer.tmi.twitch.tv PRIVMSG #test :hello',
-        );
-        await Future<void>.delayed(Duration.zero);
-        expect(conn.remainingSelfTimeout('test'), isNull);
-        conn.dispose();
-      },
-    );
+      // A successful own-message echo heals a stale self-timeout gate.
+      ircRead.handleLine('@ban-duration=600 :tmi.twitch.tv CLEARCHAT #test :viewer');
+      await Future<void>.delayed(Duration.zero);
+      expect(conn.remainingSelfTimeout('test'), isNotNull);
+      ircRead.username = 'viewer';
+      ircRead.handleLine(':viewer!viewer@viewer.tmi.twitch.tv PRIVMSG #test :hello');
+      await Future<void>.delayed(Duration.zero);
+      expect(conn.remainingSelfTimeout('test'), isNull);
+      conn.dispose();
+    });
   });
 
   group('reconnectIfNecessary', () {
@@ -3476,56 +3060,17 @@ void main() {
     // A socket its own loop is retrying is left to that loop by the
     // watchdog; a resume dials at once instead of waiting out the backoff.
     for (final (name, stale, connected, reconnecting, probe, calls) in [
-      (
-        'reconnects a stale EventSub session on resume',
-        true,
-        true,
-        false,
-        true,
-        1,
-      ),
-      (
-        'does not reconnect a healthy EventSub session',
-        false,
-        true,
-        false,
-        true,
-        0,
-      ),
-      (
-        'the watchdog leaves a retrying session alone',
-        false,
-        false,
-        true,
-        false,
-        0,
-      ),
-      (
-        'the watchdog dials a session nothing retries',
-        false,
-        false,
-        false,
-        false,
-        1,
-      ),
-      (
-        'a resume dials a retrying session at once',
-        false,
-        false,
-        true,
-        true,
-        1,
-      ),
+      ('reconnects a stale EventSub session on resume', true, true, false, true, 1),
+      ('does not reconnect a healthy EventSub session', false, true, false, true, 0),
+      ('the watchdog leaves a retrying session alone', false, false, true, false, 0),
+      ('the watchdog dials a session nothing retries', false, false, false, false, 1),
+      ('a resume dials a retrying session at once', false, false, true, true, 1),
     ]) {
       test(name, () {
         fakeAsync((async) {
           final irc = _TestIrc();
           irc.alive = true;
-          final eventSub = _StaleEventSub(
-            stale: stale,
-            connected: connected,
-            reconnecting: reconnecting,
-          );
+          final eventSub = _StaleEventSub(stale: stale, connected: connected, reconnecting: reconnecting);
           final liveness = ChatLiveness(
             irc: irc,
             ircRead: _TestIrcRead()..fakeConnected = true,
@@ -3548,72 +3093,15 @@ void main() {
     // The 7TV socket watchdog owns zombie detection during normal running;
     // isStale is only checked on a resume probe. A rate-limited client must
     // be left to its own retry timer.
-    for (final (name, stale, connected, reconnecting, rateLimited, probe, calls)
-        in [
-          (
-            'reconnects a stale 7TV socket on resume',
-            true,
-            true,
-            false,
-            false,
-            true,
-            1,
-          ),
-          (
-            'does not reconnect a healthy 7TV socket',
-            false,
-            true,
-            false,
-            false,
-            true,
-            0,
-          ),
-          (
-            'the watchdog leaves stale detection to the 7TV socket',
-            true,
-            true,
-            false,
-            false,
-            false,
-            0,
-          ),
-          (
-            'the watchdog leaves a retrying 7TV socket alone',
-            false,
-            false,
-            true,
-            false,
-            false,
-            0,
-          ),
-          (
-            'the watchdog dials a 7TV socket nothing retries',
-            false,
-            false,
-            false,
-            false,
-            false,
-            1,
-          ),
-          (
-            'a resume dials a retrying 7TV socket at once',
-            false,
-            false,
-            true,
-            false,
-            true,
-            1,
-          ),
-          (
-            'a rate-limited 7TV socket is left alone',
-            true,
-            false,
-            false,
-            true,
-            true,
-            0,
-          ),
-        ]) {
+    for (final (name, stale, connected, reconnecting, rateLimited, probe, calls) in [
+      ('reconnects a stale 7TV socket on resume', true, true, false, false, true, 1),
+      ('does not reconnect a healthy 7TV socket', false, true, false, false, true, 0),
+      ('the watchdog leaves stale detection to the 7TV socket', true, true, false, false, false, 0),
+      ('the watchdog leaves a retrying 7TV socket alone', false, false, true, false, false, 0),
+      ('the watchdog dials a 7TV socket nothing retries', false, false, false, false, false, 1),
+      ('a resume dials a retrying 7TV socket at once', false, false, true, false, true, 1),
+      ('a rate-limited 7TV socket is left alone', true, false, false, true, true, 0),
+    ]) {
       test(name, () {
         fakeAsync((async) {
           final irc = _TestIrc();
@@ -3678,10 +3166,7 @@ void main() {
         conn.debugSetResults(const [ConnectivityResult.wifi]);
         final first = FakeWebSocketChannel();
         final second = FakeWebSocketChannel();
-        final service = _TestService([
-          first,
-          second,
-        ], connectivityService: conn);
+        final service = _TestService([first, second], connectivityService: conn);
         try {
           service.connect(username: 'user', accessToken: 'token');
           async.flushMicrotasks();
@@ -3692,12 +3177,7 @@ void main() {
           conn.debugSetResults(const [ConnectivityResult.mobile]);
           async.flushMicrotasks();
           async.elapse(const Duration(seconds: 2));
-          expect(
-            service.openAttempts,
-            2,
-            reason:
-                'the old network path is dead, even if the socket thinks it is up',
-          );
+          expect(service.openAttempts, 2, reason: 'the old network path is dead, even if the socket thinks it is up');
         } finally {
           service.dispose();
           conn.dispose();
@@ -3730,12 +3210,7 @@ void main() {
 
           liveness.reconnectIfNecessary(probe: false);
           async.flushMicrotasks();
-          expect(
-            service.openAttempts,
-            1,
-            reason:
-                'a dead login must wait for new credentials, not the watchdog',
-          );
+          expect(service.openAttempts, 1, reason: 'a dead login must wait for new credentials, not the watchdog');
         } finally {
           liveness.dispose();
           service.dispose();
@@ -3745,31 +3220,27 @@ void main() {
       });
     });
 
-    test(
-      'leaving a channel does not PART a write socket that never joined',
-      () {
-        fakeAsync((async) {
-          final channel = FakeWebSocketChannel();
-          final service = _TestService([channel]);
-          try {
-            service.connect(username: 'user', accessToken: 'token');
-            async.flushMicrotasks();
-            service.part('chan');
-            async.flushMicrotasks();
-            expect(
-              channel.sent.where((line) => line.startsWith('PART ')),
-              isEmpty,
-              reason:
-                  'the write socket never JOINs, so PART is an error NOTICE',
-            );
-          } finally {
-            service.dispose();
-            channel.dispose();
-            async.flushTimers();
-          }
-        });
-      },
-    );
+    test('leaving a channel does not PART a write socket that never joined', () {
+      fakeAsync((async) {
+        final channel = FakeWebSocketChannel();
+        final service = _TestService([channel]);
+        try {
+          service.connect(username: 'user', accessToken: 'token');
+          async.flushMicrotasks();
+          service.part('chan');
+          async.flushMicrotasks();
+          expect(
+            channel.sent.where((line) => line.startsWith('PART ')),
+            isEmpty,
+            reason: 'the write socket never JOINs, so PART is an error NOTICE',
+          );
+        } finally {
+          service.dispose();
+          channel.dispose();
+          async.flushTimers();
+        }
+      });
+    });
 
     test('switching accounts reconnects a live socket', () {
       fakeAsync((async) {
@@ -3816,11 +3287,7 @@ void main() {
 
           liveness.reconnectIfNecessary(probe: true);
           async.flushMicrotasks();
-          expect(
-            service.openAttempts,
-            1,
-            reason: 'a resume must not abort a handshake already in flight',
-          );
+          expect(service.openAttempts, 1, reason: 'a resume must not abort a handshake already in flight');
         } finally {
           if (!ready.isCompleted) ready.complete();
           liveness.dispose();
@@ -3834,41 +3301,38 @@ void main() {
   });
 
   group('read socket status', () {
-    test(
-      'read-side JOIN lag gates readiness until its ROOMSTATE lands',
-      () async {
-        final ircRead = _TestIrcRead();
-        // A live read socket makes its per-channel JOIN required for readiness.
-        ircRead.fakeConnected = true;
-        ircRead.username = 'testuser';
-        final irc = _TestIrc();
-        final conn = _makeReconnectConn(
-          eventSub: _NoopEventSub(),
-          irc: irc,
-          ircRead: ircRead,
-          onReconnected: () {},
-          channels: const ['test'],
-          currentUserLogin: 'testuser',
-        );
+    test('read-side JOIN lag gates readiness until its ROOMSTATE lands', () async {
+      final ircRead = _TestIrcRead();
+      // A live read socket makes its per-channel JOIN required for readiness.
+      ircRead.fakeConnected = true;
+      ircRead.username = 'testuser';
+      final irc = _TestIrc();
+      final conn = _makeReconnectConn(
+        eventSub: _NoopEventSub(),
+        irc: irc,
+        ircRead: ircRead,
+        onReconnected: () {},
+        channels: const ['test'],
+        currentUserLogin: 'testuser',
+      );
 
-        await conn.connect();
+      await conn.connect();
 
-        expect(conn.isChannelChatReady('test'), isFalse);
+      expect(conn.isChannelChatReady('test'), isFalse);
 
-        // Write side confirms first: still not ready, the echo rides the read
-        // socket and its JOIN has not landed yet.
-        irc.handleLine('@room-id=1 :tmi.twitch.tv ROOMSTATE #test');
-        await pumpEventQueue();
-        expect(conn.isChannelChatReady('test'), isFalse);
+      // Write side confirms first: still not ready, the echo rides the read
+      // socket and its JOIN has not landed yet.
+      irc.handleLine('@room-id=1 :tmi.twitch.tv ROOMSTATE #test');
+      await pumpEventQueue();
+      expect(conn.isChannelChatReady('test'), isFalse);
 
-        // The read socket's JOIN confirms: now the channel is fully usable.
-        ircRead.confirmJoin('test');
-        await pumpEventQueue();
-        expect(conn.isChannelChatReady('test'), isTrue);
+      // The read socket's JOIN confirms: now the channel is fully usable.
+      ircRead.confirmJoin('test');
+      await pumpEventQueue();
+      expect(conn.isChannelChatReady('test'), isTrue);
 
-        conn.dispose();
-      },
-    );
+      conn.dispose();
+    });
 
     test('a dead read socket never gates an anonymous session', () async {
       final ircRead = _TestIrcRead();
@@ -3940,9 +3404,7 @@ void main() {
           onReconnected: () {},
           channels: const [],
           currentUserLogin: 'testuser',
-          onSystemMessage:
-              (c, t, {Color? accent, String? messageId, bool keep = false}) =>
-                  empty.add((c, t)),
+          onSystemMessage: (c, t, {Color? accent, String? messageId, bool keep = false}) => empty.add((c, t)),
           onConnStatus: (c, s) => empty.add((c, s)),
         );
         conn2.connect();
@@ -3989,11 +3451,7 @@ void main() {
     test('live messages feed the usage registry once per emote id', () {
       final emoteManager = _SpyEmoteManager(tier: EmoteFetchTier.high);
       final msgs = <String, List<TwitchMessage>>{'test': []};
-      final conn = _makeConn(
-        channelMessages: msgs,
-        maxMessages: 100,
-        emoteManager: emoteManager,
-      );
+      final conn = _makeConn(channelMessages: msgs, maxMessages: 100, emoteManager: emoteManager);
 
       final msg = TwitchMessage(
         login: 'user',
@@ -4001,18 +3459,8 @@ void main() {
         messageId: 'm1',
         channel: 'test',
         emotePositions: const [
-          EmotePosition(
-            emoteId: 'e1',
-            startIndex: 0,
-            endIndex: 2,
-            emoteCode: 'E1',
-          ),
-          EmotePosition(
-            emoteId: 'e1',
-            startIndex: 3,
-            endIndex: 5,
-            emoteCode: 'E1',
-          ),
+          EmotePosition(emoteId: 'e1', startIndex: 0, endIndex: 2, emoteCode: 'E1'),
+          EmotePosition(emoteId: 'e1', startIndex: 3, endIndex: 5, emoteCode: 'E1'),
         ],
       );
       conn.onMessage(msg);
@@ -4025,11 +3473,7 @@ void main() {
     test('history messages do not feed the usage registry', () {
       final emoteManager = _SpyEmoteManager(tier: EmoteFetchTier.high);
       final msgs = <String, List<TwitchMessage>>{'test': []};
-      final conn = _makeConn(
-        channelMessages: msgs,
-        maxMessages: 100,
-        emoteManager: emoteManager,
-      );
+      final conn = _makeConn(channelMessages: msgs, maxMessages: 100, emoteManager: emoteManager);
 
       conn.onMessage(
         TwitchMessage(
@@ -4038,14 +3482,7 @@ void main() {
           messageId: 'm1',
           channel: 'test',
           isHistory: true,
-          emotePositions: const [
-            EmotePosition(
-              emoteId: 'e1',
-              startIndex: 0,
-              endIndex: 2,
-              emoteCode: 'E1',
-            ),
-          ],
+          emotePositions: const [EmotePosition(emoteId: 'e1', startIndex: 0, endIndex: 2, emoteCode: 'E1')],
         ),
       );
 
@@ -4055,39 +3492,33 @@ void main() {
   });
 
   group('TwitchBadgeService shared-chat identity', () {
-    test(
-      'a failed users lookup backs off instead of refetching per message',
-      () async {
-        var requests = 0;
-        var now = DateTime(2026, 1, 1);
-        final failing = TwitchBadgeService(
-          client: http_testing.MockClient((_) async {
-            requests++;
-            return http.Response('nope', 503);
-          }),
-          now: () => now,
-        );
-        addTearDown(failing.close);
-        final auth = TwitchAuth()..accessToken = 'fake-token';
-        for (var i = 0; i < 5; i++) {
-          await failing.fetchChannelAvatar(auth, '9999');
-        }
-        expect(requests, 1, reason: 'a failed source retries once per window');
-        now = now.add(const Duration(minutes: 2));
+    test('a failed users lookup backs off instead of refetching per message', () async {
+      var requests = 0;
+      var now = DateTime(2026, 1, 1);
+      final failing = TwitchBadgeService(
+        client: http_testing.MockClient((_) async {
+          requests++;
+          return http.Response('nope', 503);
+        }),
+        now: () => now,
+      );
+      addTearDown(failing.close);
+      final auth = TwitchAuth()..accessToken = 'fake-token';
+      for (var i = 0; i < 5; i++) {
         await failing.fetchChannelAvatar(auth, '9999');
-        expect(requests, 2, reason: 'the retry window allows a fresh attempt');
-      },
-    );
+      }
+      expect(requests, 1, reason: 'a failed source retries once per window');
+      now = now.add(const Duration(minutes: 2));
+      await failing.fetchChannelAvatar(auth, '9999');
+      expect(requests, 2, reason: 'the retry window allows a fresh attempt');
+    });
 
     test('a settled source without an avatar is not refetched', () async {
       var requests = 0;
       final noAvatar = TwitchBadgeService(
         client: http_testing.MockClient((_) async {
           requests++;
-          return http.Response(
-            '{"data":[{"id":"1234","login":"forsen"}]}',
-            200,
-          );
+          return http.Response('{"data":[{"id":"1234","login":"forsen"}]}', 200);
         }),
       );
       addTearDown(noAvatar.close);
@@ -4136,38 +3567,31 @@ void main() {
     );
 
     group('error handling', () {
-      test(
-        '200 with channel_not_joined still parses whatever history exists',
-        () async {
-          final calls = <Uri>[];
-          final service = RecentMessagesService(
-            config: RecentMessagesConfig(mode: RecentMessagesMode.robotty),
-            client: MockClient((request) async {
-              calls.add(request.url);
-              return http.Response(
-                jsonEncode({
-                  'messages': [privmsgLine],
-                  'error':
-                      'The bot is currently not joined to this channel '
-                      '(in progress or failed previously)',
-                  'error_code': 'channel_not_joined',
-                }),
-                200,
-              );
-            }),
-          );
+      test('200 with channel_not_joined still parses whatever history exists', () async {
+        final calls = <Uri>[];
+        final service = RecentMessagesService(
+          config: RecentMessagesConfig(mode: RecentMessagesMode.robotty),
+          client: MockClient((request) async {
+            calls.add(request.url);
+            return http.Response(
+              jsonEncode({
+                'messages': [privmsgLine],
+                'error':
+                    'The bot is currently not joined to this channel '
+                    '(in progress or failed previously)',
+                'error_code': 'channel_not_joined',
+              }),
+              200,
+            );
+          }),
+        );
 
-          final messages = await service.fetchRecent('test');
+        final messages = await service.fetchRecent('test');
 
-          expect(
-            calls,
-            hasLength(1),
-            reason: 'single-provider mode: informational error, no mirror',
-          );
-          expect(messages, hasLength(1));
-          expect(messages.single.text, 'hello world');
-        },
-      );
+        expect(calls, hasLength(1), reason: 'single-provider mode: informational error, no mirror');
+        expect(messages, hasLength(1));
+        expect(messages.single.text, 'hello world');
+      });
 
       test('falls back to the mirror when the primary is not joined', () async {
         final calls = <Uri>[];
@@ -4223,14 +3647,10 @@ void main() {
 
       test('all providers failing posts no fallback notice', () async {
         final notices = <RecentMessagesFallback>[];
-        final service = RecentMessagesService(
-          client: MockClient((_) async => http.Response('down', 503)),
-        )..fallbackNotices.add(notices.add);
+        final service = RecentMessagesService(client: MockClient((_) async => http.Response('down', 503)))
+          ..fallbackNotices.add(notices.add);
 
-        await expectLater(
-          service.fetchRecent('test'),
-          throwsA(isA<RecentMessagesException>()),
-        );
+        await expectLater(service.fetchRecent('test'), throwsA(isA<RecentMessagesException>()));
         expect(notices, isEmpty);
       });
 
@@ -4273,40 +3693,22 @@ void main() {
         expect(messages.map((m) => m.text), ['hello world', 'fresh message']);
       });
 
-      test(
-        'returns the freshest stale history when no provider is joined',
-        () async {
-          Future<List<TwitchMessage>> fetchWith({
-            required String robottyLine,
-            required String zneixLine,
-          }) async {
-            final service = RecentMessagesService(
-              client: MockClient((request) async {
-                if (request.url.host.contains('robotty')) {
-                  return notJoinedBody(robottyLine);
-                }
-                return notJoinedBody(zneixLine);
-              }),
-            );
-            return service.fetchRecent('test');
-          }
+      test('returns the freshest stale history when no provider is joined', () async {
+        Future<List<TwitchMessage>> fetchWith({required String robottyLine, required String zneixLine}) async {
+          final service = RecentMessagesService(
+            client: MockClient((request) async {
+              if (request.url.host.contains('robotty')) {
+                return notJoinedBody(robottyLine);
+              }
+              return notJoinedBody(zneixLine);
+            }),
+          );
+          return service.fetchRecent('test');
+        }
 
-          expect(
-            (await fetchWith(
-              robottyLine: staleLine,
-              zneixLine: freshLine,
-            )).single.text,
-            'fresh message',
-          );
-          expect(
-            (await fetchWith(
-              robottyLine: freshLine,
-              zneixLine: staleLine,
-            )).single.text,
-            'fresh message',
-          );
-        },
-      );
+        expect((await fetchWith(robottyLine: staleLine, zneixLine: freshLine)).single.text, 'fresh message');
+        expect((await fetchWith(robottyLine: freshLine, zneixLine: staleLine)).single.text, 'fresh message');
+      });
 
       test('keeps the longer stale batch when newest times tie', () async {
         String line(int i) =>
@@ -4352,84 +3754,71 @@ void main() {
         expect(messages.single.text, 'hello world');
       });
 
-      test(
-        'maps definitive channel errors without trying the mirror',
-        () async {
-          const cases = [
-            (
-              400,
-              'invalid_channel_login',
-              'Invalid channel login `this_is_wrong`',
-              'this_is_wrong',
-              'Invalid channel name',
-            ),
-            (
-              403,
-              'channel_ignored',
-              'The channel login `x` is excluded from this service',
-              'x',
-              'History unavailable: channel excluded from the history service',
-            ),
-          ];
-          for (final (status, code, error, channel, message) in cases) {
-            final calls = <Uri>[];
-            final service = RecentMessagesService(
-              client: MockClient((request) async {
-                calls.add(request.url);
-                return http.Response(
-                  jsonEncode({
-                    'status': status,
-                    'error': error,
-                    'error_code': code,
-                  }),
-                  status,
-                );
-              }),
-            );
-
-            await expectLater(
-              service.fetchRecent(channel),
-              throwsA(
-                isA<RecentMessagesException>()
-                    .having((e) => e.message, 'message', message)
-                    .having((e) => e.definitive, 'definitive', isTrue),
-              ),
-              reason: 'code: $code',
-            );
-            expect(calls, hasLength(1), reason: 'definitive error: no mirror');
-          }
-        },
-      );
-
-      test(
-        'fails over when the primary is blocked without an api code',
-        () async {
+      test('maps definitive channel errors without trying the mirror', () async {
+        const cases = [
+          (
+            400,
+            'invalid_channel_login',
+            'Invalid channel login `this_is_wrong`',
+            'this_is_wrong',
+            'Invalid channel name',
+          ),
+          (
+            403,
+            'channel_ignored',
+            'The channel login `x` is excluded from this service',
+            'x',
+            'History unavailable: channel excluded from the history service',
+          ),
+        ];
+        for (final (status, code, error, channel, message) in cases) {
           final calls = <Uri>[];
           final service = RecentMessagesService(
             client: MockClient((request) async {
               calls.add(request.url);
-              if (request.url.host.contains('robotty')) {
-                // A proxy or region block: HTML, no API error code.
-                return http.Response('<html>Forbidden</html>', 403);
-              }
-              return http.Response(
-                jsonEncode({
-                  'messages': [freshLine],
-                  'error': null,
-                  'error_code': null,
-                }),
-                200,
-              );
+              return http.Response(jsonEncode({'status': status, 'error': error, 'error_code': code}), status);
             }),
           );
 
-          final messages = await service.fetchRecent('test');
+          await expectLater(
+            service.fetchRecent(channel),
+            throwsA(
+              isA<RecentMessagesException>()
+                  .having((e) => e.message, 'message', message)
+                  .having((e) => e.definitive, 'definitive', isTrue),
+            ),
+            reason: 'code: $code',
+          );
+          expect(calls, hasLength(1), reason: 'definitive error: no mirror');
+        }
+      });
 
-          expect(calls, hasLength(2));
-          expect(calls[1].host, contains('zneix'));
-          expect(messages.single.text, 'fresh message');
-        },
-      );
+      test('fails over when the primary is blocked without an api code', () async {
+        final calls = <Uri>[];
+        final service = RecentMessagesService(
+          client: MockClient((request) async {
+            calls.add(request.url);
+            if (request.url.host.contains('robotty')) {
+              // A proxy or region block: HTML, no API error code.
+              return http.Response('<html>Forbidden</html>', 403);
+            }
+            return http.Response(
+              jsonEncode({
+                'messages': [freshLine],
+                'error': null,
+                'error_code': null,
+              }),
+              200,
+            );
+          }),
+        );
+
+        final messages = await service.fetchRecent('test');
+
+        expect(calls, hasLength(2));
+        expect(calls[1].host, contains('zneix'));
+        expect(messages.single.text, 'fresh message');
+      });
 
       test('a 200 error with a partial batch still tries the mirror', () async {
         final calls = <Uri>[];
@@ -4464,109 +3853,86 @@ void main() {
         expect(messages.single.text, 'fresh message');
       });
 
-      test(
-        'falls back on server errors and fails clean when all fail',
-        () async {
-          final fallback = RecentMessagesService(
-            client: MockClient((request) async {
-              if (request.url.host.contains('robotty')) {
-                return http.Response(
-                  jsonEncode({
-                    'status': 500,
-                    'status_message': 'Internal Server Error',
-                    'error': 'Internal Server Error',
-                    'error_code': 'internal_server_error',
-                  }),
-                  500,
-                );
-              }
-              return okBody();
-            }),
-          );
+      test('falls back on server errors and fails clean when all fail', () async {
+        final fallback = RecentMessagesService(
+          client: MockClient((request) async {
+            if (request.url.host.contains('robotty')) {
+              return http.Response(
+                jsonEncode({
+                  'status': 500,
+                  'status_message': 'Internal Server Error',
+                  'error': 'Internal Server Error',
+                  'error_code': 'internal_server_error',
+                }),
+                500,
+              );
+            }
+            return okBody();
+          }),
+        );
 
-          final messages = await fallback.fetchRecent('test');
-          expect(messages.single.text, 'hello world');
+        final messages = await fallback.fetchRecent('test');
+        expect(messages.single.text, 'hello world');
 
-          final generic = RecentMessagesService(
-            client: MockClient(
-              (_) async => http.Response(
-                jsonEncode({'error_code': 'something_new'}),
-                503,
-              ),
-            ),
-          );
+        final generic = RecentMessagesService(
+          client: MockClient((_) async => http.Response(jsonEncode({'error_code': 'something_new'}), 503)),
+        );
 
-          // 503 is not definitive: the mirror also fails, surfacing the generic
-          // message from whichever attempt threw last.
-          await expectLater(
-            generic.fetchRecent('test'),
-            throwsA(
-              isA<RecentMessagesException>().having(
-                (e) => e.message,
-                'message',
-                'Failed to load chat history',
-              ),
-            ),
-          );
-        },
-      );
+        // 503 is not definitive: the mirror also fails, surfacing the generic
+        // message from whichever attempt threw last.
+        await expectLater(
+          generic.fetchRecent('test'),
+          throwsA(isA<RecentMessagesException>().having((e) => e.message, 'message', 'Failed to load chat history')),
+        );
+      });
     });
 
     group('provider modes', () {
-      test(
-        'queries only the selected provider in single provider modes',
-        () async {
-          final robottyCalls = <Uri>[];
-          final robotty = RecentMessagesService(
-            config: RecentMessagesConfig(mode: RecentMessagesMode.robotty),
-            client: MockClient((request) async {
-              robottyCalls.add(request.url);
-              return http.Response('internal error', 500);
-            }),
-          );
-          await expectLater(
-            robotty.fetchRecent('test'),
-            throwsA(isA<RecentMessagesException>()),
-          );
-          expect(robottyCalls, hasLength(1));
-          expect(robottyCalls.single.host, contains('robotty'));
+      test('queries only the selected provider in single provider modes', () async {
+        final robottyCalls = <Uri>[];
+        final robotty = RecentMessagesService(
+          config: RecentMessagesConfig(mode: RecentMessagesMode.robotty),
+          client: MockClient((request) async {
+            robottyCalls.add(request.url);
+            return http.Response('internal error', 500);
+          }),
+        );
+        await expectLater(robotty.fetchRecent('test'), throwsA(isA<RecentMessagesException>()));
+        expect(robottyCalls, hasLength(1));
+        expect(robottyCalls.single.host, contains('robotty'));
 
-          final zneixCalls = <Uri>[];
-          final zneix = RecentMessagesService(
-            config: RecentMessagesConfig(mode: RecentMessagesMode.zneix),
-            client: MockClient((request) async {
-              zneixCalls.add(request.url);
-              if (request.url.host.contains('robotty')) {
-                fail('robotty should not be queried in zneix-only mode');
-              }
-              return okBody();
-            }),
-          );
-          final zneixMessages = await zneix.fetchRecent('test');
-          expect(zneixMessages.single.text, 'hello world');
-          expect(zneixCalls, hasLength(1));
-          expect(zneixCalls.single.host, contains('zneix'));
+        final zneixCalls = <Uri>[];
+        final zneix = RecentMessagesService(
+          config: RecentMessagesConfig(mode: RecentMessagesMode.zneix),
+          client: MockClient((request) async {
+            zneixCalls.add(request.url);
+            if (request.url.host.contains('robotty')) {
+              fail('robotty should not be queried in zneix-only mode');
+            }
+            return okBody();
+          }),
+        );
+        final zneixMessages = await zneix.fetchRecent('test');
+        expect(zneixMessages.single.text, 'hello world');
+        expect(zneixCalls, hasLength(1));
+        expect(zneixCalls.single.host, contains('zneix'));
 
-          final customCalls = <Uri>[];
-          const customUrl = 'https://custom.example.com/api/v2/recent-messages';
-          final custom = RecentMessagesService(
-            config: RecentMessagesConfig(
-              mode: RecentMessagesMode.custom,
-              customUrl: customUrl,
-            ),
-            client: MockClient((request) async {
-              customCalls.add(request.url);
-              if (!request.url.toString().startsWith(customUrl)) {
-                fail('only the custom URL should be queried');
-              }
-              return okBody();
-            }),
-          );
-          final customMessages = await custom.fetchRecent('test');
-          expect(customMessages.single.text, 'hello world');
-          expect(customCalls, hasLength(1));
-        },
-      );
+        final customCalls = <Uri>[];
+        const customUrl = 'https://custom.example.com/api/v2/recent-messages';
+        final custom = RecentMessagesService(
+          config: RecentMessagesConfig(mode: RecentMessagesMode.custom, customUrl: customUrl),
+          client: MockClient((request) async {
+            customCalls.add(request.url);
+            if (!request.url.toString().startsWith(customUrl)) {
+              fail('only the custom URL should be queried');
+            }
+            return okBody();
+          }),
+        );
+        final customMessages = await custom.fetchRecent('test');
+        expect(customMessages.single.text, 'hello world');
+        expect(customCalls, hasLength(1));
+      });
 
       // Shipped bug: the saved source read back as Auto after a restart.
       test('the saved source survives a reload', () async {

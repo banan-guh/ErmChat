@@ -4,8 +4,7 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart'
-    show HttpExceptionWithStatus;
+import 'package:flutter_cache_manager/flutter_cache_manager.dart' show HttpExceptionWithStatus;
 import 'package:http/http.dart' show ClientException;
 
 import '../util/log.dart';
@@ -39,9 +38,7 @@ class BadgeLoadBackoff {
       final code = error.statusCode;
       return code < 500 && code != 408 && code != 429;
     }
-    if (error is IOException ||
-        error is TimeoutException ||
-        error is ClientException) {
+    if (error is IOException || error is TimeoutException || error is ClientException) {
       return false;
     }
     return true;
@@ -52,9 +49,7 @@ class BadgeLoadBackoff {
     final delay = permanent
         ? permanentDelay
         : Duration(
-            seconds:
-                (transientBase.inSeconds * (1 << (strikes - 1).clamp(0, 16)))
-                    .clamp(0, transientCap.inSeconds),
+            seconds: (transientBase.inSeconds * (1 << (strikes - 1).clamp(0, 16))).clamp(0, transientCap.inSeconds),
           );
     _entries[url] = (until: clock.now().add(delay), strikes: strikes);
     while (_entries.length > maxEntries) {
@@ -71,12 +66,7 @@ class BadgeLoadBackoff {
 /// A badge image that requests nothing while [BadgeLoadBackoff] holds its URL
 /// off, so a dead URL costs one failed load instead of one per rebuilt row.
 class BadgeImage extends StatelessWidget {
-  const BadgeImage({
-    super.key,
-    required this.url,
-    required this.size,
-    required this.circular,
-  });
+  const BadgeImage({super.key, required this.url, required this.size, required this.circular});
 
   final String url;
   final double size;
@@ -105,10 +95,7 @@ class BadgeImage extends StatelessWidget {
       },
       errorWidget: (_, failedUrl, error) {
         logDebug('Badge image load failed: $failedUrl - $error');
-        BadgeLoadBackoff.instance.record(
-          failedUrl,
-          permanent: BadgeLoadBackoff.isPermanent(error),
-        );
+        BadgeLoadBackoff.instance.record(failedUrl, permanent: BadgeLoadBackoff.isPermanent(error));
         return blank;
       },
     );

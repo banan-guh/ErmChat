@@ -10,28 +10,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test(
-    "What's new: quiet on first launch, once per upgrade, never down",
-    () async {
-      final updates = AppUpdates(
-        client: MockClient((_) async => http.Response('', 404)),
-      );
-      expect(
-        await updates.takeWhatsNew('0.9.7'),
-        isNull,
-        reason: 'first launch',
-      );
-      expect(
-        await updates.takeWhatsNew('0.9.7'),
-        isNull,
-        reason: 'same version',
-      );
-      expect(await updates.takeWhatsNew('0.9.9'), '0.9.7', reason: 'upgrade');
-      expect(await updates.takeWhatsNew('0.9.9'), isNull, reason: 'shown once');
-      expect(await updates.takeWhatsNew('0.9.8'), isNull, reason: 'downgrade');
-      expect(await updates.takeWhatsNew('0.9.9'), '0.9.8');
-    },
-  );
+  test("What's new: quiet on first launch, once per upgrade, never down", () async {
+    final updates = AppUpdates(client: MockClient((_) async => http.Response('', 404)));
+    expect(await updates.takeWhatsNew('0.9.7'), isNull, reason: 'first launch');
+    expect(await updates.takeWhatsNew('0.9.7'), isNull, reason: 'same version');
+    expect(await updates.takeWhatsNew('0.9.9'), '0.9.7', reason: 'upgrade');
+    expect(await updates.takeWhatsNew('0.9.9'), isNull, reason: 'shown once');
+    expect(await updates.takeWhatsNew('0.9.8'), isNull, reason: 'downgrade');
+    expect(await updates.takeWhatsNew('0.9.9'), '0.9.8');
+  });
 
   test('missed notes: released versions in between, newest first', () async {
     final updates = AppUpdates(
@@ -82,8 +69,7 @@ void main() {
       );
     });
 
-    Future<String?> check() async =>
-        (await updates.checkForUpdate('0.9.7', UpdateSource.github))?.version;
+    Future<String?> check() async => (await updates.checkForUpdate('0.9.7', UpdateSource.github))?.version;
     void nextDay() => now = now.add(const Duration(hours: 25));
 
     test('once a day, once per version, banner tracks the store', () async {
@@ -128,14 +114,8 @@ void main() {
       (UpdateSource.testflight, {'play': '0.9.9'}, null),
     ]) {
       SharedPreferences.setMockInitialValues({});
-      final updates = AppUpdates(
-        client: MockClient((_) async => http.Response(jsonEncode(body), 200)),
-      );
-      expect(
-        (await updates.checkForUpdate('0.9.6', source))?.version,
-        want,
-        reason: '$source',
-      );
+      final updates = AppUpdates(client: MockClient((_) async => http.Response(jsonEncode(body), 200)));
+      expect((await updates.checkForUpdate('0.9.6', source))?.version, want, reason: '$source');
     }
   });
 }

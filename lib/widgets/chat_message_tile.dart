@@ -23,12 +23,7 @@ class ChatMessageTile extends StatefulWidget {
   final Color surface;
   final double textScale;
   final FontWeight fontWeight;
-  final List<WidgetSpan> Function(
-    String channel,
-    TwitchMessage msg, {
-    double badgeScale,
-  })
-  buildBadgeSpans;
+  final List<WidgetSpan> Function(String channel, TwitchMessage msg, {double badgeScale}) buildBadgeSpans;
   final List<InlineSpan> Function(
     TwitchMessage msg,
     String channel,
@@ -41,12 +36,10 @@ class ChatMessageTile extends StatefulWidget {
 
   /// Whether [buildMessageSpans] returned the shared cached list, so the tile neither owns nor disposes it.
   final bool Function(TwitchMessage msg, List<InlineSpan> spans) bodyIsCached;
-  final List<InlineSpan> Function(TwitchMessage msg, double textScale)?
-  systemBodyBuilder;
+  final List<InlineSpan> Function(TwitchMessage msg, double textScale)? systemBodyBuilder;
 
   /// Given the tile's own context, which survives a cached tile remount under a new page.
-  final void Function(BuildContext context, String login, String? userId)?
-  onTapUser;
+  final void Function(BuildContext context, String login, String? userId)? onTapUser;
 
   /// Double tap on the name zone, given the tile's own context; null keeps single taps instant.
   final void Function(BuildContext context)? onDoubleTapUser;
@@ -186,18 +179,11 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
         child: Container(
           constraints: BoxConstraints(minWidth: 30 * s),
           padding: EdgeInsets.symmetric(horizontal: 5 * s, vertical: 1 * s),
-          decoration: BoxDecoration(
-            color: scheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(Radii.small),
-          ),
+          decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(Radii.small)),
           child: Text(
             'x${widget.repeatCount}',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11 * s,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSecondaryContainer,
-            ),
+            style: TextStyle(fontSize: 11 * s, fontWeight: FontWeight.w600, color: scheme.onSecondaryContainer),
           ),
         ),
       ),
@@ -209,8 +195,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
   static final _expandedEmbeds = <String>{};
   static const _maxExpandedEmbeds = 200;
 
-  String _embedKey(String url) =>
-      '${widget.message.messageId ?? identityHashCode(widget.message)}\n$url';
+  String _embedKey(String url) => '${widget.message.messageId ?? identityHashCode(widget.message)}\n$url';
 
   /// Image links this row offered on its last build, so off-viewport rows know which embeds to drop.
   List<String> _embedUrls = const [];
@@ -225,13 +210,9 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     final end = _nameEnd;
     if (end == null || end == 0) return false;
     final ctx = _paragraphContext;
-    final paragraph = ctx != null && ctx.mounted
-        ? ctx.findRenderObject()
-        : null;
+    final paragraph = ctx != null && ctx.mounted ? ctx.findRenderObject() : null;
     if (paragraph is! RenderParagraph || !paragraph.hasSize) return false;
-    final boxes = paragraph.getBoxesForSelection(
-      TextSelection(baseOffset: 0, extentOffset: end),
-    );
+    final boxes = paragraph.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: end));
     if (boxes.isEmpty) return false;
     var zone = boxes.first.toRect();
     for (final box in boxes.skip(1)) {
@@ -315,9 +296,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
   void _updatePaintNotifier() {
     final service = widget.paintService;
     final userId = widget.message.userId;
-    final next = service == null || userId == null || widget.message.isSystem
-        ? null
-        : service.lookupNotifier(userId);
+    final next = service == null || userId == null || widget.message.isSystem ? null : service.lookupNotifier(userId);
     if (identical(next, _paintNotifier)) return;
     _paintNotifier?.removeListener(_onPaintChanged);
     _paintNotifier = next?..addListener(_onPaintChanged);
@@ -331,8 +310,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
   SevenTvPaint? _currentPaint() {
     final notifier = _paintNotifier;
     if (notifier == null) return null;
-    final paint =
-        notifier.value ?? widget.paintService!.lookup(widget.message.userId);
+    final paint = notifier.value ?? widget.paintService!.lookup(widget.message.userId);
     if (paint == null || (paint.layers.isEmpty && paint.shadows.isEmpty)) {
       return null;
     }
@@ -407,9 +385,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     final theme = Theme.of(context);
     final msg = widget.message;
     final s = widget.textScale;
-    final ts = widget.showTimestamp
-        ? formatTimestamp(msg.timestamp, widget.timestampFormat)
-        : '';
+    final ts = widget.showTimestamp ? formatTimestamp(msg.timestamp, widget.timestampFormat) : '';
 
     final List<InlineSpan> children;
     final String semanticsLabel;
@@ -421,11 +397,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     if (msg.isSystem) {
       (children, semanticsLabel, nameEnd, deleted) = _systemBody(context, s);
     } else {
-      (children, semanticsLabel, nameEnd, deleted, embedUrls) = _chatBody(
-        theme,
-        s,
-        ts,
-      );
+      (children, semanticsLabel, nameEnd, deleted, embedUrls) = _chatBody(theme, s, ts);
     }
     _embedUrls = embedUrls;
 
@@ -439,19 +411,14 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     final bodyTextStyle = TextStyle(
       fontSize: 14 * s,
       fontWeight: widget.fontWeight,
-      color: msg.isSystem
-          ? theme.colorScheme.onSurfaceVariant
-          : theme.colorScheme.onSurface,
+      color: msg.isSystem ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.onSurface,
       decoration: TextDecoration.none,
     );
 
     // Timestamp as one padded span plus a gap, so usernames align and timestamps never crowd.
     final tsSpan = ts.isEmpty
         ? null
-        : TextSpan(
-            text: '${ts.padLeft(timestampMaxLength(widget.timestampFormat))} ',
-            style: tsStyle,
-          );
+        : TextSpan(text: '${ts.padLeft(timestampMaxLength(widget.timestampFormat))} ', style: tsStyle);
 
     // Hit-testing side effect: publishes where the name ends for [_hitsName]; same-frame taps read this frame's zone.
     _publishNameEnd(nameEnd, tsSpan);
@@ -461,9 +428,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
       child: Builder(
         builder: (context) {
           _paragraphContext = context;
-          return Text.rich(
-            TextSpan(children: [?tsSpan, ...children], style: bodyTextStyle),
-          );
+          return Text.rich(TextSpan(children: [?tsSpan, ...children], style: bodyTextStyle));
         },
       ),
     );
@@ -495,12 +460,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     if (widget.lineSeparator) {
       child = Container(
         decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: theme.colorScheme.outlineVariant,
-              width: 1,
-            ),
-          ),
+          border: Border(bottom: BorderSide(color: theme.colorScheme.outlineVariant, width: 1)),
         ),
         child: child,
       );
@@ -508,9 +468,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
 
     VoidCallback? rowLongPress;
     if (widget.onLongPressUser == null) {
-      rowLongPress = widget.onLongPress == null
-          ? null
-          : () => widget.onLongPress!(context);
+      rowLongPress = widget.onLongPress == null ? null : () => widget.onLongPress!(context);
     } else {
       rowLongPress = () {
         final down = _lastPointerDown;
@@ -542,10 +500,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
         child: child,
       );
       if (widget.onLongPressUser != null) {
-        child = Listener(
-          onPointerDown: (event) => _lastPointerDown = event.position,
-          child: child,
-        );
+        child = Listener(onPointerDown: (event) => _lastPointerDown = event.position, child: child);
       }
     }
 
@@ -557,11 +512,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
 
     // Semantics only build when a screen reader is active; the per-row node is pure cost otherwise.
     if (SemanticsBinding.instance.semanticsEnabled) {
-      child = Semantics(
-        label: semanticsLabel,
-        excludeSemantics: true,
-        child: child,
-      );
+      child = Semantics(label: semanticsLabel, excludeSemantics: true, child: child);
     }
 
     return child;
@@ -569,10 +520,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
 
   /// A system row's body: the host's system builder (or plain text), plus a PubSub
   /// redemption header (image, cost, bolder text). No name zone, so the offset is null.
-  (List<InlineSpan>, String, int?, bool) _systemBody(
-    BuildContext context,
-    double s,
-  ) {
+  (List<InlineSpan>, String, int?, bool) _systemBody(BuildContext context, double s) {
     final msg = widget.message;
     final base = widget.systemBodyBuilder != null
         ? widget.systemBodyBuilder!(msg, s)
@@ -580,11 +528,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
         : <InlineSpan>[
             TextSpan(
               text: msg.text,
-              style: TextStyle(
-                fontSize: 14 * s,
-                fontStyle: FontStyle.normal,
-                decoration: TextDecoration.none,
-              ),
+              style: TextStyle(fontSize: 14 * s, fontStyle: FontStyle.normal, decoration: TextDecoration.none),
             ),
           ];
     _trackBodySpans(base, false);
@@ -612,10 +556,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
       if (image != null || points != null)
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 4, right: 2),
-            child: image ?? glyph,
-          ),
+          child: Padding(padding: const EdgeInsets.only(left: 4, right: 2), child: image ?? glyph),
         ),
       if (points != null)
         TextSpan(
@@ -632,24 +573,16 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
             ),
           ]
         : body;
-    final label = points == null
-        ? msg.text
-        : '${msg.text} ${context.l10n.pointsValue(points)}';
+    final label = points == null ? msg.text : '${msg.text} ${context.l10n.pointsValue(points)}';
     return (children, label, null, false);
   }
 
   /// A chat row's body: channel prefix, badges, username and message spans, plus image
   /// links for the embed column. Also returns the name-end offset for [_hitsName].
-  (List<InlineSpan>, String, int?, bool, List<String>) _chatBody(
-    ThemeData theme,
-    double s,
-    String ts,
-  ) {
+  (List<InlineSpan>, String, int?, bool, List<String>) _chatBody(ThemeData theme, double s, String ts) {
     final msg = widget.message;
     final summary = widget.isSummary;
-    final badges = summary
-        ? const <WidgetSpan>[]
-        : widget.buildBadgeSpans(widget.channel, msg, badgeScale: s);
+    final badges = summary ? const <WidgetSpan>[] : widget.buildBadgeSpans(widget.channel, msg, badgeScale: s);
     final InlineSpan? channelSpan = !summary && widget.showChannel
         ? TextSpan(
             text: '#${widget.channel} ',
@@ -667,9 +600,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
       final suffix = msg.isAction ? ' ' : ': ';
       final nameStyle = TextStyle(
         fontSize: 14 * s,
-        fontWeight: widget.fontWeight.value > 500
-            ? widget.fontWeight
-            : FontWeight.w500,
+        fontWeight: widget.fontWeight.value > 500 ? widget.fontWeight : FontWeight.w500,
         decoration: TextDecoration.none,
       );
       final usernameColor = parseColor(msg.color, background: widget.surface);
@@ -678,20 +609,13 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
       final painted = paint != null && solid == null;
       // The suffix rides the name span, so the colon takes the paint; the name shows through unfilled pixels.
       final baseColor = usernameColor ?? theme.colorScheme.onSurface;
-      final nameColor = solid == null
-          ? usernameColor
-          : Color.alphaBlend(solid, baseColor);
-      final shadows = paint == null
-          ? const <Shadow>[]
-          : paintTextShadows(paint);
+      final nameColor = solid == null ? usernameColor : Color.alphaBlend(solid, baseColor);
+      final shadows = paint == null ? const <Shadow>[] : paintTextShadows(paint);
       usernameSpan = !painted
           // Unpainted and solid names stay in the row's own paragraph.
           ? TextSpan(
               text: '$name$suffix',
-              style: nameStyle.copyWith(
-                color: nameColor,
-                shadows: shadows.isEmpty ? null : shadows,
-              ),
+              style: nameStyle.copyWith(color: nameColor, shadows: shadows.isEmpty ? null : shadows),
             )
           : WidgetSpan(
               alignment: PlaceholderAlignment.middle,
@@ -700,10 +624,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
                 paint: paint,
                 text: '$name$suffix',
                 baseStyle: nameStyle,
-                fallbackColor:
-                    paint.fallbackColor ??
-                    usernameColor ??
-                    const Color(0xFF808080),
+                fallbackColor: paint.fallbackColor ?? usernameColor ?? const Color(0xFF808080),
                 baseColor: baseColor,
               ),
             );
@@ -711,11 +632,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
 
     var embedUrls = const <String>[];
     if (widget.showImages) {
-      embedUrls = collectImageEmbedUrls(
-        msg.text,
-        linkWhitelist: widget.linkWhitelist,
-        imageHosts: widget.imageHosts,
-      );
+      embedUrls = collectImageEmbedUrls(msg.text, linkWhitelist: widget.linkWhitelist, imageHosts: widget.imageHosts);
     }
     // Only rows with an image link take the tile-bound tap, skipping the shared span cache.
     final bodySpans = widget.buildMessageSpans(
@@ -727,25 +644,14 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
       onImageTap: embedUrls.isEmpty ? null : _toggleEmbed,
     );
     _trackBodySpans(bodySpans, widget.bodyIsCached(msg, bodySpans));
-    final children = <InlineSpan>[
-      ?channelSpan,
-      ...badges,
-      ?usernameSpan,
-      ...bodySpans,
-    ];
+    final children = <InlineSpan>[?channelSpan, ...badges, ?usernameSpan, ...bodySpans];
     if (widget.repeatCount > 1) {
       children.add(_repeatChip(context, s));
     }
     final nameEnd = summary
         ? null
-        : [
-            ?channelSpan,
-            ...badges,
-            ?usernameSpan,
-          ].fold<int>(0, (n, span) => n + span.toPlainText().length);
-    final channelLabel = !summary && widget.showChannel
-        ? '#${widget.channel} '
-        : '';
+        : [?channelSpan, ...badges, ?usernameSpan].fold<int>(0, (n, span) => n + span.toPlainText().length);
+    final channelLabel = !summary && widget.showChannel ? '#${widget.channel} ' : '';
     final label = summary
         ? '$ts ${msg.text} ${context.l10n.repeatedMessages(widget.repeatCount)}'
         : msg.isHighlighted
@@ -757,9 +663,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
   /// Publishes the plain-text offset where the name ends, for [_hitsName]; the leading
   /// timestamp span shifts it. Null for system rows, which have no name.
   void _publishNameEnd(int? nameEnd, InlineSpan? tsSpan) {
-    _nameEnd = nameEnd == null
-        ? null
-        : nameEnd + (tsSpan?.toPlainText().length ?? 0);
+    _nameEnd = nameEnd == null ? null : nameEnd + (tsSpan?.toPlainText().length ?? 0);
   }
 
   /// One tint per row, never a blend: highlight rule, announcement accent, or first-message
@@ -769,34 +673,16 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     var rowColor = widget.surface;
     final highlight = msg.highlight;
     if (highlight != null && highlight.tinted) {
-      rowColor = highlightRowColor(
-        highlight,
-        rowColor,
-        opacity: widget.highlightOpacity,
-      );
+      rowColor = highlightRowColor(highlight, rowColor, opacity: widget.highlightOpacity);
     } else if (msg.systemAccent != null) {
-      rowColor = accentRowColor(
-        msg.systemAccent!,
-        rowColor,
-        widget.highlightOpacity,
-      );
+      rowColor = accentRowColor(msg.systemAccent!, rowColor, widget.highlightOpacity);
     } else if (msg.isFirstMessage) {
-      final tint = matchTintContrast(
-        Colors.green,
-        rowColor,
-        highlightAnchor(widget.surface),
-      );
-      rowColor = Color.alphaBlend(
-        tint.withValues(alpha: widget.highlightOpacity),
-        rowColor,
-      );
+      final tint = matchTintContrast(Colors.green, rowColor, highlightAnchor(widget.surface));
+      rowColor = Color.alphaBlend(tint.withValues(alpha: widget.highlightOpacity), rowColor);
     }
     if (widget.checkeredMessages && widget.isAlternateBackground) {
       // Alternating row: inverseSurface at ~12% alpha (dankchat style).
-      rowColor = Color.alphaBlend(
-        theme.colorScheme.inverseSurface.withValues(alpha: 0.12),
-        rowColor,
-      );
+      rowColor = Color.alphaBlend(theme.colorScheme.inverseSurface.withValues(alpha: 0.12), rowColor);
     }
     return rowColor;
   }
@@ -813,9 +699,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
       fade = 0.5;
     }
     // Shared-chat fade mode: dim foreign messages.
-    if (widget.sharedChatMode == 'fade' &&
-        msg.sourceBroadcasterId != null &&
-        !msg.isSystem) {
+    if (widget.sharedChatMode == 'fade' && msg.sourceBroadcasterId != null && !msg.isSystem) {
       fade *= 0.55;
     }
     return fade;

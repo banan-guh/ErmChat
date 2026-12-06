@@ -41,16 +41,13 @@ class ReceiveResult {
 /// One joined channel: composition root for its single-concern owners.
 /// Ingest runs here so dedup, truncate, thread index, and unread stay atomic.
 class Channel {
-  Channel({
-    required this.name,
-    DateTime Function()? now,
-    String Function(SystemLine line)? systemText,
-  }) : messages = Messages(channel: name, now: now, systemText: systemText),
-       threads = Threads(now: now),
-       unread = Unread(),
-       moderation = Moderation(now: now),
-       points = Points(),
-       info = ChannelInfo();
+  Channel({required this.name, DateTime Function()? now, String Function(SystemLine line)? systemText})
+    : messages = Messages(channel: name, now: now, systemText: systemText),
+      threads = Threads(now: now),
+      unread = Unread(),
+      moderation = Moderation(now: now),
+      points = Points(),
+      info = ChannelInfo();
 
   final String name;
 
@@ -81,23 +78,14 @@ class Channel {
     bool hidden = false,
     bool Function(TwitchMessage)? hides,
   }) {
-    final change = messages.add(
-      msg,
-      maxMessages: maxMessages,
-      buildExemptions: () => threads.exemptions,
-    );
+    final change = messages.add(msg, maxMessages: maxMessages, buildExemptions: () => threads.exemptions);
     if (ownLogin != null) _ownLogin = ownLogin;
     if (hides != null) _hides = hides;
     if (!change.inserted) {
-      return const ReceiveResult(
-        inserted: false,
-        mentioned: false,
-        countMention: false,
-      );
+      return const ReceiveResult(inserted: false, mentioned: false, countMention: false);
     }
     threads.decay(change.evicted);
-    final own =
-        ownLogin != null && msg.login.toLowerCase() == ownLogin.toLowerCase();
+    final own = ownLogin != null && msg.login.toLowerCase() == ownLogin.toLowerCase();
     threads.indexOne(msg, lookupRoot: messages.byId, own: own);
     final mention = msg.highlight?.hasMention ?? false;
     // Own and hidden rows count for nothing.
@@ -126,13 +114,7 @@ class Channel {
 
   /// A live batch with uniform flags. Loops [receive] so the single-row laws
   /// stay in one place; the root mirrors and counts once afterwards.
-  ({
-    List<TwitchMessage> inserted,
-    List<TwitchMessage> mentioned,
-    int counted,
-    bool unreadFlipped,
-    int evictedMentions,
-  })
+  ({List<TwitchMessage> inserted, List<TwitchMessage> mentioned, int counted, bool unreadFlipped, int evictedMentions})
   receiveAll(
     List<TwitchMessage> msgs, {
     required int maxMessages,
@@ -213,30 +195,23 @@ class Channel {
 
   /// Heals rows baked before their emote catalog landed. Delegates to the
   /// buffer verb; no order, count, or index changes, so no decay run.
-  int restampPartialEmotes(
-    ({List<EmoteToken>? tokens, bool complete}) Function(TwitchMessage msg)
-    resolve,
-  ) => messages.restampPartialEmotes(resolve);
+  int restampPartialEmotes(({List<EmoteToken>? tokens, bool complete}) Function(TwitchMessage msg) resolve) =>
+      messages.restampPartialEmotes(resolve);
 
   /// Heals every row after a manual emote reload. Same delegation as
   /// [restampPartialEmotes].
-  int restampAllEmotes(
-    ({List<EmoteToken>? tokens, bool complete}) Function(TwitchMessage msg)
-    resolve,
-  ) => messages.restampAllEmotes(resolve);
+  int restampAllEmotes(({List<EmoteToken>? tokens, bool complete}) Function(TwitchMessage msg) resolve) =>
+      messages.restampAllEmotes(resolve);
 
   /// Drops tokens for emotes 7TV confirmed gone. See [Messages.dropEmotes].
   int dropEmotes(Set<String> ids) => messages.dropEmotes(ids);
 
   /// Reruns the keyword rules over every row; see [Messages.rewriteRows].
-  int rewriteRows(bool Function(TwitchMessage msg) rewrite) =>
-      messages.rewriteRows(rewrite);
+  int rewriteRows(bool Function(TwitchMessage msg) rewrite) => messages.rewriteRows(rewrite);
 
   /// Heals the recent rows of senders whose personal emotes just landed.
-  int restampSenderEmotes(
-    Set<String> userIds,
-    List<EmoteToken>? Function(TwitchMessage msg) resolve,
-  ) => messages.restampSenderEmotes(userIds, resolve);
+  int restampSenderEmotes(Set<String> userIds, List<EmoteToken>? Function(TwitchMessage msg) resolve) =>
+      messages.restampSenderEmotes(userIds, resolve);
 
   /// Retro-inserts a redemption header above an already-buffered chat line.
   /// System rows skip unread counting; a trim drops counted mentions from the
@@ -256,17 +231,12 @@ class Channel {
       return (inserted: false, droppedMentions: 0);
     }
     threads.decay(change.evicted);
-    return (
-      inserted: true,
-      droppedMentions: change.evicted.isEmpty ? 0 : _reconcileUnread(_hides),
-    );
+    return (inserted: true, droppedMentions: change.evicted.isEmpty ? 0 : _reconcileUnread(_hides));
   }
 
   /// Adds the loading-history line with a stable id so removal is exact.
-  void addLoadingHistory() => messages.addSystem(
-    messages.systemText(SystemLine.loadingHistory),
-    messageId: Messages.loadingHistoryId,
-  );
+  void addLoadingHistory() =>
+      messages.addSystem(messages.systemText(SystemLine.loadingHistory), messageId: Messages.loadingHistoryId);
 
   /// Removes the loading-history line by its stable id.
   bool removeLoadingHistory() => messages.removeLoadingHistory();
@@ -292,10 +262,7 @@ class Channel {
   /// Marks the non-system row with [messageId] deleted. Counted mentions
   /// deleted away drop from the channel count; the returned count lets the
   /// root move its total by the same.
-  ({bool marked, int droppedMentions}) markDeleted(
-    String messageId, {
-    bool Function(TwitchMessage)? hides,
-  }) {
+  ({bool marked, int droppedMentions}) markDeleted(String messageId, {bool Function(TwitchMessage)? hides}) {
     final marked = messages.markDeleted(messageId);
     if (!marked) return (marked: false, droppedMentions: 0);
     return (marked: true, droppedMentions: _reconcileUnread(hides));
@@ -303,10 +270,7 @@ class Channel {
 
   /// Marks every non-system row from [login] deleted, with the same unread
   /// reconciliation as [markDeleted].
-  ({bool changed, int droppedMentions}) markUserDeleted(
-    String login, {
-    bool Function(TwitchMessage)? hides,
-  }) {
+  ({bool changed, int droppedMentions}) markUserDeleted(String login, {bool Function(TwitchMessage)? hides}) {
     final changed = messages.markUserDeleted(login);
     if (!changed) return (changed: false, droppedMentions: 0);
     return (changed: true, droppedMentions: _reconcileUnread(hides));
@@ -340,8 +304,7 @@ class Channel {
 
   /// Applies the current hide rule to the channel count, for a rule change
   /// that did not touch the buffer. Returns the dropped count.
-  int reconcileMentions(bool Function(TwitchMessage)? hides) =>
-      _reconcileUnread(hides);
+  int reconcileMentions(bool Function(TwitchMessage)? hides) => _reconcileUnread(hides);
 
   static bool _showAll(TwitchMessage _) => false;
 
@@ -369,12 +332,7 @@ class Channel {
     required int maxMessages,
     Color? accent,
   }) {
-    if (!messages.addSystemAt(
-      text,
-      messageId: messageId,
-      at: at,
-      accent: accent,
-    )) {
+    if (!messages.addSystemAt(text, messageId: messageId, at: at, accent: accent)) {
       return (added: false, droppedMentions: 0);
     }
     return (added: true, droppedMentions: truncate(maxMessages));
@@ -382,10 +340,7 @@ class Channel {
 
   /// Inserts a connect-state row (see [Messages.addConnStatus]) and prunes
   /// the buffer in one step. Returns false when folding dropped it.
-  ({bool added, int droppedMentions}) addConnStatus(
-    SystemLine status, {
-    required int maxMessages,
-  }) {
+  ({bool added, int droppedMentions}) addConnStatus(SystemLine status, {required int maxMessages}) {
     if (!messages.addConnStatus(status)) {
       return (added: false, droppedMentions: 0);
     }

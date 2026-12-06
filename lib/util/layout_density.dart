@@ -45,8 +45,7 @@ class LayoutOverrides {
 
   /// Resolves one behavior: the switch when custom is on, else the layout
   /// default ([compactDefault]).
-  bool resolve(bool value, bool compactDefault) =>
-      enabled ? value : compactDefault;
+  bool resolve(bool value, bool compactDefault) => enabled ? value : compactDefault;
 
   @override
   bool operator ==(Object other) =>
@@ -57,8 +56,7 @@ class LayoutOverrides {
       other.compactDensity == compactDensity;
 
   @override
-  int get hashCode =>
-      Object.hash(enabled, tightComposer, sheetActionRow, compactDensity);
+  int get hashCode => Object.hash(enabled, tightComposer, sheetActionRow, compactDensity);
 }
 
 /// Resolved compact flag from the app root, notifying only when it flips.
@@ -83,21 +81,14 @@ class CompactLayoutScope extends InheritedWidget {
 /// Whether the compact layout is on. False when no [CompactLayoutScope] is
 /// mounted (tests), which keeps the full layout.
 bool isCompactLayout(BuildContext context) =>
-    context.dependOnInheritedWidgetOfExactType<CompactLayoutScope>()?.compact ??
-    false;
+    context.dependOnInheritedWidgetOfExactType<CompactLayoutScope>()?.compact ?? false;
 
 /// The custom layout overrides, defaulting to all-auto without a scope.
 LayoutOverrides layoutOverridesOf(BuildContext context) =>
-    context
-        .dependOnInheritedWidgetOfExactType<CompactLayoutScope>()
-        ?.overrides ??
-    const LayoutOverrides();
+    context.dependOnInheritedWidgetOfExactType<CompactLayoutScope>()?.overrides ?? const LayoutOverrides();
 
 /// Resolves one override against the active compact flag.
-bool resolveLayoutOverride(
-  BuildContext context,
-  bool Function(LayoutOverrides overrides) pick,
-) {
+bool resolveLayoutOverride(BuildContext context, bool Function(LayoutOverrides overrides) pick) {
   final overrides = layoutOverridesOf(context);
   return overrides.resolve(pick(overrides), isCompactLayout(context));
 }
@@ -118,9 +109,7 @@ Widget compactLayoutRoot(
     compact: compact,
     overrides: overrides,
     child: Theme(
-      data: dense
-          ? theme.copyWith(visualDensity: VisualDensity.compact)
-          : theme,
+      data: dense ? theme.copyWith(visualDensity: VisualDensity.compact) : theme,
       child: child,
     ),
   );

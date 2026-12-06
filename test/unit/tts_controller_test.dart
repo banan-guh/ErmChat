@@ -142,11 +142,7 @@ void main() {
   test('skips history and backfill', () async {
     final fake = FakeTts();
     final c = await makeController(fake);
-    c.handleMessage(
-      'chan',
-      TwitchMessage(login: 'bob', text: 'old', isHistory: true),
-      'chan',
-    );
+    c.handleMessage('chan', TwitchMessage(login: 'bob', text: 'old', isHistory: true), 'chan');
     await pumpEventQueue();
     expect(fake.spoken, isEmpty);
   });

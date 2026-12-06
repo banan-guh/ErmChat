@@ -32,10 +32,7 @@ void main() {
   test('markers and dedup hold across the seam of an older read', () {
     final w = HistoryWindow(now: () => _now, local: (t) => t);
     w.reset([_row(5), _row(4), _row(3)]);
-    expect(_dayMarkers(w), [
-      'day 4',
-      'day 3',
-    ], reason: 'the first row has no known predecessor yet');
+    expect(_dayMarkers(w), ['day 4', 'day 3'], reason: 'the first row has no known predecessor yet');
     // The read overlaps the held first row; it must attach once.
     expect(w.prepend([_row(7), _row(6), _row(5)]), 2);
     expect(w.length, 5);
@@ -49,11 +46,7 @@ void main() {
     expect(_dayMarkers(w).first, 'day 7', reason: 'oldest row marks its day');
     // Archive rows lose ids after a day; their key still dedups.
     w.append([_row(2, id: false)]);
-    expect(
-      w.append([_row(2, id: false)]),
-      0,
-      reason: 'id-less duplicate attached twice',
-    );
+    expect(w.append([_row(2, id: false)]), 0, reason: 'id-less duplicate attached twice');
   });
 
   test('trimmed rows read back in place, positions never shift', () {
@@ -68,10 +61,7 @@ void main() {
     expect(w.markersAt(p5), isEmpty, reason: 'its predecessor is gone');
     w.trimFrom(p5 + 2);
     expect(w.atNewest, isFalse);
-    expect(
-      [for (var p = w.first; p < w.end; p++) w[p].text],
-      ['day 5', 'day 4'],
-    );
+    expect([for (var p = w.first; p < w.end; p++) w[p].text], ['day 5', 'day 4']);
 
     expect(
       w.prepend([_row(7), _row(6), _row(5)]),

@@ -16,10 +16,8 @@ class ChatUiSignals {
   final ChatSignal<String> banner = ChatSignal<String>();
   final ChatVoidSignal loginExpired = ChatVoidSignal();
   final ChatSignal<TwitchMessage> whisper = ChatSignal<TwitchMessage>();
-  final ChatSignal<WhisperSystemSignal> whisperSystem =
-      ChatSignal<WhisperSystemSignal>();
-  final ChatSignal<WhisperSentSignal> whisperSent =
-      ChatSignal<WhisperSentSignal>();
+  final ChatSignal<WhisperSystemSignal> whisperSystem = ChatSignal<WhisperSystemSignal>();
+  final ChatSignal<WhisperSentSignal> whisperSent = ChatSignal<WhisperSentSignal>();
 
   /// A channel send provably never reached the wire, with its text.
   final ChatSignal<String> sendNotDelivered = ChatSignal<String>();

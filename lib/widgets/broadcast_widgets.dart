@@ -13,13 +13,7 @@ import 'seven_tv_paint_service.dart';
 
 // Chat overlay widgets: hype train, poll, prediction and pin cards.
 class BroadcastWidgets {
-  BroadcastWidgets({
-    required this.selectedChannel,
-    this.emotes,
-    this.paints,
-    this.messageColor,
-    this.onPinRefresh,
-  });
+  BroadcastWidgets({required this.selectedChannel, this.emotes, this.paints, this.messageColor, this.onPinRefresh});
 
   /// Renders emotes in pinned messages; null shows plain text.
   final EmoteLookupSource? emotes;
@@ -52,8 +46,7 @@ class BroadcastWidgets {
   // One card pager per channel: two channels' cards show mid-swipe.
   final _pageCtrls = <String, PageController>{};
 
-  PageController pageCtrlFor(String channel) =>
-      _pageCtrls.putIfAbsent(channel, PageController.new);
+  PageController pageCtrlFor(String channel) => _pageCtrls.putIfAbsent(channel, PageController.new);
 
   bool mounted = true;
 
@@ -125,10 +118,7 @@ class BroadcastWidgets {
           : event.withSenderColor(messageColor?.call(channel, event.messageId));
       final left = event.endsAt?.difference(DateTime.now());
       if (left != null) {
-        _pinExpiry[channel] = Timer(
-          left.isNegative ? Duration.zero : left,
-          () => _dropPin(channel),
-        );
+        _pinExpiry[channel] = Timer(left.isNegative ? Duration.zero : left, () => _dropPin(channel));
       }
       _armPinRefresh(channel);
     }
@@ -141,10 +131,7 @@ class BroadcastWidgets {
   void _armPinRefresh(String channel) {
     if (onPinRefresh == null || channel != selectedChannel()) return;
     _pinRefresh[channel]?.cancel();
-    _pinRefresh[channel] = Timer.periodic(
-      const Duration(minutes: 5),
-      (_) => onPinRefresh!(channel),
-    );
+    _pinRefresh[channel] = Timer.periodic(const Duration(minutes: 5), (_) => onPinRefresh!(channel));
   }
 
   /// Moves the pin re-read to the newly selected channel.
@@ -178,10 +165,7 @@ class BroadcastWidgets {
   }
 
   /// [unpin], when the user moderates [channel], offers Unpin on its pin.
-  List<Widget> pagesFor(
-    String channel, {
-    Future<ModResult> Function(PinnedMessageEvent pin)? unpin,
-  }) {
+  List<Widget> pagesFor(String channel, {Future<ModResult> Function(PinnedMessageEvent pin)? unpin}) {
     final result = <Widget>[];
     final pin = pins[channel];
     if (pin != null) {
@@ -192,9 +176,7 @@ class BroadcastWidgets {
           emotes: emotes,
           paints: paints,
           onDismiss: () => dismissPin(channel),
-          onUnpin: unpin != null && pin.messageId.isNotEmpty
-              ? () => unpin(pin)
-              : null,
+          onUnpin: unpin != null && pin.messageId.isNotEmpty ? () => unpin(pin) : null,
         ),
       );
     }
@@ -237,9 +219,7 @@ class BroadcastWidgets {
     final ctrl = pageCtrlFor(channel);
     final heights = _cardHeights.putIfAbsent(channel, () => {});
     // The displayed height is capped, so a tall card is not cramped by itself.
-    final tallest = cards
-        .map((c) => min(heights[c] ?? 0.0, ChatWidgetCutout.maxHeight))
-        .fold(0.0, max);
+    final tallest = cards.map((c) => min(heights[c] ?? 0.0, ChatWidgetCutout.maxHeight)).fold(0.0, max);
     final cramped = tallest > room / 2;
     if (!cramped) _keptOpen.remove(channel);
     void minimize() {
@@ -251,11 +231,8 @@ class BroadcastWidgets {
       onMinimizeChanged(channel, true);
     }
 
-    if ((widgetsMinimized[channel] ?? false) ||
-        (cramped && !_keptOpen.contains(channel))) {
-      final focus = cards.contains(_focused[channel])
-          ? _focused[channel]!
-          : cards.first;
+    if ((widgetsMinimized[channel] ?? false) || (cramped && !_keptOpen.contains(channel))) {
+      final focus = cards.contains(_focused[channel]) ? _focused[channel]! : cards.first;
       void restore() {
         // A fresh pager opens on the focused card instead of jumping there.
         final old = _pageCtrls[channel];
@@ -296,18 +273,17 @@ class BroadcastWidgets {
     );
   }
 
-  String Function(AppLocalizations) _labelFor(String channel, _Card card) =>
-      switch (card) {
-        _Card.pin => (l) => l.pinned,
-        _Card.poll => (_) => polls[channel]?.title ?? '',
-        _Card.prediction => (_) => predictions[channel]?.title ?? '',
-        _Card.hypeTrain => (l) {
-          final train = hypeTrains[channel];
-          if (train == null) return l.hypeTrain;
-          return '${l.hypeTrain} ${l.hypeTrainLevel(train.level)} · '
-              '${hypeTrainPercent(train)}%';
-        },
-      };
+  String Function(AppLocalizations) _labelFor(String channel, _Card card) => switch (card) {
+    _Card.pin => (l) => l.pinned,
+    _Card.poll => (_) => polls[channel]?.title ?? '',
+    _Card.prediction => (_) => predictions[channel]?.title ?? '',
+    _Card.hypeTrain => (l) {
+      final train = hypeTrains[channel];
+      if (train == null) return l.hypeTrain;
+      return '${l.hypeTrain} ${l.hypeTrainLevel(train.level)} · '
+          '${hypeTrainPercent(train)}%';
+    },
+  };
 
   static IconData _iconFor(_Card card) => switch (card) {
     _Card.pin => Icons.push_pin_outlined,

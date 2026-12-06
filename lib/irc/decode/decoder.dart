@@ -11,13 +11,10 @@ import 'events.dart';
 /// the read decoder gets the socket's nick provider for own-echo detection,
 /// the write decoder takes none.
 class IrcChatDecoder {
-  IrcChatDecoder(
-    Stream<IrcMessage> source, {
-    String? Function()? nickProvider,
-    bool isReadSocket = true,
-  }) : _nickProvider = nickProvider, // ignore: prefer_initializing_formals
-       // ignore: prefer_initializing_formals
-       _isReadSocket = isReadSocket {
+  IrcChatDecoder(Stream<IrcMessage> source, {String? Function()? nickProvider, bool isReadSocket = true})
+    : _nickProvider = nickProvider, // ignore: prefer_initializing_formals
+      // ignore: prefer_initializing_formals
+      _isReadSocket = isReadSocket {
     _subscription = source.listen(_handle);
   }
 
@@ -31,26 +28,14 @@ class IrcChatDecoder {
   final _banController = StreamController<IrcBanEvent>.broadcast();
   final _noticeController = StreamController<IrcNoticeEvent>.broadcast();
   final _jtvController = StreamController<IrcNoticeEvent>.broadcast();
-  final _deleteController =
-      StreamController<IrcMessageDeletedEvent>.broadcast();
-  final _messageController = StreamController<TwitchMessage>.broadcast(
-    sync: true,
-  );
+  final _deleteController = StreamController<IrcMessageDeletedEvent>.broadcast();
+  final _messageController = StreamController<TwitchMessage>.broadcast(sync: true);
   final _ownMessageController = StreamController<IrcMessage>.broadcast();
-  final _userNoticeController = StreamController<UserNoticeEvent>.broadcast(
-    sync: true,
-  );
-  final _clearController = StreamController<IrcChannelClearEvent>.broadcast(
-    sync: true,
-  );
-  final _roomStateController = StreamController<IrcRoomStateEvent>.broadcast(
-    sync: true,
-  );
-  final _selfModController = StreamController<(String, bool)>.broadcast(
-    sync: true,
-  );
-  final _userStateController =
-      StreamController<(String, String?, String?)>.broadcast(sync: true);
+  final _userNoticeController = StreamController<UserNoticeEvent>.broadcast(sync: true);
+  final _clearController = StreamController<IrcChannelClearEvent>.broadcast(sync: true);
+  final _roomStateController = StreamController<IrcRoomStateEvent>.broadcast(sync: true);
+  final _selfModController = StreamController<(String, bool)>.broadcast(sync: true);
+  final _userStateController = StreamController<(String, String?, String?)>.broadcast(sync: true);
 
   // Own badge set-ids per channel. Feeds slow-mode bypass checks.
   final selfBadges = <String?, Set<String>>{};
@@ -60,8 +45,7 @@ class IrcChatDecoder {
   Stream<IrcNoticeEvent> get onJtvMessage => _jtvController.stream;
   Stream<IrcChannelClearEvent> get onChannelClear => _clearController.stream;
   Stream<IrcRoomStateEvent> get onRoomState => _roomStateController.stream;
-  Stream<IrcMessageDeletedEvent> get onMessageDeleted =>
-      _deleteController.stream;
+  Stream<IrcMessageDeletedEvent> get onMessageDeleted => _deleteController.stream;
   Stream<TwitchMessage> get onMessage => _messageController.stream;
   Stream<UserNoticeEvent> get onUserNotice => _userNoticeController.stream;
   Stream<IrcMessage> get onOwnMessage => _ownMessageController.stream;
@@ -72,8 +56,7 @@ class IrcChatDecoder {
 
   /// Channel USERSTATE with the sent message's id and client nonce, when
   /// present. The write socket gets one after each accepted PRIVMSG.
-  Stream<(String, String?, String?)> get onUserState =>
-      _userStateController.stream;
+  Stream<(String, String?, String?)> get onUserState => _userStateController.stream;
 
   void clearSelfBadges() => selfBadges.clear();
 
@@ -150,12 +133,7 @@ class IrcChatDecoder {
     if (messageId == null || messageId.isEmpty) return;
 
     _deleteController.add(
-      IrcMessageDeletedEvent(
-        channel: channelName,
-        messageId: messageId,
-        user: user,
-        deletedMessageText: deletedText,
-      ),
+      IrcMessageDeletedEvent(channel: channelName, messageId: messageId, user: user, deletedMessageText: deletedText),
     );
   }
 
@@ -169,27 +147,13 @@ class IrcChatDecoder {
       if (_isReadSocket) return;
       final starChannel = channelParam ?? '';
       if (msg.trailing == null) return;
-      _noticeController.add(
-        IrcNoticeEvent(
-          channel: starChannel,
-          message: msg.trailing!,
-          msgId: msg.tags['msg-id'],
-        ),
-      );
+      _noticeController.add(IrcNoticeEvent(channel: starChannel, message: msg.trailing!, msgId: msg.tags['msg-id']));
       return;
     }
-    final channelName = channelParam.startsWith('#')
-        ? channelParam.substring(1)
-        : channelParam;
+    final channelName = channelParam.startsWith('#') ? channelParam.substring(1) : channelParam;
     if (msg.trailing == null) return;
 
-    _noticeController.add(
-      IrcNoticeEvent(
-        channel: channelName,
-        message: msg.trailing!,
-        msgId: msg.tags['msg-id'],
-      ),
-    );
+    _noticeController.add(IrcNoticeEvent(channel: channelName, message: msg.trailing!, msgId: msg.tags['msg-id']));
   }
 
   void _handleJtvMessage(IrcMessage msg) {
@@ -197,19 +161,13 @@ class IrcChatDecoder {
     final channelName = _channelNameOf(msg);
     if (channelName == null) return;
 
-    _jtvController.add(
-      IrcNoticeEvent(channel: channelName, message: msg.trailing!),
-    );
+    _jtvController.add(IrcNoticeEvent(channel: channelName, message: msg.trailing!));
   }
 
   void _handleUserState(IrcMessage msg) {
     final channel = msg.command == 'USERSTATE' ? _channelNameOf(msg) : null;
     if (channel != null) {
-      _userStateController.add((
-        channel,
-        msg.tags['id'],
-        msg.tags['client-nonce'],
-      ));
+      _userStateController.add((channel, msg.tags['id'], msg.tags['client-nonce']));
     }
     final badges = parseIrcBadges(msg.tags['badges']);
     final mod = msg.tags['mod'];
@@ -230,9 +188,7 @@ class IrcChatDecoder {
     final channelName = _channelNameOf(msg);
     if (channelName == null) return;
 
-    _roomStateController.add(
-      IrcRoomStateEvent(channel: channelName, tags: msg.tags),
-    );
+    _roomStateController.add(IrcRoomStateEvent(channel: channelName, tags: msg.tags));
   }
 
   void _handleUserNotice(IrcMessage msg) {
@@ -264,16 +220,9 @@ class IrcChatDecoder {
         userId: msg.tags['user-id'],
         messageId: msg.tags['id'],
         color: msg.tags['color'],
-        badges: parseIrcBadges(
-          msg.tags['badges'],
-          infoTag: msg.tags['badge-info'],
-        ),
+        badges: parseIrcBadges(msg.tags['badges'], infoTag: msg.tags['badge-info']),
         emotePositions: text != null
-            ? parseIrcEmotePositions(
-                msg.tags['emotes'],
-                originalText: text,
-                strippedText: text,
-              )
+            ? parseIrcEmotePositions(msg.tags['emotes'], originalText: text, strippedText: text)
             : null,
       ),
     );

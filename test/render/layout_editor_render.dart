@@ -11,30 +11,19 @@ import '../widgets/widget_test_harness.dart';
 
 Future<void> _loadFonts() async {
   final root =
-      Platform.environment['FLUTTER_ROOT'] ??
-      File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.path;
+      Platform.environment['FLUTTER_ROOT'] ?? File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.path;
   final dir = '$root/bin/cache/artifacts/material_fonts';
   final roboto = FontLoader('Roboto');
   for (final w in ['Regular', 'Medium', 'Bold', 'Light']) {
-    roboto.addFont(
-      File('$dir/Roboto-$w.ttf').readAsBytes().then(ByteData.sublistView),
-    );
+    roboto.addFont(File('$dir/Roboto-$w.ttf').readAsBytes().then(ByteData.sublistView));
   }
   await roboto.load();
   final icons = FontLoader('MaterialIcons')
-    ..addFont(
-      File(
-        '$dir/MaterialIcons-Regular.otf',
-      ).readAsBytes().then(ByteData.sublistView),
-    );
+    ..addFont(File('$dir/MaterialIcons-Regular.otf').readAsBytes().then(ByteData.sublistView));
   await icons.load();
 }
 
-Future<void> _shot(
-  WidgetTester tester,
-  String name, {
-  Duration settle = const Duration(milliseconds: 400),
-}) async {
+Future<void> _shot(WidgetTester tester, String name, {Duration settle = const Duration(milliseconds: 400)}) async {
   if (settle > Duration.zero) await tester.pump(settle);
   final element = tester.binding.rootElement!;
   await tester.runAsync(() async {
@@ -51,11 +40,10 @@ void main() {
   setUp(() {
     WidgetsApp.debugAllowBannerOverride = false;
     HomeScreen.disableJoinSpinner = true;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockStreamHandler(
-          const EventChannel('dev.fluttercommunity.plus/connectivity_status'),
-          MockStreamHandler.inline(onListen: (_, _) {}),
-        );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockStreamHandler(
+      const EventChannel('dev.fluttercommunity.plus/connectivity_status'),
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
     PackageInfo.setMockInitialValues(
       appName: 'ermchat',
       packageName: 'ermchat',
@@ -65,20 +53,13 @@ void main() {
     );
   });
 
-  Future<FakeIrcReadService> boot(
-    WidgetTester tester,
-    Map<String, Object> prefs,
-  ) async {
+  Future<FakeIrcReadService> boot(WidgetTester tester, Map<String, Object> prefs) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.625;
     tester.view.viewInsets = FakeViewPadding.zero;
     tester.view.viewPadding = const FakeViewPadding(top: 96, bottom: 63);
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({
-      'access_token': 'test_token',
-      'themeMode': 'dark',
-      ...prefs,
-    });
+    SharedPreferences.setMockInitialValues({'access_token': 'test_token', 'themeMode': 'dark', ...prefs});
     FlutterSecureStorage.setMockInitialValues({
       'accounts': '[{"login":"me","user_id":"42","access_token":"test_token"}]',
       'active_login': 'me',
@@ -170,11 +151,7 @@ void main() {
 
   for (final preset in ChromeTheme.values) {
     testWidgets('render preset ${preset.name}', (tester) async {
-      await boot(tester, {
-        'layout_density': 'compact',
-        'liquid_glass': true,
-        'chrome_theme': preset.name,
-      });
+      await boot(tester, {'layout_density': 'compact', 'liquid_glass': true, 'chrome_theme': preset.name});
       await _shot(tester, 'preset_${preset.name}');
       await tester.pump(const Duration(seconds: 30));
     });
@@ -222,9 +199,7 @@ void main() {
       await _shot(tester, '${name}_edit_menu_blocked');
       await tester.tapAt(const Offset(200, 300));
       await tester.pumpAndSettle();
-      final gesture = await tester.startGesture(
-        tester.getCenter(find.byIcon(Icons.forum_outlined).first),
-      );
+      final gesture = await tester.startGesture(tester.getCenter(find.byIcon(Icons.forum_outlined).first));
       await tester.pump(const Duration(milliseconds: 250));
       await gesture.moveBy(const Offset(0, -60));
       await tester.pump(const Duration(milliseconds: 100));
@@ -243,13 +218,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await _shot(tester, '${name}_edit_field_room');
       // A row action dragged onto the start "+" fills the field row.
-      final plus = find.descendant(
-        of: find.byType(TextField),
-        matching: find.byIcon(Icons.add),
-      );
-      final drag = await tester.startGesture(
-        tester.getCenter(find.byIcon(Icons.forum_outlined).first),
-      );
+      final plus = find.descendant(of: find.byType(TextField), matching: find.byIcon(Icons.add));
+      final drag = await tester.startGesture(tester.getCenter(find.byIcon(Icons.forum_outlined).first));
       await tester.pump(const Duration(milliseconds: 250));
       await drag.moveBy(const Offset(0, -60));
       await tester.pump(const Duration(milliseconds: 100));
@@ -269,16 +239,12 @@ void main() {
   final ringScenarios = <String, Map<String, Object>>{
     'ring_float': {
       'chrome_theme': 'custom:0',
-      'chrome_themes_custom': [
-        ChromeTheme.ermchat.spec.copyWith(sendAside: SendPlace.column).encode(),
-      ],
+      'chrome_themes_custom': [ChromeTheme.ermchat.spec.copyWith(sendAside: SendPlace.column).encode()],
     },
     'ring_float_glass': {
       'chrome_theme': 'custom:0',
       'liquid_glass': true,
-      'chrome_themes_custom': [
-        ChromeTheme.ermchat.spec.copyWith(sendAside: SendPlace.column).encode(),
-      ],
+      'chrome_themes_custom': [ChromeTheme.ermchat.spec.copyWith(sendAside: SendPlace.column).encode()],
     },
     'ring_flush': {'chrome_theme': 'dankchat4'},
   };

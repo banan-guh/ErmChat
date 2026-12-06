@@ -52,9 +52,7 @@ int estimatedEmoteCount({
   required int totalBytes,
   int fallbackAvgBytes = fallbackEmoteAvgBytes,
 }) {
-  final avg = fileCount > 0 && totalBytes > 0
-      ? totalBytes / fileCount
-      : fallbackAvgBytes.toDouble();
+  final avg = fileCount > 0 && totalBytes > 0 ? totalBytes / fileCount : fallbackAvgBytes.toDouble();
   if (avg <= 0) return 0;
   return capBytes ~/ avg;
 }
@@ -73,10 +71,8 @@ EmoteFetchTier effectiveEmoteFetchTier({
 }) {
   if (auto == EmoteFetchAutoMode.off) return manual;
   return switch (auto) {
-    EmoteFetchAutoMode.balanced =>
-      isMobile ? EmoteFetchTier.low : EmoteFetchTier.high,
-    EmoteFetchAutoMode.aggressive =>
-      isMobile ? EmoteFetchTier.nothing : EmoteFetchTier.medium,
+    EmoteFetchAutoMode.balanced => isMobile ? EmoteFetchTier.low : EmoteFetchTier.high,
+    EmoteFetchAutoMode.aggressive => isMobile ? EmoteFetchTier.nothing : EmoteFetchTier.medium,
     EmoteFetchAutoMode.off => manual,
   };
 }

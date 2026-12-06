@@ -10,12 +10,9 @@ const kEmoteProviderPriority = <EmoteType, int>{
 
 /// Read-only view of a merged catalog.
 class EmoteLookup {
-  EmoteLookup({
-    required this.byCode,
-    List<Emote>? suggestions,
-    List<Emote> Function()? suggestionsBuilder,
-  }) : _eagerSuggestions = suggestions,
-       _lazySuggestions = suggestionsBuilder;
+  EmoteLookup({required this.byCode, List<Emote>? suggestions, List<Emote> Function()? suggestionsBuilder})
+    : _eagerSuggestions = suggestions,
+      _lazySuggestions = suggestionsBuilder;
 
   final Map<String, Emote> byCode;
   final List<Emote>? _eagerSuggestions;
@@ -24,8 +21,7 @@ class EmoteLookup {
 
   /// Sorted emotes for suggestion lists.
   List<Emote> get suggestions =>
-      _eagerSuggestions ??
-      (_builtSuggestions ??= _lazySuggestions?.call() ?? const <Emote>[]);
+      _eagerSuggestions ?? (_builtSuggestions ??= _lazySuggestions?.call() ?? const <Emote>[]);
 }
 
 /// Immutable per-scope provider emote lists. Loops walk [_slots] and
@@ -49,17 +45,13 @@ class EmoteCatalog {
   ];
 
   /// Every slot in catalog order.
-  static const _slots = <(EmoteScope, EmoteType)>[
-    ..._providerSlots,
-    (EmoteScope.personal, EmoteType.sevenTv),
-  ];
+  static const _slots = <(EmoteScope, EmoteType)>[..._providerSlots, (EmoteScope.personal, EmoteType.sevenTv)];
 
   static Iterable<(EmoteScope, EmoteType)> _scopeSlots(EmoteScope scope) =>
       _providerSlots.where((slot) => slot.$1 == scope);
 
-  static Map<(EmoteScope, EmoteType), List<Emote>> _frozen(
-    Map<(EmoteScope, EmoteType), List<Emote>> lists,
-  ) => Map.unmodifiable(lists);
+  static Map<(EmoteScope, EmoteType), List<Emote>> _frozen(Map<(EmoteScope, EmoteType), List<Emote>> lists) =>
+      Map.unmodifiable(lists);
 
   EmoteCatalog({
     List<Emote> twitchGlobal = const [],
@@ -76,20 +68,12 @@ class EmoteCatalog {
          (EmoteScope.global, EmoteType.twitch): List.unmodifiable(twitchGlobal),
          (EmoteScope.global, EmoteType.bttv): List.unmodifiable(bttvGlobal),
          (EmoteScope.global, EmoteType.ffz): List.unmodifiable(ffzGlobal),
-         (EmoteScope.global, EmoteType.sevenTv): List.unmodifiable(
-           sevenTvGlobal,
-         ),
-         (EmoteScope.channel, EmoteType.twitch): List.unmodifiable(
-           twitchChannel,
-         ),
+         (EmoteScope.global, EmoteType.sevenTv): List.unmodifiable(sevenTvGlobal),
+         (EmoteScope.channel, EmoteType.twitch): List.unmodifiable(twitchChannel),
          (EmoteScope.channel, EmoteType.bttv): List.unmodifiable(bttvChannel),
          (EmoteScope.channel, EmoteType.ffz): List.unmodifiable(ffzChannel),
-         (EmoteScope.channel, EmoteType.sevenTv): List.unmodifiable(
-           sevenTvChannel,
-         ),
-         (EmoteScope.personal, EmoteType.sevenTv): List.unmodifiable(
-           sevenTvPersonal,
-         ),
+         (EmoteScope.channel, EmoteType.sevenTv): List.unmodifiable(sevenTvChannel),
+         (EmoteScope.personal, EmoteType.sevenTv): List.unmodifiable(sevenTvPersonal),
        }),
        twitchSubs = List.unmodifiable(twitchSubs);
 
@@ -101,43 +85,35 @@ class EmoteCatalog {
 
   List<Emote> get ffzGlobal => _listOf(EmoteScope.global, EmoteType.ffz);
 
-  List<Emote> get sevenTvGlobal =>
-      _listOf(EmoteScope.global, EmoteType.sevenTv);
+  List<Emote> get sevenTvGlobal => _listOf(EmoteScope.global, EmoteType.sevenTv);
 
-  List<Emote> get twitchChannel =>
-      _listOf(EmoteScope.channel, EmoteType.twitch);
+  List<Emote> get twitchChannel => _listOf(EmoteScope.channel, EmoteType.twitch);
 
   List<Emote> get bttvChannel => _listOf(EmoteScope.channel, EmoteType.bttv);
 
   List<Emote> get ffzChannel => _listOf(EmoteScope.channel, EmoteType.ffz);
 
-  List<Emote> get sevenTvChannel =>
-      _listOf(EmoteScope.channel, EmoteType.sevenTv);
+  List<Emote> get sevenTvChannel => _listOf(EmoteScope.channel, EmoteType.sevenTv);
 
-  List<Emote> get sevenTvPersonal =>
-      _listOf(EmoteScope.personal, EmoteType.sevenTv);
+  List<Emote> get sevenTvPersonal => _listOf(EmoteScope.personal, EmoteType.sevenTv);
 
-  bool get isEmpty =>
-      _slots.every((slot) => _listOf(slot.$1, slot.$2).isEmpty) &&
-      twitchSubs.isEmpty;
+  bool get isEmpty => _slots.every((slot) => _listOf(slot.$1, slot.$2).isEmpty) && twitchSubs.isEmpty;
 
   bool get isNotEmpty => !isEmpty;
 
-  List<Emote> _listOf(EmoteScope scope, EmoteType type) =>
-      _lists[(scope, type)] ?? const [];
+  List<Emote> _listOf(EmoteScope scope, EmoteType type) => _lists[(scope, type)] ?? const [];
 
   List<Emote> listFor(EmoteScope scope, EmoteType type) => _listOf(scope, type);
 
-  EmoteCatalog withList(EmoteScope scope, EmoteType type, List<Emote> emotes) =>
-      EmoteCatalog._(
-        _frozen({
-          for (final (slotScope, slotType) in _slots)
-            (slotScope, slotType): slotScope == scope && slotType == type
-                ? List.unmodifiable(emotes)
-                : _listOf(slotScope, slotType),
-        }),
-        twitchSubs,
-      );
+  EmoteCatalog withList(EmoteScope scope, EmoteType type, List<Emote> emotes) => EmoteCatalog._(
+    _frozen({
+      for (final (slotScope, slotType) in _slots)
+        (slotScope, slotType): slotScope == scope && slotType == type
+            ? List.unmodifiable(emotes)
+            : _listOf(slotScope, slotType),
+    }),
+    twitchSubs,
+  );
 
   EmoteCatalog copyWith({
     List<Emote>? twitchGlobal,
@@ -171,9 +147,7 @@ class EmoteCatalog {
     }
 
     return EmoteCatalog._(
-      _frozen({
-        for (final (scope, type) in _slots) (scope, type): pick(scope, type),
-      }),
+      _frozen({for (final (scope, type) in _slots) (scope, type): pick(scope, type)}),
       twitchSubs.isEmpty ? other.twitchSubs : twitchSubs,
     );
   }
@@ -229,17 +203,14 @@ class EmoteCatalog {
     if (raw is! Map<String, dynamic>) return EmoteCatalog();
     return EmoteCatalog._(
       _frozen({
-        for (final (scope, type) in _slots)
-          (scope, type): List.unmodifiable(_decode(raw[_jsonKey(scope, type)])),
+        for (final (scope, type) in _slots) (scope, type): List.unmodifiable(_decode(raw[_jsonKey(scope, type)])),
       }),
       List.unmodifiable(_decode(raw[_subsKey])),
     );
   }
 }
 
-({Set<String> ids, Set<String> codes}) emoteOverlayKeys(
-  Iterable<Emote> emotes,
-) {
+({Set<String> ids, Set<String> codes}) emoteOverlayKeys(Iterable<Emote> emotes) {
   final ids = <String>{};
   final codes = <String>{};
   for (final e in emotes) {
@@ -249,10 +220,8 @@ class EmoteCatalog {
   return (ids: ids, codes: codes);
 }
 
-bool overlayCollides(
-  Emote emote,
-  ({Set<String> ids, Set<String> codes}) keys,
-) => keys.ids.contains(emote.id) || keys.codes.contains(emote.code);
+bool overlayCollides(Emote emote, ({Set<String> ids, Set<String> codes}) keys) =>
+    keys.ids.contains(emote.id) || keys.codes.contains(emote.code);
 
 /// Applies the account unlock overlay to a Twitch list.
 List<Emote> applyAccountUnlocks(List<Emote> base, Iterable<Emote> unlocks) {
@@ -303,17 +272,14 @@ EmoteLookup mergeEmoteLookup({
       best[e.code] = e;
       scopeOf[e.code] = newScope;
     } else if (newScope == existingScope &&
-        (kEmoteProviderPriority[e.type] ?? 99) <
-            (kEmoteProviderPriority[existing.type] ?? 99)) {
+        (kEmoteProviderPriority[e.type] ?? 99) < (kEmoteProviderPriority[existing.type] ?? 99)) {
       best[e.code] = e;
     }
   }
 
   for (final (_, type) in EmoteCatalog._scopeSlots(EmoteScope.global)) {
     final emotes = global._listOf(EmoteScope.global, type);
-    final source = type == EmoteType.twitch
-        ? applyAccountUnlocks(emotes, accountUnlocks)
-        : emotes;
+    final source = type == EmoteType.twitch ? applyAccountUnlocks(emotes, accountUnlocks) : emotes;
     for (final e in source) {
       add(e);
     }
@@ -338,8 +304,5 @@ EmoteLookup mergeEmoteLookup({
 
   final visible = best.values.toList();
   visible.sort((a, b) => a.code.compareTo(b.code));
-  return EmoteLookup(
-    byCode: {for (final e in visible) e.code: e},
-    suggestions: visible,
-  );
+  return EmoteLookup(byCode: {for (final e in visible) e.code: e}, suggestions: visible);
 }

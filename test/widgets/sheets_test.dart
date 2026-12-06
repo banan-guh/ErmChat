@@ -27,16 +27,11 @@ void main() {
     // The jump arrow is always in the tree (faded via AnimatedOpacity), so
     // visibility is asserted on opacity, not presence.
     double arrowOpacity(WidgetTester tester) {
-      final fade = find.ancestor(
-        of: find.byIcon(Icons.keyboard_arrow_down),
-        matching: find.byType(AnimatedOpacity),
-      );
+      final fade = find.ancestor(of: find.byIcon(Icons.keyboard_arrow_down), matching: find.byType(AnimatedOpacity));
       return tester.widget<AnimatedOpacity>(fade).opacity;
     }
 
-    testWidgets('User profile sheet detents, dismiss and history fling', (
-      tester,
-    ) async {
+    testWidgets('User profile sheet detents, dismiss and history fling', (tester) async {
       // Test env has no status bar, so max extent is the full height.
       const maxExtent = 1.0;
       // Default test viewport height; the settle math divides by it.
@@ -61,44 +56,30 @@ void main() {
                         enableDrag: false,
                         builder: (ctx) {
                           // Mirrors production wiring (immediate eased settle).
-                          var tracker = VelocityTracker.withKind(
-                            PointerDeviceKind.touch,
-                          );
+                          var tracker = VelocityTracker.withKind(PointerDeviceKind.touch);
                           var sizeAtDown = 0.4;
                           ScrollController? listController;
                           var listOffsetAtDown = 0.0;
                           var listMoved = false;
                           return Listener(
                             onPointerDown: (e) {
-                              sizeAtDown = sheetController.isAttached
-                                  ? sheetController.size
-                                  : 0.4;
-                              tracker = VelocityTracker.withKind(
-                                PointerDeviceKind.touch,
-                              );
+                              sizeAtDown = sheetController.isAttached ? sheetController.size : 0.4;
+                              tracker = VelocityTracker.withKind(PointerDeviceKind.touch);
                               tracker.addPosition(e.timeStamp, e.position);
                               listMoved = false;
                               if (listController?.hasClients ?? false) {
                                 listOffsetAtDown = listController!.offset;
                               }
                             },
-                            onPointerMove: (e) =>
-                                tracker.addPosition(e.timeStamp, e.position),
+                            onPointerMove: (e) => tracker.addPosition(e.timeStamp, e.position),
                             onPointerUp: (_) {
                               if (!sheetController.isAttached) return;
                               if (listController?.hasClients ?? false) {
-                                listMoved =
-                                    (listController!.offset - listOffsetAtDown)
-                                        .abs() >
-                                    4;
+                                listMoved = (listController!.offset - listOffsetAtDown).abs() > 4;
                               }
                               final size = sheetController.size;
-                              final sizeMoved =
-                                  (size - sizeAtDown).abs() > 0.001;
-                              final velocityDy = tracker
-                                  .getVelocity()
-                                  .pixelsPerSecond
-                                  .dy;
+                              final sizeMoved = (size - sizeAtDown).abs() > 0.001;
+                              final velocityDy = tracker.getVelocity().pixelsPerSecond.dy;
                               final target = userSheetTargetDetent(
                                 size,
                                 minExtent: 0.25,
@@ -106,8 +87,7 @@ void main() {
                                 maxExtent: maxExtent,
                                 velocityDy: velocityDy,
                               );
-                              final flingDown =
-                                  velocityDy >= kUserSheetFlingVelocity;
+                              final flingDown = velocityDy >= kUserSheetFlingVelocity;
                               if (target == 0.25) {
                                 // Pure list gestures never dismiss; taps stay.
                                 if (listMoved || (!sizeMoved && !flingDown)) {
@@ -143,8 +123,7 @@ void main() {
                                   userId: '123',
                                   displayName: 'TestUser',
                                   twitchApi: createApi(),
-                                  twitchAuth: TwitchAuth()
-                                    ..accessToken = 'test-token',
+                                  twitchAuth: TwitchAuth()..accessToken = 'test-token',
                                   messageController: TextEditingController(),
                                   focusNode: FocusNode(),
                                   onClose: () => Navigator.pop(ctx),
@@ -154,18 +133,12 @@ void main() {
                                   sheetMinExtent: 0.25,
                                   onCardMeasured: (naturalH) {
                                     // Test padding is zero, so availH is screenH.
-                                    cardExtent = (naturalH / screenH)
-                                        .clamp(0.25, maxExtent)
-                                        .toDouble();
+                                    cardExtent = (naturalH / screenH).clamp(0.25, maxExtent).toDouble();
                                     if (!sheetController.isAttached) return;
-                                    if ((sheetController.size - cardExtent)
-                                            .abs() >
-                                        0.02) {
+                                    if ((sheetController.size - cardExtent).abs() > 0.02) {
                                       sheetController.animateTo(
                                         cardExtent,
-                                        duration: const Duration(
-                                          milliseconds: 250,
-                                        ),
+                                        duration: const Duration(milliseconds: 250),
                                         curve: Curves.easeOutCubic,
                                       );
                                     }
@@ -173,14 +146,9 @@ void main() {
                                   userMessages: [
                                     // Oldest first, like production.
                                     for (var i = 0; i < 30; i++)
-                                      TwitchMessage(
-                                        login: 'testuser',
-                                        text: 'm$i',
-                                        channel: 'somechannel',
-                                      ),
+                                      TwitchMessage(login: 'testuser', text: 'm$i', channel: 'somechannel'),
                                   ],
-                                  messageRowBuilder: (context, msg) =>
-                                      Text('row:${msg.text}'),
+                                  messageRowBuilder: (context, msg) => Text('row:${msg.text}'),
                                 );
                               },
                             ),
@@ -205,11 +173,7 @@ void main() {
       // the fold like a garage door (zero-height region), jump arrow hidden.
       await openSheet();
       final settled = sheetController.size;
-      expect(
-        settled,
-        greaterThan(0.25),
-        reason: 'open parks on the card, not the min',
-      );
+      expect(settled, greaterThan(0.25), reason: 'open parks on the card, not the min');
       expect(find.text('TestUser'), findsOneWidget);
       expect(find.text('Report'), findsOneWidget);
       final history = find.byType(ListView);
@@ -231,26 +195,20 @@ void main() {
         }
       }
 
-      void expectCardSettled() => expect(
-        sheetController.size,
-        closeTo(settled, 0.03),
-        reason: 'the sheet eases back onto the measured card',
-      );
+      void expectCardSettled() =>
+          expect(sheetController.size, closeTo(settled, 0.03), reason: 'the sheet eases back onto the measured card');
       void expectExpanded() {
         expect(sheetController.size, maxExtent);
         expect(find.text('row:m29'), findsOneWidget);
         expect(arrowOpacity(tester), 0);
       }
+
       final cardDrag = await tester.startGesture(const Offset(400, 500));
       await cardDrag.moveBy(const Offset(0, -20));
       await tester.pump();
       await cardDrag.moveBy(const Offset(0, -50));
       await tester.pump();
-      expect(
-        sheetController.size,
-        greaterThan(settled + 0.05),
-        reason: 'card drag resizes the sheet',
-      );
+      expect(sheetController.size, greaterThan(settled + 0.05), reason: 'card drag resizes the sheet');
       await cardDrag.up();
       // The one settle of the flow: release velocity chains a fling into
       // the ease back onto the card.
@@ -259,11 +217,7 @@ void main() {
 
       // Upward fling grows to full height, revealing the history pinned to
       // the latest message.
-      await tester.flingFrom(
-        const Offset(400, 450),
-        const Offset(0, -300),
-        1500,
-      );
+      await tester.flingFrom(const Offset(400, 450), const Offset(0, -300), 1500);
       await pumpEase(3);
       expectExpanded();
 
@@ -271,11 +225,7 @@ void main() {
       // tapping it jumps back to the latest without moving the sheet.
       await tester.dragFrom(const Offset(400, 500), const Offset(0, 100));
       await pumpEase(3);
-      expect(
-        arrowOpacity(tester),
-        1,
-        reason: 'scrolled history reveals the jump arrow',
-      );
+      expect(arrowOpacity(tester), 1, reason: 'scrolled history reveals the jump arrow');
       // Down at the card the history is gone, and its arrow with it; back
       // up, the arrow returns since the list is still scrolled.
       sheetController.jumpTo(settled);
@@ -288,11 +238,7 @@ void main() {
       expect(arrowOpacity(tester), 1);
       await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
       await pumpEase();
-      expect(
-        find.text('row:m29'),
-        findsOneWidget,
-        reason: 'arrow jumps back to the latest',
-      );
+      expect(find.text('row:m29'), findsOneWidget, reason: 'arrow jumps back to the latest');
       expect(arrowOpacity(tester), 0);
 
       // Slow downward drag on the card eases back to the measured card.
@@ -302,11 +248,7 @@ void main() {
 
       // Same sheet, second expand: the history must stay bottom-anchored,
       // so the garage-door reveal repeats instead of moving with the panel.
-      await tester.flingFrom(
-        const Offset(400, 450),
-        const Offset(0, -300),
-        1500,
-      );
+      await tester.flingFrom(const Offset(400, 450), const Offset(0, -300), 1500);
       await pumpEase(3);
       expectExpanded();
 
@@ -329,18 +271,12 @@ void main() {
       // resize the sheet (the list is decoupled from the sheet).
       sheetController.jumpTo(maxExtent);
       await tester.pump();
-      final bottomDrag = await tester.startGesture(
-        tester.getCenter(find.text('row:m29')),
-      );
+      final bottomDrag = await tester.startGesture(tester.getCenter(find.text('row:m29')));
       await bottomDrag.moveBy(const Offset(0, -20));
       await tester.pump();
       await bottomDrag.moveBy(const Offset(0, -60));
       await tester.pump();
-      expect(
-        sheetController.size,
-        maxExtent,
-        reason: 'list push stays decoupled from the sheet',
-      );
+      expect(sheetController.size, maxExtent, reason: 'list push stays decoupled from the sheet');
       await bottomDrag.up();
       await pumpEase(3);
       expectExpanded();
@@ -348,40 +284,20 @@ void main() {
       // Fast downward fling on the card dismisses from the min.
       sheetController.jumpTo(0.25);
       await tester.pump();
-      await tester.flingFrom(
-        const Offset(400, 460),
-        const Offset(0, 200),
-        1500,
-      );
+      await tester.flingFrom(const Offset(400, 460), const Offset(0, 200), 1500);
       await tester.pumpAndSettle();
-      expect(
-        find.text('TestUser'),
-        findsNothing,
-        reason: 'fast card fling dismisses from the min',
-      );
+      expect(find.text('TestUser'), findsNothing, reason: 'fast card fling dismisses from the min');
 
       // Fresh card: a fast downward fling on history never dismisses the
       // route (the sheet may coast to a mid stop, unsnapped, but stays open).
       await openSheet();
       expect(find.text('Report'), findsOneWidget);
-      await tester.flingFrom(
-        const Offset(400, 450),
-        const Offset(0, -300),
-        1500,
-      );
+      await tester.flingFrom(const Offset(400, 450), const Offset(0, -300), 1500);
       await tester.pumpAndSettle();
       expect(sheetController.size, maxExtent);
-      await tester.flingFrom(
-        const Offset(400, 560),
-        const Offset(0, 200),
-        1500,
-      );
+      await tester.flingFrom(const Offset(400, 560), const Offset(0, 200), 1500);
       await tester.pumpAndSettle();
-      expect(
-        find.text('TestUser'),
-        findsOneWidget,
-        reason: 'fast history fling keeps the route',
-      );
+      expect(find.text('TestUser'), findsOneWidget, reason: 'fast history fling keeps the route');
 
       // Same sheet, back on the card: dragging the card past the minimum
       // dismisses in one gesture, no mid stop.
@@ -390,11 +306,7 @@ void main() {
       await tester.pump();
       await tester.dragFrom(const Offset(400, 500), const Offset(0, 400));
       await pumpEase(3);
-      expect(
-        find.text('row:m0'),
-        findsNothing,
-        reason: 'card drag past the min dismisses',
-      );
+      expect(find.text('row:m0'), findsNothing, reason: 'card drag past the min dismisses');
     });
   });
 }

@@ -28,11 +28,7 @@ Map<String, dynamic> redemptionJson({
     'image': image,
     'default_image':
         defaultImage ??
-        {
-          'url_1x': 'https://cdn/x/1.png',
-          'url_2x': 'https://cdn/x/2.png',
-          'url_4x': 'https://cdn/x/4.png',
-        },
+        {'url_1x': 'https://cdn/x/1.png', 'url_2x': 'https://cdn/x/2.png', 'url_4x': 'https://cdn/x/4.png'},
   },
 };
 
@@ -88,10 +84,7 @@ PointRedemption redemption({
 void main() {
   group('PointRedemption.fromPubSub', () {
     test('parses user, reward, default and custom images', () {
-      final redemption = PointRedemption.fromPubSub(
-        redemptionJson(),
-        '2026-09-17T00:00:00.000Z',
-      );
+      final redemption = PointRedemption.fromPubSub(redemptionJson(), '2026-09-17T00:00:00.000Z');
       expect(redemption.id, 'r1');
       expect(redemption.userLogin, 'fan');
       expect(redemption.userDisplayName, 'Fan');
@@ -103,12 +96,7 @@ void main() {
       expect(redemption.redeemedAt, '2026-09-17T00:00:00.000Z');
 
       final custom = PointRedemption.fromPubSub(
-        redemptionJson(
-          image: {
-            'url_1x': 'https://cdn/custom/1.png',
-            'url_4x': 'https://cdn/custom/4.png',
-          },
-        ),
+        redemptionJson(image: {'url_1x': 'https://cdn/custom/1.png', 'url_4x': 'https://cdn/custom/4.png'}),
         '',
       );
       expect(custom.imageUrl, 'https://cdn/custom/4.png');
@@ -118,13 +106,7 @@ void main() {
       final gigantify = PointRedemption.fromPubSub({
         'id': 'r2',
         'user': {'login': 'fan'},
-        'reward': {
-          'id': 'some-uuid',
-          'title': '',
-          'cost': 0,
-          'bits_cost': 25,
-          'reward_type': 'SEND_GIGANTIFIED_EMOTE',
-        },
+        'reward': {'id': 'some-uuid', 'title': '', 'cost': 0, 'bits_cost': 25, 'reward_type': 'SEND_GIGANTIFIED_EMOTE'},
       }, '');
       expect(gigantify.isAutomatic, isTrue);
       expect(gigantify.rewardId, 'gigantified-emote-message');
@@ -153,9 +135,7 @@ void main() {
       final sub = service.onRedemption.listen(events.add);
       addTearDown(sub.cancel);
 
-      service.feedText(
-        messageFrame('community-points-channel-v1.12345', rewardRedeemed()),
-      );
+      service.feedText(messageFrame('community-points-channel-v1.12345', rewardRedeemed()));
 
       expect(events, hasLength(1));
       expect(events.single.channel, 'shroud');
@@ -272,11 +252,7 @@ void main() {
             'pinned_by': {'login': 'moddy', 'display_name': 'Moddy'},
             'message': {
               'id': '42a6d485-ceeb-4fb6-b592-fdb6cbb4db2d',
-              'sender': {
-                'id': '974273622',
-                'login': 'moddy',
-                'display_name': 'Moddy',
-              },
+              'sender': {'id': '974273622', 'login': 'moddy', 'display_name': 'Moddy'},
               'content': {
                 'text': 'GET THE ADDON Kappa',
                 'fragments': [
@@ -331,10 +307,7 @@ void main() {
       expect(pins.first.senderId, '974273622');
       expect(pins.first.messageId, '42a6d485-ceeb-4fb6-b592-fdb6cbb4db2d');
       expect(
-        [
-          for (final e in pins.first.emotes)
-            (e.emoteId, e.startIndex, e.endIndex),
-        ],
+        [for (final e in pins.first.emotes) (e.emoteId, e.startIndex, e.endIndex)],
         [('25', 14, 19)],
         reason: 'fragment emotes map to text ranges',
       );
@@ -353,9 +326,7 @@ void main() {
       addTearDown(sub.cancel);
 
       // Topic with no channel mapping (parted race).
-      service.feedText(
-        messageFrame('community-points-channel-v1.99999', rewardRedeemed()),
-      );
+      service.feedText(messageFrame('community-points-channel-v1.99999', rewardRedeemed()));
       // Not JSON at all.
       service.feedText('definitely not json {{{');
       // PONG is a control frame, not a redemption.
@@ -389,9 +360,7 @@ void main() {
       addTearDown(sub.cancel);
 
       service.unlistenChannel('shroud');
-      service.feedText(
-        messageFrame('community-points-channel-v1.12345', rewardRedeemed()),
-      );
+      service.feedText(messageFrame('community-points-channel-v1.12345', rewardRedeemed()));
       expect(count, 0);
     });
   });
@@ -400,25 +369,15 @@ void main() {
     test('stages input-required partners for takeStaged', () async {
       final chat = Chat();
       addTearDown(chat.dispose);
-      final source = StreamController<PubSubPointRedemption>.broadcast(
-        sync: true,
-      );
-      final consumer = PubSubPointsConsumer(
-        chat: chat,
-        getMaxMessages: () => 500,
-      );
+      final source = StreamController<PubSubPointRedemption>.broadcast(sync: true);
+      final consumer = PubSubPointsConsumer(chat: chat, getMaxMessages: () => 500);
       addTearDown(() async {
         consumer.dispose();
         await source.close();
       });
       consumer.attach(source.stream);
 
-      source.add(
-        PubSubPointRedemption(
-          channel: 'shroud',
-          redemption: redemption(requiresInput: true),
-        ),
-      );
+      source.add(PubSubPointRedemption(channel: 'shroud', redemption: redemption(requiresInput: true)));
 
       final staged = consumer.takeStaged('shroud', 'rw1');
       expect(staged, isNotNull, reason: 'input-required partners stage');
@@ -428,9 +387,7 @@ void main() {
     test('no-input redemptions post standalone headers', () async {
       final chat = Chat();
       addTearDown(chat.dispose);
-      final source = StreamController<PubSubPointRedemption>.broadcast(
-        sync: true,
-      );
+      final source = StreamController<PubSubPointRedemption>.broadcast(sync: true);
       final consumer = PubSubPointsConsumer(
         chat: chat,
         getMaxMessages: () => 500,
@@ -443,9 +400,7 @@ void main() {
       consumer.attach(source.stream);
       chat.ensure('shroud');
 
-      source.add(
-        PubSubPointRedemption(channel: 'shroud', redemption: redemption()),
-      );
+      source.add(PubSubPointRedemption(channel: 'shroud', redemption: redemption()));
 
       final items = chat.channelFor('shroud')!.messages.items;
       expect(items, hasLength(1));
@@ -454,9 +409,7 @@ void main() {
       expect(items.single.messageId, 'redemp:r1');
 
       // Same redemption id dedups instead of stacking.
-      source.add(
-        PubSubPointRedemption(channel: 'shroud', redemption: redemption()),
-      );
+      source.add(PubSubPointRedemption(channel: 'shroud', redemption: redemption()));
       expect(chat.channelFor('shroud')!.messages.items, hasLength(1));
 
       for (final (r, why) in [
@@ -464,24 +417,15 @@ void main() {
         (redemption(id: 'r3', automatic: true), 'automatic reward'),
       ]) {
         source.add(PubSubPointRedemption(channel: 'shroud', redemption: r));
-        expect(
-          chat.channelFor('shroud')!.messages.items,
-          hasLength(1),
-          reason: '$why posted a header',
-        );
+        expect(chat.channelFor('shroud')!.messages.items, hasLength(1), reason: '$why posted a header');
       }
     });
 
     test('late PubSub retro-inserts the header above its chat line', () async {
       final chat = Chat();
       addTearDown(chat.dispose);
-      final source = StreamController<PubSubPointRedemption>.broadcast(
-        sync: true,
-      );
-      final consumer = PubSubPointsConsumer(
-        chat: chat,
-        getMaxMessages: () => 500,
-      );
+      final source = StreamController<PubSubPointRedemption>.broadcast(sync: true);
+      final consumer = PubSubPointsConsumer(chat: chat, getMaxMessages: () => 500);
       addTearDown(() async {
         consumer.dispose();
         await source.close();
@@ -504,12 +448,7 @@ void main() {
         ownLogin: null,
       );
       consumer.noteIrcRedemption('shroud', 'rw1', 'm1');
-      source.add(
-        PubSubPointRedemption(
-          channel: 'shroud',
-          redemption: redemption(requiresInput: true),
-        ),
-      );
+      source.add(PubSubPointRedemption(channel: 'shroud', redemption: redemption(requiresInput: true)));
 
       // Newest-first: chat line first, header directly above it in display.
       final items = chat.channelFor('shroud')!.messages.items;
@@ -521,26 +460,15 @@ void main() {
       final chat = Chat();
       addTearDown(chat.dispose);
       var now = DateTime(2026, 9, 17);
-      final source = StreamController<PubSubPointRedemption>.broadcast(
-        sync: true,
-      );
-      final consumer = PubSubPointsConsumer(
-        chat: chat,
-        getMaxMessages: () => 500,
-        clock: () => now,
-      );
+      final source = StreamController<PubSubPointRedemption>.broadcast(sync: true);
+      final consumer = PubSubPointsConsumer(chat: chat, getMaxMessages: () => 500, clock: () => now);
       addTearDown(() async {
         consumer.dispose();
         await source.close();
       });
       consumer.attach(source.stream);
 
-      source.add(
-        PubSubPointRedemption(
-          channel: 'shroud',
-          redemption: redemption(requiresInput: true),
-        ),
-      );
+      source.add(PubSubPointRedemption(channel: 'shroud', redemption: redemption(requiresInput: true)));
       now = now.add(const Duration(seconds: 11));
       expect(consumer.takeStaged('shroud', 'rw1'), isNull);
     });

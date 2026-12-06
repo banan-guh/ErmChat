@@ -87,28 +87,20 @@ class PointRedemption {
   /// redemption plus its envelope timestamp. PubSub carries no fulfillment
   /// status or user input text, so those stay empty; the reward id keys the
   /// IRC correlation.
-  factory PointRedemption.fromPubSub(
-    Map<String, dynamic> redemption,
-    String timestamp,
-  ) {
+  factory PointRedemption.fromPubSub(Map<String, dynamic> redemption, String timestamp) {
     final user = redemption['user'] as Map<String, dynamic>?;
     final reward = redemption['reward'] as Map<String, dynamic>?;
     final type = reward?['reward_type'] as String?;
     // Automatic rewards pair with their chat line by its IRC msg-id.
     final (pairId, fallbackTitle) = switch (type) {
-      'SEND_GIGANTIFIED_EMOTE' => (
-        'gigantified-emote-message',
-        'Gigantify an Emote',
-      ),
+      'SEND_GIGANTIFIED_EMOTE' => ('gigantified-emote-message', 'Gigantify an Emote'),
       'SEND_ANIMATED_MESSAGE' => ('animated-message', 'Message Effects'),
       _ => (null, ''),
     };
     final title = reward?['title'] as String? ?? '';
     int intOf(String key) => _intOf(reward?[key]);
     final points = intOf('cost');
-    final bits = intOf('bits_cost') > 0
-        ? intOf('bits_cost')
-        : intOf('default_bits_cost');
+    final bits = intOf('bits_cost') > 0 ? intOf('bits_cost') : intOf('default_bits_cost');
     return PointRedemption(
       id: redemption['id'] as String? ?? '',
       userLogin: user?['login'] as String? ?? '',
@@ -145,7 +137,6 @@ class PointRedemption {
       return null;
     }
 
-    return pick(reward?['image'] as Map<String, dynamic>?) ??
-        pick(reward?['default_image'] as Map<String, dynamic>?);
+    return pick(reward?['image'] as Map<String, dynamic>?) ?? pick(reward?['default_image'] as Map<String, dynamic>?);
   }
 }

@@ -8,11 +8,7 @@ class AutocompleteRevertFormatter extends TextInputFormatter {
   String? _original;
   String? _replacement;
 
-  void markReplaced({
-    required int start,
-    required String original,
-    required String replacement,
-  }) {
+  void markReplaced({required int start, required String original, required String replacement}) {
     _start = start;
     _original = original;
     _replacement = replacement;
@@ -25,10 +21,7 @@ class AutocompleteRevertFormatter extends TextInputFormatter {
   }
 
   @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
     final start = _start;
     final original = _original;
     final replacement = _replacement;
@@ -50,8 +43,7 @@ class AutocompleteRevertFormatter extends TextInputFormatter {
         replEnd - 1 > text.length ||
         text.length != prev.length - 1 ||
         newValue.selection.baseOffset != replEnd - 1 ||
-        text.substring(start, replEnd - 1) !=
-            replacement.substring(0, replacement.length - 1) ||
+        text.substring(start, replEnd - 1) != replacement.substring(0, replacement.length - 1) ||
         text.substring(replEnd - 1) != prev.substring(replEnd)) {
       clear();
       return newValue;

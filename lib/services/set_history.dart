@@ -33,8 +33,7 @@ class SetHistory {
   /// The live provider toggles, which reads apply over the history.
   EmoteVisibilityRule Function() visibility = _showAll;
 
-  static EmoteVisibilityRule _showAll() =>
-      (disabled: const {}, allowUnlisted: true);
+  static EmoteVisibilityRule _showAll() => (disabled: const {}, allowUnlisted: true);
 
   /// Key of [e]'s definition: provider, id and code, so a renamed alias
   /// stays its own version.
@@ -79,24 +78,11 @@ class SetHistory {
   /// Notes that a fetch of one set returned [items], key to definition
   /// JSON, at [at] (now by default). An empty result is skipped: it cannot
   /// be told from a broken fetch, and the next one settles it. Never throws.
-  Future<void> observe(
-    String kind,
-    String scope,
-    String source,
-    Map<String, String> items, {
-    DateTime? at,
-  }) => _observeWith(kind, scope, source, (s, log, atMs) async {
-    if (items.isEmpty) return;
-    await _record(
-      s,
-      kind,
-      scope,
-      source,
-      atMs,
-      log,
-      await log.diff(items, atMs),
-    );
-  }, at);
+  Future<void> observe(String kind, String scope, String source, Map<String, String> items, {DateTime? at}) =>
+      _observeWith(kind, scope, source, (s, log, atMs) async {
+        if (items.isEmpty) return;
+        await _record(s, kind, scope, source, atMs, log, await log.diff(items, atMs));
+      }, at);
 
   Future<void> _observeWith(
     String kind,
@@ -129,8 +115,7 @@ class SetHistory {
     return next;
   }
 
-  static String _logKey(String kind, String scope, String source) =>
-      '$kind|$scope|$source';
+  static String _logKey(String kind, String scope, String source) => '$kind|$scope|$source';
 
   /// Waits for the write in flight for one set, so a read sees its newest
   /// observation.
@@ -165,12 +150,7 @@ class SetHistory {
   }
 
   /// One set as observed at [at]: key to definition JSON.
-  Future<Map<String, String>> observedAt(
-    String kind,
-    String scope,
-    String source,
-    DateTime at,
-  ) async {
+  Future<Map<String, String>> observedAt(String kind, String scope, String source, DateTime at) async {
     await _drain(kind, scope, source);
     final s = await store;
     if (s == null) return const {};
@@ -179,12 +159,7 @@ class SetHistory {
 
   /// A fetch of [provider]'s emotes for [scope] ('' for global). Twitch
   /// emotes are left out: rows keep their positions.
-  Future<void> observeEmotes(
-    String scope,
-    EmoteType provider,
-    Iterable<Emote> emotes, {
-    DateTime? at,
-  }) {
+  Future<void> observeEmotes(String scope, EmoteType provider, Iterable<Emote> emotes, {DateTime? at}) {
     if (provider == EmoteType.twitch) return Future.value();
     final byKey = {for (final e in emotes) emoteKey(e): e};
     return _observeWith(emoteKind, scope, provider.name, (s, log, atMs) async {
@@ -196,11 +171,7 @@ class SetHistory {
         provider.name,
         atMs,
         log,
-        await log.diffKeys(
-          byKey.keys,
-          (key) => jsonEncode(byKey[key]!.toJson()),
-          atMs,
-        ),
+        await log.diffKeys(byKey.keys, (key) => jsonEncode(byKey[key]!.toJson()), atMs),
       );
     }, at);
   }
@@ -214,11 +185,7 @@ class SetHistory {
     List<String> removedIds = const [],
     Map<String, String> renamed = const {},
     DateTime? at,
-  }) => _observeWith(emoteKind, channel, EmoteType.sevenTv.name, (
-    s,
-    log,
-    atMs,
-  ) async {
+  }) => _observeWith(emoteKind, channel, EmoteType.sevenTv.name, (s, log, atMs) async {
     final latest = log.latest;
     if (latest.isEmpty) return;
     final next = <String, String>{};
@@ -238,34 +205,23 @@ class SetHistory {
       next[emoteKey(e)] = jsonEncode(e.toJson());
     }
     if (next.isEmpty) return;
-    await _record(
-      s,
-      emoteKind,
-      channel,
-      EmoteType.sevenTv.name,
-      atMs,
-      log,
-      await log.diff(next, atMs),
-    );
+    await _record(s, emoteKind, channel, EmoteType.sevenTv.name, atMs, log, await log.diff(next, atMs));
   }, at);
 
   /// A fetch of [scope]'s Twitch badges ('' for global). A redrawn badge
   /// keeps its set and version but not its image, so the image is part of
   /// the key.
-  Future<void> observeBadges(
-    String scope,
-    Map<String, BadgeSet> sets, {
-    DateTime? at,
-  }) => observe(badgeKind, scope, _badgeSource, {
-    for (final set in sets.entries)
-      for (final v in set.value.versions.entries)
-        '${set.key}/${v.key}/${v.value.imageUrl}': jsonEncode({
-          'set': set.key,
-          'version': v.key,
-          'url': v.value.imageUrl,
-          'title': ?v.value.title,
-        }),
-  }, at: at);
+  Future<void> observeBadges(String scope, Map<String, BadgeSet> sets, {DateTime? at}) =>
+      observe(badgeKind, scope, _badgeSource, {
+        for (final set in sets.entries)
+          for (final v in set.value.versions.entries)
+            '${set.key}/${v.key}/${v.value.imageUrl}': jsonEncode({
+              'set': set.key,
+              'version': v.key,
+              'url': v.value.imageUrl,
+              'title': ?v.value.title,
+            }),
+      }, at: at);
 
   /// [channel]'s emote and badge history, loaded for reads; null when the
   /// store is closed.
@@ -283,16 +239,13 @@ class SetHistory {
       if (s == null) return null;
       final emoteKeys = <({String kind, String scope, String source})>[
         for (final scope in ['', channel])
-          for (final p in _providers)
-            (kind: emoteKind, scope: scope, source: p.name),
+          for (final p in _providers) (kind: emoteKind, scope: scope, source: p.name),
       ];
       final badgeKeys = <({String kind, String scope, String source})>[
-        for (final scope in ['', channel])
-          (kind: badgeKind, scope: scope, source: _badgeSource),
+        for (final scope in ['', channel]) (kind: badgeKind, scope: scope, source: _badgeSource),
       ];
       final keys = [...emoteKeys, ...badgeKeys];
-      final logs =
-          <({String kind, String scope, String source}), Future<SetLog>>{};
+      final logs = <({String kind, String scope, String source}), Future<SetLog>>{};
       final missing = <({String kind, String scope, String source})>[];
       for (final key in keys) {
         final cacheKey = _logKey(key.kind, key.scope, key.source);
@@ -311,10 +264,7 @@ class SetHistory {
           final cacheKey = _logKey(key.kind, key.scope, key.source);
           final log = Future.value(SetLog(rows[key]!));
           _logs[cacheKey] = log;
-          log.then(
-            (_) => _logsLoaded.add(cacheKey),
-            onError: (_) => _logsLoaded.add(cacheKey),
-          );
+          log.then((_) => _logsLoaded.add(cacheKey), onError: (_) => _logsLoaded.add(cacheKey));
           logs[key] = log;
         }
       }
@@ -323,11 +273,7 @@ class SetHistory {
         channel,
         emotes: [
           for (var i = 0; i < emoteKeys.length; i++)
-            (
-              emoteKeys[i].scope,
-              _providers[i % _providers.length],
-              await logs[emoteKeys[i]]!,
-            ),
+            (emoteKeys[i].scope, _providers[i % _providers.length], await logs[emoteKeys[i]]!),
         ],
         badges: [for (final key in badgeKeys) await logs[key]!],
         visibility: visibility(),
@@ -343,9 +289,7 @@ class SetHistory {
     final hit = known[key];
     if (hit != null) return hit;
     try {
-      return known[key] = Emote.fromJson(
-        jsonDecode(json) as Map<String, dynamic>,
-      );
+      return known[key] = Emote.fromJson(jsonDecode(json) as Map<String, dynamic>);
     } on Object catch (e) {
       logDebug('[SetHistory] bad emote def $key: $e');
       return null;
@@ -403,39 +347,31 @@ class ChannelSets {
   Map<String, Emote>? emotesAt(int ms) {
     final at = [for (final (_, _, log) in _emoteLogs) log.indexAt(ms)];
     if (at.every((i) => i < 0)) return null;
-    return SetHistory._cached(
-      _history._lookups,
-      '$_channel|${at.join(',')}|$_visibilityKey',
-      () {
-        final lists = {
-          for (final scope in [EmoteScope.global, EmoteScope.channel])
-            scope: <EmoteType, List<Emote>>{},
-        };
-        for (var i = 0; i < _emoteLogs.length; i++) {
-          if (at[i] < 0) continue;
-          final (scope, provider, log) = _emoteLogs[i];
-          final kind = scope.isEmpty ? EmoteScope.global : EmoteScope.channel;
-          lists[kind]![provider] = [
-            for (final e in log.stateAt(at[i]).entries)
-              ?_history._emote(scope, e.key, e.value),
-          ];
+    return SetHistory._cached(_history._lookups, '$_channel|${at.join(',')}|$_visibilityKey', () {
+      final lists = {
+        for (final scope in [EmoteScope.global, EmoteScope.channel]) scope: <EmoteType, List<Emote>>{},
+      };
+      for (var i = 0; i < _emoteLogs.length; i++) {
+        if (at[i] < 0) continue;
+        final (scope, provider, log) = _emoteLogs[i];
+        final kind = scope.isEmpty ? EmoteScope.global : EmoteScope.channel;
+        lists[kind]![provider] = [for (final e in log.stateAt(at[i]).entries) ?_history._emote(scope, e.key, e.value)];
+      }
+      EmoteCatalog catalog(EmoteScope scope) {
+        var c = EmoteCatalog();
+        for (final e in lists[scope]!.entries) {
+          c = c.withList(scope, e.key, e.value);
         }
-        EmoteCatalog catalog(EmoteScope scope) {
-          var c = EmoteCatalog();
-          for (final e in lists[scope]!.entries) {
-            c = c.withList(scope, e.key, e.value);
-          }
-          return c;
-        }
+        return c;
+      }
 
-        return mergeEmoteLookup(
-          global: catalog(EmoteScope.global),
-          channel: catalog(EmoteScope.channel),
-          disabledProviders: _visibility.disabled,
-          allowUnlisted7tv: _visibility.allowUnlisted,
-        ).byCode;
-      },
-    );
+      return mergeEmoteLookup(
+        global: catalog(EmoteScope.global),
+        channel: catalog(EmoteScope.channel),
+        disabledProviders: _visibility.disabled,
+        allowUnlisted7tv: _visibility.allowUnlisted,
+      ).byCode;
+    });
   }
 
   /// Badge images by `set/version` as they stood at [ms], the channel's
@@ -443,27 +379,23 @@ class ChannelSets {
   Map<String, BadgeVersion>? badgesAt(int ms) {
     final at = [for (final log in _badgeLogs) log.indexAt(ms)];
     if (at.every((i) => i < 0)) return null;
-    return SetHistory._cached(
-      _history._badges,
-      '$_channel|${at.join(',')}',
-      () {
-        final out = <String, BadgeVersion>{};
-        for (var i = 0; i < _badgeLogs.length; i++) {
-          if (at[i] < 0) continue;
-          for (final json in _badgeLogs[i].stateAt(at[i]).values) {
-            try {
-              final m = jsonDecode(json) as Map<String, dynamic>;
-              out['${m['set']}/${m['version']}'] = BadgeVersion(
-                imageUrl: m['url'] as String,
-                title: m['title'] as String?,
-              );
-            } on Object catch (e) {
-              logDebug('[SetHistory] bad badge def: $e');
-            }
+    return SetHistory._cached(_history._badges, '$_channel|${at.join(',')}', () {
+      final out = <String, BadgeVersion>{};
+      for (var i = 0; i < _badgeLogs.length; i++) {
+        if (at[i] < 0) continue;
+        for (final json in _badgeLogs[i].stateAt(at[i]).values) {
+          try {
+            final m = jsonDecode(json) as Map<String, dynamic>;
+            out['${m['set']}/${m['version']}'] = BadgeVersion(
+              imageUrl: m['url'] as String,
+              title: m['title'] as String?,
+            );
+          } on Object catch (e) {
+            logDebug('[SetHistory] bad badge def: $e');
           }
         }
-        return out;
-      },
-    );
+      }
+      return out;
+    });
   }
 }

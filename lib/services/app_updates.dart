@@ -33,8 +33,7 @@ UpdateSource? updateSourceFor(String? installer, {required bool ios}) {
 /// are ignored, so build-only bumps never count as updates.
 int compareVersions(String a, String b) {
   List<int> parts(String v) => [
-    for (final p in v.replaceFirst('v', '').split('+').first.split('.'))
-      int.tryParse(p) ?? 0,
+    for (final p in v.replaceFirst('v', '').split('+').first.split('.')) int.tryParse(p) ?? 0,
   ];
   final x = parts(a), y = parts(b);
   for (var i = 0; i < x.length || i < y.length; i++) {
@@ -82,8 +81,7 @@ class AppUpdates {
   static const _testFlightAppId = '6805456131';
 
   /// A file attached to the GitHub release tagged [tag].
-  static String releaseAsset(String tag, String name) =>
-      'https://github.com/$_repo/releases/download/$tag/$name';
+  static String releaseAsset(String tag, String name) => 'https://github.com/$_repo/releases/download/$tag/$name';
 
   /// ermchatbot (the bug report host) serves the newest live version per
   /// store, for Play and TestFlight, which have no public version API.
@@ -151,11 +149,7 @@ class AppUpdates {
   Future<VersionNotes?> notesFor(String version) async {
     try {
       final res = await _client
-          .get(
-            Uri.parse(
-              'https://raw.githubusercontent.com/$_repo/v$version/CHANGELOG.md',
-            ),
-          )
+          .get(Uri.parse('https://raw.githubusercontent.com/$_repo/v$version/CHANGELOG.md'))
           .timeout(httpTimeout);
       if (res.statusCode != 200) return null;
       final items = parseChangelog(res.body);
@@ -169,10 +163,7 @@ class AppUpdates {
   /// Asks [source] for its newest version at most once per [checkInterval].
   /// Returns a version newer than [current] the first time it is seen; a
   /// failed check waits for the next interval. The dev arm skips all of it.
-  Future<AvailableUpdate?> checkForUpdate(
-    String current,
-    UpdateSource? source,
-  ) async {
+  Future<AvailableUpdate?> checkForUpdate(String current, UpdateSource? source) async {
     final prefs = await Prefs.load();
     if (Settings.armUpdate.value) {
       await Settings.armUpdate.set(false);
@@ -188,9 +179,7 @@ class AppUpdates {
     if (source == null || !Settings.updateCheckEnabled.value) return null;
     final now = _now();
     final last = prefs.lastUpdateCheck;
-    if (last != null &&
-        now.difference(DateTime.fromMillisecondsSinceEpoch(last)) <
-            checkInterval) {
+    if (last != null && now.difference(DateTime.fromMillisecondsSinceEpoch(last)) < checkInterval) {
       return null;
     }
     await prefs.setLastUpdateCheck(now.millisecondsSinceEpoch);
@@ -224,8 +213,7 @@ class AppUpdates {
   Future<String?> _latest(UpdateSource source) async {
     try {
       final url = switch (source) {
-        UpdateSource.github =>
-          'https://api.github.com/repos/$_repo/releases/latest',
+        UpdateSource.github => 'https://api.github.com/repos/$_repo/releases/latest',
         UpdateSource.fdroid => 'https://f-droid.org/api/v1/packages/$_appId',
         UpdateSource.play || UpdateSource.testflight => _botLatest,
       };
@@ -233,13 +221,9 @@ class AppUpdates {
       if (res.statusCode != 200) return null;
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       return switch (source) {
-        UpdateSource.github => (data['tag_name'] as String?)?.replaceFirst(
-          'v',
-          '',
-        ),
+        UpdateSource.github => (data['tag_name'] as String?)?.replaceFirst('v', ''),
         UpdateSource.fdroid => _fdroidSuggested(data),
-        UpdateSource.play ||
-        UpdateSource.testflight => data[source.name] as String?,
+        UpdateSource.play || UpdateSource.testflight => data[source.name] as String?,
       };
     } catch (e) {
       logDebug('[Updates] ${source.name} check failed: $e');
@@ -264,16 +248,12 @@ class AppUpdates {
   }
 
   /// Where [source] installs [version] from.
-  static Uri storeLink(UpdateSource? source, String version) =>
-      Uri.parse(switch (source) {
-        UpdateSource.fdroid => 'https://f-droid.org/packages/$_appId/',
-        UpdateSource.play =>
-          'https://play.google.com/store/apps/details?id=$_appId',
-        UpdateSource.testflight =>
-          'itms-beta://beta.itunes.apple.com/v1/app/$_testFlightAppId',
-        UpdateSource.github ||
-        null => 'https://github.com/$_repo/releases/tag/v$version',
-      });
+  static Uri storeLink(UpdateSource? source, String version) => Uri.parse(switch (source) {
+    UpdateSource.fdroid => 'https://f-droid.org/packages/$_appId/',
+    UpdateSource.play => 'https://play.google.com/store/apps/details?id=$_appId',
+    UpdateSource.testflight => 'itms-beta://beta.itunes.apple.com/v1/app/$_testFlightAppId',
+    UpdateSource.github || null => 'https://github.com/$_repo/releases/tag/v$version',
+  });
 
   void dispose() => _client.close();
 }

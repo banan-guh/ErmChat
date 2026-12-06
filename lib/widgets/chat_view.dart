@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/gestures.dart'
-    show PointerScrollEvent, PointerSignalEvent;
+import 'package:flutter/gestures.dart' show PointerScrollEvent, PointerSignalEvent;
 import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import 'package:flutter/rendering.dart';
@@ -42,13 +41,7 @@ class ChatView extends StatefulWidget {
   final MessageBuilder messageBuilder;
 
   /// Opens the user profile sheet from the row's live context.
-  final void Function(
-    BuildContext context,
-    String login,
-    String? userId, {
-    String? displayName,
-  })
-  onShowUserProfile;
+  final void Function(BuildContext context, String login, String? userId, {String? displayName}) onShowUserProfile;
 
   /// Null disables the long-press message menu.
   final void Function(BuildContext context, TwitchMessage)? onShowMessageMenu;
@@ -183,8 +176,7 @@ class _ChatHold {
   double? Function(ScrollMetrics) resolve = (_) => null;
 }
 
-class _ChatViewState extends State<ChatView>
-    with AutomaticKeepAliveClientMixin {
+class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin {
   /// Pixels from the newest row above which the reader counts as scrolled up.
   static const double _followEps = 0.5;
 
@@ -343,36 +335,24 @@ class _ChatViewState extends State<ChatView>
     return false;
   }
 
-  Widget _buildList(
-    BuildContext context,
-    List<TwitchMessage> msgs,
-    Color surface,
-    double s,
-  ) {
+  Widget _buildList(BuildContext context, List<TwitchMessage> msgs, Color surface, double s) {
     _beginBuiltRange();
     final empty = msgs.isEmpty;
     // The newest rows rest above the island; the spacer sizes in layout.
     final bottom = SliverToBoxAdapter(
-      child: widget.clearsIsland
-          ? IslandSpacer(page: _islandPage, chat: !empty)
-          : const SizedBox(height: kComposerGap),
+      child: widget.clearsIsland ? IslandSpacer(page: _islandPage, chat: !empty) : const SizedBox(height: kComposerGap),
     );
     // Reversed: the last sliver tops the list under the floating bubbles; only the oldest row clears them.
     final top = SliverToBoxAdapter(child: SizedBox(height: widget.topPadding));
     if (!empty) {
-      final cache = widget.tileCache?.putIfAbsent(
-        widget.channel,
-        () => <String?, Widget>{},
-      );
+      final cache = widget.tileCache?.putIfAbsent(widget.channel, () => <String?, Widget>{});
       _refreshIndexMap(msgs, cache);
       _listMsgs = msgs;
       final list = _shell(
         // PageStorage key restores the offset after the channel page unmounts; kept-alive lists need no key.
         key: widget.keepAlive
             ? ValueKey<String>(widget.channel)
-            : PageStorageKey<String>(
-                '${widget.storageId ?? widget.channel}:chat',
-              ),
+            : PageStorageKey<String>('${widget.storageId ?? widget.channel}:chat'),
         semanticChildCount: msgs.length,
         slivers: [
           bottom,
@@ -384,16 +364,7 @@ class _ChatViewState extends State<ChatView>
                 return RowGate(
                   key: _messageKey(msgs[i]),
                   gates: _gates,
-                  child: _buildTile(
-                    msgs,
-                    cache,
-                    _idToIndex,
-                    i,
-                    surface,
-                    s,
-                    ctx,
-                    widget.checkeredMessages,
-                  ),
+                  child: _buildTile(msgs, cache, _idToIndex, i, surface, s, ctx, widget.checkeredMessages),
                 );
               },
               childCount: msgs.length,
@@ -421,16 +392,7 @@ class _ChatViewState extends State<ChatView>
         bottom,
         SliverToBoxAdapter(
           child: Builder(
-            builder: (ctx) => _buildTile(
-              [emptyMsg],
-              null,
-              const {},
-              0,
-              surface,
-              s,
-              ctx,
-              widget.checkeredMessages,
-            ),
+            builder: (ctx) => _buildTile([emptyMsg], null, const {}, 0, surface, s, ctx, widget.checkeredMessages),
           ),
         ),
         if (widget.topPadding > 0) top,
@@ -440,11 +402,7 @@ class _ChatViewState extends State<ChatView>
 
   /// The shared scroll surface for row list and empty state: same controller, physics,
   /// reporting and FAB chrome; only key, slivers and semantics count differ.
-  ChatListShell _shell({
-    required List<Widget> slivers,
-    required Key key,
-    int? semanticChildCount,
-  }) {
+  ChatListShell _shell({required List<Widget> slivers, required Key key, int? semanticChildCount}) {
     return ChatListShell(
       scrollViewKey: key,
       controller: widget.scrollController,
@@ -494,9 +452,7 @@ class _ChatViewState extends State<ChatView>
       _endsLast = null;
       return;
     }
-    if (msgs.length == _lastMsgLen &&
-        identical(msgs.first, _endsFirst) &&
-        identical(msgs.last, _endsLast)) {
+    if (msgs.length == _lastMsgLen && identical(msgs.first, _endsFirst) && identical(msgs.last, _endsLast)) {
       return;
     }
     _lastMsgLen = msgs.length;
@@ -537,13 +493,8 @@ class _ChatViewState extends State<ChatView>
   (int, int)? _materializedRange(RenderSliverMultiBoxAdaptor sliver) {
     int? min;
     int? max;
-    for (
-      RenderBox? child = sliver.firstChild;
-      child != null;
-      child = sliver.childAfter(child)
-    ) {
-      final index =
-          (child.parentData as SliverMultiBoxAdaptorParentData?)?.index;
+    for (RenderBox? child = sliver.firstChild; child != null; child = sliver.childAfter(child)) {
+      final index = (child.parentData as SliverMultiBoxAdaptorParentData?)?.index;
       if (index == null) continue;
       if (min == null || index < min) min = index;
       if (max == null || index > max) max = index;
@@ -633,9 +584,7 @@ class _ChatViewState extends State<ChatView>
     });
   }
 
-  ScrollPosition? get _position => widget.scrollController.hasClients
-      ? widget.scrollController.position
-      : null;
+  ScrollPosition? get _position => widget.scrollController.hasClients ? widget.scrollController.position : null;
 
   /// Flags a content build so the physics can hold the reader's row: it re-reads the
   /// anchor's offset once new rows lay out and shifts the scroll, handling any number
@@ -680,18 +629,11 @@ class _ChatViewState extends State<ChatView>
     final msgs = _hold.msgs;
     if (sliver == null || msgs == null) return null;
     double? newOffset;
-    for (
-      RenderBox? child = sliver.firstChild;
-      child != null;
-      child = sliver.childAfter(child)
-    ) {
+    for (RenderBox? child = sliver.firstChild; child != null; child = sliver.childAfter(child)) {
       final pd = child.parentData as SliverMultiBoxAdaptorParentData?;
       final index = pd?.index;
       final offset = pd?.layoutOffset;
-      if (index == null ||
-          offset == null ||
-          index < 0 ||
-          index >= msgs.length) {
+      if (index == null || offset == null || index < 0 || index >= msgs.length) {
         continue;
       }
       if (_rowKey(msgs[index]) == _hold.anchorId) {
@@ -701,10 +643,7 @@ class _ChatViewState extends State<ChatView>
     }
     if (newOffset == null) return null;
     final target = newPosition.pixels + (newOffset - _hold.anchorOffset);
-    return target.clamp(
-      newPosition.minScrollExtent,
-      newPosition.maxScrollExtent,
-    );
+    return target.clamp(newPosition.minScrollExtent, newPosition.maxScrollExtent);
   }
 
   /// The list's sliver, so child offsets can be read during layout.
@@ -750,18 +689,11 @@ class _ChatViewState extends State<ChatView>
     if (sliver == null || msgs == null || pos == null || !pos.hasPixels) return;
     final pixels = pos.pixels;
     RenderBox? first;
-    for (
-      RenderBox? child = sliver.firstChild;
-      child != null;
-      child = sliver.childAfter(child)
-    ) {
+    for (RenderBox? child = sliver.firstChild; child != null; child = sliver.childAfter(child)) {
       final pd = child.parentData as SliverMultiBoxAdaptorParentData?;
       final offset = pd?.layoutOffset;
       final index = pd?.index;
-      if (offset == null ||
-          index == null ||
-          index < 0 ||
-          index >= msgs.length) {
+      if (offset == null || index == null || index < 0 || index >= msgs.length) {
         continue;
       }
       if (offset + child.size.height > pixels) {
@@ -828,9 +760,7 @@ class _ChatViewState extends State<ChatView>
     ).tile(context, msg, alternate: parity, scale: s, surface: surface);
 
     // Key by messageId for rematch on index shifts; account and locale system rows rebuild instead.
-    if (cache != null &&
-        msg.messageId != null &&
-        !Messages.rowNeedsRebuild(msg)) {
+    if (cache != null && msg.messageId != null && !Messages.rowNeedsRebuild(msg)) {
       cache[msg.messageId!] = tile;
       // Mark the freshly cached row live for this frame; the eviction check reads a pre-frame
       // snapshot that lacks it, or it would look stale and be evicted at once.
@@ -859,8 +789,7 @@ class _ChatViewState extends State<ChatView>
   }
 
   // Key by messageId; falls back to an identity key from immutable fields.
-  Key _messageKey(TwitchMessage msg) =>
-      ValueKey<String>(msg.messageId ?? _anonKey(msg));
+  Key _messageKey(TwitchMessage msg) => ValueKey<String>(msg.messageId ?? _anonKey(msg));
 
   // Stable row identity for end markers and the hold anchor, so a steady capped buffer
   // still refreshes its eviction index as ends turn over.

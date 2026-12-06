@@ -26,10 +26,7 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  BugReportOutbox outbox(
-    Future<http.Response> Function(http.Request) handler, {
-    String? token = 'tok',
-  }) {
+  BugReportOutbox outbox(Future<http.Response> Function(http.Request) handler, {String? token = 'tok'}) {
     final o = BugReportOutbox(
       endpoint: 'https://bot.test/report',
       accessToken: () => token,
@@ -47,14 +44,8 @@ void main() {
     ..summary = 'Crash on open'
     ..whatHappened = 'It closed';
 
-  http.Response ok(int issue) => http.Response(
-    jsonEncode({
-      'issue': issue,
-      'url': 'https://github.com/o/r/issues/$issue',
-      'thread': 't',
-    }),
-    200,
-  );
+  http.Response ok(int issue) =>
+      http.Response(jsonEncode({'issue': issue, 'url': 'https://github.com/o/r/issues/$issue', 'thread': 't'}), 200);
 
   test('sends with token and id, then records the issue', () async {
     final o = outbox((_) async => ok(7));
@@ -71,49 +62,41 @@ void main() {
     expect(r.issueUrl, 'https://github.com/o/r/issues/7');
   });
 
-  test(
-    'offline keeps it queued and a later flush reuses the same id',
-    () async {
-      var online = false;
-      final o = outbox((_) async {
-        if (!online) throw const SocketException('offline');
-        return ok(8);
-      });
-      final r = draft(o);
-      await o.submit(r);
-      expect(r.status, BugReportStatus.queued);
-      expect(r.attempts, 1);
+  test('offline keeps it queued and a later flush reuses the same id', () async {
+    var online = false;
+    final o = outbox((_) async {
+      if (!online) throw const SocketException('offline');
+      return ok(8);
+    });
+    final r = draft(o);
+    await o.submit(r);
+    expect(r.status, BugReportStatus.queued);
+    expect(r.attempts, 1);
 
-      online = true;
-      await o.flush();
-      expect(r.status, BugReportStatus.sent);
-      final ids = requests.map((q) => jsonDecode(q.body)['id']).toSet();
-      expect(ids, {r.id});
-    },
-  );
+    online = true;
+    await o.flush();
+    expect(r.status, BugReportStatus.sent);
+    final ids = requests.map((q) => jsonDecode(q.body)['id']).toSet();
+    expect(ids, {r.id});
+  });
 
-  test(
-    'server errors retry, client errors fail, 401 waits for sign-in',
-    () async {
-      var code = 502;
-      final o = outbox(
-        (_) async => http.Response(jsonEncode({'error': 'nope'}), code),
-      );
-      final r = draft(o);
-      await o.submit(r);
-      expect(r.status, BugReportStatus.queued);
+  test('server errors retry, client errors fail, 401 waits for sign-in', () async {
+    var code = 502;
+    final o = outbox((_) async => http.Response(jsonEncode({'error': 'nope'}), code));
+    final r = draft(o);
+    await o.submit(r);
+    expect(r.status, BugReportStatus.queued);
 
-      code = 401;
-      await o.flush();
-      expect(r.status, BugReportStatus.queued);
-      expect(r.lastError, contains('sign in'));
+    code = 401;
+    await o.flush();
+    expect(r.status, BugReportStatus.queued);
+    expect(r.lastError, contains('sign in'));
 
-      code = 400;
-      await o.flush();
-      expect(r.status, BugReportStatus.failed);
-      expect(r.lastError, 'nope');
-    },
-  );
+    code = 400;
+    await o.flush();
+    expect(r.status, BugReportStatus.failed);
+    expect(r.lastError, 'nope');
+  });
 
   test('nothing is sent while signed out', () async {
     final o = outbox((_) async => ok(1), token: null);

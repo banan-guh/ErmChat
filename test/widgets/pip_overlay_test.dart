@@ -31,18 +31,14 @@ void main() {
     await tester.pump();
 
     // Start a stream so a player exists to hand off.
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(HomeScreen)),
-    );
+    final container = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
     container.read(streamPlayerProvider).toggleStream('xqc');
     await tester.pump();
 
     // Push a page over the home screen, the way settings opens.
-    Navigator.of(tester.element(find.byType(HomeScreen))).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(body: Text('settings-page')),
-      ),
-    );
+    Navigator.of(
+      tester.element(find.byType(HomeScreen)),
+    ).push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('settings-page'))));
     await tester.pumpAndSettle();
     expect(find.text('settings-page'), findsOneWidget);
 

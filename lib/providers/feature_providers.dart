@@ -60,9 +60,7 @@ final apnsPushProvider = Provider<ApnsPush>((ref) {
   }
 
   final push = ApnsPush(
-    active:
-        defaultTargetPlatform == TargetPlatform.iOS &&
-        PushConfig.endpoint.isNotEmpty,
+    active: defaultTargetPlatform == TargetPlatform.iOS && PushConfig.endpoint.isNotEmpty,
     endpoint: PushConfig.endpoint,
     ready: waitForReady,
     registration: () async {
@@ -191,8 +189,7 @@ final broadcastWidgetsProvider = Provider<BroadcastWidgets>((ref) {
     selectedChannel: () => ref.read(selectedChannelProvider),
     emotes: ref.read(emoteManagerProvider),
     paints: ref.read(sevenTvPaintServiceProvider),
-    messageColor: (channel, id) =>
-        ref.read(chatProvider).channelFor(channel)?.messages.byId(id)?.color,
+    messageColor: (channel, id) => ref.read(chatProvider).channelFor(channel)?.messages.byId(id)?.color,
   );
   ref.listen(selectedChannelProvider, (_, next) {
     widgets.onSelectionChanged(next);
@@ -244,28 +241,14 @@ final archiveProvider = Provider<Archive?>((ref) {
   archive.reader.rewrite = (m) => rewriteMessageKeywords(m, ignores);
   archive.reader.deadIds = () => emotes.deadIds;
   final sets = archive.sets
-    ..visibility = () => (
-      disabled: emotes.disabledProviders,
-      allowUnlisted: emotes.allowUnlisted7tv,
-    );
+    ..visibility = () => (disabled: emotes.disabledProviders, allowUnlisted: emotes.allowUnlisted7tv);
   final stops = [
-    emotes.fetched.add(
-      (f) =>
-          unawaited(sets.observeEmotes(f.channel ?? '', f.provider, f.emotes)),
-    ),
+    emotes.fetched.add((f) => unawaited(sets.observeEmotes(f.channel ?? '', f.provider, f.emotes))),
     emotes.sevenTvChanged.add(
-      (d) => unawaited(
-        sets.observeSevenTvDelta(
-          d.channel,
-          added: d.added,
-          removedIds: d.removedIds,
-          renamed: d.renamed,
-        ),
-      ),
+      (d) =>
+          unawaited(sets.observeSevenTvDelta(d.channel, added: d.added, removedIds: d.removedIds, renamed: d.renamed)),
     ),
-    badges.fetched.add(
-      (f) => unawaited(sets.observeBadges(f.channel ?? '', f.sets)),
-    ),
+    badges.fetched.add((f) => unawaited(sets.observeBadges(f.channel ?? '', f.sets))),
   ];
   ref.onDispose(() {
     for (final stop in stops) {
@@ -291,19 +274,12 @@ final commandHandlerProvider = Provider<CommandHandler>((ref) {
     getCurrentUserId: () => session.userId,
     strings: ref.read(stringsProvider),
     getCurrentUserLogin: () => session.login,
-    addSystemMessage: (channel, text) => chat.addSystemMessage(
-      channel,
-      text,
-      maxMessages: ref.read(maxMessagesPerChannelProvider),
-    ),
-    whisperAddSystemMessage: (channel, text) =>
-        signals.whisperSystem.emit((channel: channel, text: text)),
-    onWhisperSent: (target, message) =>
-        signals.whisperSent.emit((target: target, message: message)),
-    onUserBlocked: (login) =>
-        ref.read(blockedLoginsProvider.notifier).add(login.toLowerCase()),
-    onUserUnblocked: (login) =>
-        ref.read(blockedLoginsProvider.notifier).remove(login.toLowerCase()),
+    addSystemMessage: (channel, text) =>
+        chat.addSystemMessage(channel, text, maxMessages: ref.read(maxMessagesPerChannelProvider)),
+    whisperAddSystemMessage: (channel, text) => signals.whisperSystem.emit((channel: channel, text: text)),
+    onWhisperSent: (target, message) => signals.whisperSent.emit((target: target, message: message)),
+    onUserBlocked: (login) => ref.read(blockedLoginsProvider.notifier).add(login.toLowerCase()),
+    onUserUnblocked: (login) => ref.read(blockedLoginsProvider.notifier).remove(login.toLowerCase()),
   );
 });
 
@@ -338,11 +314,7 @@ class MentionNotifier {
     }
     _ref
         .read(notificationServiceProvider)
-        .showMentionNotification(
-          channel: channel,
-          userName: msg.displayName,
-          message: msg.text,
-        );
+        .showMentionNotification(channel: channel, userName: msg.displayName, message: msg.text);
   }
 
   void dispose() => _recentMentionPings.clear();
@@ -389,9 +361,7 @@ class ReconnectedTick extends Notifier<int> {
   void bump() => state++;
 }
 
-final reconnectedTickProvider = NotifierProvider<ReconnectedTick, int>(
-  ReconnectedTick.new,
-);
+final reconnectedTickProvider = NotifierProvider<ReconnectedTick, int>(ReconnectedTick.new);
 
 /// In-app bug report outbox. Loads on first read and resends queued reports
 /// whenever the network returns or the signed-in account changes.

@@ -24,8 +24,7 @@ class TtsOption {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TtsOption && other.id == id && other.label == label;
+      identical(this, other) || other is TtsOption && other.id == id && other.label == label;
 
   @override
   int get hashCode => Object.hash(id, label);
@@ -52,13 +51,10 @@ class TtsController {
   // Test hook: forces the Android platform branch regardless of host OS.
   bool? overrideIsAndroid;
 
-  TtsController({
-    FlutterTts? tts,
-    FlutterTts Function()? engineFactory,
-    AppLocalizations Function()? strings,
-  }) : _engineInstance = tts,
-       _engineFactory = engineFactory ?? FlutterTts.new,
-       _strings = strings ?? englishStrings;
+  TtsController({FlutterTts? tts, FlutterTts Function()? engineFactory, AppLocalizations Function()? strings})
+    : _engineInstance = tts,
+      _engineFactory = engineFactory ?? FlutterTts.new,
+      _strings = strings ?? englishStrings;
 
   FlutterTts get _engine => _engineInstance ??= _engineFactory();
 
@@ -115,8 +111,7 @@ class TtsController {
   /// Installed engines (Android) or voices (iOS); falls back when blocked.
   Future<List<TtsOption>> fetchOptions() async {
     final useEngines = overrideIsAndroid ?? Platform.isAndroid;
-    final useVoices =
-        !useEngines && (overrideIsAndroid != null || Platform.isIOS);
+    final useVoices = !useEngines && (overrideIsAndroid != null || Platform.isIOS);
     try {
       if (useEngines) {
         for (var attempt = 0; attempt < 2; attempt++) {
@@ -144,13 +139,7 @@ class TtsController {
           logDebug('[tts] default engine lookup failed: $e');
         }
         // No way to enumerate: offer "use device default" so TTS still works.
-        return [
-          TtsOption(
-            id: defaultEngineId,
-            label: _strings().ttsDeviceDefault,
-            raw: const {},
-          ),
-        ];
+        return [TtsOption(id: defaultEngineId, label: _strings().ttsDeviceDefault, raw: const {})];
       } else if (useVoices) {
         final voices = await _engine.getVoices as List<dynamic>?;
         if (voices == null) return [];
@@ -184,9 +173,7 @@ class TtsController {
       v.forEach((k, vv) => map[k.toString()] = vv);
       final name = (map['name'] ?? '').toString();
       final locale = (map['locale'] ?? '').toString();
-      final id = (map['identifier']?.toString().isNotEmpty == true)
-          ? map['identifier'].toString()
-          : '$name-$locale';
+      final id = (map['identifier']?.toString().isNotEmpty == true) ? map['identifier'].toString() : '$name-$locale';
       if (id.isEmpty) continue;
       final label = name.isEmpty ? locale : '$name ($locale)';
       options.add(TtsOption(id: id, label: label, raw: _stringMap(map)));
@@ -219,8 +206,7 @@ class TtsController {
     await _engine.setEngine(option.id);
   }
 
-  Future<void> _applyToVoice(TtsOption option) async =>
-      _engine.setVoice(option.raw);
+  Future<void> _applyToVoice(TtsOption option) async => _engine.setVoice(option.raw);
 
   Future<bool> _checkLanguage() async {
     try {
@@ -236,12 +222,8 @@ class TtsController {
     final prefs = await Prefs.load();
     _enabled = Settings.ttsEnabled.value;
     // Imported settings can carry names this build doesn't know.
-    _queueMode =
-        TtsQueueMode.values.asNameMap()[Settings.ttsQueueMode.value] ??
-        TtsQueueMode.queue;
-    _formatMode =
-        TtsFormatMode.values.asNameMap()[Settings.ttsFormatMode.value] ??
-        TtsFormatMode.userAndMessage;
+    _queueMode = TtsQueueMode.values.asNameMap()[Settings.ttsQueueMode.value] ?? TtsQueueMode.queue;
+    _formatMode = TtsFormatMode.values.asNameMap()[Settings.ttsFormatMode.value] ?? TtsFormatMode.userAndMessage;
     _ignoreUrls = Settings.ttsIgnoreUrls.value;
     _ignoreEmotes = Settings.ttsIgnoreEmotes.value;
     _forceEnglish = Settings.ttsForceEnglish.value;
@@ -254,9 +236,7 @@ class TtsController {
         _selectedOption = TtsOption(
           id: voiceId,
           label: voiceId == defaultEngineId ? _strings().ttsDeviceDefault : '',
-          raw: Map<String, String>.from(
-            jsonDecode(voiceRaw) as Map<dynamic, dynamic>,
-          ),
+          raw: Map<String, String>.from(jsonDecode(voiceRaw) as Map<dynamic, dynamic>),
         );
       } catch (e) {
         logDebug('[tts] stored voice unreadable: $e');
@@ -300,11 +280,7 @@ class TtsController {
     _userIgnoreList.addAll(value);
   }
 
-  void handleMessage(
-    String channel,
-    TwitchMessage msg,
-    String? selectedChannel,
-  ) {
+  void handleMessage(String channel, TwitchMessage msg, String? selectedChannel) {
     if (!_enabled || !_available) return;
     if (channel != selectedChannel) return;
     if (msg.isHistory || msg.isBackfill) return;
@@ -337,23 +313,17 @@ class TtsController {
 
     final name = msg.displayName.isNotEmpty ? msg.displayName : msg.login;
     // A notice breaks the run of one speaker without becoming the speaker.
-    final sameUser =
-        !msg.isSystem &&
-        _previousUser != null &&
-        _previousUser == name.toLowerCase();
+    final sameUser = !msg.isSystem && _previousUser != null && _previousUser == name.toLowerCase();
     _previousUser = msg.isSystem ? null : name.toLowerCase();
     if (sameUser) return text.trim();
-    return _forceEnglish
-        ? '$name said ${text.trim()}'
-        : '$name. ${text.trim()}';
+    return _forceEnglish ? '$name said ${text.trim()}' : '$name. ${text.trim()}';
   }
 
   String _stripEmotes(TwitchMessage msg, String text) {
     final positions = msg.emotePositions;
     if (positions == null || positions.isEmpty) return text;
     var result = text;
-    final sorted = [...positions]
-      ..sort((a, b) => b.startIndex.compareTo(a.startIndex));
+    final sorted = [...positions]..sort((a, b) => b.startIndex.compareTo(a.startIndex));
     for (final p in sorted) {
       if (p.startIndex < 0 || p.endIndex > result.length) continue;
       if (p.startIndex > p.endIndex) continue;

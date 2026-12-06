@@ -43,8 +43,7 @@ class StreamPlayerView extends StatefulWidget {
   /// The player's identity across layout parents (stacked, split, theater,
   /// the PiP root overlay) and channel switches, so the one WebView moves
   /// instead of reloading.
-  static GlobalKey keyFor(StreamPlayerController controller, String channel) =>
-      _keys[controller] ??= GlobalKey();
+  static GlobalKey keyFor(StreamPlayerController controller, String channel) => _keys[controller] ??= GlobalKey();
 
   @override
   State<StreamPlayerView> createState() => _StreamPlayerViewState();
@@ -66,48 +65,47 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
     super.initState();
     _openedAt = DateTime.now();
     widget.controller.addListener(_consumePipAction);
-    _webController =
-        WebViewController.fromPlatformCreationParams(_creationParams())
-          ..setJavaScriptMode(JavaScriptMode.unrestricted)
-          ..setBackgroundColor(Colors.transparent)
-          // The PiP window's play/pause button mirrors the video element.
-          ..addJavaScriptChannel(
-            'PlayState',
-            onMessageReceived: (message) {
-              switch (message.message) {
-                case 'playing':
-                  widget.controller.setPipPlaying(true);
-                case 'pause':
-                  widget.controller.setPipPlaying(false);
-              }
-            },
-          )
-          // A VOD's position in whole seconds, for the chat to follow.
-          ..addJavaScriptChannel(
-            'VodTime',
-            onMessageReceived: (message) {
-              final seconds = int.tryParse(message.message);
-              if (seconds != null) {
-                widget.controller.onVodPosition(Duration(seconds: seconds));
-              }
-            },
-          )
-          ..setNavigationDelegate(
-            NavigationDelegate(
-              onNavigationRequest: _onNavigationRequest,
-              onPageFinished: (_) {
-                if (mounted) {
-                  setState(() => _pageLoaded = true);
-                  _revealOverlay();
-                  _hookPlayState();
-                }
-              },
-              onWebResourceError: (error) {
-                if (error.isForMainFrame != true) return;
-                if (mounted) setState(() => _error = error.description);
-              },
-            ),
-          );
+    _webController = WebViewController.fromPlatformCreationParams(_creationParams())
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.transparent)
+      // The PiP window's play/pause button mirrors the video element.
+      ..addJavaScriptChannel(
+        'PlayState',
+        onMessageReceived: (message) {
+          switch (message.message) {
+            case 'playing':
+              widget.controller.setPipPlaying(true);
+            case 'pause':
+              widget.controller.setPipPlaying(false);
+          }
+        },
+      )
+      // A VOD's position in whole seconds, for the chat to follow.
+      ..addJavaScriptChannel(
+        'VodTime',
+        onMessageReceived: (message) {
+          final seconds = int.tryParse(message.message);
+          if (seconds != null) {
+            widget.controller.onVodPosition(Duration(seconds: seconds));
+          }
+        },
+      )
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: _onNavigationRequest,
+          onPageFinished: (_) {
+            if (mounted) {
+              setState(() => _pageLoaded = true);
+              _revealOverlay();
+              _hookPlayState();
+            }
+          },
+          onWebResourceError: (error) {
+            if (error.isForMainFrame != true) return;
+            if (mounted) setState(() => _error = error.description);
+          },
+        ),
+      );
     unawaited(_applyPlatformFlags().catchError((Object _) {}));
     _reload();
   }
@@ -119,11 +117,7 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
     _overlayTimer?.cancel();
     // The native WebView outlives this state until the controller is
     // collected, still holding the player page and its video buffers.
-    unawaited(
-      _webController
-          .loadRequest(Uri.parse(_blankUrl))
-          .catchError((Object _) {}),
-    );
+    unawaited(_webController.loadRequest(Uri.parse(_blankUrl)).catchError((Object _) {}));
     // HLS segments have unique URLs that playback never reads back, so the
     // HTTP cache only grows. A closed player is safe to clear; a live one is
     // not, which a reparenting dispose can still be.
@@ -136,13 +130,8 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
       final prefs = Prefs.loaded ?? await Prefs.load();
       final last = prefs.webViewCacheClearedAt;
       final now = DateTime.now();
-      final sinceLast = last == null
-          ? null
-          : now.difference(DateTime.fromMillisecondsSinceEpoch(last));
-      if (!shouldClearWebViewCache(
-        openedFor: now.difference(_openedAt),
-        sinceLastClear: sinceLast,
-      )) {
+      final sinceLast = last == null ? null : now.difference(DateTime.fromMillisecondsSinceEpoch(last));
+      if (!shouldClearWebViewCache(openedFor: now.difference(_openedAt), sinceLastClear: sinceLast)) {
         return;
       }
       await _webController.clearCache();
@@ -160,17 +149,9 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
     if (action == null || !mounted) return;
     switch (action) {
       case 'play':
-        unawaited(
-          _webController
-              .runJavaScript("document.querySelector('video')?.play()")
-              .catchError((Object _) {}),
-        );
+        unawaited(_webController.runJavaScript("document.querySelector('video')?.play()").catchError((Object _) {}));
       case 'pause':
-        unawaited(
-          _webController
-              .runJavaScript("document.querySelector('video')?.pause()")
-              .catchError((Object _) {}),
-        );
+        unawaited(_webController.runJavaScript("document.querySelector('video')?.pause()").catchError((Object _) {}));
       case 'audio':
         widget.controller.toggleAudioOnly();
     }
@@ -280,9 +261,7 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
       widget.controller.addListener(_consumePipAction);
     }
     final url = widget.controller.playerUrl(widget.channel);
-    if (widget.channel != oldWidget.channel ||
-        url != _lastUrl ||
-        widget.controller.generation != _lastGeneration) {
+    if (widget.channel != oldWidget.channel || url != _lastUrl || widget.controller.generation != _lastGeneration) {
       _reload();
     }
     // Resuming a hidden player: the web player pauses on detach.
@@ -290,18 +269,12 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
       _resumeTimer?.cancel();
       _resumeTimer = Timer(const Duration(milliseconds: 100), () {
         if (!mounted) return;
-        unawaited(
-          _webController
-              .runJavaScript("document.querySelector('video')?.play()")
-              .catchError((Object _) {}),
-        );
+        unawaited(_webController.runJavaScript("document.querySelector('video')?.play()").catchError((Object _) {}));
       });
     }
   }
 
-  Future<NavigationDecision> _onNavigationRequest(
-    NavigationRequest request,
-  ) async {
+  Future<NavigationDecision> _onNavigationRequest(NavigationRequest request) async {
     // WebKit also asks for subframes (the player's ad and tracking iframes);
     // punting those to the browser opens Safari on every stream load.
     if (!request.isMainFrame || _allowedPrefixes.any(request.url.startsWith)) {
@@ -309,12 +282,7 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
     }
     final uri = Uri.tryParse(request.url);
     if (uri != null) {
-      unawaited(
-        launchUrl(
-          uri,
-          mode: LaunchMode.externalApplication,
-        ).catchError((Object _) => false),
-      );
+      unawaited(launchUrl(uri, mode: LaunchMode.externalApplication).catchError((Object _) => false));
     }
     return NavigationDecision.prevent;
   }
@@ -325,15 +293,8 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
       children: [
         SizedBox.expand(child: WebViewWidget(controller: _webController)),
         if (_error != null) _buildErrorOverlay(),
-        if (widget.showControls &&
-            _pageLoaded &&
-            _error == null &&
-            _overlayVisible)
-          _buildOverlay(),
-        if (widget.showControls &&
-            _pageLoaded &&
-            _error == null &&
-            !_overlayVisible)
+        if (widget.showControls && _pageLoaded && _error == null && _overlayVisible) _buildOverlay(),
+        if (widget.showControls && _pageLoaded && _error == null && !_overlayVisible)
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
@@ -365,8 +326,7 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
 
   Widget _buildOverlay() {
     final controller = widget.controller;
-    final landscape =
-        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
     return Positioned(
       top: 0,
       right: 0,
@@ -377,9 +337,7 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
           children: [
             _overlayButton(
               icon: controller.isAudioOnly ? Icons.videocam : Icons.headphones,
-              tooltip: controller.isAudioOnly
-                  ? context.l10n.showVideo
-                  : context.l10n.audioOnly,
+              tooltip: controller.isAudioOnly ? context.l10n.showVideo : context.l10n.audioOnly,
               onPressed: controller.toggleAudioOnly,
             ),
             const SizedBox(width: 6),
@@ -392,40 +350,25 @@ class _StreamPlayerViewState extends State<StreamPlayerView> {
                   unawaited(controller.enterPip());
                 },
               ),
-            if (Platform.isAndroid && controller.canPip)
-              const SizedBox(width: 6),
+            if (Platform.isAndroid && controller.canPip) const SizedBox(width: 6),
             if (landscape)
               _overlayButton(
-                icon: controller.isTheaterMode
-                    ? Icons.fullscreen_exit
-                    : Icons.fullscreen,
-                tooltip: controller.isTheaterMode
-                    ? context.l10n.exitTheater
-                    : context.l10n.theaterMode,
+                icon: controller.isTheaterMode ? Icons.fullscreen_exit : Icons.fullscreen,
+                tooltip: controller.isTheaterMode ? context.l10n.exitTheater : context.l10n.theaterMode,
                 onPressed: controller.toggleTheaterMode,
               ),
             if (landscape) const SizedBox(width: 6),
-            _overlayButton(
-              icon: Icons.close,
-              tooltip: context.l10n.closeStream,
-              onPressed: controller.closeStream,
-            ),
+            _overlayButton(icon: Icons.close, tooltip: context.l10n.closeStream, onPressed: controller.closeStream),
           ],
         ),
       ),
     );
   }
 
-  Widget _overlayButton({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onPressed,
-  }) {
+  Widget _overlayButton({required IconData icon, required String tooltip, required VoidCallback onPressed}) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Theme.of(
-          context,
-        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.75),
+        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.75),
         shape: BoxShape.circle,
       ),
       child: IconButton(
@@ -446,11 +389,7 @@ class StreamAudioBar extends StatelessWidget {
   final StreamPlayerController controller;
   final String channel;
 
-  const StreamAudioBar({
-    super.key,
-    required this.controller,
-    required this.channel,
-  });
+  const StreamAudioBar({super.key, required this.controller, required this.channel});
 
   @override
   Widget build(BuildContext context) {
@@ -462,13 +401,7 @@ class StreamAudioBar extends StatelessWidget {
           children: [
             const Icon(Icons.headphones, size: 18),
             const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                context.l10n.audioChannel(channel),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            Expanded(child: Text(context.l10n.audioChannel(channel), maxLines: 1, overflow: TextOverflow.ellipsis)),
             IconButton(
               icon: const Icon(Icons.videocam, size: 20),
               tooltip: context.l10n.showVideo,

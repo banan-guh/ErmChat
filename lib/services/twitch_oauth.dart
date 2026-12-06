@@ -126,12 +126,9 @@ class TwitchOAuth {
   /// Whether a navigation is Twitch handing the token back. The login
   /// WebView catches it before it loads, so the token never reaches a
   /// custom URL scheme another app could claim.
-  static bool isRedirect(String url) =>
-      url.startsWith(TwitchConfig.redirectUri);
+  static bool isRedirect(String url) => url.startsWith(TwitchConfig.redirectUri);
 
-  static ({String url, String state})? generateAuthUrl({
-    bool forceVerify = false,
-  }) {
+  static ({String url, String state})? generateAuthUrl({bool forceVerify = false}) {
     if (!TwitchConfig.isConfigured) return null;
 
     final state = _randomState();
@@ -146,20 +143,14 @@ class TwitchOAuth {
     return (url: url, state: state);
   }
 
-  static String? _extractToken(
-    String resultUrl,
-    String expectedState,
-    AppLocalizations l,
-  ) {
+  static String? _extractToken(String resultUrl, String expectedState, AppLocalizations l) {
     final params = parseFragment(resultUrl);
     final error = params['error'];
     final token = params['access_token'];
     final state = params['state'];
 
     if (error != null) {
-      lastError = state == expectedState
-          ? describeError(error, l)
-          : stateMismatchError(l);
+      lastError = state == expectedState ? describeError(error, l) : stateMismatchError(l);
       return null;
     }
 
@@ -177,8 +168,7 @@ class TwitchOAuth {
 
   // The state nonce guards against a forged redirect; to the user it just
   // means this attempt is stale.
-  static String stateMismatchError([AppLocalizations? l]) =>
-      (l ?? englishStrings()).loginMismatch;
+  static String stateMismatchError([AppLocalizations? l]) => (l ?? englishStrings()).loginMismatch;
 
   /// Plain sentence for an OAuth `error` code from the redirect.
   static String describeError(String code, [AppLocalizations? l]) {

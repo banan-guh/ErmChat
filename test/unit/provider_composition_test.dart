@@ -46,52 +46,37 @@ void main() {
     ]);
   });
 
-  test(
-    'proxy config round trips and only overrides the socket with a url',
-    () async {
-      Future<ProxyConfig> roundTrip(ProxyConfig? saved) async {
-        SharedPreferences.setMockInitialValues({});
-        if (saved != null) await saved.toPrefs(await Prefs.load());
-        return ProxyConfig.fromPrefs(await Prefs.load());
-      }
+  test('proxy config round trips and only overrides the socket with a url', () async {
+    Future<ProxyConfig> roundTrip(ProxyConfig? saved) async {
+      SharedPreferences.setMockInitialValues({});
+      if (saved != null) await saved.toPrefs(await Prefs.load());
+      return ProxyConfig.fromPrefs(await Prefs.load());
+    }
 
-      expect((await roundTrip(null)).enabled, isFalse);
-      expect((await roundTrip(null)).readWsUrl, isNull);
-      const url = 'ws://192.168.1.10:8080/ws';
-      expect(
-        (await roundTrip(const ProxyConfig(enabled: true, url: url))).readWsUrl,
-        url,
-      );
-      expect(
-        (await roundTrip(const ProxyConfig(enabled: true))).readWsUrl,
-        isNull,
-      );
-      for (final (url, used) in [
-        ('ws://example.com/ws', false),
-        ('wss://example.com/ws', true),
-        ('ws://100.101.102.103:8080/ws', true),
-        ('ws://172.32.0.1/ws', false),
-        ('ws://mynas:8080/ws', true),
-        ('ws://[::1]:8080/ws', true),
-        ('ws://[fd12::1]/ws', true),
-        ('ws://[2001:db8::1]/ws', false),
-        ('ws://box.tail1234.ts.net/ws', true),
-      ]) {
-        expect(
-          ProxyConfig(enabled: true, url: url).readWsUrl != null,
-          used,
-          reason: url,
-        );
-      }
-    },
-  );
+    expect((await roundTrip(null)).enabled, isFalse);
+    expect((await roundTrip(null)).readWsUrl, isNull);
+    const url = 'ws://192.168.1.10:8080/ws';
+    expect((await roundTrip(const ProxyConfig(enabled: true, url: url))).readWsUrl, url);
+    expect((await roundTrip(const ProxyConfig(enabled: true))).readWsUrl, isNull);
+    for (final (url, used) in [
+      ('ws://example.com/ws', false),
+      ('wss://example.com/ws', true),
+      ('ws://100.101.102.103:8080/ws', true),
+      ('ws://172.32.0.1/ws', false),
+      ('ws://mynas:8080/ws', true),
+      ('ws://[::1]:8080/ws', true),
+      ('ws://[fd12::1]/ws', true),
+      ('ws://[2001:db8::1]/ws', false),
+      ('ws://box.tail1234.ts.net/ws', true),
+    ]) {
+      expect(ProxyConfig(enabled: true, url: url).readWsUrl != null, used, reason: url);
+    }
+  });
 
   // The app root rebuilds on every settings write with a fresh config. The
   // read socket must survive it: the pipeline holds this exact instance.
   test('settings writes never replace the live read socket', () {
-    final container = ProviderContainer(
-      overrides: [proxyConfigProvider.overrideWithValue(const ProxyConfig())],
-    );
+    final container = ProviderContainer(overrides: [proxyConfigProvider.overrideWithValue(const ProxyConfig())]);
     addTearDown(container.dispose);
     final read = container.read(ircReadServiceProvider);
 
@@ -103,9 +88,7 @@ void main() {
     expect(container.read(ircReadServiceProvider), same(read));
 
     container.updateOverrides([
-      proxyConfigProvider.overrideWithValue(
-        const ProxyConfig(enabled: true, url: 'ws://proxy/ws'),
-      ),
+      proxyConfigProvider.overrideWithValue(const ProxyConfig(enabled: true, url: 'ws://proxy/ws')),
     ]);
     expect(container.read(ircReadServiceProvider), same(read));
   });

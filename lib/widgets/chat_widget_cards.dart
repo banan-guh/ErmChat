@@ -19,11 +19,7 @@ import 'seven_tv_paint_service.dart';
 
 /// A card's top row, level with the trigger; [actions] sit left of the collapse control,
 /// [right] is the card's own right padding.
-Widget _cardHeader({
-  required Widget child,
-  List<Widget> actions = const [],
-  required double right,
-}) => SizedBox(
+Widget _cardHeader({required Widget child, List<Widget> actions = const [], required double right}) => SizedBox(
   height: chatWidgetControlSize,
   child: Row(
     children: [
@@ -35,8 +31,7 @@ Widget _cardHeader({
 );
 
 /// Progress toward the next level, 0 to 1.
-double hypeTrainRatio(HypeTrainEvent e) =>
-    e.goal > 0 ? (e.progress / e.goal).clamp(0.0, 1.0) : 0.0;
+double hypeTrainRatio(HypeTrainEvent e) => e.goal > 0 ? (e.progress / e.goal).clamp(0.0, 1.0) : 0.0;
 
 /// Rounded down, so 100 only shows once the level is full.
 int hypeTrainPercent(HypeTrainEvent e) => (hypeTrainRatio(e) * 100).floor();
@@ -111,11 +106,7 @@ class _HypeTrainCardState extends State<HypeTrainCard> {
     final ratio = hypeTrainRatio(e);
     final top = e.topContributions
         .take(2)
-        .map(
-          (c) => c.type == 'BITS'
-              ? l10n.hypeContributionBits(c.userName)
-              : l10n.hypeContributionSubs(c.userName),
-        )
+        .map((c) => c.type == 'BITS' ? l10n.hypeContributionBits(c.userName) : l10n.hypeContributionSubs(c.userName))
         .join(', ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, chatWidgetInset, 12, 12),
@@ -139,8 +130,7 @@ class _HypeTrainCardState extends State<HypeTrainCard> {
                 const Spacer(),
                 ValueListenableBuilder<String>(
                   valueListenable: _remainingNotifier,
-                  builder: (_, value, _) =>
-                      Text(value, style: theme.textTheme.labelSmall),
+                  builder: (_, value, _) => Text(value, style: theme.textTheme.labelSmall),
                 ),
               ],
             ),
@@ -153,18 +143,8 @@ class _HypeTrainCardState extends State<HypeTrainCard> {
           const SizedBox(height: 4),
           Row(
             children: [
-              Expanded(
-                child: Text(
-                  l10n.hypeTrainProgress(e.progress, e.goal),
-                  style: theme.textTheme.labelSmall,
-                ),
-              ),
-              Text(
-                '${hypeTrainPercent(e)}%',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Expanded(child: Text(l10n.hypeTrainProgress(e.progress, e.goal), style: theme.textTheme.labelSmall)),
+              Text('${hypeTrainPercent(e)}%', style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600)),
             ],
           ),
           if (top.isNotEmpty) ...[
@@ -204,24 +184,14 @@ class _PinMenu extends StatelessWidget {
           },
           child: Text(context.l10n.unpinMessage),
         ),
-      PopupMenuItem(
-        onTap: onHide,
-        child: Text(context.l10n.pinHideForYourself),
-      ),
+      PopupMenuItem(onTap: onHide, child: Text(context.l10n.pinHideForYourself)),
     ],
   );
 }
 
 /// "sender: message" with emotes and the sender's 7TV paint, shared by pin card and bar.
 class PinnedMessageText extends StatelessWidget {
-  const PinnedMessageText({
-    super.key,
-    required this.event,
-    this.emotes,
-    this.paints,
-    this.style,
-    this.maxLines,
-  });
+  const PinnedMessageText({super.key, required this.event, this.emotes, this.paints, this.style, this.maxLines});
 
   final PinnedMessageEvent event;
   final EmoteLookupSource? emotes;
@@ -235,8 +205,7 @@ class PinnedMessageText extends StatelessWidget {
     if (service == null || event.senderId.isEmpty) return _text(context, null);
     return ValueListenableBuilder<SevenTvPaint?>(
       valueListenable: service.lookupNotifier(event.senderId),
-      builder: (context, paint, _) =>
-          _text(context, paint ?? service.lookup(event.senderId)),
+      builder: (context, paint, _) => _text(context, paint ?? service.lookup(event.senderId)),
     );
   }
 
@@ -248,10 +217,7 @@ class PinnedMessageText extends StatelessWidget {
   );
 
   List<InlineSpan> _spans(BuildContext context, SevenTvPaint? paint) {
-    final color = parseColor(
-      event.senderColor,
-      background: Theme.of(context).colorScheme.surface,
-    );
+    final color = parseColor(event.senderColor, background: Theme.of(context).colorScheme.surface);
     final nameStyle = TextStyle(fontWeight: FontWeight.w600, color: color);
     return [
       if (event.senderName.isNotEmpty) ...[
@@ -263,8 +229,7 @@ class PinnedMessageText extends StatelessWidget {
               paint: paint,
               text: event.senderName,
               baseStyle: (style ?? const TextStyle()).merge(nameStyle),
-              fallbackColor:
-                  paint.fallbackColor ?? color ?? const Color(0xFF808080),
+              fallbackColor: paint.fallbackColor ?? color ?? const Color(0xFF808080),
               baseColor: color ?? Theme.of(context).colorScheme.onSurface,
             ),
           )
@@ -290,14 +255,7 @@ class PinnedMessageText extends StatelessWidget {
 
 /// The channel's pinned message in full: Twitch's muted "Pinned by" over "sender: message".
 class PinnedMessageCard extends StatelessWidget {
-  const PinnedMessageCard({
-    super.key,
-    required this.event,
-    this.emotes,
-    this.paints,
-    this.onDismiss,
-    this.onUnpin,
-  });
+  const PinnedMessageCard({super.key, required this.event, this.emotes, this.paints, this.onDismiss, this.onUnpin});
 
   final PinnedMessageEvent event;
   final EmoteLookupSource? emotes;
@@ -323,19 +281,14 @@ class PinnedMessageCard extends StatelessWidget {
         children: [
           _cardHeader(
             right: 12,
-            actions: [
-              if (onDismiss != null)
-                _PinMenu(onHide: onDismiss!, onUnpin: onUnpin),
-            ],
+            actions: [if (onDismiss != null) _PinMenu(onHide: onDismiss!, onUnpin: onUnpin)],
             child: Row(
               children: [
                 Icon(Icons.push_pin_outlined, size: 14, color: muted),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    event.pinnedBy.isEmpty
-                        ? context.l10n.pinned
-                        : context.l10n.pinnedBy(event.pinnedBy),
+                    event.pinnedBy.isEmpty ? context.l10n.pinned : context.l10n.pinnedBy(event.pinnedBy),
                     style: theme.textTheme.labelMedium?.copyWith(color: muted),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -343,12 +296,7 @@ class PinnedMessageCard extends StatelessWidget {
               ],
             ),
           ),
-          PinnedMessageText(
-            event: event,
-            emotes: emotes,
-            paints: paints,
-            style: theme.textTheme.bodyLarge,
-          ),
+          PinnedMessageText(event: event, emotes: emotes, paints: paints, style: theme.textTheme.bodyLarge),
         ],
       ),
     );
@@ -362,16 +310,8 @@ Widget _resultsHeader(BuildContext context, String label, String title) {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _cardHeader(
-        right: 12,
-        child: Text(label, style: theme.textTheme.titleSmall),
-      ),
-      Text(
-        title,
-        style: theme.textTheme.labelMedium,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      _cardHeader(right: 12, child: Text(label, style: theme.textTheme.titleSmall)),
+      Text(title, style: theme.textTheme.labelMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
       const SizedBox(height: 6),
     ],
   );
@@ -379,13 +319,7 @@ Widget _resultsHeader(BuildContext context, String label, String title) {
 
 /// One result: the option's share fills the row behind its title, with [trailing] stats and percent right.
 class _ResultBar extends StatelessWidget {
-  const _ResultBar({
-    required this.title,
-    required this.share,
-    required this.color,
-    this.bold = false,
-    this.trailing,
-  });
+  const _ResultBar({required this.title, required this.share, required this.color, this.bold = false, this.trailing});
 
   final String title;
 
@@ -398,9 +332,7 @@ class _ResultBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = theme.textTheme.labelMedium?.copyWith(
-      fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-    );
+    final style = theme.textTheme.labelMedium?.copyWith(fontWeight: bold ? FontWeight.w700 : FontWeight.w500);
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: ClipRRect(
@@ -410,11 +342,7 @@ class _ResultBar extends StatelessWidget {
           child: Stack(
             alignment: AlignmentDirectional.centerStart,
             children: [
-              Positioned.fill(
-                child: ColoredBox(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
-                ),
-              ),
+              Positioned.fill(child: ColoredBox(color: theme.colorScheme.onSurface.withValues(alpha: 0.06))),
               Positioned.fill(
                 child: FractionallySizedBox(
                   alignment: Alignment.centerLeft,
@@ -427,17 +355,9 @@ class _ResultBar extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        title,
-                        style: style,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: Text(title, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
-                    if (trailing != null) ...[
-                      trailing!,
-                      const SizedBox(width: 8),
-                    ],
+                    if (trailing != null) ...[trailing!, const SizedBox(width: 8)],
                     Text('${(share * 100).round()}%', style: style),
                   ],
                 ),
@@ -460,10 +380,7 @@ class PollCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final total = event.choices.fold<int>(0, (sum, c) => sum + c.votes);
-    final lead = event.choices.fold<int>(
-      0,
-      (m, c) => c.votes > m ? c.votes : m,
-    );
+    final lead = event.choices.fold<int>(0, (m, c) => c.votes > m ? c.votes : m);
     final votes = NumberFormat.compact();
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, chatWidgetInset, 12, 12),
@@ -477,15 +394,11 @@ class PollCard extends StatelessWidget {
               title: choice.title,
               share: total > 0 ? choice.votes / total : 0,
               // The leader stands out; ties all lead.
-              color: lead > 0 && choice.votes == lead
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outline,
+              color: lead > 0 && choice.votes == lead ? theme.colorScheme.primary : theme.colorScheme.outline,
               bold: lead > 0 && choice.votes == lead,
               trailing: Text(
                 votes.format(choice.votes),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ),
         ],
@@ -495,13 +408,7 @@ class PollCard extends StatelessWidget {
 }
 
 /// Twitch's prediction colors: blue, pink, then the rest of its palette.
-const _outcomeColors = [
-  Color(0xFF387AFF),
-  Color(0xFFF5009B),
-  Color(0xFF00C7AC),
-  Color(0xFFE0A800),
-  Color(0xFF9147FF),
-];
+const _outcomeColors = [Color(0xFF387AFF), Color(0xFFF5009B), Color(0xFF00C7AC), Color(0xFFE0A800), Color(0xFF9147FF)];
 
 /// Read-only prediction results card.
 class PredictionCard extends StatelessWidget {
@@ -514,9 +421,7 @@ class PredictionCard extends StatelessWidget {
     final theme = Theme.of(context);
     final total = event.outcomes.fold<int>(0, (s, o) => s + o.channelPoints);
     final compact = NumberFormat.compact();
-    final stat = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final stat = theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, chatWidgetInset, 12, 12),
       child: Column(

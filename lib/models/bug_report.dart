@@ -71,9 +71,7 @@ class BugReport {
 
   /// Title filled and everything within the server caps.
   bool get isSendable =>
-      title.isNotEmpty &&
-      title.runes.length <= kBugReportMaxTitle &&
-      buildBody().runes.length <= kBugReportMaxBody;
+      title.isNotEmpty && title.runes.length <= kBugReportMaxTitle && buildBody().runes.length <= kBugReportMaxBody;
 
   /// Markdown issue body assembled from the separate fields. Empty optional
   /// sections are left out, and the bug-only fields only go with bugs.
@@ -88,10 +86,7 @@ class BugReport {
     section('Description', whatHappened);
     if (kind != BugReportKind.bug) return b.toString();
     section('Steps to reproduce', steps);
-    section(
-      'Screenshots',
-      [for (final url in screenshots) '![]($url)'].join('\n'),
-    );
+    section('Screenshots', [for (final url in screenshots) '![]($url)'].join('\n'));
     final diag = diagnostics.trim();
     if (includeDiagnostics && diag.isNotEmpty) {
       b.write(
@@ -147,11 +142,7 @@ class BugReport {
       ],
       includeDiagnostics: json['includeDiagnostics'] as bool? ?? false,
       diagnostics: json['diagnostics'] as String? ?? '',
-      status: byName(
-        BugReportStatus.values,
-        json['status'],
-        BugReportStatus.draft,
-      ),
+      status: byName(BugReportStatus.values, json['status'], BugReportStatus.draft),
       issueNumber: json['issueNumber'] as int?,
       issueUrl: json['issueUrl'] as String?,
       lastError: json['lastError'] as String?,

@@ -17,8 +17,7 @@ class DataUsageScreen extends StatefulWidget {
   State<DataUsageScreen> createState() => _DataUsageScreenState();
 }
 
-class _DataUsageScreenState extends State<DataUsageScreen>
-    with SingleTickerProviderStateMixin {
+class _DataUsageScreenState extends State<DataUsageScreen> with SingleTickerProviderStateMixin {
   late final Timer _tick;
   late final TabController _tabs;
 
@@ -31,11 +30,8 @@ class _DataUsageScreenState extends State<DataUsageScreen>
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
-    _tabs = TabController(
-      length: UsagePeriod.values.length,
-      vsync: this,
-      initialIndex: _period.index,
-    )..addListener(_onTab);
+    _tabs = TabController(length: UsagePeriod.values.length, vsync: this, initialIndex: _period.index)
+      ..addListener(_onTab);
   }
 
   void _onTab() {
@@ -68,18 +64,13 @@ class _DataUsageScreenState extends State<DataUsageScreen>
             child: Text(
               scope,
               key: ValueKey(_mobileOnly),
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
         ],
       ),
       actions: [
-        _NetworkToggle(
-          mobileOnly: _mobileOnly,
-          onChanged: (v) => setState(() => _mobileOnly = v),
-        ),
+        _NetworkToggle(mobileOnly: _mobileOnly, onChanged: (v) => setState(() => _mobileOnly = v)),
         const SizedBox(width: 12),
       ],
       bottom: TabBar(
@@ -106,9 +97,7 @@ class _DataUsageScreenState extends State<DataUsageScreen>
         child: TabBarView(
           controller: _tabs,
           physics: panelPagePhysics(Settings.fastChannelSnap.value),
-          children: [
-            for (final period in UsagePeriod.values) _page(context, s, period),
-          ],
+          children: [for (final period in UsagePeriod.values) _page(context, s, period)],
         ),
       ),
     );
@@ -116,8 +105,7 @@ class _DataUsageScreenState extends State<DataUsageScreen>
 
   Widget _page(BuildContext context, DataUsageStats s, UsagePeriod period) {
     final l = context.l10n;
-    int bytes(DataSource source) =>
-        s.bytesFor(source, mobileOnly: _mobileOnly, period: period);
+    int bytes(DataSource source) => s.bytesFor(source, mobileOnly: _mobileOnly, period: period);
     final rows = [
       (Icons.chat_bubble_outline, l.dataUsageChat, bytes(DataSource.chat)),
       (Icons.send_outlined, l.dataUsageSent, bytes(DataSource.sent)),
@@ -125,11 +113,7 @@ class _DataUsageScreenState extends State<DataUsageScreen>
       (Icons.api_outlined, l.dataUsageTwitchApi, bytes(DataSource.twitchApi)),
       (Icons.bolt_outlined, l.dataUsageEvents, bytes(DataSource.events)),
       (Icons.list_alt, l.dataUsageEmoteLists, bytes(DataSource.emoteLists)),
-      (
-        Icons.image_outlined,
-        l.dataUsageEmoteImages,
-        bytes(DataSource.emoteImages),
-      ),
+      (Icons.image_outlined, l.dataUsageEmoteImages, bytes(DataSource.emoteImages)),
     ]..sort((a, b) => b.$3.compareTo(a.$3));
     final total = s.totalFor(mobileOnly: _mobileOnly, period: period);
     final scheme = Theme.of(context).colorScheme;
@@ -138,10 +122,7 @@ class _DataUsageScreenState extends State<DataUsageScreen>
       children: [
         ListTile(
           title: Text(l.dataUsageTotal),
-          trailing: Text(
-            formatBytes(total),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          trailing: Text(formatBytes(total), style: Theme.of(context).textTheme.titleMedium),
         ),
         for (final (icon, label, bytes) in rows)
           ListTile(
@@ -159,9 +140,7 @@ class _DataUsageScreenState extends State<DataUsageScreen>
           padding: const EdgeInsets.all(16),
           child: Text(
             l.dataUsageFooter,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
       ],
@@ -170,26 +149,14 @@ class _DataUsageScreenState extends State<DataUsageScreen>
 }
 
 /// What each data saver served without a download, against what it fetched.
-List<Widget> _saved(
-  BuildContext context,
-  DataUsageStats s,
-  bool mobileOnly,
-  UsagePeriod period,
-) {
+List<Widget> _saved(BuildContext context, DataUsageStats s, bool mobileOnly, UsagePeriod period) {
   final l = context.l10n;
-  int n(SessionCount c) =>
-      s.savedCount(c, mobileOnly: mobileOnly, period: period);
+  int n(SessionCount c) => s.savedCount(c, mobileOnly: mobileOnly, period: period);
   final fromDisk = n(s.imagesFromDisk);
   final images = fromDisk + n(s.imagesDownloaded);
   final lists = n(s.listsFromDisk) + n(s.listsFetched);
   final gaps = n(s.gapFetches);
-  Widget tile(
-    IconData icon,
-    String title,
-    int total,
-    String value,
-    String hint,
-  ) => ListTile(
+  Widget tile(IconData icon, String title, int total, String value, String hint) => ListTile(
     leading: Icon(icon),
     title: Text(title),
     subtitle: total == 0 ? null : Text(hint),
@@ -203,20 +170,8 @@ List<Widget> _saved(
       formatBytes(n(s.imageBytesFromDisk)),
       l.dataSavedFromDisk(images == 0 ? 0 : (100 * fromDisk / images).round()),
     ),
-    tile(
-      Icons.list_alt,
-      l.dataUsageEmoteLists,
-      lists,
-      l.dataSavedOf(n(s.listsFromDisk), lists),
-      l.dataSavedListsHint,
-    ),
-    tile(
-      Icons.history,
-      l.settingGapFill,
-      gaps,
-      l.dataSavedOf(n(s.gapsFilled), gaps),
-      l.dataSavedGapsHint,
-    ),
+    tile(Icons.list_alt, l.dataUsageEmoteLists, lists, l.dataSavedOf(n(s.listsFromDisk), lists), l.dataSavedListsHint),
+    tile(Icons.history, l.settingGapFill, gaps, l.dataSavedOf(n(s.gapsFilled), gaps), l.dataSavedGapsHint),
   ];
 }
 
@@ -250,13 +205,7 @@ class _NetworkToggle extends StatelessWidget {
                 color: selected ? scheme.primaryContainer : Colors.transparent,
                 borderRadius: BorderRadius.circular(Radii.medium),
               ),
-              child: Icon(
-                icon,
-                size: 18,
-                color: selected
-                    ? scheme.onPrimaryContainer
-                    : scheme.onSurfaceVariant,
-              ),
+              child: Icon(icon, size: 18, color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant),
             ),
           ),
         ),

@@ -91,10 +91,7 @@ class ThirdPartyBadgeService {
     _cosmeticSub?.cancel();
     _entitlementSub?.cancel();
     _cosmeticSub = client.onCosmeticCreate.listen((event) {
-      _sevenTvBadges[event.cosmeticId] = (
-        url: event.imageUrl,
-        name: event.tooltip ?? event.name,
-      );
+      _sevenTvBadges[event.cosmeticId] = (url: event.imageUrl, name: event.tooltip ?? event.name);
       _version++;
     });
     _entitlementSub = client.onEntitlement.listen((event) {
@@ -139,14 +136,9 @@ class ThirdPartyBadgeService {
       final id = b['id']?.toString() ?? '';
       if (id.isEmpty) continue;
       final urls = b['urls'] as Map<String, dynamic>?;
-      final imageUrl =
-          (urls?['4'] ?? urls?['2'] ?? urls?['1'] ?? b['image']) as String?;
+      final imageUrl = (urls?['4'] ?? urls?['2'] ?? urls?['1'] ?? b['image']) as String?;
       if (imageUrl == null) continue;
-      _ffzBadges[id] = _FfzBadge(
-        id: id,
-        name: b['title'] as String? ?? b['name'] as String? ?? '',
-        imageUrl: imageUrl,
-      );
+      _ffzBadges[id] = _FfzBadge(id: id, name: b['title'] as String? ?? b['name'] as String? ?? '', imageUrl: imageUrl);
     }
 
     final usersMap = data['users'] as Map<String, dynamic>? ?? {};
@@ -184,10 +176,7 @@ class ThirdPartyBadgeService {
       final badge = item['badge'] as Map<String, dynamic>?;
       final svg = badge?['svg'] as String? ?? '';
       if (providerId.isNotEmpty && svg.isNotEmpty) {
-        _bttvUsers[providerId] = (
-          url: svg,
-          name: badge?['description'] as String? ?? '',
-        );
+        _bttvUsers[providerId] = (url: svg, name: badge?['description'] as String? ?? '');
       }
     }
     _version++;
@@ -196,10 +185,8 @@ class ThirdPartyBadgeService {
 
   /// Loads the Chatterino, DankChat, Chatsen and Chatterino Homies badge
   /// lists.
-  Future<void> fetchListBadges() => Future.wait([
-    for (final p in _ListProvider.values)
-      _listGate.withPermit(() => _fetchList(p)),
-  ]);
+  Future<void> fetchListBadges() =>
+      Future.wait([for (final p in _ListProvider.values) _listGate.withPermit(() => _fetchList(p))]);
 
   Future<void> _fetchList(_ListProvider provider) async {
     if (_listUsers.containsKey(provider) || !_listInflight.add(provider)) {
@@ -226,36 +213,22 @@ class ThirdPartyBadgeService {
 
   /// Parses a provider's list on a fresh isolate. Static so the closure's
   /// context holds no service instance, which would carry unsendable futures.
-  static Future<Map<String, ThirdPartyBadge>> _parseListOffIsolate(
-    _ListProvider provider,
-    List<int> bytes,
-  ) => Isolate.run(() => _parseList(provider, jsonDecode(utf8.decode(bytes))));
+  static Future<Map<String, ThirdPartyBadge>> _parseListOffIsolate(_ListProvider provider, List<int> bytes) =>
+      Isolate.run(() => _parseList(provider, jsonDecode(utf8.decode(bytes))));
 
-  static Map<String, ThirdPartyBadge> _parseList(
-    _ListProvider provider,
-    Object? body,
-  ) {
+  static Map<String, ThirdPartyBadge> _parseList(_ListProvider provider, Object? body) {
     final entries = switch (provider) {
       _ListProvider.dankchat || _ListProvider.chatsen => body as List<dynamic>,
-      _ =>
-        (body as Map<String, dynamic>)['badges'] as List<dynamic>? ?? const [],
+      _ => (body as Map<String, dynamic>)['badges'] as List<dynamic>? ?? const [],
     };
     final users = <String, ThirdPartyBadge>{};
     for (final raw in entries) {
       if (raw is! Map<String, dynamic>) continue;
       final (url, name) = switch (provider) {
         // Largest art throughout: the 18dp slot is ~54px on a 3x screen.
-        _ListProvider.chatterino ||
-        _ListProvider.homies ||
-        _ListProvider.homiesLegacy ||
-        _ListProvider.homiesLegacy2 => (
-          (raw['image3'] ?? raw['image2'] ?? raw['image1']) as String?,
-          raw['tooltip'] as String?,
-        ),
-        _ListProvider.dankchat => (
-          raw['url'] as String?,
-          raw['type'] as String?,
-        ),
+        _ListProvider.chatterino || _ListProvider.homies || _ListProvider.homiesLegacy || _ListProvider.homiesLegacy2 =>
+          ((raw['image3'] ?? raw['image2'] ?? raw['image1']) as String?, raw['tooltip'] as String?),
+        _ListProvider.dankchat => (raw['url'] as String?, raw['type'] as String?),
         _ListProvider.chatsen => (
           switch (raw['mipmap']) {
             final List<dynamic> m when m.isNotEmpty => m.last as String?,
@@ -316,21 +289,10 @@ class ThirdPartyBadgeService {
         if (f is Map<String, dynamic>) f['name'] as String? ?? '',
     ];
     // 4x is sharp on dense screens; every badge ships a 2x.png fallback.
-    final file = const [
-      '4x.webp',
-      '4x.png',
-      '2x.webp',
-      '2x.png',
-    ].where(names.contains).followedBy(names).firstOrNull;
+    final file = const ['4x.webp', '4x.png', '2x.webp', '2x.png'].where(names.contains).followedBy(names).firstOrNull;
     if (file == null || file.isEmpty) return null;
     final base = hostUrl.startsWith('//') ? 'https:$hostUrl' : hostUrl;
-    return (
-      id,
-      (
-        url: '$base/$file',
-        name: data['tooltip'] as String? ?? data['name'] as String? ?? '',
-      ),
-    );
+    return (id, (url: '$base/$file', name: data['tooltip'] as String? ?? data['name'] as String? ?? ''));
   }
 
   /// The user's Limerino badge, queueing a batched lookup when the cached
@@ -339,8 +301,7 @@ class ThirdPartyBadgeService {
     if (!_limerinoEnabled) return null;
     final answer = _limerinoUsers[userId];
     if (answer == null ||
-        _now().difference(answer.at) >
-            (answer.badgeId == null ? _limerinoMissTtl : _limerinoHitTtl)) {
+        _now().difference(answer.at) > (answer.badgeId == null ? _limerinoMissTtl : _limerinoHitTtl)) {
       _queueLimerino(userId);
     }
     final badgeId = answer?.badgeId;
@@ -361,9 +322,7 @@ class ThirdPartyBadgeService {
     final last = _limerinoLastLookup;
     final paced = last?.add(_limerinoLookupGap);
     final backoff = _limerinoBlockedUntil;
-    final blocked = paced == null || (backoff != null && backoff.isAfter(paced))
-        ? backoff
-        : paced;
+    final blocked = paced == null || (backoff != null && backoff.isAfter(paced)) ? backoff : paced;
     if (blocked != null && _now().isBefore(blocked)) {
       _limerinoFlushTimer ??= Timer(blocked.difference(_now()), () {
         _limerinoFlushTimer = null;
@@ -377,10 +336,7 @@ class ThirdPartyBadgeService {
     _limerinoLastLookup = _now();
     var retry = false;
     try {
-      final res = await _post(
-        Uri.parse('$_limerinoApi/users'),
-        jsonEncode({'twitch_ids': batch}),
-      );
+      final res = await _post(Uri.parse('$_limerinoApi/users'), jsonEncode({'twitch_ids': batch}));
       if (res.statusCode == 429 || res.statusCode >= 500) {
         _limerinoPending.addAll(batch);
         _backOffLimerino(res.headers['retry-after']);
@@ -389,18 +345,13 @@ class ThirdPartyBadgeService {
       }
       if (res.statusCode != 200) return;
       _limerinoBackoff = Duration.zero;
-      final users =
-          (jsonDecode(res.body) as Map<String, dynamic>)['users']
-              as Map<String, dynamic>? ??
-          const {};
+      final users = (jsonDecode(res.body) as Map<String, dynamic>)['users'] as Map<String, dynamic>? ?? const {};
       final at = _now();
       var changed = false;
       var unknownBadge = false;
       for (final userId in batch) {
         final ids = users[userId];
-        final badgeId = ids is List && ids.isNotEmpty
-            ? ids.first.toString()
-            : null;
+        final badgeId = ids is List && ids.isNotEmpty ? ids.first.toString() : null;
         final before = _limerinoUsers.remove(userId)?.badgeId;
         _limerinoUsers[userId] = (badgeId: badgeId, at: at);
         if (before != badgeId) changed = true;
@@ -440,9 +391,7 @@ class ThirdPartyBadgeService {
   void _backOffLimerino(String? retryAfter) {
     final hinted = int.tryParse(retryAfter ?? '');
     final base = Duration(seconds: hinted ?? 60);
-    final next = _limerinoBackoff == Duration.zero
-        ? base
-        : _limerinoBackoff * 2;
+    final next = _limerinoBackoff == Duration.zero ? base : _limerinoBackoff * 2;
     _limerinoBackoff = next > _limerinoMaxBackoff ? _limerinoMaxBackoff : next;
     _limerinoBlockedUntil = _now().add(_limerinoBackoff);
   }
@@ -467,10 +416,7 @@ class ThirdPartyBadgeService {
       listed = _listUsers[p]?[userId];
       if (listed != null) break;
     }
-    return _bttvUsers[userId] ??
-        (showSevenTv ? _sevenTvBadges[_sevenTvUsers[userId]] : null) ??
-        listed ??
-        limerino;
+    return _bttvUsers[userId] ?? (showSevenTv ? _sevenTvBadges[_sevenTvUsers[userId]] : null) ?? listed ?? limerino;
   }
 
   void dispose() {
@@ -514,9 +460,5 @@ class _FfzBadge {
   final String name;
   final String imageUrl;
 
-  const _FfzBadge({
-    required this.id,
-    required this.name,
-    required this.imageUrl,
-  });
+  const _FfzBadge({required this.id, required this.name, required this.imageUrl});
 }

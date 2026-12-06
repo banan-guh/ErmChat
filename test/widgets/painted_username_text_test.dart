@@ -14,10 +14,7 @@ class _CountingService extends SevenTvPaintService {
   @override
   Shader? shaderFor(SevenTvPaint paint, Size size) {
     shaderCalls++;
-    return ui.Gradient.linear(Offset.zero, Offset(size.width, 0), const [
-      Colors.red,
-      Colors.blue,
-    ]);
+    return ui.Gradient.linear(Offset.zero, Offset(size.width, 0), const [Colors.red, Colors.blue]);
   }
 
   @override
@@ -42,19 +39,12 @@ const _imagePaint = SevenTvPaint(
   id: 'i',
   name: 'i',
   layers: [
-    SevenTvImagePaintLayer(
-      images: [SevenTvPaintImage(url: 'x', width: 16, height: 16, scale: 1)],
-      opacity: 1,
-    ),
+    SevenTvImagePaintLayer(images: [SevenTvPaintImage(url: 'x', width: 16, height: 16, scale: 1)], opacity: 1),
   ],
   shadows: [],
 );
 
-Widget _harness(
-  _CountingService service,
-  SevenTvPaint paint, {
-  Color baseColor = Colors.red,
-}) {
+Widget _harness(_CountingService service, SevenTvPaint paint, {Color baseColor = Colors.red}) {
   return MaterialApp(
     home: Scaffold(
       body: PaintedUsernameText(
@@ -70,13 +60,9 @@ Widget _harness(
   );
 }
 
-RenderCustomPaint _render(WidgetTester tester) =>
-    tester.renderObject<RenderCustomPaint>(
-      find.descendant(
-        of: find.byKey(const Key('name')),
-        matching: find.byType(CustomPaint),
-      ),
-    );
+RenderCustomPaint _render(WidgetTester tester) => tester.renderObject<RenderCustomPaint>(
+  find.descendant(of: find.byKey(const Key('name')), matching: find.byType(CustomPaint)),
+);
 
 CustomPainter _painter(WidgetTester tester) => _render(tester).painter!;
 
@@ -89,9 +75,7 @@ void _repaint(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('paints cache shaders and invalidate on visual change', (
-    tester,
-  ) async {
+  testWidgets('paints cache shaders and invalidate on visual change', (tester) async {
     final service = _CountingService();
     addTearDown(service.dispose);
 
@@ -114,15 +98,11 @@ void main() {
     await tester.pumpWidget(_harness(service, _gradientPaint));
     final initial = service.shaderCalls;
     final old = _painter(tester);
-    await tester.pumpWidget(
-      _harness(service, _gradientPaint, baseColor: Colors.green),
-    );
+    await tester.pumpWidget(_harness(service, _gradientPaint, baseColor: Colors.green));
     final updated = _painter(tester);
     expect(updated.shouldRepaint(old), isTrue);
     expect(service.shaderCalls, initial + 1);
-    await tester.pumpWidget(
-      _harness(service, _gradientPaint, baseColor: Colors.green),
-    );
+    await tester.pumpWidget(_harness(service, _gradientPaint, baseColor: Colors.green));
     expect(service.shaderCalls, initial + 1);
   });
 }

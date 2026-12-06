@@ -39,8 +39,7 @@ class LayoutEditController extends ChangeNotifier {
 
   /// Whether [place] draws [part]: it sits there, or a drag of it may land.
   bool shows(ComposerPart part, PartPlace place) =>
-      _draft.placeOf(part) == place ||
-      (_dragging == part && _draft.canPlacePart(part, place));
+      _draft.placeOf(part) == place || (_dragging == part && _draft.canPlacePart(part, place));
 
   /// Whether a field side offers a "+" while it has room.
   bool fieldOffers() {
@@ -148,11 +147,7 @@ String _blockReason(AppLocalizations l, LayoutBlock block) => switch (block) {
 
 /// One edit-mode slot: its buttons, plus a target while dragging.
 class LayoutSlotView extends StatelessWidget {
-  const LayoutSlotView({
-    super.key,
-    required this.controller,
-    required this.slot,
-  });
+  const LayoutSlotView({super.key, required this.controller, required this.slot});
 
   final LayoutEditController controller;
   final LayoutSlot slot;
@@ -168,15 +163,8 @@ class LayoutSlotView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < actions.length; i++)
-            EditChip(
-              key: ValueKey(actions[i]),
-              controller: controller,
-              action: actions[i],
-              slot: slot,
-              index: i,
-            ),
-          if (controller.dragging is ChromeAction)
-            _SlotEnd(controller: controller, slot: slot),
+            EditChip(key: ValueKey(actions[i]), controller: controller, action: actions[i], slot: slot, index: i),
+          if (controller.dragging is ChromeAction) _SlotEnd(controller: controller, slot: slot),
         ],
       ),
     );
@@ -198,21 +186,14 @@ class _SlotEnd extends StatelessWidget {
         Haptics.press();
         controller.move(d.data, slot);
       },
-      builder: (context, candidates, _) =>
-          _InsertTarget(hot: candidates.isNotEmpty, slim: true),
+      builder: (context, candidates, _) => _InsertTarget(hot: candidates.isNotEmpty, slim: true),
     );
   }
 }
 
 /// A button-sized dashed target, filled with the primary color when hot.
 class _InsertTarget extends StatelessWidget {
-  const _InsertTarget({
-    required this.hot,
-    this.icon = Icons.add,
-    this.slim = false,
-    this.tall = false,
-    this.onTap,
-  });
+  const _InsertTarget({required this.hot, this.icon = Icons.add, this.slim = false, this.tall = false, this.onTap});
 
   final bool hot;
   final bool slim;
@@ -241,13 +222,7 @@ class _InsertTarget extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
-              child: Center(
-                child: Icon(
-                  icon,
-                  size: 18,
-                  color: hot ? scheme.primary : scheme.outlineVariant,
-                ),
-              ),
+              child: Center(child: Icon(icon, size: 18, color: hot ? scheme.primary : scheme.outlineVariant)),
             ),
           ),
         ),
@@ -265,10 +240,7 @@ class _DashedBox extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rrect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(radius),
-    ).deflate(0.5);
+    final rrect = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)).deflate(0.5);
     if (fill != null) canvas.drawRRect(rrect, Paint()..color = fill!);
     final stroke = Paint()
       ..color = color
@@ -277,17 +249,13 @@ class _DashedBox extends CustomPainter {
     final path = Path()..addRRect(rrect);
     for (final metric in path.computeMetrics()) {
       for (var d = 0.0; d < metric.length; d += 7) {
-        canvas.drawPath(
-          metric.extractPath(d, math.min(d + 4, metric.length)),
-          stroke,
-        );
+        canvas.drawPath(metric.extractPath(d, math.min(d + 4, metric.length)), stroke);
       }
     }
   }
 
   @override
-  bool shouldRepaint(_DashedBox old) =>
-      old.color != color || old.fill != fill || old.radius != radius;
+  bool shouldRepaint(_DashedBox old) => old.color != color || old.fill != fill || old.radius != radius;
 }
 
 /// Editable chrome button; [lifted] is the dragged copy.
@@ -335,9 +303,7 @@ class _EditFace extends StatelessWidget {
                         radius: 12,
                       ),
                 child: InkWell(
-                  customBorder: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(Radii.medium),
-                  ),
+                  customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.medium)),
                   onTap: onTap,
                   child: Center(child: glyph),
                 ),
@@ -354,10 +320,7 @@ Future<T?> _showMenuAt<T>(BuildContext context, List<PopupMenuEntry<T>> items) {
   final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
   return showMenu<T>(
     context: context,
-    position: RelativeRect.fromRect(
-      origin & box.size,
-      Offset.zero & overlay.size,
-    ),
+    position: RelativeRect.fromRect(origin & box.size, Offset.zero & overlay.size),
     items: items,
   );
 }
@@ -374,12 +337,7 @@ PopupMenuItem<Object> _removeItem(BuildContext context, String? reason) {
       children: [
         Text(context.l10n.remove),
         if (reason != null)
-          Text(
-            reason,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
+          Text(reason, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       ],
     ),
   );
@@ -391,12 +349,7 @@ typedef _CellContent = Widget Function({required bool lifted});
 /// Shared drag half: holds [_grabDelay], then drags [data]. A tap or
 /// still hold opens the menu instead.
 class _DraggableCell<T extends Object> extends StatefulWidget {
-  const _DraggableCell({
-    required this.data,
-    required this.controller,
-    required this.onTap,
-    required this.content,
-  });
+  const _DraggableCell({required this.data, required this.controller, required this.onTap, required this.content});
 
   final T data;
   final LayoutEditController controller;
@@ -419,8 +372,7 @@ class _DraggableCellState<T extends Object> extends State<_DraggableCell<T>> {
       data: widget.data,
       delay: _grabDelay,
       hapticFeedbackOnStart: false,
-      dragAnchorStrategy: (draggable, context, position) =>
-          const Offset(_cell / 2, _cell + 24),
+      dragAnchorStrategy: (draggable, context, position) => const Offset(_cell / 2, _cell + 24),
       onDragStarted: () {
         _travel = 0;
         Haptics.press();
@@ -435,15 +387,9 @@ class _DraggableCellState<T extends Object> extends State<_DraggableCell<T>> {
       },
       feedback: Transform.scale(
         scale: 1.15,
-        child: Material(
-          type: MaterialType.transparency,
-          child: widget.content(lifted: true),
-        ),
+        child: Material(type: MaterialType.transparency, child: widget.content(lifted: true)),
       ),
-      childWhenDragging: Opacity(
-        opacity: 0.3,
-        child: widget.content(lifted: false),
-      ),
+      childWhenDragging: Opacity(opacity: 0.3, child: widget.content(lifted: false)),
       child: widget.content(lifted: false),
     );
   }
@@ -452,13 +398,7 @@ class _DraggableCellState<T extends Object> extends State<_DraggableCell<T>> {
 /// Editable action button, placed or in the tray. Hold drags; tap or
 /// still hold opens the move menu.
 class EditChip extends StatefulWidget {
-  const EditChip({
-    super.key,
-    required this.controller,
-    required this.action,
-    this.slot,
-    this.index = 0,
-  });
+  const EditChip({super.key, required this.controller, required this.action, this.slot, this.index = 0});
 
   final LayoutEditController controller;
   final ChromeAction action;
@@ -484,34 +424,18 @@ class _EditChipState extends State<EditChip> {
         if (s != widget.slot && spec.canPlace(widget.action, s))
           PopupMenuItem<Object>(
             value: s,
-            child: Text(
-              _placed
-                  ? l.layoutMoveTo(_slotLabel(l, s))
-                  : l.layoutAddTo(_slotLabel(l, s)),
-            ),
+            child: Text(_placed ? l.layoutMoveTo(_slotLabel(l, s)) : l.layoutAddTo(_slotLabel(l, s))),
           ),
-      if (_placed) ...[
-        const PopupMenuDivider(),
-        _removeItem(context, block == null ? null : _blockReason(l, block)),
-      ],
+      if (_placed) ...[const PopupMenuDivider(), _removeItem(context, block == null ? null : _blockReason(l, block))],
     ]);
     if (choice == null) return;
     widget.controller.move(widget.action, choice is LayoutSlot ? choice : null);
   }
 
   Widget _body({required bool lifted}) {
-    final face = _EditFace(
-      icon: widget.action.icon,
-      lifted: lifted,
-      plain: !_placed,
-      onTap: lifted ? null : _openMenu,
-    );
+    final face = _EditFace(icon: widget.action.icon, lifted: lifted, plain: !_placed, onTap: lifted ? null : _openMenu);
     if (_placed) return face;
-    return Tooltip(
-      message: widget.action.label(context.l10n),
-      triggerMode: TooltipTriggerMode.manual,
-      child: face,
-    );
+    return Tooltip(message: widget.action.label(context.l10n), triggerMode: TooltipTriggerMode.manual, child: face);
   }
 
   @override
@@ -524,9 +448,7 @@ class _EditChipState extends State<EditChip> {
     );
     if (!_placed) return chip;
     return DragTarget<ChromeAction>(
-      onWillAcceptWithDetails: (d) =>
-          d.data != widget.action &&
-          widget.controller.draft.canPlace(d.data, widget.slot!),
+      onWillAcceptWithDetails: (d) => d.data != widget.action && widget.controller.draft.canPlace(d.data, widget.slot!),
       onAcceptWithDetails: (d) {
         Haptics.press();
         widget.controller.move(d.data, widget.slot, index: widget.index);
@@ -547,14 +469,12 @@ class _EditChipState extends State<EditChip> {
   }
 }
 
-String _placeLabel(AppLocalizations l, ComposerPart part, PartPlace place) =>
-    switch (place) {
-      PartPlace.fieldStart => l.layoutSlotFieldStart,
-      PartPlace.fieldEnd => l.layoutSlotFieldEnd,
-      PartPlace.column => l.layoutSendColumn,
-      PartPlace.row =>
-        part == ComposerPart.emote ? l.layoutSlotRowStart : l.layoutSlotRowEnd,
-    };
+String _placeLabel(AppLocalizations l, ComposerPart part, PartPlace place) => switch (place) {
+  PartPlace.fieldStart => l.layoutSlotFieldStart,
+  PartPlace.fieldEnd => l.layoutSlotFieldEnd,
+  PartPlace.column => l.layoutSendColumn,
+  PartPlace.row => part == ComposerPart.emote ? l.layoutSlotRowStart : l.layoutSlotRowEnd,
+};
 
 extension on ComposerPart {
   IconData get icon => switch (this) {
@@ -570,12 +490,7 @@ extension on ComposerPart {
 
 /// Composer button in edit mode: button, drop target, or nothing.
 class PartSlot extends StatelessWidget {
-  const PartSlot({
-    super.key,
-    required this.controller,
-    required this.part,
-    required this.place,
-  });
+  const PartSlot({super.key, required this.controller, required this.part, required this.place});
 
   final LayoutEditController controller;
   final ComposerPart part;
@@ -586,30 +501,19 @@ class PartSlot extends StatelessWidget {
     if (!controller.shows(part, place)) return const SizedBox.shrink();
     final placed = controller.draft.placeOf(part) == place;
     final target = DragTarget<ComposerPart>(
-      onWillAcceptWithDetails: (d) =>
-          d.data == part && controller.draft.canPlacePart(part, place),
+      onWillAcceptWithDetails: (d) => d.data == part && controller.draft.canPlacePart(part, place),
       onAcceptWithDetails: (d) {
         Haptics.press();
         controller.placePart(part, place);
       },
-      builder: (context, candidates, _) => _InsertTarget(
-        hot: candidates.isNotEmpty,
-        icon: part.icon,
-        tall: place == PartPlace.column,
-      ),
+      builder: (context, candidates, _) =>
+          _InsertTarget(hot: candidates.isNotEmpty, icon: part.icon, tall: place == PartPlace.column),
     );
     // Side column fills full height, so button and target fill it.
     if (place == PartPlace.column) {
       return Padding(
         padding: const EdgeInsets.all(4),
-        child: placed
-            ? PartChip(
-                key: ValueKey(part),
-                controller: controller,
-                part: part,
-                tall: true,
-              )
-            : target,
+        child: placed ? PartChip(key: ValueKey(part), controller: controller, part: part, tall: true) : target,
       );
     }
     return SizedBox(
@@ -621,13 +525,7 @@ class PartSlot extends StatelessWidget {
         minHeight: _cell,
         maxHeight: _cell,
         child: Center(
-          child: placed
-              ? PartChip(
-                  key: ValueKey(part),
-                  controller: controller,
-                  part: part,
-                )
-              : target,
+          child: placed ? PartChip(key: ValueKey(part), controller: controller, part: part) : target,
         ),
       ),
     );
@@ -636,12 +534,7 @@ class PartSlot extends StatelessWidget {
 
 /// Emote/send button; moves between places but never leaves.
 class PartChip extends StatefulWidget {
-  const PartChip({
-    super.key,
-    required this.controller,
-    required this.part,
-    this.tall = false,
-  });
+  const PartChip({super.key, required this.controller, required this.part, this.tall = false});
 
   final LayoutEditController controller;
   final ComposerPart part;
@@ -661,10 +554,7 @@ class _PartChipState extends State<PartChip> {
     final choice = await _showMenuAt<Object>(context, [
       for (final p in PartPlace.values)
         if (p != here && c.draft.canPlacePart(widget.part, p))
-          PopupMenuItem<Object>(
-            value: p,
-            child: Text(l.layoutMoveTo(_placeLabel(l, widget.part, p))),
-          ),
+          PopupMenuItem<Object>(value: p, child: Text(l.layoutMoveTo(_placeLabel(l, widget.part, p)))),
       const PopupMenuDivider(),
       _removeItem(context, l.layoutLockedPart),
     ]);
@@ -672,12 +562,8 @@ class _PartChipState extends State<PartChip> {
     c.placePart(widget.part, choice);
   }
 
-  Widget _body({required bool lifted}) => _EditFace(
-    icon: widget.part.icon,
-    lifted: lifted,
-    tall: widget.tall && !lifted,
-    onTap: lifted ? null : _openMenu,
-  );
+  Widget _body({required bool lifted}) =>
+      _EditFace(icon: widget.part.icon, lifted: lifted, tall: widget.tall && !lifted, onTap: lifted ? null : _openMenu);
 
   @override
   Widget build(BuildContext context) {
@@ -693,17 +579,12 @@ class _PartChipState extends State<PartChip> {
 
 /// Field row side: buttons plus a "+" while it has room.
 class FieldSideView extends StatelessWidget {
-  const FieldSideView({
-    super.key,
-    required this.controller,
-    required this.side,
-  });
+  const FieldSideView({super.key, required this.controller, required this.side});
 
   final LayoutEditController controller;
   final LayoutSlot side;
 
-  PartPlace get _place =>
-      side == LayoutSlot.fieldStart ? PartPlace.fieldStart : PartPlace.fieldEnd;
+  PartPlace get _place => side == LayoutSlot.fieldStart ? PartPlace.fieldStart : PartPlace.fieldEnd;
 
   Future<void> _openAdd(BuildContext context) async {
     final l = context.l10n;
@@ -741,19 +622,9 @@ class FieldSideView extends StatelessWidget {
           children: [
             for (var i = 0; i < items.length; i++)
               if (items[i].action case final a?)
-                EditChip(
-                  key: ValueKey(a),
-                  controller: controller,
-                  action: a,
-                  slot: side,
-                  index: i,
-                )
+                EditChip(key: ValueKey(a), controller: controller, action: a, slot: side, index: i)
               else
-                PartChip(
-                  key: ValueKey(items[i].part),
-                  controller: controller,
-                  part: items[i].part!,
-                ),
+                PartChip(key: ValueKey(items[i].part), controller: controller, part: items[i].part!),
             if (controller.fieldOffers())
               DragTarget<Object>(
                 onWillAcceptWithDetails: (d) => switch (d.data) {
@@ -771,10 +642,8 @@ class FieldSideView extends StatelessWidget {
                   }
                 },
                 builder: (context, candidates, _) => Builder(
-                  builder: (context) => _InsertTarget(
-                    hot: candidates.isNotEmpty,
-                    onTap: () => unawaited(_openAdd(context)),
-                  ),
+                  builder: (context) =>
+                      _InsertTarget(hot: candidates.isNotEmpty, onTap: () => unawaited(_openAdd(context))),
                 ),
               ),
           ],
@@ -791,19 +660,12 @@ class _MenuLabel extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [Icon(icon, size: 20), const SizedBox(width: 12), Text(text)],
-  );
+  Widget build(BuildContext context) => Row(children: [Icon(icon, size: 20), const SizedBox(width: 12), Text(text)]);
 }
 
 /// Edit-mode panel under the chrome: header, spares, menus, toggles.
 class LayoutEditTray extends StatelessWidget {
-  const LayoutEditTray({
-    super.key,
-    required this.controller,
-    required this.onDone,
-    required this.onCancel,
-  });
+  const LayoutEditTray({super.key, required this.controller, required this.onDone, required this.onCancel});
 
   final LayoutEditController controller;
   final VoidCallback onDone;
@@ -815,16 +677,12 @@ class LayoutEditTray extends StatelessWidget {
     return Material(
       color: scheme.surfaceContainer,
       elevation: 6,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.large)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.large))),
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.6,
-          ),
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
           child: ListenableBuilder(
             listenable: controller,
             builder: (context, _) => SingleChildScrollView(
@@ -832,12 +690,7 @@ class LayoutEditTray extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
-                children: [
-                  _header(context),
-                  _spare(context),
-                  _menus(context),
-                  _toggles(context),
-                ],
+                children: [_header(context), _spare(context), _menus(context), _toggles(context)],
               ),
             ),
           ),
@@ -851,12 +704,7 @@ class LayoutEditTray extends StatelessWidget {
     const compact = VisualDensity.compact;
     return Row(
       children: [
-        Expanded(
-          child: Text(
-            l.settingEditLayout,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
+        Expanded(child: Text(l.settingEditLayout, style: Theme.of(context).textTheme.titleMedium)),
         IconButton(
           icon: const Icon(Icons.restart_alt),
           tooltip: l.reset,
@@ -904,9 +752,7 @@ class LayoutEditTray extends StatelessWidget {
             height: _cell,
             margin: const EdgeInsets.only(top: 8),
             decoration: BoxDecoration(
-              color: hot
-                  ? scheme.primary.withValues(alpha: 0.2)
-                  : scheme.surfaceContainerHigh,
+              color: hot ? scheme.primary.withValues(alpha: 0.2) : scheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(Radii.medium),
             ),
             child: Row(
@@ -914,10 +760,7 @@ class LayoutEditTray extends StatelessWidget {
               children: [
                 Icon(Icons.delete_outline, size: 20, color: scheme.onSurface),
                 const SizedBox(width: 8),
-                Text(
-                  l.layoutDropToRemove,
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+                Text(l.layoutDropToRemove, style: Theme.of(context).textTheme.labelLarge),
               ],
             ),
           );
@@ -941,30 +784,17 @@ class LayoutEditTray extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Text(
                 l.layoutUnused,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
             Wrap(
-              children: [
-                for (final a in free)
-                  EditChip(
-                    key: ValueKey('tray-$a'),
-                    controller: controller,
-                    action: a,
-                  ),
-              ],
+              children: [for (final a in free) EditChip(key: ValueKey('tray-$a'), controller: controller, action: a)],
             ),
           ],
         ),
       );
     }
-    return AnimatedSize(
-      duration: Motion.fast,
-      alignment: Alignment.topCenter,
-      child: content,
-    );
+    return AnimatedSize(duration: Motion.fast, alignment: Alignment.topCenter, child: content);
   }
 
   Widget _menus(BuildContext context) {
@@ -1011,11 +841,7 @@ class LayoutEditTray extends StatelessWidget {
             label: header(draft.header),
             items: [
               for (final h in HeaderStyle.values)
-                (
-                  header(h),
-                  draft.header == h,
-                  () => controller.update(draft.withHeader(h)),
-                ),
+                (header(h), draft.header == h, () => controller.update(draft.withHeader(h))),
             ],
           ),
           const SizedBox(width: 8),
@@ -1023,11 +849,7 @@ class LayoutEditTray extends StatelessWidget {
             label: composer(draft.composer),
             items: [
               for (final c in ComposerStyle.values)
-                (
-                  composer(c),
-                  draft.composer == c,
-                  () => controller.update(draft.copyWith(composer: c)),
-                ),
+                (composer(c), draft.composer == c, () => controller.update(draft.copyWith(composer: c))),
             ],
           ),
         ],
@@ -1038,23 +860,21 @@ class LayoutEditTray extends StatelessWidget {
   Widget _toggles(BuildContext context) {
     final l = context.l10n;
     final draft = controller.draft;
-    Widget toggle(String label, bool value, ValueChanged<bool> onChanged) =>
-        FilterChip(
-          label: Text(label),
-          labelStyle: Theme.of(context).textTheme.labelMedium,
-          selected: value,
-          showCheckmark: false,
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          onSelected: onChanged,
-        );
+    Widget toggle(String label, bool value, ValueChanged<bool> onChanged) => FilterChip(
+      label: Text(label),
+      labelStyle: Theme.of(context).textTheme.labelMedium,
+      selected: value,
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      onSelected: onChanged,
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Wrap(
         spacing: 6,
         children: [
-          if (draft.isIsland || draft.islandFlush)
-            toggle(l.layoutHideRowTyping, draft.compact, controller.setCompact),
+          if (draft.isIsland || draft.islandFlush) toggle(l.layoutHideRowTyping, draft.compact, controller.setCompact),
         ],
       ),
     );

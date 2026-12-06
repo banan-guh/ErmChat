@@ -11,8 +11,7 @@ const _invisibleChar = invisibleChar;
 const _invisible = '[\u034F\u200B\u2060\uFEFF\u180E\u{E0000}]';
 // Blank lookalikes that read as a space: NBSP, typographic spaces, Hangul
 // fillers. Braille blank (U+2800) stays: braille art relies on it.
-const _blanks =
-    '[\u00A0\u2000-\u200A\u202F\u205F\u3000\u3164\u115F\u1160\uFFA0]';
+const _blanks = '[\u00A0\u2000-\u200A\u202F\u205F\u3000\u3164\u115F\u1160\uFFA0]';
 
 final _invisibleRe = RegExp(_invisible, unicode: true);
 final _blanksRe = RegExp(_blanks, unicode: true);
@@ -20,16 +19,7 @@ final _spaceRunRe = RegExp(r' {2,}');
 
 // Single code units [cleanChatText] rewrites or drops.
 const _invisibleUnits = {0x180E, 0x200B, 0x2060, 0x034F, 0xFEFF};
-const _blankUnits = {
-  0x00A0,
-  0x115F,
-  0x1160,
-  0x202F,
-  0x205F,
-  0x3000,
-  0x3164,
-  0xFFA0,
-};
+const _blankUnits = {0x00A0, 0x115F, 0x1160, 0x202F, 0x205F, 0x3000, 0x3164, 0xFFA0};
 
 /// Whether [text] holds anything [cleanChatText] would rewrite. A code-unit
 /// scan beats the unicode regex by an order of magnitude, and clean text is
@@ -59,10 +49,7 @@ bool _isClean(String text) {
 /// into spaces, runs of spaces collapsed. Returns [text] itself when clean.
 String cleanChatText(String text) {
   if (_isClean(text)) return text;
-  return text
-      .replaceAll(_invisibleRe, '')
-      .replaceAll(_blanksRe, ' ')
-      .replaceAll(_spaceRunRe, ' ');
+  return text.replaceAll(_invisibleRe, '').replaceAll(_blanksRe, ' ').replaceAll(_spaceRunRe, ' ');
 }
 
 /// Strips trailing invisible-char suffix and surrounding whitespace.

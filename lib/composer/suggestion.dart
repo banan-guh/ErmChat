@@ -6,18 +6,10 @@ class CurrentWord {
   final int start;
   final int end;
   final String text;
-  const CurrentWord({
-    required this.start,
-    required this.end,
-    required this.text,
-  });
+  const CurrentWord({required this.start, required this.end, required this.text});
 }
 
-CurrentWord getCurrentWord(
-  String text,
-  int cursorOffset, {
-  bool extendRight = true,
-}) {
+CurrentWord getCurrentWord(String text, int cursorOffset, {bool extendRight = true}) {
   final safeOffset = cursorOffset.clamp(0, text.length);
   int start = safeOffset;
   while (start > 0 && text[start - 1] != ' ') {
@@ -32,24 +24,15 @@ CurrentWord getCurrentWord(
   return CurrentWord(start: start, end: end, text: text.substring(start, end));
 }
 
-String replaceCurrentWord(
-  TextEditingController controller,
-  String replacement, {
-  bool extendRight = true,
-}) {
+String replaceCurrentWord(TextEditingController controller, String replacement, {bool extendRight = true}) {
   final text = controller.text;
   final cursor = controller.selection.baseOffset.clamp(0, text.length);
   final word = getCurrentWord(text, cursor, extendRight: extendRight);
-  final trailingSpace = word.end < text.length && text[word.end] == ' '
-      ? ''
-      : ' ';
-  final newText =
-      '${text.substring(0, word.start)}$replacement$trailingSpace${text.substring(word.end)}';
+  final trailingSpace = word.end < text.length && text[word.end] == ' ' ? '' : ' ';
+  final newText = '${text.substring(0, word.start)}$replacement$trailingSpace${text.substring(word.end)}';
   controller.text = newText;
   final newCursor = word.start + replacement.length + trailingSpace.length;
-  controller.selection = TextSelection.collapsed(
-    offset: newCursor.clamp(0, newText.length),
-  );
+  controller.selection = TextSelection.collapsed(offset: newCursor.clamp(0, newText.length));
   return '$replacement$trailingSpace';
 }
 
@@ -106,12 +89,7 @@ List<Suggestion> filterSuggestions({
   final matchedIds = <String>{};
   final lowerWord = word.toLowerCase();
   for (final emote in emotes) {
-    final score = _scoreEmote(
-      emote.code,
-      word,
-      lowerWord,
-      recentEmoteIds.contains(emote.id),
-    );
+    final score = _scoreEmote(emote.code, word, lowerWord, recentEmoteIds.contains(emote.id));
     if (score == _noMatch) continue;
     if (matchedIds.add(emote.id)) {
       emoteScored.add((EmoteSuggestion(emote: emote), score));
@@ -121,28 +99,21 @@ List<Suggestion> filterSuggestions({
   for (final user in users) {
     final score = _scoreEmote(user, word, lowerWord, false);
     if (score == _noMatch) continue;
-    userScored.add((
-      UserSuggestion(displayName: user),
-      score + _userScorePenalty,
-    ));
+    userScored.add((UserSuggestion(displayName: user), score + _userScorePenalty));
   }
 
   emoteScored.sort(_byScore);
   userScored.sort(_byScore);
 
   if (preferEmotesFirst) {
-    return [
-      ...emoteScored,
-      ...userScored,
-    ].take(_maxSuggestions).map((e) => e.$1).toList();
+    return [...emoteScored, ...userScored].take(_maxSuggestions).map((e) => e.$1).toList();
   }
 
   // Merge the two pre-sorted lists by score; emotes win exact ties.
   final merged = <Suggestion>[];
   var i = 0;
   var j = 0;
-  while (merged.length < _maxSuggestions &&
-      (i < emoteScored.length || j < userScored.length)) {
+  while (merged.length < _maxSuggestions && (i < emoteScored.length || j < userScored.length)) {
     final pick = i >= emoteScored.length
         ? userScored[j++]
         : j >= userScored.length
@@ -167,12 +138,7 @@ const _maxSuggestions = 100;
 
 // Lower is better. Exact-case: -10, recently used: -50. Charges per case
 // diff and extra chars.
-int _scoreEmote(
-  String code,
-  String query,
-  String lowerQuery,
-  bool isRecentlyUsed,
-) {
+int _scoreEmote(String code, String query, String lowerQuery, bool isRecentlyUsed) {
   final matchIndex = _indexOfIgnoreCase(code, lowerQuery);
   if (matchIndex < 0) return _noMatch;
 

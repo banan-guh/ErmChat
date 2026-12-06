@@ -36,8 +36,7 @@ abstract final class AppSnack {
     bool replace = true,
   }) => show(context, message, duration: duration, replace: replace);
 
-  static void clear(BuildContext context) =>
-      ScaffoldMessenger.of(context).clearSnackBars();
+  static void clear(BuildContext context) => ScaffoldMessenger.of(context).clearSnackBars();
 }
 
 // Root messenger key: lets the route observer pop snackbars on screen

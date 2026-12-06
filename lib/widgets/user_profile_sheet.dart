@@ -97,8 +97,7 @@ class UserProfileSheet extends StatefulWidget {
   final List<TwitchMessage> userMessages;
 
   /// Builds one history row with full chat styling. Null hides the section.
-  final Widget Function(BuildContext context, TwitchMessage message)?
-  messageRowBuilder;
+  final Widget Function(BuildContext context, TwitchMessage message)? messageRowBuilder;
 
   /// Called when the history nears its oldest row, so older rows can page in.
   final VoidCallback? onLoadOlder;
@@ -164,11 +163,9 @@ class UserProfileSheetState extends State<UserProfileSheet> {
   // Set once the sheet first rises past the card detent; see _sheetBody.
   bool _historyBuilt = false;
   final _cardMeasureKey = GlobalKey();
-  ScrollController get _scrollController =>
-      widget.scrollController ?? (_fallbackController ??= ScrollController());
+  ScrollController get _scrollController => widget.scrollController ?? (_fallbackController ??= ScrollController());
 
-  bool get _hasHistory =>
-      widget.messageRowBuilder != null && widget.userMessages.isNotEmpty;
+  bool get _hasHistory => widget.messageRowBuilder != null && widget.userMessages.isNotEmpty;
 
   // Rebuilds on sheet size changes and on auto-seek start/stop.
   Listenable get _sheetTicker {
@@ -287,15 +284,9 @@ class UserProfileSheetState extends State<UserProfileSheet> {
     final dy = details.primaryDelta;
     if (dy == null || dy == 0) return;
     // The sheet's own viewport height, which excludes system insets.
-    final fullH = controller.size > 0
-        ? controller.pixels / controller.size
-        : MediaQuery.sizeOf(context).height;
+    final fullH = controller.size > 0 ? controller.pixels / controller.size : MediaQuery.sizeOf(context).height;
     if (fullH <= 0) return;
-    controller.jumpTo(
-      (controller.size - dy / fullH)
-          .clamp(widget.sheetMinExtent, 1.0)
-          .toDouble(),
-    );
+    controller.jumpTo((controller.size - dy / fullH).clamp(widget.sheetMinExtent, 1.0).toDouble());
   }
 
   // Reads the offstage card height and reports it, so a resize that leaves the
@@ -335,9 +326,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
       final (profile, failure) = await api.isolateErrors(() async {
         final p = await api.getUserProfile(widget.twitchAuth, widget.username);
         // Null with no profile means not found, resolved once mounted.
-        final failure = p != null || api.lastErrorStatus == null
-            ? null
-            : api.friendlyLastError;
+        final failure = p != null || api.lastErrorStatus == null ? null : api.friendlyLastError;
         return (p, failure);
       });
       if (!mounted) return;
@@ -386,11 +375,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
     }
   }
 
-  bool get _showMod =>
-      widget.canModerate &&
-      !widget.isSelf &&
-      widget.modActions != null &&
-      widget.channel != null;
+  bool get _showMod => widget.canModerate && !widget.isSelf && widget.modActions != null && widget.channel != null;
 
   // Reserved from the first frame so the answer never changes card height.
   bool get _showFollowLine => _showMod && widget.broadcasterUserId != null;
@@ -406,10 +391,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
     final shape = theme.bottomSheetTheme.shape;
     if (shape is RoundedRectangleBorder) {
       final resolved = shape.borderRadius.resolve(Directionality.of(context));
-      return BorderRadius.only(
-        topLeft: resolved.topLeft,
-        topRight: resolved.topRight,
-      );
+      return BorderRadius.only(topLeft: resolved.topLeft, topRight: resolved.topRight);
     }
     return fallback;
   }
@@ -432,10 +414,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
       color: surface,
       borderRadius: _topRadius(theme),
       clipBehavior: Clip.antiAlias,
-      child: KeyedSubtree(
-        key: _cardMeasureKey,
-        child: _buildCard(theme, actions),
-      ),
+      child: KeyedSubtree(key: _cardMeasureKey, child: _buildCard(theme, actions)),
     );
     final history = _buildHistory(theme);
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncMeasure());
@@ -446,9 +425,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
         final seeking = _autoSeeking;
         return LayoutBuilder(
           builder: (_, constraints) => _sheetBody(
-            constraints.maxHeight.isFinite
-                ? constraints.maxHeight
-                : media.height,
+            constraints.maxHeight.isFinite ? constraints.maxHeight : media.height,
             seeking: seeking,
             card: card,
             history: history,
@@ -489,8 +466,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
       onNotification: (notification) {
         _onScrollPixels(notification.metrics.pixels);
         _scheduleGateSync();
-        if (widget.onLoadOlder != null &&
-            notification.metrics.extentAfter < _pageAhead) {
+        if (widget.onLoadOlder != null && notification.metrics.extentAfter < _pageAhead) {
           widget.onLoadOlder!();
         }
         return false;
@@ -510,10 +486,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
             _scheduleGateSync();
             return RowGate(
               gates: _gates,
-              child: widget.messageRowBuilder!(
-                context,
-                widget.userMessages[widget.userMessages.length - 1 - i],
-              ),
+              child: widget.messageRowBuilder!(context, widget.userMessages[widget.userMessages.length - 1 - i]),
             );
           },
         ),
@@ -526,12 +499,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
   // expanding the sheet. The list is reversed (latest at offset 0), so
   // resizes keep the latest glued without any re-pinning. While the sheet
   // auto-seeks, the card fills it so the history cannot flash mid-resize.
-  Widget _sheetBody(
-    double sheetH, {
-    required bool seeking,
-    required Widget card,
-    required Widget? history,
-  }) {
+  Widget _sheetBody(double sheetH, {required bool seeking, required Widget card, required Widget? history}) {
     final avail = sheetH.isFinite ? sheetH : MediaQuery.sizeOf(context).height;
     if (avail <= 0) return const SizedBox.shrink();
     final natural = _naturalCardH;
@@ -540,8 +508,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
     // detent, then stays built; opening at the card never builds rows.
     // Without an anchor the list's controller is what attaches the sheet,
     // so it must build at once.
-    if (!_historyBuilt &&
-        (widget.anchor == null || (!seeking && avail - cardH > 1))) {
+    if (!_historyBuilt && (widget.anchor == null || (!seeking && avail - cardH > 1))) {
       _historyBuilt = true;
     }
     final shown = _arrowVisible && avail - cardH > _arrowRoom;
@@ -554,12 +521,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onVerticalDragUpdate: _onCardDrag,
-              child: OverflowBox(
-                minHeight: 0,
-                maxHeight: double.infinity,
-                alignment: Alignment.topCenter,
-                child: card,
-              ),
+              child: OverflowBox(minHeight: 0, maxHeight: double.infinity, alignment: Alignment.topCenter, child: card),
             ),
           ),
         ),
@@ -567,9 +529,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
           Expanded(
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: _historyBuilt ? history : const SizedBox.shrink(),
-                ),
+                Positioned.fill(child: _historyBuilt ? history : const SizedBox.shrink()),
                 // With the history, so a sheet down at the card hides it.
                 if (_hasHistory)
                   Positioned(
@@ -580,10 +540,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
                       duration: Motion.normal,
                       child: IgnorePointer(
                         ignoring: !shown,
-                        child: ExcludeSemantics(
-                          excluding: !shown,
-                          child: _buildHistoryArrow(Theme.of(context)),
-                        ),
+                        child: ExcludeSemantics(excluding: !shown, child: _buildHistoryArrow(Theme.of(context))),
                       ),
                     ),
                   ),
@@ -599,43 +556,26 @@ class UserProfileSheetState extends State<UserProfileSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: const SheetGrabber(),
-        ),
+        Padding(padding: const EdgeInsets.only(top: 10), child: const SheetGrabber()),
         const SizedBox(height: 10),
         if (_error != null)
           Center(
-            child: Text(
-              _error!,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
+            child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           )
         else ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _buildProfileHeader(theme),
-          ),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _buildProfileHeader(theme)),
           // Inert until the profile lands; the rows already hold their space.
           IgnorePointer(
             ignoring: _loading,
             child: AnimatedOpacity(
               opacity: _loading ? 0.5 : 1,
               duration: Motion.fast,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: actions,
-              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: actions),
             ),
           ),
         ],
         // Pins with the card, separating it from the scrolling history.
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Divider(height: 1),
-        ),
+        const Padding(padding: EdgeInsets.only(bottom: 8), child: Divider(height: 1)),
       ],
     );
   }
@@ -657,10 +597,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Text(
         context.l10n.noRecentUserMessages,
-        style: TextStyle(
-          fontSize: 13,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
+        style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
       ),
     );
   }
@@ -687,10 +624,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
                 const SizedBox(height: 2),
                 Text(
                   context.l10n.connectToSeeProfile,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -698,10 +632,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
         ],
       );
     }
-    final detailStyle = TextStyle(
-      fontSize: 13,
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final detailStyle = TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant);
     final badges = _latestCardBadges();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -717,13 +648,11 @@ class UserProfileSheetState extends State<UserProfileSheet> {
                       width: 96,
                       height: 96,
                       fit: BoxFit.cover,
-                      memCacheWidth:
-                          (96 * MediaQuery.devicePixelRatioOf(context)).round(),
+                      memCacheWidth: (96 * MediaQuery.devicePixelRatioOf(context)).round(),
                       fadeInDuration: Duration.zero,
                       fadeOutDuration: Duration.zero,
                       placeholder: (_, _) => _avatarSlot(theme),
-                      errorWidget: (_, _, _) =>
-                          _avatarSlot(theme, child: _personIcon(theme)),
+                      errorWidget: (_, _, _) => _avatarSlot(theme, child: _personIcon(theme)),
                     ),
             ),
             const SizedBox(width: 12),
@@ -737,20 +666,12 @@ class UserProfileSheetState extends State<UserProfileSheet> {
                   Text(
                     _profile == null
                         ? ''
-                        : context.l10n.createdOn(
-                            _formatDate(
-                              _profile!['created_at'] as String? ?? '',
-                            ),
-                          ),
+                        : context.l10n.createdOn(_formatDate(_profile!['created_at'] as String? ?? '')),
                     style: detailStyle,
                   ),
                   if (_showFollowLine)
                     Text(
-                      _followDate == null
-                          ? ''
-                          : context.l10n.followingSince(
-                              _formatDate(_followDate!),
-                            ),
+                      _followDate == null ? '' : context.l10n.followingSince(_formatDate(_followDate!)),
                       style: detailStyle,
                     ),
                   if (badges != null) ...[const SizedBox(height: 8), badges],
@@ -769,11 +690,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
   /// The display name line, shared by both header layouts.
   Widget _cardTitle(ThemeData theme) => Text(
     _formattedDisplayName,
-    style: TextStyle(
-      fontSize: 18,
-      fontWeight: FontWeight.w600,
-      color: theme.colorScheme.onSurface,
-    ),
+    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
   );
 
   /// Grey box standing in for the avatar while it loads, and behind the
@@ -785,8 +702,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
     child: child,
   );
 
-  Widget _personIcon(ThemeData theme) =>
-      Icon(Icons.person, size: 32, color: theme.colorScheme.onSurfaceVariant);
+  Widget _personIcon(ThemeData theme) => Icon(Icons.person, size: 32, color: theme.colorScheme.onSurfaceVariant);
 
   /// The badges active for this user in this channel, resolved by the opener
   /// from buffered messages. Null when there are none, so the name block
@@ -821,14 +737,9 @@ class UserProfileSheetState extends State<UserProfileSheet> {
             badge.url,
             width: _cardBadgeSize,
             height: _cardBadgeSize,
-            placeholderBuilder: (_) =>
-                const SizedBox(width: _cardBadgeSize, height: _cardBadgeSize),
+            placeholderBuilder: (_) => const SizedBox(width: _cardBadgeSize, height: _cardBadgeSize),
           )
-        : BadgeImage(
-            url: badge.url,
-            size: _cardBadgeSize,
-            circular: badge.circular,
-          );
+        : BadgeImage(url: badge.url, size: _cardBadgeSize, circular: badge.circular);
     return badge.circular ? ClipOval(child: image) : image;
   }
 
@@ -977,11 +888,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
     final moderation = widget.moderation;
     final liveBan = moderation?.banFor(widget.username);
     // A lapsed timeout is no longer an active record.
-    final ban =
-        liveBan != null &&
-            (liveBan.expiresAt?.isAfter(moderation!.now()) ?? true)
-        ? liveBan
-        : null;
+    final ban = liveBan != null && (liveBan.expiresAt?.isAfter(moderation!.now()) ?? true) ? liveBan : null;
     final warnings = moderation?.warningsFor(widget.username) ?? const [];
     final suspicious = moderation?.suspiciousFor(widget.username);
     if (ban == null && warnings.isEmpty && suspicious == null) {
@@ -993,9 +900,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
           dense: true,
           visualDensity: VisualDensity.compact,
           leading: const Icon(Icons.gavel_outlined),
-          title: Text(
-            ban.expiresAt == null ? context.l10n.banned : context.l10n.timedOut,
-          ),
+          title: Text(ban.expiresAt == null ? context.l10n.banned : context.l10n.timedOut),
           subtitle: Text(_recordSubtitle(ban.reason, ban.moderator)),
         ),
       if (warnings.isNotEmpty)
@@ -1004,9 +909,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
           visualDensity: VisualDensity.compact,
           leading: const Icon(Icons.warning_amber_outlined),
           title: Text(context.l10n.warningCount(warnings.length)),
-          subtitle: Text(
-            _recordSubtitle(warnings.first.reason, warnings.first.moderator),
-          ),
+          subtitle: Text(_recordSubtitle(warnings.first.reason, warnings.first.moderator)),
         ),
       if (suspicious != null)
         ListTile(
@@ -1074,9 +977,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
     );
     if (!confirmed || !mounted) return;
     // Offline or timed out, the request throws instead of returning false.
-    final ok = await widget.twitchApi
-        .blockUser(widget.twitchAuth, userId)
-        .catchError((Object _) => false);
+    final ok = await widget.twitchApi.blockUser(widget.twitchAuth, userId).catchError((Object _) => false);
     if (!mounted) return;
     AppSnack.show(
       context,
@@ -1100,32 +1001,12 @@ class UserProfileSheetState extends State<UserProfileSheet> {
     final compact = layoutOverridesOf(context).horizontalSheetActions;
     final showMod = _showMod;
     final modActions = <SheetAction>[
-      SheetAction(
-        icon: Icons.timer_outlined,
-        label: context.l10n.timeout,
-        onTap: _modTimeout,
-      ),
-      SheetAction(
-        icon: Icons.gavel_outlined,
-        label: context.l10n.ban,
-        onTap: () => _modBan(ban: true),
-      ),
-      SheetAction(
-        icon: Icons.undo_outlined,
-        label: context.l10n.unban,
-        onTap: () => _modBan(ban: false),
-      ),
-      SheetAction(
-        icon: Icons.warning_amber_outlined,
-        label: context.l10n.warn,
-        onTap: _modWarn,
-      ),
+      SheetAction(icon: Icons.timer_outlined, label: context.l10n.timeout, onTap: _modTimeout),
+      SheetAction(icon: Icons.gavel_outlined, label: context.l10n.ban, onTap: () => _modBan(ban: true)),
+      SheetAction(icon: Icons.undo_outlined, label: context.l10n.unban, onTap: () => _modBan(ban: false)),
+      SheetAction(icon: Icons.warning_amber_outlined, label: context.l10n.warn, onTap: _modWarn),
       if (widget.moderation?.suspiciousFor(widget.username) != null)
-        SheetAction(
-          icon: Icons.visibility_off_outlined,
-          label: context.l10n.clearFlag,
-          onTap: _clearSuspicious,
-        ),
+        SheetAction(icon: Icons.visibility_off_outlined, label: context.l10n.clearFlag, onTap: _clearSuspicious),
     ];
     final userActions = <SheetAction>[
       SheetAction(
@@ -1141,32 +1022,17 @@ class UserProfileSheetState extends State<UserProfileSheet> {
           widget.onWhisperUser?.call();
         },
       ),
-      SheetAction(
-        icon: Icons.block,
-        label: context.l10n.block,
-        onTap: _blockUser,
-      ),
-      SheetAction(
-        icon: Icons.flag_outlined,
-        label: context.l10n.report,
-        onTap: _reportUser,
-      ),
+      SheetAction(icon: Icons.block, label: context.l10n.block, onTap: _blockUser),
+      SheetAction(icon: Icons.flag_outlined, label: context.l10n.report, onTap: _reportUser),
     ];
     Widget block(List<SheetAction> actions) => compact
         ? SheetActionRow(actions: actions)
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            children: _actionTiles(actions),
-          );
+        : Column(mainAxisSize: MainAxisSize.min, children: _actionTiles(actions));
     // Everything beyond the common actions lives behind More, like a message
     // menu's more sheet, so the card keeps one action block.
     final moreActions = <SheetAction>[
       if (widget.onOpenChannel != null)
-        SheetAction(
-          icon: Icons.live_tv_outlined,
-          label: context.l10n.openChannel,
-          onTap: _openChannel,
-        ),
+        SheetAction(icon: Icons.live_tv_outlined, label: context.l10n.openChannel, onTap: _openChannel),
       if (showMod) ...modActions,
     ];
     final actions = [
@@ -1213,9 +1079,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
                     // Let the More sheet leave first; the action may close
                     // the card, and popping both in one turn hits the wrong
                     // route while the sheet is still on top.
-                    WidgetsBinding.instance.addPostFrameCallback(
-                      (_) => action.onTap?.call(),
-                    );
+                    WidgetsBinding.instance.addPostFrameCallback((_) => action.onTap?.call());
                   },
                 ),
             ],
@@ -1228,11 +1092,6 @@ class UserProfileSheetState extends State<UserProfileSheet> {
   // Full layout keeps the vertical stack of dense list tiles.
   List<Widget> _actionTiles(List<SheetAction> actions) => [
     for (final action in actions)
-      ListTile(
-        dense: true,
-        leading: Icon(action.icon),
-        title: Text(action.label),
-        onTap: action.onTap,
-      ),
+      ListTile(dense: true, leading: Icon(action.icon), title: Text(action.label), onTap: action.onTap),
   ];
 }

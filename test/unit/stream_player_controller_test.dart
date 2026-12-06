@@ -20,26 +20,17 @@ void main() {
       const clearInterval = Duration(hours: 1);
 
       expect(
-        shouldClearWebViewCache(
-          openedFor: minSession,
-          sinceLastClear: Duration.zero,
-        ),
+        shouldClearWebViewCache(openedFor: minSession, sinceLastClear: Duration.zero),
         isTrue,
         reason: 'a long session clears even soon after an earlier clear',
       );
       expect(
-        shouldClearWebViewCache(
-          openedFor: const Duration(minutes: 1),
-          sinceLastClear: clearInterval,
-        ),
+        shouldClearWebViewCache(openedFor: const Duration(minutes: 1), sinceLastClear: clearInterval),
         isTrue,
         reason: 'a short session clears once the interval has passed',
       );
       expect(
-        shouldClearWebViewCache(
-          openedFor: const Duration(minutes: 1),
-          sinceLastClear: const Duration(minutes: 59),
-        ),
+        shouldClearWebViewCache(openedFor: const Duration(minutes: 1), sinceLastClear: const Duration(minutes: 59)),
         isFalse,
         reason: 'a short session inside the interval does no work',
       );
@@ -83,51 +74,28 @@ void main() {
   });
 
   group('StreamPlayerController VOD', () {
-    test(
-      'plays the video from an offset and maps position to archive time',
-      () {
-        final controller = StreamPlayerController();
-        final start = DateTime.utc(2026, 10, 14, 18);
-        controller.watchVod(
-          'foo',
-          '123',
-          start,
-          at: const Duration(hours: 1, minutes: 2, seconds: 3),
-        );
-        expect(
-          controller.playerUrl('foo'),
-          contains('video=v123&time=1h2m3s'),
-          reason: 'the embed seeks with h/m/s',
-        );
-        expect(controller.vodPlayback.value, (
-          channel: 'foo',
-          time: start.add(const Duration(minutes: 62, seconds: 3)),
-        ), reason: 'chat at playback t is the row stamped start + t');
-        controller.onVodPosition(const Duration(seconds: 90));
-        expect(
-          controller.vodPlayback.value?.time,
-          start.add(const Duration(seconds: 90)),
-        );
-        const late = Duration(hours: 47, minutes: 59, seconds: 59);
-        controller.watchVod('foo', '123', start, at: late);
-        expect(
-          controller.playerUrl('foo'),
-          contains('time=47h59m59s'),
-          reason: 'a 48h VOD seeks past a day in hours, not days',
-        );
-        expect(
-          controller.vodPlayback.value?.time,
-          start.add(late),
-          reason: 'two days in maps to two days of archive',
-        );
-        controller.closeStream();
-        expect(
-          controller.vodPlayback.value,
-          isNull,
-          reason: 'close ends follow',
-        );
-        controller.dispose();
-      },
-    );
+    test('plays the video from an offset and maps position to archive time', () {
+      final controller = StreamPlayerController();
+      final start = DateTime.utc(2026, 10, 14, 18);
+      controller.watchVod('foo', '123', start, at: const Duration(hours: 1, minutes: 2, seconds: 3));
+      expect(controller.playerUrl('foo'), contains('video=v123&time=1h2m3s'), reason: 'the embed seeks with h/m/s');
+      expect(controller.vodPlayback.value, (
+        channel: 'foo',
+        time: start.add(const Duration(minutes: 62, seconds: 3)),
+      ), reason: 'chat at playback t is the row stamped start + t');
+      controller.onVodPosition(const Duration(seconds: 90));
+      expect(controller.vodPlayback.value?.time, start.add(const Duration(seconds: 90)));
+      const late = Duration(hours: 47, minutes: 59, seconds: 59);
+      controller.watchVod('foo', '123', start, at: late);
+      expect(
+        controller.playerUrl('foo'),
+        contains('time=47h59m59s'),
+        reason: 'a 48h VOD seeks past a day in hours, not days',
+      );
+      expect(controller.vodPlayback.value?.time, start.add(late), reason: 'two days in maps to two days of archive');
+      controller.closeStream();
+      expect(controller.vodPlayback.value, isNull, reason: 'close ends follow');
+      controller.dispose();
+    });
   });
 }

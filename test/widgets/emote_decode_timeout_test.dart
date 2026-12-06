@@ -53,10 +53,7 @@ void main() {
 
   ImageStreamCompleter load(FakeAsync async, String url) {
     final provider = EmoteUrlProvider(url, images: images);
-    final completer = provider.loadImage(
-      provider,
-      (_, {getTargetSize}) => throw UnimplementedError(),
-    );
+    final completer = provider.loadImage(provider, (_, {getTargetSize}) => throw UnimplementedError());
     completer.addEphemeralErrorListener((_, _) {});
     async.flushMicrotasks();
     return completer;
@@ -95,8 +92,7 @@ void main() {
       final first = Completer<ui.Codec>();
       final second = Completer<ui.Codec>();
       var opens = 0;
-      EmoteUrlProvider.debugCodecOpenOverride = (_) =>
-          [first, second][opens++].future;
+      EmoteUrlProvider.debugCodecOpenOverride = (_) => [first, second][opens++].future;
       final firstCompleter = load(async, 'staggered-first');
       async.elapse(const Duration(milliseconds: 400));
       final secondCompleter = load(async, 'staggered-second');
@@ -104,21 +100,12 @@ void main() {
       expect(async.pendingTimers, hasLength(1));
       async.elapse(const Duration(milliseconds: 600));
       expect(EmoteUrlProvider.loadBackoff.isBlocked('staggered-first'), isTrue);
-      expect(
-        EmoteUrlProvider.loadBackoff.isBlocked('staggered-second'),
-        isFalse,
-      );
+      expect(EmoteUrlProvider.loadBackoff.isBlocked('staggered-second'), isFalse);
       expect(async.pendingTimers, hasLength(1));
       async.elapse(const Duration(milliseconds: 399));
-      expect(
-        EmoteUrlProvider.loadBackoff.isBlocked('staggered-second'),
-        isFalse,
-      );
+      expect(EmoteUrlProvider.loadBackoff.isBlocked('staggered-second'), isFalse);
       async.elapse(const Duration(milliseconds: 1));
-      expect(
-        EmoteUrlProvider.loadBackoff.isBlocked('staggered-second'),
-        isTrue,
-      );
+      expect(EmoteUrlProvider.loadBackoff.isBlocked('staggered-second'), isTrue);
       expect(async.pendingTimers, isEmpty);
 
       first.complete(_FakeCodec());
@@ -154,8 +141,7 @@ void main() {
       final first = Completer<ui.Codec>();
       final second = Completer<ui.Codec>();
       var opens = 0;
-      EmoteUrlProvider.debugCodecOpenOverride = (_) =>
-          [first, second][opens++].future;
+      EmoteUrlProvider.debugCodecOpenOverride = (_) => [first, second][opens++].future;
       final firstCompleter = load(async, 'disposed-first');
       final secondCompleter = load(async, 'disposed-second');
       expect(async.pendingTimers, hasLength(1));
@@ -166,10 +152,7 @@ void main() {
       expect(async.pendingTimers, isEmpty);
       async.elapse(const Duration(seconds: 2));
       expect(EmoteUrlProvider.loadBackoff.isBlocked('disposed-first'), isFalse);
-      expect(
-        EmoteUrlProvider.loadBackoff.isBlocked('disposed-second'),
-        isFalse,
-      );
+      expect(EmoteUrlProvider.loadBackoff.isBlocked('disposed-second'), isFalse);
 
       final firstCodec = _FakeCodec();
       final secondCodec = _FakeCodec();
@@ -203,10 +186,7 @@ void main() {
       final pending = Completer<ui.Codec>();
       EmoteUrlProvider.debugCodecOpenOverride = (_) => pending.future;
       final completer = load(async, 'errored');
-      pending.completeError(
-        StateError('codec open failed'),
-        StackTrace.current,
-      );
+      pending.completeError(StateError('codec open failed'), StackTrace.current);
       async.flushMicrotasks();
 
       expect(async.pendingTimers, isEmpty);
@@ -232,10 +212,7 @@ void main() {
 
       async.elapse(const Duration(seconds: 1));
       expect(async.pendingTimers, isEmpty);
-      expect(
-        SchedulerBinding.instance.transientCallbackCount,
-        callbacksBefore + 1,
-      );
+      expect(SchedulerBinding.instance.transientCallbackCount, callbacksBefore + 1);
       expect(EmoteUrlProvider.loadBackoff.isBlocked('webp-timeout'), isFalse);
 
       final codec = _FakeCodec();

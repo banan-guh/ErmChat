@@ -27,39 +27,30 @@ class _RecordingClient extends SevenTvEventClient {
 }
 
 class _Controller extends EmoteController {
-  _Controller({
-    required this.auth,
-    required super.emoteManager,
-    required super.sevenTvClient,
-  }) : super(
-         twitchApi: TwitchApi(),
-         twitchAuth: auth,
-         chat: Chat(),
-         badgeService: TwitchBadgeService(),
-         connectivityService: ConnectivityService(),
-         signals: EmoteSignals(),
-         getChannelUserIds: () => const {},
-         applyAnimationsEnabled: (_) {},
-         clearImageCache: () {},
-       );
+  _Controller({required this.auth, required super.emoteManager, required super.sevenTvClient})
+    : super(
+        twitchApi: TwitchApi(),
+        twitchAuth: auth,
+        chat: Chat(),
+        badgeService: TwitchBadgeService(),
+        connectivityService: ConnectivityService(),
+        signals: EmoteSignals(),
+        getChannelUserIds: () => const {},
+        applyAnimationsEnabled: (_) {},
+        clearImageCache: () {},
+      );
 
   final TwitchAuth auth;
 
   @override
   void primeForAccount() {
     emoteManager.viewerTwitchId = auth.userId;
-    sevenTvClient.subscribeEmoteSet(
-      'set-new',
-      owner: SevenTvEmoteSetOwner.viewer(auth.userId ?? ''),
-    );
+    sevenTvClient.subscribeEmoteSet('set-new', owner: SevenTvEmoteSetOwner.viewer(auth.userId ?? ''));
   }
 
   @override
-  Future<bool> refreshAfterAuth({
-    bool force = false,
-    void Function()? onFetchSettled,
-    void Function()? onStep,
-  }) async => true;
+  Future<bool> refreshAfterAuth({bool force = false, void Function()? onFetchSettled, void Function()? onStep}) async =>
+      true;
 }
 
 void main() {
@@ -80,11 +71,7 @@ void main() {
     final auth = TwitchAuth()
       ..userId = 'v1'
       ..accessToken = 'token';
-    final controller = _Controller(
-      auth: auth,
-      emoteManager: manager,
-      sevenTvClient: client,
-    );
+    final controller = _Controller(auth: auth, emoteManager: manager, sevenTvClient: client);
     addTearDown(() {
       controller.dispose();
       manager.dispose();
@@ -93,10 +80,7 @@ void main() {
 
     manager.viewerTwitchId = 'v1';
     await manager.loadViewerPersonalSevenTvSets();
-    client.subscribeEmoteSet(
-      'set-old',
-      owner: SevenTvEmoteSetOwner.viewer('v1'),
-    );
+    client.subscribeEmoteSet('set-old', owner: SevenTvEmoteSetOwner.viewer('v1'));
 
     auth.userId = 'v2';
     await controller.onAccountChanged();

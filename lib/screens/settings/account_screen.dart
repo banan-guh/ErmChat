@@ -61,12 +61,7 @@ class _AccountScreenState extends State<AccountScreen> {
       login = user?['login'];
       if (login != null && login.isNotEmpty) {
         // Keep the saved account's avatar fresh on every resolution.
-        auth.setUser(
-          login,
-          user?['id'],
-          profileImageUrl: user?['profile_image_url'],
-          resolvedWithToken: tokenAtStart,
-        );
+        auth.setUser(login, user?['id'], profileImageUrl: user?['profile_image_url'], resolvedWithToken: tokenAtStart);
       }
     } catch (_) {
       login = null;
@@ -97,18 +92,13 @@ class _AccountScreenState extends State<AccountScreen> {
 
     final l = context.l10n;
     String? cookies;
-    final present = TwitchLoginPage.presenter(
-      context,
-      onCookies: (c) => cookies = c,
-    );
+    final present = TwitchLoginPage.presenter(context, onCookies: (c) => cookies = c);
     final target = adding ? null : widget.twitchAuth.activeAccount;
     final starter = widget.oAuthStarter;
     final saved = target?.webCookies;
     // Captured before an add clears the jar, so cancelling puts the active
     // account's session back instead of leaving the player signed out.
-    final restore = adding && starter == null
-        ? await _captureActiveSession()
-        : null;
+    final restore = adding && starter == null ? await _captureActiveSession() : null;
     var live = false;
     if (starter == null) {
       try {
@@ -204,9 +194,7 @@ class _AccountScreenState extends State<AccountScreen> {
     if (cancelledIsCancel && TwitchOAuth.lastCancelled) {
       // Closing the login is not an error: back to where the user was.
       setState(() {
-        _authState = widget.twitchAuth.isConfigured
-            ? _AuthState.success
-            : _AuthState.idle;
+        _authState = widget.twitchAuth.isConfigured ? _AuthState.success : _AuthState.idle;
       });
       return;
     }
@@ -247,10 +235,7 @@ class _AccountScreenState extends State<AccountScreen> {
     final active = widget.twitchAuth.activeAccount;
     if (active == null) return null;
     try {
-      final live = await TwitchLoginPage.captureSession().timeout(
-        const Duration(seconds: 3),
-        onTimeout: () => null,
-      );
+      final live = await TwitchLoginPage.captureSession().timeout(const Duration(seconds: 3), onTimeout: () => null);
       if (live != null) {
         await widget.twitchAuth.setWebCookies(active.login, live);
         return live;
@@ -328,9 +313,7 @@ class _AccountScreenState extends State<AccountScreen> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
               child: Text(
                 context.l10n.accounts,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ),
             for (final account in accounts) _accountTile(auth, account, theme),
@@ -356,9 +339,7 @@ class _AccountScreenState extends State<AccountScreen> {
           : isActive
           ? Text(context.l10n.accountActive)
           : null,
-      trailing: isActive && !isExpired
-          ? Icon(Icons.check, color: theme.colorScheme.primary)
-          : null,
+      trailing: isActive && !isExpired ? Icon(Icons.check, color: theme.colorScheme.primary) : null,
       onTap: () => _switchAccount(() => auth.switchTo(account.login)),
     );
     return isExpired ? Opacity(opacity: 0.5, child: tile) : tile;
@@ -371,16 +352,11 @@ class _AccountScreenState extends State<AccountScreen> {
       leading: CircleAvatar(
         radius: 18,
         backgroundColor: theme.colorScheme.surfaceContainerHighest,
-        child: Icon(
-          Icons.person_outline,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
+        child: Icon(Icons.person_outline, color: theme.colorScheme.onSurfaceVariant),
       ),
       title: Text(context.l10n.anonymous),
       subtitle: isActive ? Text(context.l10n.accountActive) : null,
-      trailing: isActive
-          ? Icon(Icons.check, color: theme.colorScheme.primary)
-          : null,
+      trailing: isActive ? Icon(Icons.check, color: theme.colorScheme.primary) : null,
       onTap: () => _switchAccount(auth.switchToAnonymous),
     );
   }
@@ -423,9 +399,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
   /// States that describe the settled account, not an open login flow.
   bool get _settled =>
-      _authState == _AuthState.idle ||
-      _authState == _AuthState.success ||
-      _authState == _AuthState.error;
+      _authState == _AuthState.idle || _authState == _AuthState.success || _authState == _AuthState.error;
 
   /// Disconnect forgets the active account, so it confirms first.
   Future<void> _disconnect() async {
@@ -471,11 +445,7 @@ class _AccountScreenState extends State<AccountScreen> {
   Widget _idleBody() => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
-      child: FilledButton.icon(
-        onPressed: _startOAuth,
-        icon: const Icon(Icons.login),
-        label: Text(context.l10n.logIn),
-      ),
+      child: FilledButton.icon(onPressed: _startOAuth, icon: const Icon(Icons.login), label: Text(context.l10n.logIn)),
     ),
   );
 
@@ -535,11 +505,7 @@ class _AccountScreenState extends State<AccountScreen> {
             listenable: widget.twitchAuth,
             builder: (context, _) {
               final login = widget.twitchAuth.login ?? _connectedLogin;
-              return Text(
-                login != null
-                    ? context.l10n.connectedAs(login)
-                    : context.l10n.connected,
-              );
+              return Text(login != null ? context.l10n.connectedAs(login) : context.l10n.connected);
             },
           ),
           ListenableBuilder(
@@ -574,11 +540,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     // account.
                     onPressed: () => _startOAuth(adding: !needsLogin),
                     icon: Icon(needsLogin ? Icons.login : Icons.person_add),
-                    label: Text(
-                      needsLogin
-                          ? context.l10n.logInAgain
-                          : context.l10n.addAccount,
-                    ),
+                    label: Text(needsLogin ? context.l10n.logInAgain : context.l10n.addAccount),
                   );
                 },
               ),
@@ -604,10 +566,7 @@ class _AccountScreenState extends State<AccountScreen> {
           const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              _authError ?? context.l10n.unknownError,
-              textAlign: TextAlign.center,
-            ),
+            child: Text(_authError ?? context.l10n.unknownError, textAlign: TextAlign.center),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
@@ -637,11 +596,7 @@ class _AccountAvatar extends StatelessWidget {
     );
     final url = account.profileImageUrl;
     if (url == null || url.isEmpty) {
-      return CircleAvatar(
-        radius: 18,
-        backgroundColor: theme.colorScheme.surfaceContainerHighest,
-        child: letter,
-      );
+      return CircleAvatar(radius: 18, backgroundColor: theme.colorScheme.surfaceContainerHighest, child: letter);
     }
     return CircleAvatar(
       radius: 18,

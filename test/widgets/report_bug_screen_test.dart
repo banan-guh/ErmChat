@@ -26,10 +26,7 @@ void main() {
       directory: dir,
       client: MockClient((req) async {
         bodies.add(jsonDecode(req.body) as Map<String, dynamic>);
-        return http.Response(
-          jsonEncode({'issue': 3, 'url': 'https://x/issues/3', 'thread': 't'}),
-          200,
-        );
+        return http.Response(jsonEncode({'issue': 3, 'url': 'https://x/issues/3', 'thread': 't'}), 200);
       }),
     );
   });
@@ -40,20 +37,15 @@ void main() {
   });
 
   Future<BugReport> openEditor(WidgetTester tester) async {
-    final draft = outbox.newDraft(diagnostics: 'App: 0.9.0')
-      ..includeDiagnostics = true;
+    final draft = outbox.newDraft(diagnostics: 'App: 0.9.0')..includeDiagnostics = true;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [bugReportOutboxProvider.overrideWithValue(outbox)],
         child: MaterialApp(
           home: Builder(
             builder: (context) => TextButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ReportEditorScreen(report: draft),
-                ),
-              ),
+              onPressed: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => ReportEditorScreen(report: draft))),
               child: const Text('open'),
             ),
           ),
@@ -74,9 +66,7 @@ void main() {
     final hops = until == null ? 10 : 100;
     for (var i = 0; i < hops; i++) {
       if (until?.call() ?? false) break;
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump();
     }
     await tester.pumpAndSettle();
@@ -90,22 +80,15 @@ void main() {
 
   // The button sits below the fold of a lazy list. Multiline fields own
   // Scrollables too, so name the list's own.
-  Future<void> scrollToSend(WidgetTester tester) => tester.scrollUntilVisible(
-    sendButton,
-    200,
-    scrollable: find.byType(Scrollable).first,
-  );
+  Future<void> scrollToSend(WidgetTester tester) =>
+      tester.scrollUntilVisible(sendButton, 200, scrollable: find.byType(Scrollable).first);
 
   testWidgets('sending reports and preserving drafts', (tester) async {
     final draft = await openEditor(tester);
     await scrollToSend(tester);
     // Send stays disabled until there is a title.
     expect(tester.widget<FilledButton>(sendButton).onPressed, isNull);
-    await tester.scrollUntilVisible(
-      field('Title'),
-      -200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.scrollUntilVisible(field('Title'), -200, scrollable: find.byType(Scrollable).first);
     await tester.enterText(field('Title'), 'Header sticks');
     await tester.enterText(field('Description (optional)'), 'It stayed');
     await tester.pump();
@@ -113,10 +96,7 @@ void main() {
     expect(tester.widget<FilledButton>(sendButton).onPressed, isNotNull);
     await tester.tap(sendButton);
     await tester.pumpAndSettle();
-    await settleIo(
-      tester,
-      until: () => outbox.byId(draft.id)?.status == BugReportStatus.sent,
-    );
+    await settleIo(tester, until: () => outbox.byId(draft.id)?.status == BugReportStatus.sent);
 
     expect(bodies, hasLength(1));
     expect(bodies.single['id'], draft.id);

@@ -122,10 +122,7 @@ class ChannelPanels {
 
   /// The Unpin action for [channel]'s pin, or null when the user does not
   /// moderate it.
-  final Future<ModResult> Function(PinnedMessageEvent pin)? Function(
-    String channel,
-  )
-  unpinFor;
+  final Future<ModResult> Function(PinnedMessageEvent pin)? Function(String channel) unpinFor;
   final HomeAppBar homeAppBar;
   final String? Function() selectedChannel;
   final bool Function() showTimestamps;
@@ -139,12 +136,10 @@ class ChannelPanels {
   final String? Function() ownLogin;
 
   /// Resolves an AutoMod-held row from its inline buttons.
-  final Future<void> Function(String channel, TwitchMessage msg, bool allow)
-  onHeldDecide;
+  final Future<void> Function(String channel, TwitchMessage msg, bool allow) onHeldDecide;
   final bool Function() isFullscreen;
   final bool Function() fastSnap;
-  final void Function(int index, {required bool rebuild})
-  commitChannelSelection;
+  final void Function(int index, {required bool rebuild}) commitChannelSelection;
   final void Function(TwitchMessage msg) copyMessage;
 
   /// Leaves [channel] from its tab's long-press menu.
@@ -208,8 +203,7 @@ class ChannelPanels {
   /// A time each channel's history page should show next: a tapped search
   /// result. The page consumes it.
   final _jumps = <String, ValueNotifier<DateTime?>>{};
-  ValueNotifier<DateTime?> _jumpFor(String channel) =>
-      _jumps.putIfAbsent(channel, () => ValueNotifier(null));
+  ValueNotifier<DateTime?> _jumpFor(String channel) => _jumps.putIfAbsent(channel, () => ValueNotifier(null));
 
   /// Per channel page: the menu's calendar asks the page to open its days.
   final _calendars = <String, ValueNotifier<bool>>{};
@@ -239,11 +233,9 @@ class ChannelPanels {
   final _flashes = <String, ValueNotifier<FlashRequest?>>{};
   final _flashTimers = <String, Timer>{};
   int _flashToken = 0;
-  ValueNotifier<FlashRequest?> _flashFor(String channel) =>
-      _flashes.putIfAbsent(channel, () => ValueNotifier(null));
+  ValueNotifier<FlashRequest?> _flashFor(String channel) => _flashes.putIfAbsent(channel, () => ValueNotifier(null));
 
-  ValueNotifier<bool> _calendarFor(String channel) =>
-      _calendars.putIfAbsent(channel, () => ValueNotifier(false));
+  ValueNotifier<bool> _calendarFor(String channel) => _calendars.putIfAbsent(channel, () => ValueNotifier(false));
 
   /// Drops a removed channel's history state.
   void forgetChannel(String channel) {
@@ -274,10 +266,7 @@ class ChannelPanels {
     _flashes.clear();
   }
 
-  late final Listenable _tabSharedMerge = Listenable.merge([
-    selectedTabIndex,
-    chat.unreadVersion,
-  ]);
+  late final Listenable _tabSharedMerge = Listenable.merge([selectedTabIndex, chat.unreadVersion]);
   String? _welcomeMessagesKey;
   List<TwitchMessage>? _welcomeMessages;
 
@@ -330,9 +319,7 @@ class ChannelPanels {
   // their own ListenableBuilder, so they need no token entry.
   /// Whether fullscreen floats the view menu over the pages' top-right
   /// corner, because the theme's button row does not carry it.
-  bool _menuFloats() =>
-      isFullscreen() &&
-      !homeAppBar.themeSpec().rowActions.contains(ChromeAction.viewMenu);
+  bool _menuFloats() => isFullscreen() && !homeAppBar.themeSpec().rowActions.contains(ChromeAction.viewMenu);
 
   String _pageToken() =>
       '${homeAppBar.themeSpec().header.name}|${isFullscreen()}|'
@@ -347,14 +334,12 @@ class ChannelPanels {
   double _bubbleClearance(BuildContext context) {
     if (_hideChrome || isFullscreen()) return 0;
     if (homeAppBar.themeSpec().header != HeaderStyle.bubbles) return 0;
-    return (_underStream ? 0 : statusBarHeight(context)) +
-        TabbedLayout.bubbleStripHeight;
+    return (_underStream ? 0 : statusBarHeight(context)) + TabbedLayout.bubbleStripHeight;
   }
 
   /// The clearance a page adds itself. Split chat pads its panes once
   /// instead, so each one does not leave the strip's gap under its header.
-  double _bubbleTopPadding(BuildContext context) =>
-      _splitMode ? 0 : _bubbleClearance(context);
+  double _bubbleTopPadding(BuildContext context) => _splitMode ? 0 : _bubbleClearance(context);
 
   /// Drop cached pages and tabs, forcing rebuild on next channelStack.
   /// Use for future settings that change tile content without a channel
@@ -367,27 +352,16 @@ class ChannelPanels {
 
   /// Key for a page's per-view state: the channel itself, or one split slot's
   /// half of it so the same channel can live twice with separate scroll.
-  String _paneKey(String channel, int? slot) =>
-      slot == null ? channel : '$channel#split$slot';
+  String _paneKey(String channel, int? slot) => slot == null ? channel : '$channel#split$slot';
 
-  Widget _cachedPage(
-    BuildContext context,
-    String channel, {
-    bool clearsIsland = true,
-    int? slot,
-  }) {
+  Widget _cachedPage(BuildContext context, String channel, {bool clearsIsland = true, int? slot}) {
     // The split flag changes which island spacer the page uses, so it joins
     // the token. The clearance itself sizes in layout.
     final token = '${_pageToken()}|${_menuFloats()}|$clearsIsland|$slot';
     final key = _paneKey(channel, slot);
     final cached = _pageCache[key];
     if (cached != null && cached.token == token) return cached.widget;
-    final page = _buildPage(
-      context,
-      channel,
-      clearsIsland: clearsIsland,
-      slot: slot,
-    );
+    final page = _buildPage(context, channel, clearsIsland: clearsIsland, slot: slot);
     _pageCache[key] = _CachedPage(page, token);
     return page;
   }
@@ -404,34 +378,17 @@ class ChannelPanels {
   /// Everything live inside is listenable-driven, so a cached instance
   /// still shows fresh rows, edits and search filtering. The captured
   /// [context] is channelStack's own long-lived build context.
-  Widget _buildPage(
-    BuildContext context,
-    String channel, {
-    bool clearsIsland = true,
-    int? slot,
-  }) {
+  Widget _buildPage(BuildContext context, String channel, {bool clearsIsland = true, int? slot}) {
     final history = _historySource(channel);
     if (history != null && !search.open) {
-      return _historyPage(
-        context,
-        channel,
-        history,
-        clearsIsland: clearsIsland,
-        slot: slot,
-      );
+      return _historyPage(context, channel, history, clearsIsland: clearsIsland, slot: slot);
     }
-    final infoVersion =
-        chat.channelFor(channel)?.info.version ?? _emptyNotifier;
-    final messageVersion =
-        chat.channelFor(channel)?.messages.version ?? _emptyNotifier;
+    final infoVersion = chat.channelFor(channel)?.info.version ?? _emptyNotifier;
+    final messageVersion = chat.channelFor(channel)?.messages.version ?? _emptyNotifier;
     return _FocusGatedBuilder(
       // message version drives new rows and text edits;
       // search bumps only its own channel on keystrokes.
-      listenable: Listenable.merge([
-        infoVersion,
-        messageVersion,
-        search.channelVersion(channel),
-      ]),
+      listenable: Listenable.merge([infoVersion, messageVersion, search.channelVersion(channel)]),
       builder: (ctx, active) {
         final buffer = ChatView(
           channel: channel,
@@ -443,14 +400,11 @@ class ChannelPanels {
           tileCache: tileCache,
           isDimmed: search.dimPredicate(channel),
           hides: chat.filter.hides,
-          emptyText:
-              search.emptyText(channel, ctx.l10n) ?? ctx.l10n.noMessagesYet,
+          emptyText: search.emptyText(channel, ctx.l10n) ?? ctx.l10n.noMessagesYet,
           atBottomNotifier: atBottomNotifier(_paneKey(channel, slot)),
           messageNotifier: active ? messageVersion : _emptyNotifier,
           scrollController: scrollCtrl(_paneKey(channel, slot)),
-          scrollFabHeroTag: slot == null
-              ? null
-              : 'scroll_down_${channel}_split$slot',
+          scrollFabHeroTag: slot == null ? null : 'scroll_down_${channel}_split$slot',
           messageBuilder: messageBuilder,
           linkWhitelist: linkWhitelist,
           showTimestamp: showTimestamps(),
@@ -461,8 +415,8 @@ class ChannelPanels {
           lineSeparator: lineSeparator(),
           sharedChatMode: sharedChatMode(),
           paintService: showNamePaints() ? paintService : null,
-          onShowUserProfile: (ctx, login, userId, {displayName}) => userSheets
-              .showUserProfile(ctx, login, userId, displayName: displayName),
+          onShowUserProfile: (ctx, login, userId, {displayName}) =>
+              userSheets.showUserProfile(ctx, login, userId, displayName: displayName),
           onShowMessageMenu: (ctx, msg) => menus.showMessageMenu(ctx, msg),
           onCopyMessage: copyMessage,
           onInsertMention: _insertMention,
@@ -504,12 +458,10 @@ class ChannelPanels {
     }
     return HistoryActions(
       keptDays: () => reader.keptDays(channel),
-      keepDay: (start, end, keep) =>
-          archive.setDayKept(channel, start, end, keep: keep),
+      keepDay: (start, end, keep) => archive.setDayKept(channel, start, end, keep: keep),
       findVod: (stream) => _findVod(archive, channel, stream),
       thumbnails: () => _thumbnails(channel),
-      watchVod: (stream, vodId) =>
-          streamPlayer.watchVod(channel, vodId, stream.start),
+      watchVod: (stream, vodId) => streamPlayer.watchVod(channel, vodId, stream.start),
       follow: streamPlayer.vodPlayback,
       vodLive: streamPlayer.vodChatLive,
     );
@@ -517,11 +469,7 @@ class ChannelPanels {
 
   /// The video on demand of [stream], from the archive or else Helix, which
   /// the archive then remembers.
-  Future<String?> _findVod(
-    Archive archive,
-    String channel,
-    HistoryStream stream,
-  ) async {
+  Future<String?> _findVod(Archive archive, String channel, HistoryStream stream) async {
     if (stream.vodId case final held?) return held;
     final broadcaster = chat.channelFor(channel)?.info.broadcasterId;
     if (broadcaster == null || !twitchAuth.isConfigured) return null;
@@ -540,9 +488,7 @@ class ChannelPanels {
     return {
       for (final MapEntry(:key, :value) in (videos ?? const {}).entries)
         if (value.thumbnail.isNotEmpty)
-          key: value.thumbnail
-              .replaceFirst('%{width}', '320')
-              .replaceFirst('%{height}', '180'),
+          key: value.thumbnail.replaceFirst('%{width}', '320').replaceFirst('%{height}', '180'),
     };
   }
 
@@ -588,9 +534,7 @@ class ChannelPanels {
         compact: true,
         ownLogin: ownLogin,
         atBottomNotifier: atBottomNotifier(_paneKey(channel, slot)),
-        scrollFabHeroTag: slot == null
-            ? null
-            : 'scroll_down_${channel}_split$slot',
+        scrollFabHeroTag: slot == null ? null : 'scroll_down_${channel}_split$slot',
         onScrollActivity: chat.clearUnread,
         onIdle: historyIdle,
         emptyText: fake ? null : ctx.l10n.noMessagesYet,
@@ -602,10 +546,7 @@ class ChannelPanels {
   }
 
   /// [channel]'s rows as both history pages draw them.
-  ChatRows _rows(
-    String channel, {
-    void Function(TwitchMessage msg)? goToMessage,
-  }) => ChatRows(
+  ChatRows _rows(String channel, {void Function(TwitchMessage msg)? goToMessage}) => ChatRows(
     channel: channel,
     messageBuilder: messageBuilder,
     linkWhitelist: linkWhitelist,
@@ -616,15 +557,11 @@ class ChannelPanels {
     lineSeparator: lineSeparator(),
     sharedChatMode: sharedChatMode(),
     paintService: showNamePaints() ? paintService : null,
-    onShowUserProfile: (ctx, login, userId, {displayName}) => userSheets
-        .showUserProfile(ctx, login, userId, displayName: displayName),
+    onShowUserProfile: (ctx, login, userId, {displayName}) =>
+        userSheets.showUserProfile(ctx, login, userId, displayName: displayName),
     onShowMessageMenu: goToMessage == null
         ? (ctx, msg) => menus.showMessageMenu(ctx, msg)
-        : (ctx, msg) => menus.showPanelMessageMenu(
-            ctx,
-            msg,
-            goToMessage: () => goToMessage(msg),
-          ),
+        : (ctx, msg) => menus.showPanelMessageMenu(ctx, msg, goToMessage: () => goToMessage(msg)),
     onCopyMessage: copyMessage,
     onInsertMention: _insertMention,
     onHeldDecide: (msg, allow) => onHeldDecide(channel, msg, allow),
@@ -644,12 +581,7 @@ class ChannelPanels {
   /// and shows the message in the channel's history. [buffer] shows while
   /// the query is empty. Null when the buffer filter applies instead: dim or
   /// paused (both need every buffer row), or no archive.
-  Widget? _searchResults(
-    BuildContext context,
-    String channel,
-    bool active,
-    Widget buffer,
-  ) {
+  Widget? _searchResults(BuildContext context, String channel, bool active, Widget buffer) {
     final reader = archiveReader;
     final filter = search.stateFor(channel);
     if (reader == null ||
@@ -665,8 +597,7 @@ class ChannelPanels {
       scope: filter.scope,
       empty: buffer,
       onEnd: reader.endSearch,
-      source: (q, scope) =>
-          ArchiveFindSource.search(channel, reader, query: q, scope: scope),
+      source: (q, scope) => ArchiveFindSource.search(channel, reader, query: q, scope: scope),
       build: (source, newest, q, scope) {
         final query = ChatQuery.parse(q, scope);
         final searchId = 'search|$channel|${scope.name}|$q';
@@ -727,11 +658,7 @@ class ChannelPanels {
   }
 
   /// Menu rows for the held tab. The tab's stock menu closes itself.
-  List<Widget> _tabMenuItems(
-    BuildContext context,
-    int index,
-    VoidCallback close,
-  ) {
+  List<Widget> _tabMenuItems(BuildContext context, int index, VoidCallback close) {
     final channels = chat.names;
     if (index < 0 || index >= channels.length) return const [];
     final channel = channels[index];
@@ -742,11 +669,7 @@ class ChannelPanels {
         leadingIcon: const Icon(Icons.edit_outlined),
         onPressed: () {
           close();
-          showEditChannelDialog(
-            context,
-            channel: channel,
-            onSave: (to) => renameChannel(channel, to),
-          );
+          showEditChannelDialog(context, channel: channel, onSave: (to) => renameChannel(channel, to));
         },
         child: Text(l.rename),
       ),
@@ -781,18 +704,8 @@ class ChannelPanels {
   /// Two chat panes, top and bottom. The first slot carries the strip's
   /// clearance once for both.
   Widget _splitBody(BuildContext context, SplitPair split) {
-    final first = _splitPane(
-      context,
-      split.first,
-      slot: 0,
-      active: split.active == 0,
-    );
-    final second = _splitPane(
-      context,
-      split.second,
-      slot: 1,
-      active: split.active == 1,
-    );
+    final first = _splitPane(context, split.first, slot: 0, active: split.active == 0);
+    final second = _splitPane(context, split.second, slot: 1, active: split.active == 1);
     // The composer floats below the split, not over it, so both panes split
     // the room above the island and neither keeps a gap for it.
     return Padding(
@@ -800,23 +713,14 @@ class ChannelPanels {
       child: IslandInset(
         child: Padding(
           padding: const EdgeInsets.only(bottom: kComposerGap),
-          child: _SplitLayout(
-            first: first,
-            second: second,
-            axis: Axis.vertical,
-          ),
+          child: _SplitLayout(first: first, second: second, axis: Axis.vertical),
         ),
       ),
     );
   }
 
   /// A split pane's channel bar. Tapping it focuses that slot.
-  Widget _splitHeader(
-    BuildContext context,
-    String channel, {
-    required int slot,
-    required bool active,
-  }) {
+  Widget _splitHeader(BuildContext context, String channel, {required int slot, required bool active}) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: active ? scheme.surfaceContainerHigh : scheme.surface,
@@ -845,11 +749,7 @@ class ChannelPanels {
                   child: SizedBox(
                     width: 32,
                     height: 28,
-                    child: InkResponse(
-                      onTap: closeSplit,
-                      radius: 14,
-                      child: const Icon(Icons.close, size: 16),
-                    ),
+                    child: InkResponse(onTap: closeSplit, radius: 14, child: const Icon(Icons.close, size: 16)),
                   ),
                 ),
               const SizedBox(width: 4),
@@ -862,12 +762,7 @@ class ChannelPanels {
 
   /// One split pane: its channel header, then its chat. The inactive pane
   /// dims and swallows taps so the first touch only focuses it.
-  Widget _splitPane(
-    BuildContext context,
-    String channel, {
-    required int slot,
-    required bool active,
-  }) {
+  Widget _splitPane(BuildContext context, String channel, {required int slot, required bool active}) {
     final scheme = Theme.of(context).colorScheme;
     return Listener(
       behavior: HitTestBehavior.opaque,
@@ -889,38 +784,26 @@ class ChannelPanels {
                 children: [
                   if (labelled) ...[
                     _splitHeader(context, channel, slot: slot, active: active),
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: scheme.outlineVariant,
-                    ),
+                    Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
                   ],
                   Expanded(
                     child: channels.isEmpty
                         ? const SizedBox.shrink()
                         : TabbedLayout(
                             tabs: channels,
-                            selectedIndex: channels
-                                .indexOf(channel)
-                                .clamp(0, channels.length - 1),
+                            selectedIndex: channels.indexOf(channel).clamp(0, channels.length - 1),
                             showTabBar: false,
                             fullscreen: true,
                             fastSnap: fastSnap(),
                             focusOnHalfDrag: true,
                             preloadAdjacentPages: true,
                             onFocusChanged: (i) => setSplitPaneChannel(slot, i),
-                            onSelectedIndexChanged: (i) =>
-                                setSplitPaneChannel(slot, i),
+                            onSelectedIndexChanged: (i) => setSplitPaneChannel(slot, i),
                             pageBuilder: (ctx, i) {
                               if (i < 0 || i >= channels.length) {
                                 return const SizedBox.shrink();
                               }
-                              return _cachedPage(
-                                ctx,
-                                channels[i],
-                                clearsIsland: false,
-                                slot: slot,
-                              );
+                              return _cachedPage(ctx, channels[i], clearsIsland: false, slot: slot);
                             },
                           ),
                   ),
@@ -969,9 +852,7 @@ class ChannelPanels {
     // The view menu, bell, overflow and settings live in the island's row.
     final showStrip = !isFullscreen() && !hideChrome;
     // A themed app bar holds the actions; the strip keeps its own.
-    final appBarHeader =
-        homeAppBar.themeSpec().header == HeaderStyle.appBar &&
-        channels.isNotEmpty;
+    final appBarHeader = homeAppBar.themeSpec().header == HeaderStyle.appBar && channels.isNotEmpty;
     return Stack(
       children: [
         Listener(
@@ -1012,51 +893,35 @@ class ChannelPanels {
                     next.insert(to.clamp(0, next.length), moved);
                     reorderChannels(next);
                   },
-                  tabMenuBuilder: (context, index, close) =>
-                      _tabMenuItems(context, index, close),
+                  tabMenuBuilder: (context, index, close) => _tabMenuItems(context, index, close),
                   singlePage: split == null ? null : _splitBody(context, split),
                   showTabBar: showStrip,
                   fullscreen: isFullscreen(),
                   pagesOverlay: split != null || selectedChannel() == null
                       ? null
                       : ListenableBuilder(
-                          listenable: Listenable.merge([
-                            broadcastWidgets.notifier,
-                            selectedTabIndex,
-                            _swipePage,
-                          ]),
+                          listenable: Listenable.merge([broadcastWidgets.notifier, selectedTabIndex, _swipePage]),
                           builder: (_, _) => _broadcastOverlay(),
                         ),
                   // Join stays the last tab unless the theme places a join
                   // button; the theme's strip actions pin to the strip's
                   // end. Fullscreen hides the strip, so the view menu
                   // floats in its place then.
-                  addTab: merged && homeAppBar.stripJoinTab
-                      ? homeAppBar.joinTab(context)
-                      : null,
+                  addTab: merged && homeAppBar.stripJoinTab ? homeAppBar.joinTab(context) : null,
                   onAddTab: homeAppBar.onJoinTab,
-                  stripBubbles:
-                      homeAppBar.themeSpec().header == HeaderStyle.bubbles,
+                  stripBubbles: homeAppBar.themeSpec().header == HeaderStyle.bubbles,
                   stripTrailing: merged || appBarHeader
-                      ? homeAppBar.stripTrailing(
-                          onCalendar: Settings.archiveEnabled.value
-                              ? openCalendar
-                              : null,
-                        )
+                      ? homeAppBar.stripTrailing(onCalendar: Settings.archiveEnabled.value ? openCalendar : null)
                       : null,
                   fullscreenMenu: _menuFloats()
                       ? homeAppBar.action(
                           context,
                           ChromeAction.viewMenu,
-                          onCalendar: Settings.archiveEnabled.value
-                              ? openCalendar
-                              : null,
+                          onCalendar: Settings.archiveEnabled.value ? openCalendar : null,
                         )
                       : null,
                   // A stream above the strip already sits at the top.
-                  stripTopInset: merged && !underStream
-                      ? statusBarHeight(context)
-                      : 0,
+                  stripTopInset: merged && !underStream ? statusBarHeight(context) : 0,
                   belowTabBar: belowTabBar,
                   pageBuilder: (_, i) {
                     if (i < 0 || i >= channels.length) {
@@ -1108,15 +973,10 @@ class ChannelPanels {
             duration: Motion.normal,
             switchInCurve: Motion.enter,
             switchOutCurve: Motion.enter,
-            transitionBuilder: (child, animation) => SizeTransition(
-              sizeFactor: animation,
-              alignment: Alignment.topCenter,
-              child: child,
-            ),
-            layoutBuilder: (current, previous) => Stack(
-              alignment: Alignment.topCenter,
-              children: [...previous, ?current],
-            ),
+            transitionBuilder: (child, animation) =>
+                SizeTransition(sizeFactor: animation, alignment: Alignment.topCenter, child: child),
+            layoutBuilder: (current, previous) =>
+                Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
             child: KeyedSubtree(
               key: ValueKey(overlay == null ? '$channel:none' : channel),
               child: overlay ?? const SizedBox(width: double.infinity),
@@ -1200,8 +1060,8 @@ class ChannelPanels {
       lineSeparator: lineSeparator(),
       sharedChatMode: sharedChatMode(),
       paintService: showNamePaints() ? paintService : null,
-      onShowUserProfile: (ctx, login, userId, {displayName}) => userSheets
-          .showUserProfile(ctx, login, userId, displayName: displayName),
+      onShowUserProfile: (ctx, login, userId, {displayName}) =>
+          userSheets.showUserProfile(ctx, login, userId, displayName: displayName),
       keyboardDismissBehavior: Platform.isIOS
           ? ScrollViewKeyboardDismissBehavior.onDrag
           : ScrollViewKeyboardDismissBehavior.manual,
@@ -1239,11 +1099,7 @@ class _FocusGatedBuilder extends StatelessWidget {
 /// Two panes with a draggable split. The user owns the size; nothing
 /// collapses on its own.
 class _SplitLayout extends StatefulWidget {
-  const _SplitLayout({
-    required this.first,
-    required this.second,
-    required this.axis,
-  });
+  const _SplitLayout({required this.first, required this.second, required this.axis});
 
   final Widget first;
   final Widget second;
@@ -1265,10 +1121,7 @@ class _SplitLayoutState extends State<_SplitLayout> {
     final portrait = widget.axis == Axis.vertical;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final total =
-            ((portrait ? constraints.maxHeight : constraints.maxWidth) -
-                    _handle)
-                .clamp(0.0, double.infinity);
+        final total = ((portrait ? constraints.maxHeight : constraints.maxWidth) - _handle).clamp(0.0, double.infinity);
         final minPane = math.min(_minPane, total / 2);
         final first = (total * _fraction).clamp(minPane, total - minPane);
         final second = total - first;
@@ -1280,10 +1133,7 @@ class _SplitLayoutState extends State<_SplitLayout> {
                 height: first,
                 child: ClipRect(child: widget.first),
               ),
-              _handleBox(
-                vertical: true,
-                onDrag: (delta) => _drag(delta, total),
-              ),
+              _handleBox(vertical: true, onDrag: (delta) => _drag(delta, total)),
               SizedBox(
                 height: second,
                 child: ClipRect(child: widget.second),
@@ -1319,10 +1169,7 @@ class _SplitLayoutState extends State<_SplitLayout> {
     });
   }
 
-  Widget _handleBox({
-    required bool vertical,
-    required ValueChanged<double> onDrag,
-  }) {
+  Widget _handleBox({required bool vertical, required ValueChanged<double> onDrag}) {
     return GestureDetector(
       key: const ValueKey('split_handle'),
       behavior: HitTestBehavior.opaque,
@@ -1337,10 +1184,7 @@ class _SplitLayoutState extends State<_SplitLayout> {
               color: Colors.grey,
               borderRadius: BorderRadius.all(Radius.circular(Radii.small)),
             ),
-            child: SizedBox(
-              width: vertical ? 48 : 4,
-              height: vertical ? 4 : 48,
-            ),
+            child: SizedBox(width: vertical ? 48 : 4, height: vertical ? 4 : 48),
           ),
         ),
       ),
@@ -1371,12 +1215,8 @@ class _ChannelTab extends StatefulWidget {
   State<_ChannelTab> createState() => _ChannelTabState();
 }
 
-class _ChannelTabState extends State<_ChannelTab>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _flash = AnimationController(
-    vsync: this,
-    duration: Motion.normal,
-  );
+class _ChannelTabState extends State<_ChannelTab> with SingleTickerProviderStateMixin {
+  late final AnimationController _flash = AnimationController(vsync: this, duration: Motion.normal);
   // One out-and-back pulse per new mention.
   late final Animation<double> _pulse = TweenSequence<double>([
     TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 1),
@@ -1385,12 +1225,10 @@ class _ChannelTabState extends State<_ChannelTab>
 
   bool _hadMention = false;
 
-  bool get _hasMention =>
-      widget.chat.channelFor(widget.channel)?.unread.hasMention ?? false;
+  bool get _hasMention => widget.chat.channelFor(widget.channel)?.unread.hasMention ?? false;
 
   bool get _selected =>
-      widget.chat.names.indexOf(widget.channel) ==
-          widget.selectedTabIndex.value ||
+      widget.chat.names.indexOf(widget.channel) == widget.selectedTabIndex.value ||
       widget.channel == widget.selectedChannel();
 
   @override
@@ -1423,9 +1261,7 @@ class _ChannelTabState extends State<_ChannelTab>
     final painter = TextPainter(
       text: TextSpan(
         text: widget.channel,
-        style: DefaultTextStyle.of(context).style.merge(
-          const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-        ),
+        style: DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
       ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
@@ -1458,14 +1294,10 @@ class _ChannelTabState extends State<_ChannelTab>
                 softWrap: false,
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: selected || hasUnread
-                      ? FontWeight.w600
-                      : FontWeight.normal,
+                  fontWeight: selected || hasUnread ? FontWeight.w600 : FontWeight.normal,
                   // Flash toward the unread-dot color so it reads as a new
                   // mention, not a selection.
-                  color: pulse <= 0
-                      ? base
-                      : Color.lerp(base, theme.colorScheme.error, pulse),
+                  color: pulse <= 0 ? base : Color.lerp(base, theme.colorScheme.error, pulse),
                 ),
               ),
             ),
@@ -1477,10 +1309,7 @@ class _ChannelTabState extends State<_ChannelTab>
                   key: const Key('unread_mention_dot'),
                   width: 6,
                   height: 6,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.error,
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: BoxDecoration(color: theme.colorScheme.error, shape: BoxShape.circle),
                 ),
               ),
           ],
@@ -1513,12 +1342,7 @@ class _SettledSearch extends StatefulWidget {
   /// Runs once search closes.
   final VoidCallback onEnd;
   final ArchiveFindSource Function(String query, ChatSearchScope scope) source;
-  final Widget Function(
-    ArchiveFindSource source,
-    List<TwitchMessage>? newest,
-    String query,
-    ChatSearchScope scope,
-  )
+  final Widget Function(ArchiveFindSource source, List<TwitchMessage>? newest, String query, ChatSearchScope scope)
   build;
 
   @override
@@ -1530,9 +1354,7 @@ class _SettledSearchState extends State<_SettledSearch> {
 
   late String _query = widget.query;
   late ChatSearchScope _scope = widget.scope;
-  late ArchiveFindSource? _source = _query.isEmpty
-      ? null
-      : widget.source(_query, _scope);
+  late ArchiveFindSource? _source = _query.isEmpty ? null : widget.source(_query, _scope);
   List<TwitchMessage>? _newest;
 
   @override
@@ -1548,9 +1370,7 @@ class _SettledSearchState extends State<_SettledSearch> {
     List<TwitchMessage>? newest;
     final held = _newest;
     final q = ChatQuery.parse(query, scope);
-    if (source != null &&
-        held != null &&
-        q.narrows(ChatQuery.parse(_query, _scope))) {
+    if (source != null && held != null && q.narrows(ChatQuery.parse(_query, _scope))) {
       // Typing on narrows the held rows, so they open at once; older
       // matches load from the archive as the list asks for them.
       newest = [

@@ -50,10 +50,7 @@ class _EditChannelDialog extends StatefulWidget {
 
 class _EditChannelDialogState extends State<_EditChannelDialog> {
   late final _controller = TextEditingController(text: widget.channel)
-    ..selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: widget.channel.length,
-    );
+    ..selection = TextSelection(baseOffset: 0, extentOffset: widget.channel.length);
   String? _error;
 
   @override
@@ -87,14 +84,8 @@ class _EditChannelDialogState extends State<_EditChannelDialog> {
         onSubmitted: (_) => _submit(context),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: () => _submit(context),
-          child: Text(context.l10n.save),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.cancel)),
+        FilledButton(onPressed: () => _submit(context), child: Text(context.l10n.save)),
       ],
     );
   }
@@ -157,14 +148,8 @@ class _AddChannelsDialogState extends State<_AddChannelsDialog> {
         onSubmitted: (_) => _submit(context),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: () => _submit(context),
-          child: Text(context.l10n.add),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.cancel)),
+        FilledButton(onPressed: () => _submit(context), child: Text(context.l10n.add)),
       ],
     );
   }

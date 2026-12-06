@@ -55,23 +55,13 @@ void main() {
   });
 
   group('Settings screen', () {
-    testWidgets('Emote cache size evicts on zero', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Emote cache size evicts on zero', (WidgetTester tester) async {
       {
-        SharedPreferences.setMockInitialValues({
-          'emote_fetch_auto': EmoteFetchAutoMode.off.index,
-        });
+        SharedPreferences.setMockInitialValues({'emote_fetch_auto': EmoteFetchAutoMode.off.index});
         final repo = FakeCacheRepo();
         final t = DateTime(2026, 1, 1, 12);
         repo.seed([
-          CacheObject(
-            'https://example.com/a.png',
-            id: 1,
-            relativePath: 'a.png',
-            validTill: DateTime(2030),
-            touched: t,
-          ),
+          CacheObject('https://example.com/a.png', id: 1, relativePath: 'a.png', validTill: DateTime(2030), touched: t),
           CacheObject(
             'https://example.com/b.png',
             id: 2,
@@ -87,16 +77,12 @@ void main() {
             touched: t.add(const Duration(hours: 2)),
           ),
         ]);
-        final manager = EmoteCacheManager.forTesting(
-          Config('test', repo: repo, fileSystem: MemoryCacheSystem()),
-        );
+        final manager = EmoteCacheManager.forTesting(Config('test', repo: repo, fileSystem: MemoryCacheSystem()));
 
         await tester.pumpWidget(
           MaterialApp(
             key: UniqueKey(),
-            home: EmotesSettingsScreen(
-              images: EmoteImages(cacheManager: manager),
-            ),
+            home: EmotesSettingsScreen(images: EmoteImages(cacheManager: manager)),
           ),
         );
         await tester.pump();
@@ -109,9 +95,7 @@ void main() {
         );
         await tester.pump();
 
-        final slider = tester.widget<Slider>(
-          find.byKey(const Key('emote_cache_slider')),
-        );
+        final slider = tester.widget<Slider>(find.byKey(const Key('emote_cache_slider')));
         slider.onChanged!(0);
         await tester.pump();
 
@@ -169,10 +153,7 @@ void main() {
         if (request.url.host == 'id.twitch.tv') {
           return http.Response(validateBody, validateStatus);
         }
-        return http.Response(
-          '{"data":[{"id":"111","login":"alice","display_name":"Alice"}]}',
-          200,
-        );
+        return http.Response('{"data":[{"id":"111","login":"alice","display_name":"Alice"}]}', 200);
       }),
     );
     await tester.pumpWidget(
@@ -198,28 +179,15 @@ void main() {
       expect(auth.isActiveExpired, isFalse);
       expect(auth.scopeStale, isFalse);
     } else {
-      expect(
-        auth.accessToken,
-        'old-token',
-        reason: 'rejected token was committed',
-      );
-      expect(
-        find.textContaining(expectMessage!, skipOffstage: false),
-        findsOneWidget,
-      );
+      expect(auth.accessToken, 'old-token', reason: 'rejected token was committed');
+      expect(find.textContaining(expectMessage!, skipOffstage: false), findsOneWidget);
       if (expectCookiesCleared) {
-        expect(
-          auth.activeAccount?.webCookies,
-          isNull,
-          reason: 'the crossed session was kept',
-        );
+        expect(auth.activeAccount?.webCookies, isNull, reason: 'the crossed session was kept');
       }
     }
   }
 
-  testWidgets('saved and anonymous account switches preserve isolation', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('saved and anonymous account switches preserve isolation', (WidgetTester tester) async {
     final auth = twoAccounts();
     await tester.pumpWidget(wrapAccountScreen(auth));
     await tester.pump();
@@ -272,21 +240,12 @@ void main() {
     expect(auth.login, 'alice', reason: 'failed save restores the account');
     expect(auth.accessToken, 'token_a');
     expect(find.text('Active', skipOffstage: false), findsOneWidget);
-    expect(
-      find.text("Couldn't switch accounts. Reverted.", skipOffstage: false),
-      findsOneWidget,
-    );
+    expect(find.text("Couldn't switch accounts. Reverted.", skipOffstage: false), findsOneWidget);
   });
 
-  testWidgets('re-login commits verified tokens and rejects the rest', (
-    tester,
-  ) async {
-    const verifiedAlice =
-        '{"login":"alice","user_id":"111","expires_in":3600,"scopes":[]}';
-    for (final mark in [
-      (TwitchAuth auth) => auth.markScopeStale(),
-      (TwitchAuth auth) => auth.markActiveExpired(),
-    ]) {
+  testWidgets('re-login commits verified tokens and rejects the rest', (tester) async {
+    const verifiedAlice = '{"login":"alice","user_id":"111","expires_in":3600,"scopes":[]}';
+    for (final mark in [(TwitchAuth auth) => auth.markScopeStale(), (TwitchAuth auth) => auth.markActiveExpired()]) {
       await driveReLogin(
         tester,
         mark: mark,
@@ -301,8 +260,7 @@ void main() {
       tester,
       mark: (TwitchAuth auth) => auth.markActiveExpired(),
       validateStatus: 200,
-      validateBody:
-          '{"login":"bob","user_id":"222","expires_in":3600,"scopes":[]}',
+      validateBody: '{"login":"bob","user_id":"222","expires_in":3600,"scopes":[]}',
       token: 'wrong-token',
       webCookies: 'auth-token=a',
       expectSuccess: false,
@@ -320,9 +278,7 @@ void main() {
     );
   });
 
-  testWidgets('Disconnect asks for confirmation and falls back to login', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Disconnect asks for confirmation and falls back to login', (WidgetTester tester) async {
     {
       final auth = twoAccounts();
       await tester.pumpWidget(wrapAccountScreen(auth));

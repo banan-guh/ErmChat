@@ -16,10 +16,7 @@ Emote _emote(
     EmoteType.twitch => const TwitchMeta(kind: TwitchEmoteKind.standard),
     EmoteType.bttv => const BttvMeta(),
     EmoteType.ffz => const FfzMeta(),
-    EmoteType.sevenTv => SevenTvMeta(
-      unlisted: unlisted,
-      personalUse: personalUse,
-    ),
+    EmoteType.sevenTv => SevenTvMeta(unlisted: unlisted, personalUse: personalUse),
   },
   scales: {EmoteScale.medium: 'https://example.com/$id.png'},
   scope: scope,
@@ -28,14 +25,8 @@ Emote _emote(
 void main() {
   group('mergeEmoteLookup precedence', () {
     test('channel scope beats global scope', () {
-      final global = EmoteCatalog(
-        twitchGlobal: [_emote('g', 'Clash', EmoteType.twitch)],
-      );
-      final channel = EmoteCatalog(
-        twitchChannel: [
-          _emote('c', 'Clash', EmoteType.twitch, scope: EmoteScope.channel),
-        ],
-      );
+      final global = EmoteCatalog(twitchGlobal: [_emote('g', 'Clash', EmoteType.twitch)]);
+      final channel = EmoteCatalog(twitchChannel: [_emote('c', 'Clash', EmoteType.twitch, scope: EmoteScope.channel)]);
 
       final lookup = mergeEmoteLookup(global: global, channel: channel);
 
@@ -51,86 +42,49 @@ void main() {
       );
       expect(mergeEmoteLookup(global: all).byCode['Clash']!.id, '7tv');
 
-      final no7tv = EmoteCatalog(
-        twitchGlobal: all.twitchGlobal,
-        ffzGlobal: all.ffzGlobal,
-        bttvGlobal: all.bttvGlobal,
-      );
+      final no7tv = EmoteCatalog(twitchGlobal: all.twitchGlobal, ffzGlobal: all.ffzGlobal, bttvGlobal: all.bttvGlobal);
       expect(mergeEmoteLookup(global: no7tv).byCode['Clash']!.id, 'bttv');
 
-      final noBttv = EmoteCatalog(
-        twitchGlobal: all.twitchGlobal,
-        ffzGlobal: all.ffzGlobal,
-      );
+      final noBttv = EmoteCatalog(twitchGlobal: all.twitchGlobal, ffzGlobal: all.ffzGlobal);
       expect(mergeEmoteLookup(global: noBttv).byCode['Clash']!.id, 'ffz');
 
       final twitchOnly = EmoteCatalog(twitchGlobal: all.twitchGlobal);
       expect(mergeEmoteLookup(global: twitchOnly).byCode['Clash']!.id, 'tw');
     });
 
-    test(
-      'personal 7TV emotes beat third-party codes, Twitch keeps its own',
-      () {
-        final global = EmoteCatalog(
-          twitchGlobal: [_emote('g', 'TwitchCode', EmoteType.twitch)],
-          bttvGlobal: [_emote('b', 'ThirdCode', EmoteType.bttv)],
-        );
-        final personal = [
-          _emote('p1', 'Mine', EmoteType.sevenTv, scope: EmoteScope.personal),
-          _emote(
-            'p2',
-            'TwitchCode',
-            EmoteType.sevenTv,
-            scope: EmoteScope.personal,
-          ),
-          _emote(
-            'p3',
-            'ThirdCode',
-            EmoteType.sevenTv,
-            scope: EmoteScope.personal,
-          ),
-        ];
+    test('personal 7TV emotes beat third-party codes, Twitch keeps its own', () {
+      final global = EmoteCatalog(
+        twitchGlobal: [_emote('g', 'TwitchCode', EmoteType.twitch)],
+        bttvGlobal: [_emote('b', 'ThirdCode', EmoteType.bttv)],
+      );
+      final personal = [
+        _emote('p1', 'Mine', EmoteType.sevenTv, scope: EmoteScope.personal),
+        _emote('p2', 'TwitchCode', EmoteType.sevenTv, scope: EmoteScope.personal),
+        _emote('p3', 'ThirdCode', EmoteType.sevenTv, scope: EmoteScope.personal),
+      ];
 
-        final lookup = mergeEmoteLookup(global: global, personal: personal);
+      final lookup = mergeEmoteLookup(global: global, personal: personal);
 
-        expect(lookup.byCode['Mine']!.id, 'p1');
-        expect(lookup.byCode['TwitchCode']!.id, 'g');
-        expect(lookup.byCode['ThirdCode']!.id, 'p3');
-      },
-    );
+      expect(lookup.byCode['Mine']!.id, 'p1');
+      expect(lookup.byCode['TwitchCode']!.id, 'g');
+      expect(lookup.byCode['ThirdCode']!.id, 'p3');
+    });
 
     test('personal set state hides unapproved emotes', () {
       final personal = [
         _emote('ok', 'Approved', EmoteType.sevenTv, scope: EmoteScope.personal),
-        _emote(
-          'pending',
-          'Pending',
-          EmoteType.sevenTv,
-          scope: EmoteScope.personal,
-          personalUse: false,
-        ),
+        _emote('pending', 'Pending', EmoteType.sevenTv, scope: EmoteScope.personal, personalUse: false),
       ];
 
-      final lookup = mergeEmoteLookup(
-        global: EmoteCatalog(),
-        personal: personal,
-      );
+      final lookup = mergeEmoteLookup(global: EmoteCatalog(), personal: personal);
       expect(lookup.byCode.keys, ['Approved']);
 
-      final global = EmoteCatalog(
-        sevenTvGlobal: [
-          _emote('g', 'Global', EmoteType.sevenTv, personalUse: false),
-        ],
-      );
-      expect(mergeEmoteLookup(global: global).byCode.keys, [
-        'Global',
-      ], reason: 'state only gates personal sets');
+      final global = EmoteCatalog(sevenTvGlobal: [_emote('g', 'Global', EmoteType.sevenTv, personalUse: false)]);
+      expect(mergeEmoteLookup(global: global).byCode.keys, ['Global'], reason: 'state only gates personal sets');
     });
 
     test('account unlocks replace the matching Twitch global', () {
-      final global = EmoteCatalog(
-        twitchGlobal: [_emote('old', 'PrimePride', EmoteType.twitch)],
-      );
+      final global = EmoteCatalog(twitchGlobal: [_emote('old', 'PrimePride', EmoteType.twitch)]);
       final unlock = Emote(
         id: 'old',
         code: 'PrimePride',
@@ -140,10 +94,7 @@ void main() {
 
       final lookup = mergeEmoteLookup(global: global, accountUnlocks: [unlock]);
 
-      expect(
-        lookup.byCode['PrimePride']!.urlFor(EmoteScale.medium),
-        unlock.urlFor(EmoteScale.medium),
-      );
+      expect(lookup.byCode['PrimePride']!.urlFor(EmoteScale.medium), unlock.urlFor(EmoteScale.medium));
     });
 
     test('disabled providers and hidden unlisted 7TV are filtered', () {
@@ -159,10 +110,7 @@ void main() {
       expect(hidden.byCode.keys, ['BttvE', 'Visible']);
       expect(hidden.byCode.containsKey('Secret'), isFalse);
 
-      final disabled = mergeEmoteLookup(
-        global: global,
-        disabledProviders: {EmoteType.bttv},
-      );
+      final disabled = mergeEmoteLookup(global: global, disabledProviders: {EmoteType.bttv});
       expect(disabled.byCode.containsKey('BttvE'), isFalse);
 
       final allowed = mergeEmoteLookup(global: global, allowUnlisted7tv: true);
@@ -173,24 +121,14 @@ void main() {
       final lookup = mergeEmoteLookup(
         global: EmoteCatalog(
           bttvGlobal: [_emote('b', 'Shared', EmoteType.bttv)],
-          sevenTvGlobal: [
-            _emote('s', 'Shared', EmoteType.sevenTv, unlisted: true),
-          ],
+          sevenTvGlobal: [_emote('s', 'Shared', EmoteType.sevenTv, unlisted: true)],
         ),
         personal: [_emote('p', 'Shared', EmoteType.sevenTv)],
       );
-      expect(
-        lookup.byCode['Shared']?.id,
-        'p',
-        reason: 'the personal emote wins over the hidden unlisted 7TV one',
-      );
+      expect(lookup.byCode['Shared']?.id, 'p', reason: 'the personal emote wins over the hidden unlisted 7TV one');
 
       final personalOnly = mergeEmoteLookup(
-        global: EmoteCatalog(
-          sevenTvGlobal: [
-            _emote('s', 'Gone', EmoteType.sevenTv, unlisted: true),
-          ],
-        ),
+        global: EmoteCatalog(sevenTvGlobal: [_emote('s', 'Gone', EmoteType.sevenTv, unlisted: true)]),
         personal: [_emote('p', 'Gone', EmoteType.sevenTv)],
       );
       expect(personalOnly.byCode['Gone']?.id, 'p', reason: 'listed personal');

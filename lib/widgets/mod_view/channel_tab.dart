@@ -14,11 +14,7 @@ import '../island_metrics.dart';
 /// Channel-wide tools: stream actions for mods; bans, rosters, polls,
 /// predictions, and points for the broadcaster.
 class ChannelTab extends StatelessWidget {
-  const ChannelTab({
-    super.key,
-    required this.mod,
-    required this.moderationActive,
-  });
+  const ChannelTab({super.key, required this.mod, required this.moderationActive});
 
   final ModContext mod;
   final bool moderationActive;
@@ -38,10 +34,7 @@ class ChannelTab extends StatelessWidget {
       // clearance; a spacer here resized under the scroll and clamped back.
       primary: false,
       physics: const ClampingScrollPhysics(),
-      padding: islandListPadding(
-        context,
-        const EdgeInsets.fromLTRB(8, 4, 8, 24),
-      ),
+      padding: islandListPadding(context, const EdgeInsets.fromLTRB(8, 4, 8, 24)),
       children: [
         if (owner) ...[
           BannedSection(mod: mod),
@@ -71,8 +64,7 @@ class BannedSection extends ModTabWidget {
   State<BannedSection> createState() => _BannedSectionState();
 }
 
-class _BannedSectionState extends State<BannedSection>
-    with ModTabState<BannedSection>, AutomaticKeepAliveClientMixin {
+class _BannedSectionState extends State<BannedSection> with ModTabState<BannedSection>, AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
@@ -81,10 +73,7 @@ class _BannedSectionState extends State<BannedSection>
   @override
   void initState() {
     super.initState();
-    _banned = loader(
-      (mod) => mod.actions.getBannedUsers(mod.auth, mod.channel),
-      failure: mod.l10n.loadBannedFailed,
-    );
+    _banned = loader((mod) => mod.actions.getBannedUsers(mod.auth, mod.channel), failure: mod.l10n.loadBannedFailed);
   }
 
   Future<void> _unban(String login) => busy(login.toLowerCase(), () async {
@@ -111,9 +100,7 @@ class _BannedSectionState extends State<BannedSection>
       children: [
         ListenableBuilder(
           listenable: _banned,
-          builder: (_, _) => ModSectionHeader(
-            mod.l10n.bannedCount(_banned.value?.length ?? 0),
-          ),
+          builder: (_, _) => ModSectionHeader(mod.l10n.bannedCount(_banned.value?.length ?? 0)),
         ),
         ModLoadView(
           loader: _banned,
@@ -124,18 +111,12 @@ class _BannedSectionState extends State<BannedSection>
             children: [
               for (final ban in banned)
                 ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   title: Text(ban.userLogin),
                   subtitle: Text(_bannedSubtitle(mod.l10n, ban)),
                   trailing: isBusy(ban.userLogin.toLowerCase())
                       ? const ModSpinner()
-                      : OutlinedButton(
-                          onPressed: () => _unban(ban.userLogin),
-                          child: Text(mod.l10n.unban),
-                        ),
+                      : OutlinedButton(onPressed: () => _unban(ban.userLogin), child: Text(mod.l10n.unban)),
                 ),
             ],
           ),
@@ -155,18 +136,13 @@ String _bannedSubtitle(AppLocalizations l, BannedUser ban) {
         ? l.timedOutUnknown
         : l.timeoutUntil(formatYmdHm(until)),
     if (ban.reason?.isNotEmpty ?? false) '"${ban.reason}"',
-    if (ban.moderatorName?.isNotEmpty ?? false)
-      l.byModerator(ban.moderatorName!),
+    if (ban.moderatorName?.isNotEmpty ?? false) l.byModerator(ban.moderatorName!),
   ].join(' · ');
 }
 
 /// Moderator or VIP roster with add and remove. Broadcaster-only Helix.
 class RosterSection extends ModTabWidget {
-  const RosterSection({
-    super.key,
-    required super.mod,
-    required this.moderators,
-  });
+  const RosterSection({super.key, required super.mod, required this.moderators});
 
   final bool moderators;
 
@@ -174,8 +150,7 @@ class RosterSection extends ModTabWidget {
   State<RosterSection> createState() => _RosterSectionState();
 }
 
-class _RosterSectionState extends State<RosterSection>
-    with ModTabState<RosterSection>, AutomaticKeepAliveClientMixin {
+class _RosterSectionState extends State<RosterSection> with ModTabState<RosterSection>, AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
@@ -186,9 +161,7 @@ class _RosterSectionState extends State<RosterSection>
   void initState() {
     super.initState();
     _logins = loader(
-      (mod) => _mods
-          ? mod.actions.getModerators(mod.auth, mod.channel)
-          : mod.actions.getVips(mod.auth, mod.channel),
+      (mod) => _mods ? mod.actions.getModerators(mod.auth, mod.channel) : mod.actions.getVips(mod.auth, mod.channel),
       failure: _mods ? mod.l10n.loadModeratorsFailed : mod.l10n.loadVipsFailed,
     );
   }
@@ -214,19 +187,14 @@ class _RosterSectionState extends State<RosterSection>
     final confirmed = await confirmDialog(
       context,
       title: mod.l10n.removeUserTitle(login),
-      message: _mods
-          ? mod.l10n.removeModeratorMessage(login)
-          : mod.l10n.removeVipMessage(login),
+      message: _mods ? mod.l10n.removeModeratorMessage(login) : mod.l10n.removeVipMessage(login),
       confirmLabel: mod.l10n.remove,
       cancelLabel: mod.l10n.back,
       destructive: true,
     );
     if (!confirmed || !mounted) return;
     await busy(key, () async {
-      final ok = await mod.report(
-        _set(login, add: false),
-        done: mod.l10n.removedUser(login),
-      );
+      final ok = await mod.report(_set(login, add: false), done: mod.l10n.removedUser(login));
       if (ok) await _logins.load();
     });
   }
@@ -244,9 +212,7 @@ class _RosterSectionState extends State<RosterSection>
           children: [
             ListTile(
               contentPadding: const EdgeInsets.only(left: 16, right: 8),
-              title: ModSectionHeaderText(
-                count == null ? title : mod.l10n.titleWithCount(title, count),
-              ),
+              title: ModSectionHeaderText(count == null ? title : mod.l10n.titleWithCount(title, count)),
               trailing: FilledButton.icon(
                 onPressed: _add,
                 icon: const Icon(Icons.person_add, size: 18),
@@ -262,10 +228,7 @@ class _RosterSectionState extends State<RosterSection>
                 children: [
                   for (final login in logins)
                     ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 2,
-                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                       title: Text(login),
                       trailing: isBusy(login.toLowerCase())
                           ? const ModSpinner()
@@ -293,8 +256,7 @@ class StreamActions extends ModTabWidget {
   State<StreamActions> createState() => _StreamActionsState();
 }
 
-class _StreamActionsState extends State<StreamActions>
-    with ModTabState<StreamActions>, AutomaticKeepAliveClientMixin {
+class _StreamActionsState extends State<StreamActions> with ModTabState<StreamActions>, AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
@@ -306,10 +268,7 @@ class _StreamActionsState extends State<StreamActions>
       confirmLabel: mod.l10n.raid,
     );
     if (login == null) return;
-    await mod.report(
-      mod.actions.startRaid(mod.auth, mod.channel, login: login),
-      done: mod.l10n.raidStarted,
-    );
+    await mod.report(mod.actions.startRaid(mod.auth, mod.channel, login: login), done: mod.l10n.raidStarted);
   }
 
   Future<void> _unraid() async {
@@ -321,13 +280,7 @@ class _StreamActionsState extends State<StreamActions>
       destructive: true,
     );
     if (!confirmed) return;
-    await busy(
-      'unraid',
-      () => mod.report(
-        mod.actions.cancelRaid(mod.auth, mod.channel),
-        done: mod.l10n.raidCancelled,
-      ),
-    );
+    await busy('unraid', () => mod.report(mod.actions.cancelRaid(mod.auth, mod.channel), done: mod.l10n.raidCancelled));
   }
 
   Future<void> _commercial() async {
@@ -335,8 +288,7 @@ class _StreamActionsState extends State<StreamActions>
       context,
       title: mod.l10n.commercialLength,
       options: [
-        for (final seconds in const [30, 60, 90, 120, 150, 180])
-          (seconds, '${seconds}s', ''),
+        for (final seconds in const [30, 60, 90, 120, 150, 180]) (seconds, '${seconds}s', ''),
       ],
     );
     if (length == null) return;
@@ -356,11 +308,7 @@ class _StreamActionsState extends State<StreamActions>
     );
     if (description == null) return;
     await mod.report(
-      mod.actions.createMarker(
-        mod.auth,
-        mod.channel,
-        description: description.isEmpty ? null : description,
-      ),
+      mod.actions.createMarker(mod.auth, mod.channel, description: description.isEmpty ? null : description),
       done: mod.l10n.markerAdded,
     );
   }
@@ -391,13 +339,7 @@ class _StreamActionsState extends State<StreamActions>
       destructive: true,
     );
     if (!confirmed) return;
-    await busy(
-      'clear',
-      () => mod.report(
-        mod.actions.clearChat(mod.auth, mod.channel),
-        done: mod.l10n.chatCleared,
-      ),
-    );
+    await busy('clear', () => mod.report(mod.actions.clearChat(mod.auth, mod.channel), done: mod.l10n.chatCleared));
   }
 
   Future<void> _shoutout() async {
@@ -410,10 +352,7 @@ class _StreamActionsState extends State<StreamActions>
     if (login == null) return;
     await busy(
       'shoutout',
-      () => mod.report(
-        mod.actions.sendShoutout(mod.auth, mod.channel, login: login),
-        done: mod.l10n.shoutoutSent,
-      ),
+      () => mod.report(mod.actions.sendShoutout(mod.auth, mod.channel, login: login), done: mod.l10n.shoutoutSent),
     );
   }
 
@@ -422,13 +361,7 @@ class _StreamActionsState extends State<StreamActions>
     super.build(context);
     // Raids and commercials are broadcaster-only Helix (the broadcaster id
     // must match the token): mods get a dimmed tile that explains.
-    Widget tile(
-      String label,
-      IconData icon,
-      VoidCallback action, {
-      String? busyKey,
-      bool ownerOnly = false,
-    }) {
+    Widget tile(String label, IconData icon, VoidCallback action, {String? busyKey, bool ownerOnly = false}) {
       final gated = ownerOnly && !mod.isBroadcaster;
       return ModTile(
         icon: icon,
@@ -447,44 +380,13 @@ class _StreamActionsState extends State<StreamActions>
       aspectRatio: 0.92,
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
       tiles: [
-        tile(
-          mod.l10n.startRaid,
-          Icons.flight_takeoff_outlined,
-          _raid,
-          ownerOnly: true,
-        ),
-        tile(
-          mod.l10n.cancelRaid,
-          Icons.flight_land_outlined,
-          _unraid,
-          busyKey: 'unraid',
-          ownerOnly: true,
-        ),
-        tile(
-          mod.l10n.commercial,
-          Icons.monetization_on_outlined,
-          _commercial,
-          ownerOnly: true,
-        ),
+        tile(mod.l10n.startRaid, Icons.flight_takeoff_outlined, _raid, ownerOnly: true),
+        tile(mod.l10n.cancelRaid, Icons.flight_land_outlined, _unraid, busyKey: 'unraid', ownerOnly: true),
+        tile(mod.l10n.commercial, Icons.monetization_on_outlined, _commercial, ownerOnly: true),
         tile(mod.l10n.addMarker, Icons.bookmark_add_outlined, _marker),
-        tile(
-          mod.l10n.announce,
-          Icons.campaign_outlined,
-          _announce,
-          busyKey: 'announce',
-        ),
-        tile(
-          mod.l10n.clearChat,
-          Icons.delete_sweep_outlined,
-          _clear,
-          busyKey: 'clear',
-        ),
-        tile(
-          mod.l10n.shoutout,
-          Icons.record_voice_over_outlined,
-          _shoutout,
-          busyKey: 'shoutout',
-        ),
+        tile(mod.l10n.announce, Icons.campaign_outlined, _announce, busyKey: 'announce'),
+        tile(mod.l10n.clearChat, Icons.delete_sweep_outlined, _clear, busyKey: 'clear'),
+        tile(mod.l10n.shoutout, Icons.record_voice_over_outlined, _shoutout, busyKey: 'shoutout'),
       ],
     );
   }

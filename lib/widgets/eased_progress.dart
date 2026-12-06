@@ -5,8 +5,7 @@ import 'design_tokens.dart';
 
 /// One share for indicators that several runs take turns using. [sources] are
 /// ordered by precedence, and the first with a value wins.
-class ActiveProgress extends ChangeNotifier
-    implements ValueListenable<double?> {
+class ActiveProgress extends ChangeNotifier implements ValueListenable<double?> {
   ActiveProgress(this._sources) {
     for (final source in _sources) {
       source.addListener(notifyListeners);
@@ -38,32 +37,21 @@ class ActiveProgress extends ChangeNotifier
 /// at once instead of unwinding. [builder] gets the eased value, which holds
 /// its last figure after [progress] clears, and whether a run is active.
 class EasedProgress extends StatefulWidget {
-  const EasedProgress({
-    super.key,
-    required this.progress,
-    required this.builder,
-  });
+  const EasedProgress({super.key, required this.progress, required this.builder});
 
   final ValueListenable<double?> progress;
-  final Widget Function(BuildContext context, double value, bool active)
-  builder;
+  final Widget Function(BuildContext context, double value, bool active) builder;
 
   @override
   State<EasedProgress> createState() => _EasedProgressState();
 }
 
-class _EasedProgressState extends State<EasedProgress>
-    with SingleTickerProviderStateMixin {
-  late final _ease = AnimationController(
-    vsync: this,
-    duration: Motion.normal,
-    value: 1,
-  );
+class _EasedProgressState extends State<EasedProgress> with SingleTickerProviderStateMixin {
+  late final _ease = AnimationController(vsync: this, duration: Motion.normal, value: 1);
   double _from = 0;
   double _to = 0;
 
-  double get _value =>
-      _from + (_to - _from) * Motion.enter.transform(_ease.value);
+  double get _value => _from + (_to - _from) * Motion.enter.transform(_ease.value);
 
   @override
   void initState() {
@@ -107,7 +95,6 @@ class _EasedProgressState extends State<EasedProgress>
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _ease,
-    builder: (context, _) =>
-        widget.builder(context, _value, widget.progress.value != null),
+    builder: (context, _) => widget.builder(context, _value, widget.progress.value != null),
   );
 }

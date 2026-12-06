@@ -87,9 +87,7 @@ class EmoteVisibility extends ChangeNotifier {
     final changed = enabled ? _disabled.remove(type) : _disabled.add(type);
     if (!changed) return false;
     await _getPrefs();
-    await Settings.emoteProvidersDisabled.set(
-      _disabled.map((t) => t.name).toList(),
-    );
+    await Settings.emoteProvidersDisabled.set(_disabled.map((t) => t.name).toList());
     _notify();
     return true;
   }

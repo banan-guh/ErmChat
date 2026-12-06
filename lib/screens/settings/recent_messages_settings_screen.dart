@@ -12,12 +12,10 @@ class RecentMessagesSettingsScreen extends StatefulWidget {
   const RecentMessagesSettingsScreen({super.key, this.onChanged});
 
   @override
-  State<RecentMessagesSettingsScreen> createState() =>
-      _RecentMessagesSettingsScreenState();
+  State<RecentMessagesSettingsScreen> createState() => _RecentMessagesSettingsScreenState();
 }
 
-class _RecentMessagesSettingsScreenState
-    extends State<RecentMessagesSettingsScreen> {
+class _RecentMessagesSettingsScreenState extends State<RecentMessagesSettingsScreen> {
   RecentMessagesMode _mode = RecentMessagesMode.auto;
   final TextEditingController _customUrlController = TextEditingController();
 
@@ -99,10 +97,7 @@ class _RecentMessagesSettingsScreenState
             ),
             if (_mode == RecentMessagesMode.custom)
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: TextField(
                   controller: _customUrlController,
                   decoration: InputDecoration(

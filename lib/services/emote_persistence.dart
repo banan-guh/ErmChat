@@ -83,14 +83,10 @@ class EmotePersistence {
         final data = jsonDecode(raw) as Map<String, dynamic>;
         final catalog = EmoteCatalog.fromJsonMap(data['emotes']);
         final tierMatches =
-            (data['tier'] is! int || data['tier'] == tierIndex) &&
-            (!versioned || data['v'] == _globalVersion);
+            (data['tier'] is! int || data['tier'] == tierIndex) && (!versioned || data['v'] == _globalVersion);
         return (
           catalog: catalog,
-          tierMatches:
-              tierMatches &&
-              !_hasFlaglessModifier(catalog) &&
-              !_hasUnknownThirdPartySize(catalog),
+          tierMatches: tierMatches && !_hasFlaglessModifier(catalog) && !_hasUnknownThirdPartySize(catalog),
           ts: data['ts'] as String,
         );
       });
@@ -98,11 +94,7 @@ class EmotePersistence {
       final cachedTime = fetchTime ?? ts;
       final withinTtl = _now().difference(cachedTime) <= ttl;
       final fresh = withinTtl && parsed.tierMatches;
-      return (
-        catalog: _dropAccountGrants(parsed.catalog),
-        fresh: fresh,
-        savedAt: ts,
-      );
+      return (catalog: _dropAccountGrants(parsed.catalog), fresh: fresh, savedAt: ts);
     } catch (_) {
       logDebug('[EmotePersistence] failed to parse cached emotes');
       return (catalog: null, fresh: false, savedAt: null);
@@ -111,25 +103,19 @@ class EmotePersistence {
 
   // FFZ modifiers saved before their effect flags were stored would render
   // as plain overlays, so such a cache refetches once.
-  static bool _hasFlaglessModifier(EmoteCatalog catalog) =>
-      [...catalog.ffzGlobal, ...catalog.ffzChannel].any(
-        (e) =>
-            e.isZeroWidth &&
-            switch (e.meta) {
-              FfzMeta(effects: null) => true,
-              _ => false,
-            },
-      );
+  static bool _hasFlaglessModifier(EmoteCatalog catalog) => [...catalog.ffzGlobal, ...catalog.ffzChannel].any(
+    (e) =>
+        e.isZeroWidth &&
+        switch (e.meta) {
+          FfzMeta(effects: null) => true,
+          _ => false,
+        },
+  );
 
   // BTTV and FFZ emotes cached before dimensions were stored render square, so
   // such a cache refetches once.
   static bool _hasUnknownThirdPartySize(EmoteCatalog catalog) {
-    for (final e in [
-      ...catalog.bttvGlobal,
-      ...catalog.bttvChannel,
-      ...catalog.ffzGlobal,
-      ...catalog.ffzChannel,
-    ]) {
+    for (final e in [...catalog.bttvGlobal, ...catalog.bttvChannel, ...catalog.ffzGlobal, ...catalog.ffzChannel]) {
       if (e.meta case BttvMeta(sizeKnown: false)) return true;
       if (e.meta case FfzMeta(sizeKnown: false)) return true;
     }
@@ -139,27 +125,17 @@ class EmotePersistence {
   // Persisted Twitch lists must never rehydrate another account's grants.
   // Older builds wrote followers globally, where they leak into every channel.
   EmoteCatalog _dropAccountGrants(EmoteCatalog catalog) => catalog.copyWith(
-    twitchGlobal: catalog.twitchGlobal
-        .where((e) => !isTwitchSub(e) && !isTwitchFollower(e))
-        .toList(),
-    twitchChannel: catalog.twitchChannel
-        .where((e) => !isTwitchSub(e) && !isTwitchFollower(e))
-        .toList(),
+    twitchGlobal: catalog.twitchGlobal.where((e) => !isTwitchSub(e) && !isTwitchFollower(e)).toList(),
+    twitchChannel: catalog.twitchChannel.where((e) => !isTwitchSub(e) && !isTwitchFollower(e)).toList(),
     twitchSubs: const [],
   );
 
   /// Persists [catalog] stamped with [savedAt] (default now).
   /// Live edits pass the original fetch time so they never extend the TTL.
-  Future<void> save(
-    String key,
-    EmoteCatalog catalog,
-    Duration ttl, {
-    DateTime? savedAt,
-  }) async {
+  Future<void> save(String key, EmoteCatalog catalog, Duration ttl, {DateTime? savedAt}) async {
     // Low/nothing: persist Twitch too (zero network). Medium/high: non-Twitch
     // only. Per-account unlocks never persist.
-    final persistTwitch =
-        _tier() == EmoteFetchTier.low || _tier() == EmoteFetchTier.nothing;
+    final persistTwitch = _tier() == EmoteFetchTier.low || _tier() == EmoteFetchTier.nothing;
     List<Emote> keepTwitch(List<Emote> emotes) {
       if (!persistTwitch) return const [];
       return emotes.where((e) {
@@ -215,12 +191,7 @@ class EmotePersistence {
     required int tier,
     required bool versioned,
   }) => Isolate.run(
-    () => jsonEncode({
-      'ts': ts,
-      'tier': tier,
-      if (versioned) 'v': _globalVersion,
-      'emotes': catalog.toJsonMap(),
-    }),
+    () => jsonEncode({'ts': ts, 'tier': tier, if (versioned) 'v': _globalVersion, 'emotes': catalog.toJsonMap()}),
   );
 
   /// Prunes persisted registries for left channels.
@@ -253,9 +224,7 @@ class EmotePersistence {
     try {
       for (final key in await _metaStore.keys()) {
         if (key == SevenTvPersonalSets.personalSetsKey) continue;
-        if (key.startsWith('emotes5_') ||
-            key.startsWith('emotes4_') ||
-            key.startsWith('emotes3_')) {
+        if (key.startsWith('emotes5_') || key.startsWith('emotes4_') || key.startsWith('emotes3_')) {
           await _metaStore.delete(key);
         }
       }

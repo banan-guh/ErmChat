@@ -39,15 +39,9 @@ class WebpAnimInfo {
   final List<WebpFrameMeta> frames;
 }
 
-int _u24(Uint8List b, int o) =>
-    (b[o] & 0xff) | ((b[o + 1] & 0xff) << 8) | ((b[o + 2] & 0xff) << 16);
+int _u24(Uint8List b, int o) => (b[o] & 0xff) | ((b[o + 1] & 0xff) << 8) | ((b[o + 2] & 0xff) << 16);
 
-List<int> _u32(int v) => [
-  v & 0xff,
-  (v >> 8) & 0xff,
-  (v >> 16) & 0xff,
-  (v >> 24) & 0xff,
-];
+List<int> _u32(int v) => [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff];
 
 /// Parses WebP RIFF for animation metadata. Returns non-animated info if not WebP or no ANMF chunks.
 WebpAnimInfo parseWebpAnim(Uint8List bytes) {
@@ -60,14 +54,7 @@ WebpAnimInfo parseWebpAnim(Uint8List bytes) {
       bytes[9] != 0x45 ||
       bytes[10] != 0x42 ||
       bytes[11] != 0x50) {
-    return const WebpAnimInfo(
-      isAnimated: false,
-      hasAlpha: false,
-      canvasW: 0,
-      canvasH: 0,
-      bgColor: 0,
-      frames: [],
-    );
+    return const WebpAnimInfo(isAnimated: false, hasAlpha: false, canvasW: 0, canvasH: 0, bgColor: 0, frames: []);
   }
   var hasAlpha = false;
   var isAnimated = false;
@@ -93,10 +80,7 @@ WebpAnimInfo parseWebpAnim(Uint8List bytes) {
     } else if (fourcc == 'ANIM' && size >= 6) {
       isAnimated = true;
       bgColor =
-          bytes[bodyStart] |
-          (bytes[bodyStart + 1] << 8) |
-          (bytes[bodyStart + 2] << 16) |
-          (bytes[bodyStart + 3] << 24);
+          bytes[bodyStart] | (bytes[bodyStart + 1] << 8) | (bytes[bodyStart + 2] << 16) | (bytes[bodyStart + 3] << 24);
     } else if (fourcc == 'ANMF' && size >= 16) {
       isAnimated = true;
       // ANMF stores each offset halved: the true coordinate is 2 * value.
@@ -142,11 +126,7 @@ bool _frameHasAlpha(Uint8List b) {
   var p = 0;
   while (p + 8 <= b.length) {
     final fc = String.fromCharCodes(b.sublist(p, p + 4));
-    final sz =
-        (b[p + 4] & 0xff) |
-        ((b[p + 5] & 0xff) << 8) |
-        ((b[p + 6] & 0xff) << 16) |
-        ((b[p + 7] & 0xff) << 24);
+    final sz = (b[p + 4] & 0xff) | ((b[p + 5] & 0xff) << 8) | ((b[p + 6] & 0xff) << 16) | ((b[p + 7] & 0xff) << 24);
     if (fc == 'ALPH') return true;
     // The alpha chunk always precedes the bitstream chunk when present.
     if (fc == 'VP8 ' || fc == 'VP8L') return false;
@@ -168,16 +148,8 @@ Uint8List buildStandaloneFrameWebp(WebpFrameMeta f) {
     inner.add(0);
     inner.add(0);
     inner.add(0);
-    inner.addAll([
-      (f.w - 1) & 0xff,
-      ((f.w - 1) >> 8) & 0xff,
-      ((f.w - 1) >> 16) & 0xff,
-    ]);
-    inner.addAll([
-      (f.h - 1) & 0xff,
-      ((f.h - 1) >> 8) & 0xff,
-      ((f.h - 1) >> 16) & 0xff,
-    ]);
+    inner.addAll([(f.w - 1) & 0xff, ((f.w - 1) >> 8) & 0xff, ((f.w - 1) >> 16) & 0xff]);
+    inner.addAll([(f.h - 1) & 0xff, ((f.h - 1) >> 8) & 0xff, ((f.h - 1) >> 16) & 0xff]);
   }
   inner.addAll(f.bitstream);
   final riff = <int>[0x52, 0x49, 0x46, 0x46];
@@ -201,11 +173,7 @@ class WebpEngineCompositor {
   ui.Image? _stream;
 
   /// Composites [frameBitmap] atop the previous canvas with prior disposal applied. Caller owns the returned image.
-  Future<ui.Image> composite(
-    WebpFrameMeta? prevMeta,
-    WebpFrameMeta meta,
-    ui.Image frameBitmap,
-  ) async {
+  Future<ui.Image> composite(WebpFrameMeta? prevMeta, WebpFrameMeta meta, ui.Image frameBitmap) async {
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     if (_prev != null) {
@@ -214,23 +182,13 @@ class WebpEngineCompositor {
         // Dispose-to-background: clear prev frame's rect to transparent.
         final p = ui.Paint()..blendMode = ui.BlendMode.clear;
         canvas.drawRect(
-          ui.Rect.fromLTWH(
-            prevMeta.x.toDouble(),
-            prevMeta.y.toDouble(),
-            prevMeta.w.toDouble(),
-            prevMeta.h.toDouble(),
-          ),
+          ui.Rect.fromLTWH(prevMeta.x.toDouble(), prevMeta.y.toDouble(), prevMeta.w.toDouble(), prevMeta.h.toDouble()),
           p,
         );
       }
     }
-    final paint = ui.Paint()
-      ..blendMode = meta.noBlend ? ui.BlendMode.src : ui.BlendMode.srcOver;
-    canvas.drawImage(
-      frameBitmap,
-      ui.Offset(meta.x.toDouble(), meta.y.toDouble()),
-      paint,
-    );
+    final paint = ui.Paint()..blendMode = meta.noBlend ? ui.BlendMode.src : ui.BlendMode.srcOver;
+    canvas.drawImage(frameBitmap, ui.Offset(meta.x.toDouble(), meta.y.toDouble()), paint);
     final image = await recorder.endRecording().toImage(canvasW, canvasH);
     _prev = image;
     return image;
@@ -247,11 +205,7 @@ class WebpEngineCompositor {
   /// Composites one frame onto the retained streaming canvas and frees the
   /// previous one. The returned image is the retained canvas: clone it to
   /// display, but never dispose it. The compositor frees it on the next tick.
-  Future<ui.Image> compositeStream(
-    WebpFrameMeta? prevMeta,
-    WebpFrameMeta meta,
-    ui.Image frameBitmap,
-  ) async {
+  Future<ui.Image> compositeStream(WebpFrameMeta? prevMeta, WebpFrameMeta meta, ui.Image frameBitmap) async {
     final out = await composite(prevMeta, meta, frameBitmap);
     final old = _stream;
     _stream = out;

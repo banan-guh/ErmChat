@@ -54,10 +54,7 @@ class TwitchBadgeService {
   Future<void> fetchGlobalBadges(TwitchAuth auth) async {
     if (_globalFetched) return;
     await _inflight.run('global', () async {
-      final sets = await _fetchBadgeSets(
-        Uri.parse('https://api.twitch.tv/helix/chat/badges/global'),
-        auth,
-      );
+      final sets = await _fetchBadgeSets(Uri.parse('https://api.twitch.tv/helix/chat/badges/global'), auth);
       if (sets.isEmpty) {
         // Don't latch failures; retry on next call.
         return;
@@ -70,27 +67,14 @@ class TwitchBadgeService {
     });
   }
 
-  Future<void> fetchChannelBadges(
-    TwitchAuth auth,
-    String broadcasterId,
-    String channel,
-  ) {
+  Future<void> fetchChannelBadges(TwitchAuth auth, String broadcasterId, String channel) {
     if (_channelBadgesFetched.contains(channel)) return Future.value();
-    return _inflight.run(
-      'channel:$channel',
-      () => _doFetchChannelBadges(auth, broadcasterId, channel),
-    );
+    return _inflight.run('channel:$channel', () => _doFetchChannelBadges(auth, broadcasterId, channel));
   }
 
-  Future<void> _doFetchChannelBadges(
-    TwitchAuth auth,
-    String broadcasterId,
-    String channel,
-  ) async {
+  Future<void> _doFetchChannelBadges(TwitchAuth auth, String broadcasterId, String channel) async {
     final sets = await _fetchBadgeSets(
-      Uri.parse(
-        'https://api.twitch.tv/helix/chat/badges?broadcaster_id=$broadcasterId',
-      ),
+      Uri.parse('https://api.twitch.tv/helix/chat/badges?broadcaster_id=$broadcasterId'),
       auth,
     );
     if (sets.isNotEmpty) {
@@ -103,8 +87,7 @@ class TwitchBadgeService {
 
   /// Channel badges override global ones with the same set id.
   BadgeVersion? resolveBadge(String channel, String setId, String versionId) =>
-      _channelBadges[channel]?[setId]?.versions[versionId] ??
-      _globalBadges[setId]?.versions[versionId];
+      _channelBadges[channel]?[setId]?.versions[versionId] ?? _globalBadges[setId]?.versions[versionId];
 
   void clearChannel(String channel) {
     _channelBadges.remove(channel);
@@ -125,8 +108,7 @@ class TwitchBadgeService {
   }
 
   Future<void> fetchChannelAvatar(TwitchAuth auth, String broadcasterId) {
-    if (_channelAvatars.containsKey(broadcasterId) ||
-        _avatarSettled.contains(broadcasterId)) {
+    if (_channelAvatars.containsKey(broadcasterId) || _avatarSettled.contains(broadcasterId)) {
       return Future.value();
     }
     final retryAt = _avatarRetryAt[broadcasterId];
@@ -134,20 +116,12 @@ class TwitchBadgeService {
       if (_now().isBefore(retryAt)) return Future.value();
       _avatarRetryAt.remove(broadcasterId);
     }
-    return _inflight.run(
-      'avatar:$broadcasterId',
-      () => _doFetchChannelAvatar(auth, broadcasterId),
-    );
+    return _inflight.run('avatar:$broadcasterId', () => _doFetchChannelAvatar(auth, broadcasterId));
   }
 
-  Future<void> _doFetchChannelAvatar(
-    TwitchAuth auth,
-    String broadcasterId,
-  ) async {
+  Future<void> _doFetchChannelAvatar(TwitchAuth auth, String broadcasterId) async {
     try {
-      final uri = Uri.parse(
-        'https://api.twitch.tv/helix/users?id=$broadcasterId',
-      );
+      final uri = Uri.parse('https://api.twitch.tv/helix/users?id=$broadcasterId');
       final headers = _headers(auth);
       final res = await _client.get(uri, headers: headers).timeout(httpTimeout);
       if (res.statusCode != 200) {
@@ -196,16 +170,10 @@ class TwitchBadgeService {
   /// a bare `Bearer `, which Twitch rejects as malformed.
   static Map<String, String> _headers(TwitchAuth auth) {
     final token = auth.accessToken;
-    return {
-      'Client-ID': TwitchConfig.clientId,
-      if (token != null) 'Authorization': 'Bearer $token',
-    };
+    return {'Client-ID': TwitchConfig.clientId, if (token != null) 'Authorization': 'Bearer $token'};
   }
 
-  Future<Map<String, BadgeSet>> _fetchBadgeSets(
-    Uri uri,
-    TwitchAuth auth,
-  ) async {
+  Future<Map<String, BadgeSet>> _fetchBadgeSets(Uri uri, TwitchAuth auth) async {
     try {
       final headers = _headers(auth);
       final res = await _client.get(uri, headers: headers).timeout(httpTimeout);
@@ -225,16 +193,9 @@ class TwitchBadgeService {
         for (final v in versionsList) {
           final vMap = v as Map<String, dynamic>;
           final id = vMap['id'] as String?;
-          final imageUrl =
-              (vMap['image_url_4x'] ??
-                      vMap['image_url_2x'] ??
-                      vMap['image_url_1x'])
-                  as String?;
+          final imageUrl = (vMap['image_url_4x'] ?? vMap['image_url_2x'] ?? vMap['image_url_1x']) as String?;
           if (id == null || imageUrl == null) continue;
-          versions[id] = BadgeVersion(
-            imageUrl: imageUrl,
-            title: vMap['title'] as String?,
-          );
+          versions[id] = BadgeVersion(imageUrl: imageUrl, title: vMap['title'] as String?);
         }
         if (versions.isNotEmpty) {
           sets[setId] = BadgeSet(versions: versions);

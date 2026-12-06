@@ -102,8 +102,7 @@ class ComposerBar extends StatelessWidget {
       listenable: _enabledInputs(controller, mod, dragTick),
       builder: (context, _) {
         // Landscape moves the channel status into the hint.
-        final landscape =
-            MediaQuery.orientationOf(context) == Orientation.landscape;
+        final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
         // Search borrows the input box with its own controllers, reading the
         // live channel per event so tab flips never leak.
         final searchBorrowed = search.open && search.selectedChannel() != null;
@@ -160,9 +159,7 @@ class ComposerBar extends StatelessWidget {
                   focusNode: controller.focusNode,
                   onSend: controller.send,
                   onSendLongPress: controller.recallLastSent,
-                  onSpamStart: controller.sendSwipeMenu()
-                      ? controller.startSpam
-                      : null,
+                  onSpamStart: controller.sendSwipeMenu() ? controller.startSpam : null,
                   onSpamStop: controller.stopSpam,
                   onTap: controller.onTapClearSuggestions,
                   onEmoteToggle: controller.toggleEmoteMenu,
@@ -172,18 +169,12 @@ class ComposerBar extends StatelessWidget {
                     modesInRow:
                         modeRow &&
                         controller.selectedChannel != null &&
-                        modesFitRow(
-                          context,
-                          controller,
-                          controller.selectedChannel!,
-                        ),
+                        modesFitRow(context, controller, controller.selectedChannel!),
                   ),
                   inputFormatters: [controller.autocompleteRevert],
                   // Keeps the hint in the line while the row hides.
                   floatHint: hideRowTyping && !classic ? false : null,
-                  onContentInserted: uploads == null
-                      ? null
-                      : (content) => uploads!.uploadInserted(context, content),
+                  onContentInserted: uploads == null ? null : (content) => uploads!.uploadInserted(context, content),
                   borderless: !classic,
                   // No island to trace, so uploads and reloads shade the field.
                   fillProgress: classic ? progress : null,
@@ -206,11 +197,7 @@ class ComposerBar extends StatelessWidget {
 }
 
 /// What the field's enabled state and borrowed modes follow.
-Listenable _enabledInputs(
-  ComposerController controller,
-  ModPanels mod,
-  Listenable dragTick,
-) => Listenable.merge([
+Listenable _enabledInputs(ComposerController controller, ModPanels mod, Listenable dragTick) => Listenable.merge([
   controller.cooldownLabel,
   controller.chatConn.connectionStateNotifier,
   // Auth switches must re-render at once, not on the next connection bump.
@@ -258,14 +245,10 @@ class ComposerRowButton extends StatelessWidget {
       if (searchBorrowed || termsBorrowed) {
         // Side column holds the field owner's action, in place of send.
         if (!send) return const SizedBox.shrink();
-        return Center(
-          child: searchBorrowed ? search.filterButton() : mod.termsSubmitSlot(),
-        );
+        return Center(child: searchBorrowed ? search.filterButton() : mod.termsSubmitSlot());
       }
       final scheme = Theme.of(context).colorScheme;
-      final accent = controller.focusNode.hasFocus
-          ? scheme.primary
-          : scheme.onSurfaceVariant;
+      final accent = controller.focusNode.hasFocus ? scheme.primary : scheme.onSurfaceVariant;
       if (!send) {
         // One of the row's buttons, so it keeps their color through focus.
         return IconButton(
@@ -290,19 +273,10 @@ class ComposerRowButton extends StatelessWidget {
             highlightColor: scheme.onSurface.withValues(alpha: 0.04),
             // Modes under the column push the icon up beside the first line.
             child: Align(
-              alignment: controller.modesUnderSend.value
-                  ? Alignment.topCenter
-                  : Alignment.center,
+              alignment: controller.modesUnderSend.value ? Alignment.topCenter : Alignment.center,
               child: Padding(
-                padding: EdgeInsets.only(
-                  top: controller.modesUnderSend.value ? 16 : 0,
-                ),
-                child: Icon(
-                  Icons.send,
-                  color: enabled
-                      ? accent
-                      : scheme.onSurface.withValues(alpha: 0.38),
-                ),
+                padding: EdgeInsets.only(top: controller.modesUnderSend.value ? 16 : 0),
+                child: Icon(Icons.send, color: enabled ? accent : scheme.onSurface.withValues(alpha: 0.38)),
               ),
             ),
           ),
@@ -356,8 +330,7 @@ class ComposerModeRow extends StatelessWidget {
       return ListenableBuilder(
         listenable: _enabledInputs(controller, mod, dragTick),
         builder: (context, _) {
-          final searchBorrowed =
-              search.open && search.selectedChannel() != null;
+          final searchBorrowed = search.open && search.selectedChannel() != null;
           if (searchBorrowed) {
             return const SizedBox.shrink();
           }
@@ -367,11 +340,7 @@ class ComposerModeRow extends StatelessWidget {
               controller: controller,
               selectedTabIndex: selectedTabIndex,
               builder: (context) => _swipeSlide(
-                swipeShown(
-                  controller.chat.names,
-                  swipePage.value,
-                  controller.selectedChannel,
-                ),
+                swipeShown(controller.chat.names, swipePage.value, controller.selectedChannel),
                 (channel) {
                   final width = _modesWidth(context, controller, channel);
                   final wide = width != null && width > gap;
@@ -382,19 +351,11 @@ class ComposerModeRow extends StatelessWidget {
                     return const SizedBox.shrink();
                   }
                   final line = Align(
-                    alignment: alignStart
-                        ? AlignmentDirectional.centerStart
-                        : Alignment.center,
+                    alignment: alignStart ? AlignmentDirectional.centerStart : Alignment.center,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: _modeRowPad,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: _modeRowPad),
                       child: Text(
-                        controller.chat
-                            .channelFor(channel)!
-                            .info
-                            .modes
-                            .join(' · '),
+                        controller.chat.channelFor(channel)!.info.modes.join(' · '),
                         style: _statusStyle(context),
                         maxLines: 1,
                         softWrap: false,
@@ -432,22 +393,13 @@ class ComposerModeRow extends StatelessWidget {
 const double _modeRowPad = 8;
 
 /// Whether [channel]'s room modes fit the button row gap.
-bool modesFitRow(
-  BuildContext context,
-  ComposerController controller,
-  String channel,
-) {
+bool modesFitRow(BuildContext context, ComposerController controller, String channel) {
   final width = _modesWidth(context, controller, channel);
-  return width != null &&
-      width <= controller.modeGap.value + controller.modeSendRoom;
+  return width != null && width <= controller.modeGap.value + controller.modeSendRoom;
 }
 
 /// [channel]'s modes line width with its padding, or null without modes.
-double? _modesWidth(
-  BuildContext context,
-  ComposerController controller,
-  String channel,
-) {
+double? _modesWidth(BuildContext context, ComposerController controller, String channel) {
   final modes = controller.chat.channelFor(channel)?.info.modes ?? const [];
   if (modes.isEmpty) return null;
   final line = TextPainter(
@@ -464,11 +416,7 @@ double? _modesWidth(
 /// Rebuilds [builder] when the selected channel or its info changes; binds
 /// the current channel's notifiers since swipes skip setState.
 class _ChannelListener extends StatelessWidget {
-  const _ChannelListener({
-    required this.controller,
-    required this.selectedTabIndex,
-    required this.builder,
-  });
+  const _ChannelListener({required this.controller, required this.selectedTabIndex, required this.builder});
 
   final ComposerController controller;
   final ValueListenable<int> selectedTabIndex;
@@ -478,9 +426,7 @@ class _ChannelListener extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: selectedTabIndex,
     builder: (context, _) {
-      final info = controller.chat
-          .channelFor(controller.selectedChannel ?? '')
-          ?.info;
+      final info = controller.chat.channelFor(controller.selectedChannel ?? '')?.info;
       return ListenableBuilder(
         listenable: Listenable.merge([
           info?.version ?? _emptyVersion,
@@ -548,8 +494,7 @@ class ComposerStatusRow extends StatelessWidget {
 }
 
 /// Hidden while search borrows the field; terms keeps it so island height holds.
-bool composerStatusHidden(SearchPanels search) =>
-    search.open && search.selectedChannel() != null;
+bool composerStatusHidden(SearchPanels search) => search.open && search.selectedChannel() != null;
 
 /// Status line text style; explicit so height measures away from the island.
 TextStyle _statusStyle(BuildContext context, {Color? color}) {
@@ -595,12 +540,8 @@ double composerStatusHeight(
 }) {
   final portrait = MediaQuery.orientationOf(context) != Orientation.landscape;
   return (
-    status: showStatus && portrait
-        ? _footerStatus(context, controller, channel, modeRow: modeRow)
-        : '',
-    failed:
-        showFailed &&
-        controller.chat.loadFailedChannels.value.contains(channel),
+    status: showStatus && portrait ? _footerStatus(context, controller, channel, modeRow: modeRow) : '',
+    failed: showFailed && controller.chat.loadFailedChannels.value.contains(channel),
     joinFailed: showFailed && controller.chatConn.isChannelJoinFailed(channel),
   );
 }
@@ -618,29 +559,16 @@ double _statusLineHeight(BuildContext context) {
   return h;
 }
 
-double _statusRowHeight(
-  ({String status, bool failed, bool joinFailed}) lines,
-  double lineH,
-) {
+double _statusRowHeight(({String status, bool failed, bool joinFailed}) lines, double lineH) {
   if (lines.status.isEmpty && !lines.failed && !lines.joinFailed) return 0;
-  return (lines.status.isEmpty ? 0 : lineH) +
-      (lines.failed ? lineH : 0) +
-      (lines.joinFailed ? lineH : 0) +
-      _statusFoot;
+  return (lines.status.isEmpty ? 0 : lineH) + (lines.failed ? lineH : 0) + (lines.joinFailed ? lineH : 0) + _statusFoot;
 }
 
 /// Status line text: the stream part alone when room modes ride the row.
-String _footerStatus(
-  BuildContext context,
-  ComposerController controller,
-  String channel, {
-  required bool modeRow,
-}) {
+String _footerStatus(BuildContext context, ComposerController controller, String channel, {required bool modeRow}) {
   final info = controller.chat.channelFor(channel)?.info;
   if (info == null) return '';
-  return modeRow && modesFitRow(context, controller, channel)
-      ? info.stream
-      : info.status;
+  return modeRow && modesFitRow(context, controller, channel) ? info.stream : info.status;
 }
 
 /// Room under the status lines clearing the island's rounded edge.
@@ -674,9 +602,7 @@ class _StatusRow extends StatelessWidget {
         duration: Motion.fast,
         curve: Motion.move,
         alignment: Alignment.topCenter,
-        child: channel == null
-            ? const SizedBox.shrink()
-            : _lines(context, channel),
+        child: channel == null ? const SizedBox.shrink() : _lines(context, channel),
       );
     },
   );
@@ -696,19 +622,13 @@ class _StatusRow extends StatelessWidget {
       height: _statusRowHeight(lines, lineH),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: classic
-            ? CrossAxisAlignment.start
-            : CrossAxisAlignment.center,
+        crossAxisAlignment: classic ? CrossAxisAlignment.start : CrossAxisAlignment.center,
         children: [
           if (lines.status.isNotEmpty)
             SizedBox(
               height: lineH,
               child: Padding(
-                padding: EdgeInsets.only(
-                  left: classic ? 20 : 12,
-                  right: 12,
-                  bottom: 4,
-                ),
+                padding: EdgeInsets.only(left: classic ? 20 : 12, right: 12, bottom: 4),
                 child: Text(
                   lines.status,
                   style: _statusStyle(context),
@@ -743,8 +663,7 @@ class _StatusRow extends StatelessWidget {
                 padding: EdgeInsets.only(left: classic ? 20 : 0, bottom: 4),
                 child: InkWell(
                   // Re-runs the join now instead of waiting for the sweep.
-                  onTap: () =>
-                      unawaited(controller.chatConn.subscribeChannel(channel)),
+                  onTap: () => unawaited(controller.chatConn.subscribeChannel(channel)),
                   child: Text(
                     context.l10n.joinFailedRetry,
                     style: _statusStyle(
@@ -764,10 +683,7 @@ class _StatusRow extends StatelessWidget {
 
 /// Each channel's [build] at its page offset, clipped so chrome slides with
 /// its page mid-swipe. Keyed by channel to keep state when a swipe starts.
-Widget _swipeSlide(
-  List<(String, double)> shown,
-  Widget Function(String channel) build,
-) => LayoutBuilder(
+Widget _swipeSlide(List<(String, double)> shown, Widget Function(String channel) build) => LayoutBuilder(
   builder: (context, constraints) => ClipRect(
     child: Stack(
       alignment: Alignment.center,

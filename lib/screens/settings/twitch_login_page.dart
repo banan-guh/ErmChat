@@ -22,10 +22,7 @@ class TwitchLoginPage extends StatefulWidget {
   const TwitchLoginPage({super.key, required this.authUrl, this.onCookies});
 
   /// A [LoginPresenter] that pushes this page from [context].
-  static LoginPresenter presenter(
-    BuildContext context, {
-    ValueChanged<String>? onCookies,
-  }) =>
+  static LoginPresenter presenter(BuildContext context, {ValueChanged<String>? onCookies}) =>
       (url) => Navigator.of(context).push<String>(
         MaterialPageRoute(
           builder: (_) => TwitchLoginPage(authUrl: url, onCookies: onCookies),
@@ -78,16 +75,9 @@ class TwitchLoginPage extends StatefulWidget {
   static Future<Map<String, String>> _readJar() async {
     final manager = WebViewCookieManager();
     final pairs = <String, String>{};
-    for (final host in const [
-      'www.twitch.tv',
-      'id.twitch.tv',
-      'passport.twitch.tv',
-      'player.twitch.tv',
-    ]) {
+    for (final host in const ['www.twitch.tv', 'id.twitch.tv', 'passport.twitch.tv', 'player.twitch.tv']) {
       try {
-        final cookies = await manager.getCookies(
-          domain: Uri.parse('https://$host'),
-        );
+        final cookies = await manager.getCookies(domain: Uri.parse('https://$host'));
         for (final cookie in cookies) {
           if (cookie.name.isEmpty) continue;
           pairs.putIfAbsent(cookie.name, () => cookie.value);
@@ -99,8 +89,7 @@ class TwitchLoginPage extends StatefulWidget {
     return pairs;
   }
 
-  static String _join(Map<String, String> pairs) =>
-      pairs.entries.map((e) => '${e.key}=${e.value}').join('; ');
+  static String _join(Map<String, String> pairs) => pairs.entries.map((e) => '${e.key}=${e.value}').join('; ');
 
   @override
   State<TwitchLoginPage> createState() => _TwitchLoginPageState();
@@ -149,10 +138,7 @@ class _TwitchLoginPageState extends State<TwitchLoginPage> {
   // own document.cookie misses HttpOnly cookies such as auth-token.
   Future<void> _finish(String url) async {
     // A wedged cookie call must not hold the login page open.
-    final cookies = await _readSessionCookies().timeout(
-      const Duration(seconds: 3),
-      onTimeout: () => null,
-    );
+    final cookies = await _readSessionCookies().timeout(const Duration(seconds: 3), onTimeout: () => null);
     if (cookies != null && cookies.isNotEmpty) widget.onCookies?.call(cookies);
     if (mounted) Navigator.of(context).pop(url);
   }
@@ -170,9 +156,7 @@ class _TwitchLoginPageState extends State<TwitchLoginPage> {
   // Fallback for a platform that cannot list its own cookie jar.
   Future<String?> _readPageCookies() async {
     try {
-      final raw = await _controller.runJavaScriptReturningResult(
-        'document.cookie',
-      );
+      final raw = await _controller.runJavaScriptReturningResult('document.cookie');
       // Android returns the string JSON-quoted, iOS bare.
       var cookies = raw is String ? raw : raw.toString();
       if (cookies.startsWith('"')) cookies = jsonDecode(cookies) as String;
@@ -191,10 +175,7 @@ class _TwitchLoginPageState extends State<TwitchLoginPage> {
         bottom: _progress < 100
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(2),
-                child: LinearProgressIndicator(
-                  value: _progress == 0 ? null : _progress / 100,
-                  minHeight: 2,
-                ),
+                child: LinearProgressIndicator(value: _progress == 0 ? null : _progress / 100, minHeight: 2),
               )
             : null,
       ),

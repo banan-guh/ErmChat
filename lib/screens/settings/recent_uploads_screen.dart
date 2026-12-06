@@ -88,11 +88,7 @@ class _RecentUploadsScreenState extends State<RecentUploadsScreen> {
         if (_clearing)
           const Padding(
             padding: EdgeInsets.all(14),
-            child: SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
           )
         else if (_uploads.isNotEmpty)
           IconButton(
@@ -110,25 +106,16 @@ class _RecentUploadsScreenState extends State<RecentUploadsScreen> {
               itemBuilder: (context, index) {
                 final upload = _uploads[index];
                 final deleteLink = upload.deleteLink?.trim();
-                final hasDeleteLink =
-                    deleteLink != null && deleteLink.isNotEmpty;
+                final hasDeleteLink = deleteLink != null && deleteLink.isNotEmpty;
                 return ListTile(
                   dense: true,
                   leading: const Icon(Icons.link),
-                  title: Text(
-                    upload.imageLink,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  title: Text(upload.imageLink, overflow: TextOverflow.ellipsis),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        formatTimestamp(
-                          upload.timestamp,
-                          kDefaultTimestampFormat,
-                        ),
-                      ),
+                      Text(formatTimestamp(upload.timestamp, kDefaultTimestampFormat)),
                       if (hasDeleteLink)
                         InkWell(
                           onTap: () => _openDeleteLink(upload),
@@ -153,8 +140,7 @@ class _RecentUploadsScreenState extends State<RecentUploadsScreen> {
                       : IconButton(
                           icon: const Icon(Icons.image_outlined),
                           tooltip: context.l10n.expandImage,
-                          onPressed: () =>
-                              showImageEmbedViewer(context, upload.imageLink),
+                          onPressed: () => showImageEmbedViewer(context, upload.imageLink),
                         ),
                 );
               },

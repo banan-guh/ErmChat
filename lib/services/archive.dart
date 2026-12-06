@@ -18,9 +18,7 @@ import 'fake_chat_feed.dart';
 /// store opens lazily on first use; if it cannot open (for example after a
 /// downgrade) the archive logs once and acts empty, and chat is unaffected.
 class Archive {
-  Archive(this.store, {this.createTimer = Timer.new})
-    : writer = ArchiveWriter(store),
-      sets = SetHistory(store) {
+  Archive(this.store, {this.createTimer = Timer.new}) : writer = ArchiveWriter(store), sets = SetHistory(store) {
     reader = ArchiveReader(store, unsealed: writer.unsealed, sets: sets);
   }
 
@@ -75,12 +73,8 @@ class Archive {
         // The open prunes once, so the chosen limits apply before it.
         await Prefs.load();
         final prefsMs = sw.elapsedMilliseconds;
-        ArchiveStore.retention = Duration(
-          days: Settings.archiveRetentionDays.value,
-        );
-        ArchiveStore.channelCapBytes = capBytes(
-          Settings.archiveChannelCapMb.value,
-        );
+        ArchiveStore.retention = Duration(days: Settings.archiveRetentionDays.value);
+        ArchiveStore.channelCapBytes = capBytes(Settings.archiveChannelCapMb.value);
         final path = await defaultPath();
         final pathMs = sw.elapsedMilliseconds;
         final store = await ArchiveStore.open(path);
@@ -105,10 +99,7 @@ class Archive {
   /// Opening blocks on the platform's reply, and a hot restart can lose that
   /// reply, so a stuck open must not hang every read and write forever.
   @visibleForTesting
-  static Future<ArchiveStore?> withOpenTimeout(
-    Future<ArchiveStore?> opening, {
-    Duration timeout = openTimeout,
-  }) async {
+  static Future<ArchiveStore?> withOpenTimeout(Future<ArchiveStore?> opening, {Duration timeout = openTimeout}) async {
     try {
       return await opening.timeout(timeout);
     } on TimeoutException {
@@ -217,32 +208,19 @@ class Archive {
 
   /// Keeps the day [start] to [end] of [channel] past retention, or releases
   /// it. Never throws.
-  Future<void> setDayKept(
-    String channel,
-    DateTime start,
-    DateTime end, {
-    required bool keep,
-  }) => _quiet((s) {
+  Future<void> setDayKept(String channel, DateTime start, DateTime end, {required bool keep}) => _quiet((s) {
     final from = start.millisecondsSinceEpoch;
     final to = end.millisecondsSinceEpoch;
     const kind = ArchiveReader.dayPin;
-    return keep
-        ? s.addPin(channel, from, to, kind)
-        : s.removePin(channel, from, to, kind);
+    return keep ? s.addPin(channel, from, to, kind) : s.removePin(channel, from, to, kind);
   });
 
   /// Remembers the video on demand of broadcast [streamId]. Never throws.
-  Future<void> setVod(String streamId, String vodId) =>
-      _quiet((s) => s.setVod(streamId, vodId));
+  Future<void> setVod(String streamId, String vodId) => _quiet((s) => s.setVod(streamId, vodId));
 
   /// Records rows by [login] (everyone when null) from [from] to [to] as
   /// deleted, for rows already sealed. Never throws.
-  Future<void> recordModeration(
-    String channel,
-    String? login,
-    DateTime from,
-    DateTime to,
-  ) {
+  Future<void> recordModeration(String channel, String? login, DateTime from, DateTime to) {
     if (!FakeChatFeed.archived && FakeChatFeed.ownsLogin(login)) {
       return Future.value();
     }
@@ -261,11 +239,7 @@ class Archive {
   /// Records an edit of every id in [messageIds] in one store transaction: drop
   /// them or mark them deleted. A row still in the writer's tail changes there.
   /// Never throws.
-  Future<void> recordEdits(
-    String channel,
-    Iterable<String> messageIds,
-    ArchiveEdit edit,
-  ) async {
+  Future<void> recordEdits(String channel, Iterable<String> messageIds, ArchiveEdit edit) async {
     try {
       await writer.recordEdits(channel, messageIds, edit);
     } catch (e) {

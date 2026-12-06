@@ -29,13 +29,7 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
 
   // Kernel system-line write plus truncate, shared by every system sink.
   // [keep] archives the row it inserted, the newest one.
-  void writeSystem(
-    String channel,
-    String text, {
-    Color? accent,
-    String? messageId,
-    bool keep = false,
-  }) {
+  void writeSystem(String channel, String text, {Color? accent, String? messageId, bool keep = false}) {
     final added = chat.addSystemMessage(
       channel,
       text,
@@ -44,18 +38,14 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
       maxMessages: ref.read(maxMessagesPerChannelProvider),
     );
     if (added && keep) {
-      archive?.writer.add(
-        channel,
-        chat.channelFor(channel)!.messages.items.first,
-      );
+      archive?.writer.add(channel, chat.channelFor(channel)!.messages.items.first);
     }
   }
 
   final ignores = ref.read(ignoreManagerProvider);
   chat.filter.rule = ChatHideRule(
     isReady: () => ref.read(chatReadyProvider),
-    isBlocked: (login) =>
-        ref.read(blockedLoginsProvider).contains(login.toLowerCase()),
+    isBlocked: (login) => ref.read(blockedLoginsProvider).contains(login.toLowerCase()),
     ignoreManager: ignores,
     sharedChatMode: () => Settings.sharedChatMode.value,
   ).call;
@@ -111,18 +101,9 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
         getSelectedChannel: () => ref.read(selectedChannelProvider),
         getMaxMessagesPerChannel: () => ref.read(maxMessagesPerChannelProvider),
         onSystemMessage: (channel, text, {accent, messageId, keep = false}) =>
-            writeSystem(
-              channel,
-              text,
-              accent: accent,
-              messageId: messageId,
-              keep: keep,
-            ),
-        onConnStatus: (channel, status) => chat.addConnStatus(
-          channel,
-          status,
-          maxMessages: ref.read(maxMessagesPerChannelProvider),
-        ),
+            writeSystem(channel, text, accent: accent, messageId: messageId, keep: keep),
+        onConnStatus: (channel, status) =>
+            chat.addConnStatus(channel, status, maxMessages: ref.read(maxMessagesPerChannelProvider)),
         onBanner: signals.banner.emit,
         onLoginExpired: signals.loginExpired.emit,
         onSendNotDelivered: signals.sendNotDelivered.emit,
@@ -145,40 +126,27 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
           ref.read(chatHistoryControllerProvider).refetchAll();
           ref.read(reconnectedTickProvider.notifier).bump();
         },
-        onMention: (channel, msg) =>
-            ref.read(mentionNotifierProvider).handle(channel, msg),
+        onMention: (channel, msg) => ref.read(mentionNotifierProvider).handle(channel, msg),
         onWhisper: signals.whisper.emit,
         getMacros: () => ref.read(macrosProvider),
-        isBlocked: (login) =>
-            ref.read(blockedLoginsProvider).contains(login.toLowerCase()),
-        onArchiveMessage: archive == null
-            ? null
-            : (channel, msg) => archive.writer.add(channel, msg),
+        isBlocked: (login) => ref.read(blockedLoginsProvider).contains(login.toLowerCase()),
+        onArchiveMessage: archive == null ? null : (channel, msg) => archive.writer.add(channel, msg),
         onArchiveStreamSeen: archive == null
             ? null
-            : (channel, id, startedAt, title, game) => archive.recordStream(
-                channel: channel,
-                id: id,
-                startedAt: startedAt,
-                title: title,
-                game: game,
-              ),
+            : (channel, id, startedAt, title, game) =>
+                  archive.recordStream(channel: channel, id: id, startedAt: startedAt, title: title, game: game),
         onArchiveStreamEnded: archive?.endStream,
         onArchiveModeration: archive?.recordModeration,
-        onHypeTrain: (event) =>
-            ref.read(broadcastWidgetsProvider).onHypeTrain(event),
+        onHypeTrain: (event) => ref.read(broadcastWidgetsProvider).onHypeTrain(event),
         onPoll: (event) => ref.read(broadcastWidgetsProvider).onPoll(event),
-        onPrediction: (event) =>
-            ref.read(broadcastWidgetsProvider).onPrediction(event),
+        onPrediction: (event) => ref.read(broadcastWidgetsProvider).onPrediction(event),
         onPinned: (event) => ref.read(broadcastWidgetsProvider).onPinned(event),
-        onChatMessage: (channel, msg) => ref
-            .read(ttsControllerProvider)
-            .handleMessage(channel, msg, ref.read(selectedChannelProvider)),
+        onChatMessage: (channel, msg) =>
+            ref.read(ttsControllerProvider).handleMessage(channel, msg, ref.read(selectedChannelProvider)),
       ),
     ),
   );
-  ref.read(broadcastWidgetsProvider).onPinRefresh = (channel) =>
-      unawaited(manager.syncPin(channel));
+  ref.read(broadcastWidgetsProvider).onPinRefresh = (channel) => unawaited(manager.syncPin(channel));
   ref.onDispose(manager.dispose);
   return manager;
 });
@@ -186,7 +154,5 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
 /// Mirrors the pipeline connection-state port as Riverpod state so the shell
 /// observes it with [ref.listen] instead of a manual listener.
 final connectionStateProvider = NotifierProvider<ChangeNotifierTick, int>(
-  () => ChangeNotifierTick(
-    (ref) => ref.watch(chatPipelineProvider).connectionStateNotifier,
-  ),
+  () => ChangeNotifierTick((ref) => ref.watch(chatPipelineProvider).connectionStateNotifier),
 );

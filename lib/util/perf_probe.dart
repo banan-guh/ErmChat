@@ -92,12 +92,8 @@ class PerfProbe {
   }
 
   static void _flush() {
-    final top = _sites.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final sites = top
-        .take(6)
-        .map((e) => '${e.key}x${e.value * _sampleEvery}')
-        .join(' ');
+    final top = _sites.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final sites = top.take(6).map((e) => '${e.key}x${e.value * _sampleEvery}').join(' ');
     debugPrint(
       '[perf] frames=$_frames build=${_buildUs ~/ 1000}ms '
       'raster=${_rasterUs ~/ 1000}ms timers=$_timerFires '

@@ -11,8 +11,7 @@ import '../util/thread_utils.dart';
 List<TwitchMessage> computeThreadMessages({
   required TwitchMessage? openThreadRoot,
   required List<TwitchMessage>? Function(String channel) messagesFor,
-  required List<TwitchMessage>? Function(String channel, String rootId)
-  threadFor,
+  required List<TwitchMessage>? Function(String channel, String rootId) threadFor,
 }) {
   final entry = openThreadRoot;
   if (entry == null) return const [];
@@ -38,8 +37,7 @@ List<TwitchMessage> computeThreadMessages({
   // Old-style parent-chain threads that were never tagged fall back to the
   // scan below.
   final threadMsgs =
-      threadFor(channel, resolvedKey) ??
-      allMsgs.where((m) => threadKeyFor(m, parentOf) == resolvedKey).toList();
+      threadFor(channel, resolvedKey) ?? allMsgs.where((m) => threadKeyFor(m, parentOf) == resolvedKey).toList();
 
   threadMsgs.sort((a, b) => b.timestamp.compareTo(a.timestamp));
   return threadMsgs;
@@ -47,10 +45,7 @@ List<TwitchMessage> computeThreadMessages({
 
 /// The message a thread hangs from: [msg] itself when it is a root, else the
 /// topmost ancestor in its channel's buffer.
-TwitchMessage? findThreadRoot(
-  TwitchMessage msg, {
-  required List<TwitchMessage>? Function(String channel) messagesFor,
-}) {
+TwitchMessage? findThreadRoot(TwitchMessage msg, {required List<TwitchMessage>? Function(String channel) messagesFor}) {
   if (msg.replyThreadRootId != null) return msg;
 
   final channel = msg.channel;
@@ -58,8 +53,7 @@ TwitchMessage? findThreadRoot(
   final msgs = messagesFor(channel);
   if (msgs == null) return null;
 
-  if (msg.messageId != null &&
-      msgs.any((m) => m.replyToParentId == msg.messageId)) {
+  if (msg.messageId != null && msgs.any((m) => m.replyToParentId == msg.messageId)) {
     return msg;
   }
 
@@ -67,11 +61,8 @@ TwitchMessage? findThreadRoot(
 
   final visited = <String>{};
   TwitchMessage current = msg;
-  while (current.replyToParentId != null &&
-      visited.add(current.replyToParentId!)) {
-    final parent = msgs
-        .where((m) => m.messageId == current.replyToParentId)
-        .firstOrNull;
+  while (current.replyToParentId != null && visited.add(current.replyToParentId!)) {
+    final parent = msgs.where((m) => m.messageId == current.replyToParentId).firstOrNull;
     if (parent == null) break;
     current = parent;
   }

@@ -8,13 +8,7 @@ class IrcBanEvent {
   final bool isTimeout;
   final int? duration;
 
-  IrcBanEvent({
-    required this.channel,
-    required this.user,
-    this.userId,
-    required this.isTimeout,
-    this.duration,
-  });
+  IrcBanEvent({required this.channel, required this.user, this.userId, required this.isTimeout, this.duration});
 }
 
 class IrcNoticeEvent {

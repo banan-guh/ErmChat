@@ -29,18 +29,7 @@ const kWhispersChannel = '@whispers';
 const String kLinkWhitelistPrefKey = 'link_whitelist_v1';
 
 /// Log-scaled max-messages-per-channel options: 100-500 by 100, 1000-5000 by 1000.
-const kMaxMessagesPerChannelValues = <int>[
-  100,
-  200,
-  300,
-  400,
-  500,
-  1000,
-  2000,
-  3000,
-  4000,
-  5000,
-];
+const kMaxMessagesPerChannelValues = <int>[100, 200, 300, 400, 500, 1000, 2000, 3000, 4000, 5000];
 
 /// Default max-messages-per-channel. Must be in [kMaxMessagesPerChannelValues].
 const kMaxMessagesPerChannelDefault = 500;
@@ -76,14 +65,7 @@ const double kImageEmbedHeightMin = 60.0;
 const double kImageEmbedHeightMax = 240.0;
 
 /// Raw-image hosts whose short links carry no extension (kappa.lol/abc).
-const kImageEmbedHosts = <String>[
-  'kappalol.com',
-  'kappa.lol',
-  'segs.lol',
-  'i.nuuls.com',
-  'gachi.gay',
-  'olrite.lol',
-];
+const kImageEmbedHosts = <String>['kappalol.com', 'kappa.lol', 'segs.lol', 'i.nuuls.com', 'gachi.gay', 'olrite.lol'];
 
 const kMaxImageEmbedsPerMessage = 4;
 
@@ -97,9 +79,7 @@ bool isImageEmbedCandidate(String url, {List<String>? hosts}) {
   if (uri == null || uri.host.isEmpty) return false;
   if (uri.scheme != 'https' && uri.scheme != 'http') return false;
   final host = uri.host.toLowerCase();
-  final knownHost = (hosts ?? kImageEmbedHosts).any(
-    (d) => host == d || host.endsWith('.$d'),
-  );
+  final knownHost = (hosts ?? kImageEmbedHosts).any((d) => host == d || host.endsWith('.$d'));
   final path = uri.path.toLowerCase();
   final dot = path.lastIndexOf('.');
   final ext = dot < 0 ? null : path.substring(dot + 1);

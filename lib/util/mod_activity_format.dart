@@ -8,12 +8,8 @@ String formatModActivity(ModActivityEntry entry, {AppLocalizations? l}) {
   l ??= englishStrings();
   final mod = entry.moderator;
   final target = entry.target ?? l.modActSomeone;
-  final reason = (entry.reason != null && entry.reason!.isNotEmpty)
-      ? l.modActReasonSuffix(entry.reason!)
-      : '';
-  final duration = entry.durationSeconds != null
-      ? l.modActDurationSuffix(formatSeconds(entry.durationSeconds!))
-      : '';
+  final reason = (entry.reason != null && entry.reason!.isNotEmpty) ? l.modActReasonSuffix(entry.reason!) : '';
+  final duration = entry.durationSeconds != null ? l.modActDurationSuffix(formatSeconds(entry.durationSeconds!)) : '';
   switch (entry.action) {
     case 'ban':
       return l.modActBan(mod, target, reason);
@@ -88,12 +84,7 @@ String formatModActivity(ModActivityEntry entry, {AppLocalizations? l}) {
   }
 }
 
-String formatTermAction(
-  String mod,
-  String action,
-  List<String> terms,
-  AppLocalizations l,
-) {
+String formatTermAction(String mod, String action, List<String> terms, AppLocalizations l) {
   final permitted = action.contains('permitted');
   final added = action.startsWith('add');
   final n = terms.length;
@@ -127,7 +118,5 @@ String banNoticeText(
   if (self) {
     return duration == null ? l.selfTimedOut : l.selfTimedOutFor(duration);
   }
-  return duration == null
-      ? l.userWasTimedOut(user)
-      : l.userWasTimedOutFor(user, duration);
+  return duration == null ? l.userWasTimedOut(user) : l.userWasTimedOutFor(user, duration);
 }

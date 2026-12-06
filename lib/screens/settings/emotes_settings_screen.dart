@@ -18,12 +18,7 @@ import 'settings_search.dart';
 import '../../widgets/design_tokens.dart';
 
 /// Every provider the visibility toggles cover, in display order.
-const _providers = [
-  EmoteType.twitch,
-  EmoteType.bttv,
-  EmoteType.ffz,
-  EmoteType.sevenTv,
-];
+const _providers = [EmoteType.twitch, EmoteType.bttv, EmoteType.ffz, EmoteType.sevenTv];
 
 const _providerLabels = {
   EmoteType.twitch: 'Twitch',
@@ -174,26 +169,18 @@ class _EmotesSettingsScreenState extends State<EmotesSettingsScreen> {
               child: SwitchListTile(
                 key: const Key('allow_unlisted_tile'),
                 secondary: const Icon(Icons.visibility_off_outlined),
-                title: Text(
-                  Settings.emoteAllowUnlisted7tv.titleOf(context.l10n),
-                ),
+                title: Text(Settings.emoteAllowUnlisted7tv.titleOf(context.l10n)),
                 value: _allowUnlisted,
-                onChanged: widget.emoteManager == null
-                    ? null
-                    : _onAllowUnlistedChanged,
+                onChanged: widget.emoteManager == null ? null : _onAllowUnlistedChanged,
               ),
             ),
             SettingAnchor(
               Settings.emoteAllowPersonal7tv,
               child: SwitchListTile(
                 secondary: const Icon(Icons.person_outline),
-                title: Text(
-                  Settings.emoteAllowPersonal7tv.titleOf(context.l10n),
-                ),
+                title: Text(Settings.emoteAllowPersonal7tv.titleOf(context.l10n)),
                 value: _allowPersonal,
-                onChanged: widget.emoteManager == null
-                    ? null
-                    : _onAllowPersonalChanged,
+                onChanged: widget.emoteManager == null ? null : _onAllowPersonalChanged,
               ),
             ),
           ],
@@ -208,9 +195,7 @@ class _EmotesSettingsScreenState extends State<EmotesSettingsScreen> {
       for (final type in _providers)
         if (_providerEnabled[type] ?? true) _providerLabels[type]!,
     ];
-    return enabled.isEmpty
-        ? context.l10n.providersAllDisabled
-        : context.l10n.providersEnabled(enabled.join(', '));
+    return enabled.isEmpty ? context.l10n.providersAllDisabled : context.l10n.providersEnabled(enabled.join(', '));
   }
 
   /// Bottom-sheet picker for emote providers: a switch per provider, with
@@ -220,10 +205,7 @@ class _EmotesSettingsScreenState extends State<EmotesSettingsScreen> {
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
-        child: _ProviderSheetBody(
-          enabled: Map.of(_providerEnabled),
-          onProviderChanged: _onProviderChanged,
-        ),
+        child: _ProviderSheetBody(enabled: Map.of(_providerEnabled), onProviderChanged: _onProviderChanged),
       ),
     );
   }
@@ -233,10 +215,7 @@ class _EmotesSettingsScreenState extends State<EmotesSettingsScreen> {
 /// (so the sheet never races the screen's state) and reports each change out
 /// through [onProviderChanged].
 class _ProviderSheetBody extends StatefulWidget {
-  const _ProviderSheetBody({
-    required this.enabled,
-    required this.onProviderChanged,
-  });
+  const _ProviderSheetBody({required this.enabled, required this.onProviderChanged});
 
   /// Snapshot of the screen's provider flags when the sheet opened.
   final Map<EmoteType, bool> enabled;
@@ -261,9 +240,7 @@ class _ProviderSheetBodyState extends State<_ProviderSheetBody> {
             alignment: Alignment.centerLeft,
             child: Text(
               context.l10n.providersTitle,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
         ),
@@ -317,10 +294,7 @@ class _ProviderSheetBodyState extends State<_ProviderSheetBody> {
             ),
             if (emotes || cosmetics) ...[
               _subCheckbox(context.l10n.sevenTvEmotes, emotes, setEmotes),
-              _prefCheckbox(
-                context.l10n.sevenTvCosmetics,
-                Settings.sevenTvCosmetics,
-              ),
+              _prefCheckbox(context.l10n.sevenTvCosmetics, Settings.sevenTvCosmetics),
             ],
           ],
         ),
@@ -328,34 +302,27 @@ class _ProviderSheetBodyState extends State<_ProviderSheetBody> {
     ];
   }
 
-  Widget _prefCheckbox(String title, Pref<bool> pref) =>
-      ValueListenableBuilder<bool>(
-        valueListenable: pref,
-        builder: (context, value, _) => _subCheckbox(title, value, (v) {
-          unawaited(pref.set(v));
-        }),
-      );
+  Widget _prefCheckbox(String title, Pref<bool> pref) => ValueListenableBuilder<bool>(
+    valueListenable: pref,
+    builder: (context, value, _) => _subCheckbox(title, value, (v) {
+      unawaited(pref.set(v));
+    }),
+  );
 
-  Widget _subCheckbox(String title, bool value, ValueChanged<bool> onChanged) =>
-      CheckboxListTile(
-        contentPadding: const EdgeInsets.only(left: 40, right: 34),
-        dense: true,
-        visualDensity: VisualDensity.compact,
-        title: Text(title),
-        value: value,
-        onChanged: (v) => onChanged(v ?? value),
-      );
+  Widget _subCheckbox(String title, bool value, ValueChanged<bool> onChanged) => CheckboxListTile(
+    contentPadding: const EdgeInsets.only(left: 40, right: 34),
+    dense: true,
+    visualDensity: VisualDensity.compact,
+    title: Text(title),
+    value: value,
+    onChanged: (v) => onChanged(v ?? value),
+  );
 }
 
 /// The emote level slider and auto data saver picker. Shown on Emotes and
 /// mirrored on Data.
 class EmoteQualitySection extends StatefulWidget {
-  const EmoteQualitySection({
-    super.key,
-    this.mobileNotifier,
-    this.onTierChanged,
-    this.onAutoModeChanged,
-  });
+  const EmoteQualitySection({super.key, this.mobileNotifier, this.onTierChanged, this.onAutoModeChanged});
 
   /// Live connectivity (true = cellular data) so the slider reflects the
   /// effective tier while auto mode is picking. Null falls back to Wi-Fi.
@@ -420,17 +387,13 @@ class _EmoteQualitySectionState extends State<EmoteQualitySection> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        Settings.emoteFetchTier,
-        Settings.emoteFetchAuto,
-      ]),
+      listenable: Listenable.merge([Settings.emoteFetchTier, Settings.emoteFetchAuto]),
       builder: (context, _) {
         final mobile = widget.mobileNotifier;
         if (mobile == null) return _build(context, isMobile: false);
         return ValueListenableBuilder<bool>(
           valueListenable: mobile,
-          builder: (context, isMobile, _) =>
-              _build(context, isMobile: isMobile),
+          builder: (context, isMobile, _) => _build(context, isMobile: isMobile),
         );
       },
     );
@@ -439,13 +402,7 @@ class _EmoteQualitySectionState extends State<EmoteQualitySection> {
   Widget _build(BuildContext context, {required bool isMobile}) {
     final tier = EmoteFetchTier.values[_tier];
     final autoOn = _autoMode != EmoteFetchAutoMode.off;
-    final displayTier = autoOn
-        ? effectiveEmoteFetchTier(
-            manual: tier,
-            auto: _autoMode,
-            isMobile: isMobile,
-          )
-        : tier;
+    final displayTier = autoOn ? effectiveEmoteFetchTier(manual: tier, auto: _autoMode, isMobile: isMobile) : tier;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -516,10 +473,7 @@ class _TierSliderRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: AnimatedSwitcher(
                     duration: Motion.normal,
                     child: Text(
@@ -555,20 +509,14 @@ class _TierSliderRow extends StatelessWidget {
                 child: autoOn
                     ? Text(
                         isMobile
-                            ? context.l10n.autoTierCellular(
-                                _tierLabel(context.l10n, displayTier),
-                              )
-                            : context.l10n.autoTierWifi(
-                                _tierLabel(context.l10n, displayTier),
-                              ),
-                        key: ValueKey(
-                          'auto_note_${isMobile}_${displayTier.label}',
-                        ),
+                            ? context.l10n.autoTierCellular(_tierLabel(context.l10n, displayTier))
+                            : context.l10n.autoTierWifi(_tierLabel(context.l10n, displayTier)),
+                        key: ValueKey('auto_note_${isMobile}_${displayTier.label}'),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       )
                     : Text(
                         _tierHint(context.l10n, tier),
@@ -617,11 +565,7 @@ class _AutoModePicker extends StatelessWidget {
                   // Narrow phones shrink the word instead of breaking it.
                   label: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text(
-                      _autoModeLabel(context.l10n, option),
-                      maxLines: 1,
-                      softWrap: false,
-                    ),
+                    child: Text(_autoModeLabel(context.l10n, option), maxLines: 1, softWrap: false),
                   ),
                 ),
             ],
@@ -632,10 +576,7 @@ class _AutoModePicker extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Text(
-            _autoModeHint(context.l10n, mode),
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
+          child: Text(_autoModeHint(context.l10n, mode), style: Theme.of(context).textTheme.bodyMedium),
         ),
       ],
     );
@@ -671,12 +612,7 @@ String _autoModeHint(AppLocalizations l, EmoteFetchAutoMode m) => switch (m) {
 /// The emote disk cache cap, apply and clear buttons, and usage footer.
 /// Shown on Emotes and mirrored on Data.
 class EmoteCacheSection extends StatefulWidget {
-  const EmoteCacheSection({
-    super.key,
-    this.images,
-    this.onCacheMaxChanged,
-    this.onNuke,
-  });
+  const EmoteCacheSection({super.key, this.images, this.onCacheMaxChanged, this.onNuke});
 
   /// Source of the disk-cache stats shown in the footer.
   final EmoteImages? images;
@@ -764,20 +700,14 @@ class _EmoteCacheSectionState extends State<EmoteCacheSection> {
               max: maxEmoteCacheMb.toDouble(),
               divisions: 30,
               label: '$draft MB',
-              onChanged: (value) =>
-                  setState(() => _draftCacheMb = value.toInt()),
+              onChanged: (value) => setState(() => _draftCacheMb = value.toInt()),
             ),
             if (draft == 0)
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Text(
                   context.l10n.emoteCacheZeroWarning,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
                 ),
               ),
             Padding(
@@ -788,9 +718,7 @@ class _EmoteCacheSectionState extends State<EmoteCacheSection> {
                     context.l10n.apply,
                     FilledButton(
                       key: const Key('emote_cache_apply'),
-                      onPressed: draft != _appliedCacheMb
-                          ? _applyCacheMb
-                          : null,
+                      onPressed: draft != _appliedCacheMb ? _applyCacheMb : null,
                       child: Text(context.l10n.apply),
                     ),
                   ),
@@ -822,30 +750,22 @@ class _EmoteCacheSectionState extends State<EmoteCacheSection> {
   }
 
   Widget _buildCacheFooter(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
+    final textStyle = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     final stats = _stats;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         key: const Key('emote_cache_footer'),
         children: [
-          Icon(
-            Icons.storage,
-            size: 16,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          Icon(Icons.storage, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               stats == null
                   ? context.l10n.emoteCacheLoading
-                  : context.l10n.emoteCacheStats(
-                      stats.fileCount,
-                      formatBytes(stats.totalBytes),
-                      _appliedCacheMb,
-                    ),
+                  : context.l10n.emoteCacheStats(stats.fileCount, formatBytes(stats.totalBytes), _appliedCacheMb),
               style: textStyle,
             ),
           ),
@@ -910,18 +830,13 @@ class _EmoteAnimationSectionState extends State<EmoteAnimationSection> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     child: TextWithTrailing(
                       '${Settings.idleEmoteFps.titleOf(context.l10n)}: '
                       '${_idleFpsLabel(context.l10n, idleFps)}',
                       trailing: SettingInfoButton(Settings.idleEmoteFps),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: idleEnabled
-                            ? null
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                        color: idleEnabled ? null : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -932,10 +847,7 @@ class _EmoteAnimationSectionState extends State<EmoteAnimationSection> {
                     max: kActiveEmoteFps.toDouble(),
                     divisions: kActiveEmoteFps ~/ 5,
                     label: _idleFpsLabel(context.l10n, idleFps),
-                    onChanged: idleEnabled
-                        ? (value) =>
-                              setState(() => _draggingIdleFps = value.round())
-                        : null,
+                    onChanged: idleEnabled ? (value) => setState(() => _draggingIdleFps = value.round()) : null,
                     onChangeEnd: (value) async {
                       await Settings.idleEmoteFps.set(value.round());
                       if (mounted) setState(() => _draggingIdleFps = null);
@@ -955,6 +867,5 @@ class _EmoteAnimationSectionState extends State<EmoteAnimationSection> {
     );
   }
 
-  static String _idleFpsLabel(AppLocalizations l, int fps) =>
-      fps == 0 ? l.idleFpsFreeze : l.fpsValue(fps);
+  static String _idleFpsLabel(AppLocalizations l, int fps) => fps == 0 ? l.idleFpsFreeze : l.fpsValue(fps);
 }

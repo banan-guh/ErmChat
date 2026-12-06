@@ -8,9 +8,7 @@ import 'package:ermchat/services/twitch_auth.dart';
 import 'package:ermchat/widgets/user_profile_sheet.dart';
 
 void main() {
-  testWidgets('history builds only once the sheet rises past the card', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('history builds only once the sheet rises past the card', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -66,12 +64,7 @@ void main() {
                 });
               },
               userMessages: [
-                for (var i = 0; i < 5; i++)
-                  TwitchMessage(
-                    login: 'testuser',
-                    text: 'm$i',
-                    channel: 'somechannel',
-                  ),
+                for (var i = 0; i < 5; i++) TwitchMessage(login: 'testuser', text: 'm$i', channel: 'somechannel'),
               ],
               messageRowBuilder: (context, msg) => Text('row:${msg.text}'),
             ),

@@ -4,9 +4,7 @@ import 'package:ermchat/widgets/tab_drag_focus.dart';
 
 void main() {
   group('TabDragFocus', () {
-    testWidgets('exact-rest lift and mid-drag reset do not strand', (
-      tester,
-    ) async {
+    testWidgets('exact-rest lift and mid-drag reset do not strand', (tester) async {
       await tester.pumpWidget(const SizedBox());
       final context = tester.element(find.byType(SizedBox));
       PageMetrics metrics(double page) => PageMetrics(
@@ -18,21 +16,15 @@ void main() {
         viewportFraction: 1,
         devicePixelRatio: 1,
       );
-      ScrollNotification dragStart() => ScrollStartNotification(
-        metrics: metrics(0),
-        context: context,
-        dragDetails: DragStartDetails(),
-      );
+      ScrollNotification dragStart() =>
+          ScrollStartNotification(metrics: metrics(0), context: context, dragDetails: DragStartDetails());
       ScrollNotification dragUpdate(double page) => ScrollUpdateNotification(
         metrics: metrics(page),
         context: context,
         dragDetails: DragUpdateDetails(globalPosition: Offset.zero),
       );
-      ScrollNotification dragEnd(double page) => ScrollEndNotification(
-        metrics: metrics(page),
-        context: context,
-        dragDetails: DragEndDetails(),
-      );
+      ScrollNotification dragEnd(double page) =>
+          ScrollEndNotification(metrics: metrics(page), context: context, dragDetails: DragEndDetails());
 
       // Exact-rest lift: out past 50%, back to pixel-exact rest, lift with
       // no velocity. No ballistic follows, so settle syncs must survive.

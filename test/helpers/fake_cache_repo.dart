@@ -25,10 +25,7 @@ class FakeCacheRepo implements CacheInfoRepository {
   }
 
   @override
-  Future<CacheObject> insert(
-    CacheObject cacheObject, {
-    bool setTouchedToNow = true,
-  }) async {
+  Future<CacheObject> insert(CacheObject cacheObject, {bool setTouchedToNow = true}) async {
     _byKey[cacheObject.key] = cacheObject;
     return cacheObject;
   }
@@ -52,10 +49,7 @@ class FakeCacheRepo implements CacheInfoRepository {
   }
 
   @override
-  Future<int> update(
-    CacheObject cacheObject, {
-    bool setTouchedToNow = true,
-  }) async {
+  Future<int> update(CacheObject cacheObject, {bool setTouchedToNow = true}) async {
     _byKey[cacheObject.key] = cacheObject;
     return 1;
   }

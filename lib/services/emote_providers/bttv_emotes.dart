@@ -20,8 +20,7 @@ class BttvEmoteProvider {
   };
 
   @visibleForTesting
-  static List<Emote> parseEmotes(List<dynamic> items, {bool channel = false}) =>
-      _parseEmotes(items, channel: channel);
+  static List<Emote> parseEmotes(List<dynamic> items, {bool channel = false}) => _parseEmotes(items, channel: channel);
 
   static Future<List<Emote>> fetchGlobal() async {
     final uri = Uri.parse('https://api.betterttv.net/3/cached/emotes/global');
@@ -34,19 +33,14 @@ class BttvEmoteProvider {
   }
 
   static Future<List<Emote>> fetchChannel(String channelId) async {
-    final uri = Uri.parse(
-      'https://api.betterttv.net/3/cached/users/twitch/$channelId',
-    );
+    final uri = Uri.parse('https://api.betterttv.net/3/cached/users/twitch/$channelId');
     final res = await getEmoteList(uri);
     if (res.statusCode != 200) return [];
     return Isolate.run(() {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final channelEmotes = data['channelEmotes'] as List<dynamic>? ?? [];
       final sharedEmotes = data['sharedEmotes'] as List<dynamic>? ?? [];
-      return [
-        ..._parseEmotes(channelEmotes, channel: true),
-        ..._parseEmotes(sharedEmotes, channel: true),
-      ];
+      return [..._parseEmotes(channelEmotes, channel: true), ..._parseEmotes(sharedEmotes, channel: true)];
     });
   }
 
@@ -60,17 +54,14 @@ class BttvEmoteProvider {
       final isAnimated = item['imageType'] == 'gif';
       final width = (item['width'] as num?)?.toDouble();
       final height = (item['height'] as num?)?.toDouble();
-      final hasSize =
-          width != null && height != null && width > 0 && height > 0;
+      final hasSize = width != null && height != null && width > 0 && height > 0;
 
       bool isZeroWidth = false;
       final zwField = item['zeroWidth'];
       if (zwField is bool) {
         isZeroWidth = zwField;
       } else if (zwField != null) {
-        logDebug(
-          'BTTV: unexpected zeroWidth field type: ${zwField.runtimeType}',
-        );
+        logDebug('BTTV: unexpected zeroWidth field type: ${zwField.runtimeType}');
       }
       // API never sends zeroWidth; hardcoded list drives overlay rendering.
       isZeroWidth = isZeroWidth || _zeroWidthCodes.contains(code);
@@ -79,10 +70,7 @@ class BttvEmoteProvider {
         Emote(
           id: id,
           code: code,
-          meta: BttvMeta(
-            relativeScale: hasSize ? height / 28 : 1.0,
-            aspectRatio: hasSize ? width / height : 1.0,
-          ),
+          meta: BttvMeta(relativeScale: hasSize ? height / 28 : 1.0, aspectRatio: hasSize ? width / height : 1.0),
           scales: {
             EmoteScale.small: 'https://cdn.betterttv.net/emote/$id/1x',
             EmoteScale.medium: 'https://cdn.betterttv.net/emote/$id/2x',

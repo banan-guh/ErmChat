@@ -24,11 +24,7 @@ void main() {
   });
 
   group('WhitelistLinkifier split links', () {
-    const options = LinkifyOptions(
-      humanize: false,
-      looseUrl: true,
-      defaultToHttps: true,
-    );
+    const options = LinkifyOptions(humanize: false, looseUrl: true, defaultToHttps: true);
 
     List<LinkifyElement> runLinkifier(String text, List<String> whitelist) {
       return WhitelistLinkifier(whitelist).parse([TextElement(text)], options);
@@ -39,24 +35,9 @@ void main() {
 
     test('links split and spaced domains to one url', () {
       const cases = [
-        (
-          'check example .com/ out',
-          ['com'],
-          'https://example.com/',
-          'example .com/',
-        ),
-        (
-          'watch kappa .lol/ABCDE now',
-          ['kappa.lol'],
-          'https://kappa.lol/ABCDE',
-          null,
-        ),
-        (
-          'see i .nuuls .com/ ABCD',
-          ['i.nuuls.com'],
-          'https://i.nuuls.com/',
-          null,
-        ),
+        ('check example .com/ out', ['com'], 'https://example.com/', 'example .com/'),
+        ('watch kappa .lol/ABCDE now', ['kappa.lol'], 'https://kappa.lol/ABCDE', null),
+        ('see i .nuuls .com/ ABCD', ['i.nuuls.com'], 'https://i.nuuls.com/', null),
       ];
       for (final (text, whitelist, url, shown) in cases) {
         final urls = urlsOf(text, whitelist);
@@ -71,45 +52,27 @@ void main() {
         const [],
         joinAll: true,
       ).parse([TextElement('watch kappa .lol/ABCDE now')], options);
+      expect(linked.whereType<UrlElement>().single.url, 'https://kappa.lol/ABCDE');
       expect(
-        linked.whereType<UrlElement>().single.url,
-        'https://kappa.lol/ABCDE',
-      );
-      expect(
-        WhitelistLinkifier(const []).parse([
-          TextElement('watch kappa .lol/ABCDE now'),
-        ], options).whereType<UrlElement>(),
+        WhitelistLinkifier(
+          const [],
+        ).parse([TextElement('watch kappa .lol/ABCDE now')], options).whereType<UrlElement>(),
         isEmpty,
         reason: 'off by default',
       );
-      final prose = WhitelistLinkifier(
-        const [],
-        joinAll: true,
-      ).parse([TextElement('that was cool . lol')], options);
-      expect(
-        prose.whereType<UrlElement>(),
-        isEmpty,
-        reason: 'no path, so the sentence dot stays prose',
-      );
+      final prose = WhitelistLinkifier(const [], joinAll: true).parse([TextElement('that was cool . lol')], options);
+      expect(prose.whereType<UrlElement>(), isEmpty, reason: 'no path, so the sentence dot stays prose');
     });
 
     test('long TLDs link with a path or scheme', () {
-      List<UrlElement> longUrls(String text) => const LongTldLinkifier()
-          .parse([TextElement(text)], options)
-          .whereType<UrlElement>()
-          .toList();
-      expect(
-        longUrls('see foo.beauty/abc now').single.url,
-        'https://foo.beauty/abc',
-      );
+      List<UrlElement> longUrls(String text) =>
+          const LongTldLinkifier().parse([TextElement(text)], options).whereType<UrlElement>().toList();
+      expect(longUrls('see foo.beauty/abc now').single.url, 'https://foo.beauty/abc');
       // A longer host must not be claimed as scheme + www + a long TLD.
       expect(longUrls('https://www.youtube.com/watch?v=x'), isEmpty);
       final whole = parseTextWithLinks('https://www.youtube.com/watch?v=x');
       expect(whole, hasLength(1));
-      expect(
-        (whole.single as TextSpan).text,
-        'https://www.youtube.com/watch?v=x',
-      );
+      expect((whole.single as TextSpan).text, 'https://www.youtube.com/watch?v=x');
       expect(
         longUrls('foo.beauty').whereType<UrlElement>(),
         isEmpty,
@@ -135,23 +98,13 @@ void main() {
   });
 
   group('SingleCharDomainLinkifier', () {
-    const options = LinkifyOptions(
-      humanize: true,
-      looseUrl: true,
-      defaultToHttps: true,
-    );
+    const options = LinkifyOptions(humanize: true, looseUrl: true, defaultToHttps: true);
 
-    List<UrlElement> runSingle(String text) => const SingleCharDomainLinkifier()
-        .parse([TextElement(text)], options)
-        .whereType<UrlElement>()
-        .toList();
+    List<UrlElement> runSingle(String text) =>
+        const SingleCharDomainLinkifier().parse([TextElement(text)], options).whereType<UrlElement>().toList();
 
     test('leaves unlisted domains, longer labels, emails and subdomains', () {
-      const cases = [
-        'check y.com/abc out',
-        'check ax.com/abc out',
-        'visit sub.x.com/a today',
-      ];
+      const cases = ['check y.com/abc out', 'check ax.com/abc out', 'visit sub.x.com/a today'];
       for (final text in cases) {
         expect(runSingle(text), isEmpty, reason: text);
       }
@@ -161,19 +114,12 @@ void main() {
       expect(runSingle('x.com/a_(b)').single.text, 'x.com/a_(b)');
       expect(runSingle('(see x.com/a)').single.text, 'x.com/a');
     });
-
-
   });
 
   group('SafeEmailLinkifier', () {
-    const options = LinkifyOptions(
-      humanize: true,
-      looseUrl: true,
-      defaultToHttps: true,
-    );
+    const options = LinkifyOptions(humanize: true, looseUrl: true, defaultToHttps: true);
 
-    List<LinkifyElement> runEmail(String text) =>
-        const SafeEmailLinkifier().parse([TextElement(text)], options);
+    List<LinkifyElement> runEmail(String text) => const SafeEmailLinkifier().parse([TextElement(text)], options);
 
     test('leaves scheme URLs with userinfo whole', () {
       const text = 'visit https://user@host.com/x now';
@@ -183,17 +129,14 @@ void main() {
     });
 
     test('drops duplicate-bypass marks so they cannot wrap alone', () {
-      String plain(List<InlineSpan> spans) =>
-          spans.map((s) => (s as TextSpan).text).join();
+      String plain(List<InlineSpan> spans) => spans.map((s) => (s as TextSpan).text).join();
       // Real message: two spaces then a CGJ from a 7TV dedupe suffix.
       expect(plain(parseTextWithLinks('Bussin eat  \u034F')), 'Bussin eat ');
       expect(plain(parseTextWithLinks('hi \u{E0000}')), 'hi ');
     });
 
     test('the link guard takes domains, not prose', () {
-      bool links(String text) => parseTextWithLinks(
-        text,
-      ).whereType<TextSpan>().any((s) => s.recognizer != null);
+      bool links(String text) => parseTextWithLinks(text).whereType<TextSpan>().any((s) => s.recognizer != null);
 
       for (final text in ['example.com', 'mail foo@example.com']) {
         expect(links(text), isTrue, reason: text);
@@ -202,8 +145,6 @@ void main() {
         expect(links(text), isFalse, reason: text);
       }
     });
-
-
 
     test('split links only reach the linkifier for whitelisted hosts', () {
       final state = LinkWhitelist.instance;
@@ -216,10 +157,8 @@ void main() {
         state.joinAll = wasJoin;
       });
 
-      bool links(String text, List<String> white) => parseTextWithLinks(
-        text,
-        linkWhitelist: white,
-      ).whereType<TextSpan>().any((s) => s.recognizer != null);
+      bool links(String text, List<String> white) =>
+          parseTextWithLinks(text, linkWhitelist: white).whereType<TextSpan>().any((s) => s.recognizer != null);
 
       expect(links('watch example .com/ out', const ['com']), isTrue);
       expect(
@@ -230,39 +169,22 @@ void main() {
       expect(links('well . that', const ['com']), isFalse);
       expect(links('watch kappa .lol/ABC', const ['kappa.lol']), isTrue);
     });
-
-
   });
 
   group('chat search matching', () {
-    TwitchMessage searchMsg(
-      String text, {
-      String login = 'xqc',
-      String? displayName,
-      bool isSystem = false,
-    }) => TwitchMessage(
-      login: login,
-      displayName: displayName ?? login,
-      text: text,
-      channel: 'test',
-      isSystem: isSystem,
-    );
+    TwitchMessage searchMsg(String text, {String login = 'xqc', String? displayName, bool isSystem = false}) =>
+        TwitchMessage(login: login, displayName: displayName ?? login, text: text, channel: 'test', isSystem: isSystem);
 
     test('a longer query narrows only when its matches are a subset', () {
-      bool narrows(String now, String before, [ChatSearchScope? scope]) =>
-          ChatQuery.parse(
-            now,
-            scope ?? ChatSearchScope.messages,
-          ).narrows(ChatQuery.parse(before, scope ?? ChatSearchScope.messages));
+      bool narrows(String now, String before, [ChatSearchScope? scope]) => ChatQuery.parse(
+        now,
+        scope ?? ChatSearchScope.messages,
+      ).narrows(ChatQuery.parse(before, scope ?? ChatSearchScope.messages));
       expect(narrows('eerm', 'eer'), isTrue);
       expect(narrows('ee', 'eer'), isFalse, reason: 'deleting widens');
       expect(narrows('user:bo', 'user:b'), isTrue);
       expect(narrows('user:b hi', 'user:b'), isTrue);
-      expect(
-        narrows('user:b', 'user'),
-        isFalse,
-        reason: 'typing a keyword is a new search',
-      );
+      expect(narrows('user:b', 'user'), isFalse, reason: 'typing a keyword is a new search');
       expect(narrows('hi', 'user:b hi'), isFalse);
       expect(narrows('bob', 'bo', ChatSearchScope.all), isTrue);
       expect(narrows('bo', '', ChatSearchScope.all), isFalse);
@@ -272,24 +194,15 @@ void main() {
       const any = ChatSearchFilter(query: 'sys');
       expect(searchMatches(searchMsg('sys', isSystem: true), any), isFalse);
 
-      const messages = ChatSearchFilter(
-        query: 'bob',
-        scope: ChatSearchScope.messages,
-      );
+      const messages = ChatSearchFilter(query: 'bob', scope: ChatSearchScope.messages);
       expect(searchMatches(searchMsg('hi bob'), messages), isTrue);
       expect(searchMatches(searchMsg('hi', login: 'bob'), messages), isFalse);
 
-      const chatters = ChatSearchFilter(
-        query: 'bob',
-        scope: ChatSearchScope.chatters,
-      );
+      const chatters = ChatSearchFilter(query: 'bob', scope: ChatSearchScope.chatters);
       expect(searchMatches(searchMsg('hi', login: 'bob'), chatters), isTrue);
       expect(searchMatches(searchMsg('hi bob'), chatters), isFalse);
 
-      const kappa = ChatSearchFilter(
-        query: 'kappa',
-        scope: ChatSearchScope.chatters,
-      );
+      const kappa = ChatSearchFilter(query: 'kappa', scope: ChatSearchScope.chatters);
       expect(
         searchMatches(searchMsg('hi', displayName: 'KappaKid'), kappa),
         isTrue,
@@ -298,25 +211,14 @@ void main() {
 
       final timeout = searchMsg('mod timed out bob', isSystem: true);
       expect(searchMatches(timeout, chatters), isTrue);
-      expect(
-        searchMatches(timeout, messages),
-        isFalse,
-        reason: 'only chatter searches show system rows',
-      );
+      expect(searchMatches(timeout, messages), isFalse, reason: 'only chatter searches show system rows');
 
       const both = ChatSearchFilter(query: 'hi user:BOB there');
       expect(searchMatches(searchMsg('hi there', login: 'bob'), both), isTrue);
       expect(searchMatches(searchMsg('hi there'), both), isFalse);
       expect(searchMatches(searchMsg('hello', login: 'bob'), both), isFalse);
-      expect(
-        searchMatches(timeout, both),
-        isFalse,
-        reason: 'user: with text is a content search',
-      );
-      expect(
-        searchMatches(timeout, const ChatSearchFilter(query: 'user:bob')),
-        isTrue,
-      );
+      expect(searchMatches(timeout, both), isFalse, reason: 'user: with text is a content search');
+      expect(searchMatches(timeout, const ChatSearchFilter(query: 'user:bob')), isTrue);
     });
 
     test('from: is an alias for user:', () {
@@ -338,15 +240,8 @@ void main() {
     test('visibleMessages reflects a message inserted mid-search', () {
       final chat = Chat();
       chat.ensure('test');
-      TwitchMessage row(String text, String id) =>
-          TwitchMessage(login: 'bob', text: text, messageId: id);
-      chat.receive(
-        'test',
-        row('hello', '1'),
-        maxMessages: 100,
-        isSelected: true,
-        ownLogin: 'me',
-      );
+      TwitchMessage row(String text, String id) => TwitchMessage(login: 'bob', text: text, messageId: id);
+      chat.receive('test', row('hello', '1'), maxMessages: 100, isSelected: true, ownLogin: 'me');
       final search = SearchPanels(
         chat: chat,
         selectedChannel: () => 'test',
@@ -363,13 +258,7 @@ void main() {
       search.setQuery('test', 'hello');
       expect(search.visibleMessages('test').length, 1);
 
-      chat.receive(
-        'test',
-        row('hello again', '2'),
-        maxMessages: 100,
-        isSelected: true,
-        ownLogin: 'me',
-      );
+      chat.receive('test', row('hello again', '2'), maxMessages: 100, isSelected: true, ownLogin: 'me');
       expect(search.visibleMessages('test').length, 2);
     });
   });
@@ -381,13 +270,8 @@ void main() {
   });
 
   test('threadReplyTarget never picks a row without an id', () {
-    TwitchMessage msg(String? id) => TwitchMessage(
-      login: 'a',
-      text: 'x',
-      messageId: id,
-      replyThreadRootId: 'r1',
-      channel: 'ch',
-    );
+    TwitchMessage msg(String? id) =>
+        TwitchMessage(login: 'a', text: 'x', messageId: id, replyThreadRootId: 'r1', channel: 'ch');
     final stripped = msg(null);
     final addressable = msg('c1');
     final root = msg('r1');
@@ -401,58 +285,21 @@ void main() {
       )?.messageId,
       'c1',
     );
+    expect(threadReplyTarget(threadMsgs: [stripped], rootId: 'r1', replyToRoot: false, channel: 'ch')?.messageId, 'r1');
+    expect(threadReplyTarget(threadMsgs: const [], rootId: 'r1', replyToRoot: false, channel: 'ch')?.messageId, 'r1');
     expect(
-      threadReplyTarget(
-        threadMsgs: [stripped],
-        rootId: 'r1',
-        replyToRoot: false,
-        channel: 'ch',
-      )?.messageId,
+      threadReplyTarget(threadMsgs: [stripped, root], rootId: 'r1', replyToRoot: true, channel: 'ch')?.messageId,
       'r1',
     );
-    expect(
-      threadReplyTarget(
-        threadMsgs: const [],
-        rootId: 'r1',
-        replyToRoot: false,
-        channel: 'ch',
-      )?.messageId,
-      'r1',
-    );
-    expect(
-      threadReplyTarget(
-        threadMsgs: [stripped, root],
-        rootId: 'r1',
-        replyToRoot: true,
-        channel: 'ch',
-      )?.messageId,
-      'r1',
-    );
-    expect(
-      threadReplyTarget(
-        threadMsgs: [stripped],
-        rootId: null,
-        replyToRoot: false,
-        channel: 'ch',
-      ),
-      isNull,
-    );
+    expect(threadReplyTarget(threadMsgs: [stripped], rootId: null, replyToRoot: false, channel: 'ch'), isNull);
   });
 
   test('thread replies close after 24 hours', () {
     final now = DateTime.utc(2026, 11, 12, 12);
-    TwitchMessage root(Duration age) => TwitchMessage(
-      login: 'a',
-      text: 'x',
-      messageId: 'r',
-      channel: 'ch',
-      timestamp: now.subtract(age),
-    );
+    TwitchMessage root(Duration age) =>
+        TwitchMessage(login: 'a', text: 'x', messageId: 'r', channel: 'ch', timestamp: now.subtract(age));
 
-    expect(
-      threadRepliesOpen(root(const Duration(hours: 23, minutes: 59)), now),
-      isTrue,
-    );
+    expect(threadRepliesOpen(root(const Duration(hours: 23, minutes: 59)), now), isTrue);
     expect(threadRepliesOpen(root(const Duration(hours: 24)), now), isFalse);
     expect(threadRepliesOpen(null, now), isFalse);
   });

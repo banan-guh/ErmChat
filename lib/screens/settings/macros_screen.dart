@@ -50,9 +50,7 @@ class _MacrosScreenState extends State<MacrosScreen> {
     if (result == null || !mounted) return;
     final (name, body) = result;
     // Saving over another trigger replaces it, so confirm first.
-    final collides = _macros.any(
-      (m) => m != existing && m.name.toLowerCase() == name.toLowerCase(),
-    );
+    final collides = _macros.any((m) => m != existing && m.name.toLowerCase() == name.toLowerCase());
     if (collides) {
       final replace = await confirmDialog(
         context,
@@ -91,18 +89,12 @@ class _MacrosScreenState extends State<MacrosScreen> {
       title: Text(context.l10n.commandMacros),
       floatingActionButton: anonymous
           ? null
-          : FloatingActionButton(
-              onPressed: () => _editMacro(),
-              child: const Icon(Icons.add),
-            ),
+          : FloatingActionButton(onPressed: () => _editMacro(), child: const Icon(Icons.add)),
       body: anonymous
           ? Center(child: Text(context.l10n.macrosNeedAccount))
           : _macros.isEmpty
           ? Center(
-              child: Text(
-                context.l10n.macrosEmpty('!so -> /shoutout {1}', '!so forsen'),
-                textAlign: TextAlign.center,
-              ),
+              child: Text(context.l10n.macrosEmpty('!so -> /shoutout {1}', '!so forsen'), textAlign: TextAlign.center),
             )
           : ListView.builder(
               itemCount: _macros.length,
@@ -110,10 +102,7 @@ class _MacrosScreenState extends State<MacrosScreen> {
                 title: Text(_macros[i].name),
                 subtitle: Text(_macros[i].body),
                 onTap: () => _editMacro(_macros[i]),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => _removeMacro(context, i),
-                ),
+                trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _removeMacro(context, i)),
               ),
             ),
     );
@@ -152,11 +141,7 @@ class _MacroEditDialogState extends State<_MacroEditDialog> {
     final triggerBad = name.isEmpty || name.contains(_ws);
     final valid = !triggerBad && body.isNotEmpty;
     return AlertDialog(
-      title: Text(
-        widget.existing == null
-            ? context.l10n.addMacro
-            : context.l10n.editMacro,
-      ),
+      title: Text(widget.existing == null ? context.l10n.addMacro : context.l10n.editMacro),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -167,9 +152,7 @@ class _MacroEditDialogState extends State<_MacroEditDialog> {
             decoration: InputDecoration(
               hintText: '!so',
               label: Text(context.l10n.macroTrigger),
-              errorText: name.contains(_ws)
-                  ? context.l10n.macroTriggerNoSpaces
-                  : null,
+              errorText: name.contains(_ws) ? context.l10n.macroTriggerNoSpaces : null,
             ),
           ),
           TextField(
@@ -184,10 +167,7 @@ class _MacroEditDialogState extends State<_MacroEditDialog> {
         ],
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.l10n.cancel),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.cancel)),
         TextButton(
           onPressed: valid
               ? () {

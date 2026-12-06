@@ -56,20 +56,12 @@ class MessageMenus {
   // Panels (thread, mentions, whispers): copy + more menu. No reply (the
   // input bar belongs to the main chat) and no thread navigation. Mentions
   // pass [goToMessage] to open the row's channel at its time.
-  void showPanelMessageMenu(
-    BuildContext context,
-    TwitchMessage msg, {
-    VoidCallback? goToMessage,
-  }) {
+  void showPanelMessageMenu(BuildContext context, TwitchMessage msg, {VoidCallback? goToMessage}) {
     if (!context.mounted) return;
     Haptics.press();
     _showMenu(context, [
       if (goToMessage != null)
-        SheetMenuTile(
-          icon: Icons.my_location,
-          label: context.l10n.goToMessage,
-          onTap: goToMessage,
-        ),
+        SheetMenuTile(icon: Icons.my_location, label: context.l10n.goToMessage, onTap: goToMessage),
       _copyTile(context, msg),
       _moreTile(context, msg),
     ], scrollable: true);
@@ -84,10 +76,7 @@ class MessageMenus {
           label: context.l10n.pinMessage,
           onTap: () => pinMessage(context, msg),
         ),
-      if (msg.messageId != null &&
-          !msg.isSystem &&
-          !msg.deleted &&
-          canModerate(msg))
+      if (msg.messageId != null && !msg.isSystem && !msg.deleted && canModerate(msg))
         SheetMenuTile(
           icon: Icons.delete_outline,
           label: context.l10n.deleteMessage,
@@ -118,37 +107,23 @@ class MessageMenus {
     ]);
   }
 
-  SheetMenuTile _copyTile(BuildContext context, TwitchMessage msg) =>
-      SheetMenuTile(
-        icon: Icons.copy,
-        label: context.l10n.copyMessage,
-        onTap: () => Clipboard.setData(ClipboardData(text: msg.text)),
-      );
+  SheetMenuTile _copyTile(BuildContext context, TwitchMessage msg) => SheetMenuTile(
+    icon: Icons.copy,
+    label: context.l10n.copyMessage,
+    onTap: () => Clipboard.setData(ClipboardData(text: msg.text)),
+  );
 
   SheetMenuTile _moreTile(BuildContext context, TwitchMessage msg) =>
-      SheetMenuTile(
-        icon: Icons.more_horiz,
-        label: context.l10n.moreEllipsis,
-        onTap: () => showMoreMenu(context, msg),
-      );
+      SheetMenuTile(icon: Icons.more_horiz, label: context.l10n.moreEllipsis, onTap: () => showMoreMenu(context, msg));
 
   /// Action sheet with the standard safe area; [scrollable] adds the scroll
   /// view the longer menus need on short screens.
-  void _showMenu(
-    BuildContext context,
-    List<Widget> children, {
-    bool scrollable = false,
-  }) {
+  void _showMenu(BuildContext context, List<Widget> children, {bool scrollable = false}) {
     showModalBottomSheet<void>(
       context: context,
       builder: (_) {
-        final column = Column(
-          mainAxisSize: MainAxisSize.min,
-          children: children,
-        );
-        return SafeArea(
-          child: scrollable ? SingleChildScrollView(child: column) : column,
-        );
+        final column = Column(mainAxisSize: MainAxisSize.min, children: children);
+        return SafeArea(child: scrollable ? SingleChildScrollView(child: column) : column);
       },
     );
   }

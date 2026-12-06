@@ -30,9 +30,7 @@ Emote makeTestEmote({
   meta: switch (type) {
     EmoteType.twitch => TwitchMeta(
       kind: _twitchKindOf(tier, emoteType),
-      subTier:
-          _twitchKindOf(tier, emoteType) == TwitchEmoteKind.sub &&
-              (tier?.trim().isNotEmpty ?? false)
+      subTier: _twitchKindOf(tier, emoteType) == TwitchEmoteKind.sub && (tier?.trim().isNotEmpty ?? false)
           ? int.tryParse(tier!.trim())
           : null,
       ownerChannel: ownerChannel,

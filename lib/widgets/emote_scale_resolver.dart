@@ -107,9 +107,7 @@ class _EmoteScaleResolverState extends State<EmoteScaleResolver> {
     final result = await widget.images.resolve(widget.emote, widget.surface);
     if (!mounted || !identical(_token, token)) return;
     // A warm emote already painted this answer through _applySync.
-    if (_resolved &&
-        _url == result?.url &&
-        _placeholder == result?.placeholder) {
+    if (_resolved && _url == result?.url && _placeholder == result?.placeholder) {
       return;
     }
     setState(() {
@@ -144,12 +142,7 @@ class _EmoteScaleResolverState extends State<EmoteScaleResolver> {
 
   Widget _leanImage(String url) {
     if (emoteUsesCustomLoop(widget.emote, animateGifs: widget.animateGifs)) {
-      return InlineEmoteView(
-        url: url,
-        width: widget.width ?? 0,
-        height: widget.height ?? 0,
-        images: widget.images,
-      );
+      return InlineEmoteView(url: url, width: widget.width ?? 0, height: widget.height ?? 0, images: widget.images);
     }
     final image = Image(
       key: ValueKey(url),
@@ -158,16 +151,12 @@ class _EmoteScaleResolverState extends State<EmoteScaleResolver> {
       height: widget.height,
       fit: widget.fit,
       gaplessPlayback: true,
-      loadingBuilder: (_, child, progress) =>
-          progress == null ? child : _placeholderImage(),
-      errorBuilder: (_, _, _) =>
-          widget.errorWidget ??
-          SizedBox(width: widget.width, height: widget.height),
+      loadingBuilder: (_, child, progress) => progress == null ? child : _placeholderImage(),
+      errorBuilder: (_, _, _) => widget.errorWidget ?? SizedBox(width: widget.width, height: widget.height),
     );
     // A Twitch emote known only from the message tag reads as static, but
     // its URL serves the animated GIF when there is one.
-    final mayAnimate =
-        widget.emote.isAnimated || widget.emote.type == EmoteType.twitch;
+    final mayAnimate = widget.emote.isAnimated || widget.emote.type == EmoteType.twitch;
     if (!mayAnimate) return image;
     // Stock GIFs play on their own clock; TickerMode holds the current frame
     // while the custom loop is frozen (idle freeze).

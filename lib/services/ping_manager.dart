@@ -11,25 +11,13 @@ import '../util/settings.dart';
 /// Evaluates highlight rules (DankChat-style): skip self/system, blacklist, then rules.
 class PingManager extends ChangeNotifier {
   /// Twitch's own paid redemptions, flagged by `msg-id` (DankChat parity).
-  static const _rewardMsgIds = {
-    'highlighted-message',
-    'gigantified-emote-message',
-    'animated-message',
-  };
+  static const _rewardMsgIds = {'highlighted-message', 'gigantified-emote-message', 'animated-message'};
 
   /// Shared instance; tests construct fresh ones.
   static final PingManager instance = PingManager();
 
   /// Built-in message-rule types (fixed UI order).
-  static const builtinMessageTypes = [
-    'username',
-    'reply',
-    'thread',
-    'redemption',
-    'firstMsg',
-    'elevated',
-    'automod',
-  ];
+  static const builtinMessageTypes = ['username', 'reply', 'thread', 'redemption', 'firstMsg', 'elevated', 'automod'];
 
   /// Badge presets (seeded disabled, DankChat-style defaults).
   static const presetBadges = <String, int>{
@@ -164,14 +152,7 @@ class PingManager extends ChangeNotifier {
   /// messages; seed it enabled so the upgrade keeps that tint.
   void _ensureAutomodRule() {
     if (_rules.any((r) => r.id == 'builtin_automod')) return;
-    _rules.add(
-      PingRule(
-        id: 'builtin_automod',
-        kind: PingRuleKind.message,
-        type: 'automod',
-        pattern: '',
-      ),
-    );
+    _rules.add(PingRule(id: 'builtin_automod', kind: PingRuleKind.message, type: 'automod', pattern: ''));
   }
 
   /// Sets account for matching; an identity change clears the departed
@@ -194,11 +175,7 @@ class PingManager extends ChangeNotifier {
   }
 
   /// Registers own message id for reply-participation pings.
-  void registerOwnMessage(
-    String channel,
-    String messageId, {
-    String? threadRootId,
-  }) {
+  void registerOwnMessage(String channel, String messageId, {String? threadRootId}) {
     if (messageId.isEmpty) return;
     final ids = _ownMessageIds.putIfAbsent(channel, () => {});
     ids.add(messageId);
@@ -217,10 +194,7 @@ class PingManager extends ChangeNotifier {
   HighlightState? evaluate(TwitchMessage msg) {
     if (!_loaded || msg.isSystem) return null;
     final selfLogin = _login;
-    final isSelf =
-        selfLogin != null &&
-        selfLogin.isNotEmpty &&
-        msg.login.toLowerCase() == selfLogin;
+    final isSelf = selfLogin != null && selfLogin.isNotEmpty && msg.login.toLowerCase() == selfLogin;
     if (_isBlacklisted(msg.login)) return null;
 
     // Allocated on the first matching rule: most rows match nothing.
@@ -253,40 +227,23 @@ class PingManager extends ChangeNotifier {
           switch (rule.type) {
             case 'username':
               if (!isSelf && _matchesSelfName(msg)) {
-                add(
-                  rule,
-                  rule.mention ? HighlightType.username : HighlightType.tint,
-                  HighlightType.username,
-                );
+                add(rule, rule.mention ? HighlightType.username : HighlightType.tint, HighlightType.username);
               }
             case 'reply':
               if (!isSelf && _isReplyToMe(msg)) {
-                add(
-                  rule,
-                  rule.mention ? HighlightType.reply : HighlightType.tint,
-                  HighlightType.reply,
-                );
+                add(rule, rule.mention ? HighlightType.reply : HighlightType.tint, HighlightType.reply);
               }
             case 'thread':
               if (!isSelf && _isInMyThread(msg)) {
-                add(
-                  rule,
-                  rule.mention ? HighlightType.reply : HighlightType.tint,
-                  HighlightType.reply,
-                );
+                add(rule, rule.mention ? HighlightType.reply : HighlightType.tint, HighlightType.reply);
               }
             case 'custom':
               lowerText ??= msg.text.toLowerCase();
               if (matchesText(rule, msg.text, lowerText)) {
-                add(
-                  rule,
-                  rule.mention ? HighlightType.custom : HighlightType.tint,
-                  HighlightType.custom,
-                );
+                add(rule, rule.mention ? HighlightType.custom : HighlightType.tint, HighlightType.custom);
               }
             case 'redemption':
-              if ((msg.customRewardId?.isNotEmpty ?? false) ||
-                  _rewardMsgIds.contains(msg.msgId)) {
+              if ((msg.customRewardId?.isNotEmpty ?? false) || _rewardMsgIds.contains(msg.msgId)) {
                 add(rule, HighlightType.redemption);
               }
             case 'firstMsg':
@@ -302,16 +259,11 @@ class PingManager extends ChangeNotifier {
           }
         case PingRuleKind.user:
           if (_matchesUser(rule, msg.login)) {
-            add(
-              rule,
-              rule.mention ? HighlightType.user : HighlightType.tint,
-              HighlightType.user,
-            );
+            add(rule, rule.mention ? HighlightType.user : HighlightType.tint, HighlightType.user);
           }
         case PingRuleKind.badge:
           final badges = msg.badges;
-          if (badges != null &&
-              badges.any((b) => b.setId.toLowerCase() == _lowerPattern(rule))) {
+          if (badges != null && badges.any((b) => b.setId.toLowerCase() == _lowerPattern(rule))) {
             add(rule, HighlightType.badge);
           }
         case PingRuleKind.blacklist:
@@ -324,16 +276,12 @@ class PingManager extends ChangeNotifier {
     // Null means "every type tints"; an empty set means "none tint", so a
     // notify-only match keeps that distinction.
     final tinted = tinting ?? const <HighlightType>{};
-    final primary = tinted.isEmpty
-        ? null
-        : HighlightState(types: tinted).primary;
+    final primary = tinted.isEmpty ? null : HighlightState(types: tinted).primary;
     return HighlightState(
       types: matched,
       customColor: colors?[primary],
       notify: notify,
-      tinting: tinted.length == matched.length && tinted.containsAll(matched)
-          ? null
-          : tinted,
+      tinting: tinted.length == matched.length && tinted.containsAll(matched) ? null : tinted,
     );
   }
 
@@ -372,9 +320,7 @@ class PingManager extends ChangeNotifier {
 
   bool _isBlacklisted(String login) {
     for (final rule in _rules) {
-      if (rule.kind == PingRuleKind.blacklist &&
-          rule.enabled &&
-          _matchesUser(rule, login)) {
+      if (rule.kind == PingRuleKind.blacklist && rule.enabled && _matchesUser(rule, login)) {
         return true;
       }
     }
@@ -386,9 +332,7 @@ class PingManager extends ChangeNotifier {
     if (login == null || login.isEmpty) return false;
     if (wordMatches(msg.text, login)) return true;
     final displayName = _displayName;
-    return displayName != null &&
-        displayName.toLowerCase() != login &&
-        wordMatches(msg.text, displayName);
+    return displayName != null && displayName.toLowerCase() != login && wordMatches(msg.text, displayName);
   }
 
   bool _isReplyToMe(TwitchMessage msg) {
@@ -399,8 +343,7 @@ class PingManager extends ChangeNotifier {
     final channel = msg.channel;
     if (channel == null) return false;
     final parentId = msg.replyToParentId;
-    return parentId != null &&
-        _ownMessageIds[channel]?.contains(parentId) == true;
+    return parentId != null && _ownMessageIds[channel]?.contains(parentId) == true;
   }
 
   /// A reply in a thread we started or posted in, to anyone.
@@ -408,8 +351,7 @@ class PingManager extends ChangeNotifier {
     final channel = msg.channel;
     final rootId = msg.replyThreadRootId;
     if (channel == null || rootId == null) return false;
-    return _ownThreadRoots[channel]?.contains(rootId) == true ||
-        _ownMessageIds[channel]?.contains(rootId) == true;
+    return _ownThreadRoots[channel]?.contains(rootId) == true || _ownMessageIds[channel]?.contains(rootId) == true;
   }
 
   bool _matchesUser(PingRule rule, String login) =>
@@ -421,10 +363,7 @@ class PingManager extends ChangeNotifier {
     if (rule.pattern.isEmpty) return false;
     if (rule.wordBoundary) {
       return _regexCache
-          .putIfAbsent(
-            '${rule.id}\u0000${rule.pattern}',
-            () => keywordRegExp(rule.pattern, wholeWord: true),
-          )
+          .putIfAbsent('${rule.id}\u0000${rule.pattern}', () => keywordRegExp(rule.pattern, wholeWord: true))
           .hasMatch(text);
     }
     return (lowerText ?? text.toLowerCase()).contains(_lowerPattern(rule));
@@ -434,14 +373,9 @@ class PingManager extends ChangeNotifier {
   /// Whole word uses lookarounds so patterns like `:)` still anchor.
   static RegExp keywordRegExp(String pattern, {required bool wholeWord}) {
     final escaped = RegExp.escape(pattern);
-    return RegExp(
-      wholeWord ? '(?<!\\w)$escaped(?!\\w)' : escaped,
-      caseSensitive: false,
-    );
+    return RegExp(wholeWord ? '(?<!\\w)$escaped(?!\\w)' : escaped, caseSensitive: false);
   }
 
-  String _lowerPattern(PingRule rule) => _lowerPatternCache.putIfAbsent(
-    '${rule.id}\u0000${rule.pattern}',
-    () => rule.pattern.toLowerCase(),
-  );
+  String _lowerPattern(PingRule rule) =>
+      _lowerPatternCache.putIfAbsent('${rule.id}\u0000${rule.pattern}', () => rule.pattern.toLowerCase());
 }

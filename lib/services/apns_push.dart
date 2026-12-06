@@ -28,10 +28,7 @@ class ApnsPush {
     http.Client? client,
     Duration? tokenTimeout,
     Duration? requestTimeout,
-    this.retryDelays = const [
-      Duration(milliseconds: 500),
-      Duration(seconds: 1),
-    ],
+    this.retryDelays = const [Duration(milliseconds: 500), Duration(seconds: 1)],
   }) : _client = client ?? http.Client(),
        _tokenTimeout = tokenTimeout ?? const Duration(seconds: 10),
        _requestTimeout = requestTimeout ?? httpTimeout {
@@ -83,10 +80,7 @@ class ApnsPush {
       final token = args['token'];
       final previous = args['previous'];
       if (token is String && token.isNotEmpty) {
-        _tokenRotated(
-          token,
-          previous is String && previous.isNotEmpty ? previous : null,
-        );
+        _tokenRotated(token, previous is String && previous.isNotEmpty ? previous : null);
       }
     } else if (call.method == 'tokenError') {
       _token = null;
@@ -156,9 +150,7 @@ class ApnsPush {
         var ok = true;
         for (final item in devices) {
           if (!current()) return;
-          final success = await _post('unregister', {
-            'device': item,
-          }, current: current);
+          final success = await _post('unregister', {'device': item}, current: current);
           if (success && item == rotated) _rotatedFrom = null;
           if (!success) ok = false;
         }
@@ -173,9 +165,7 @@ class ApnsPush {
       if (!current()) return;
       if (reg == null) {
         _sent = null;
-        final ok = await _post('unregister', {
-          'device': device,
-        }, current: current);
+        final ok = await _post('unregister', {'device': device}, current: current);
         if (ok) _clearBeforeRegister = false;
         failed.value = current() && !ok;
         return;
@@ -183,11 +173,7 @@ class ApnsPush {
 
       final body = jsonEncode({'device': device, ...reg.rules});
       final sent = _sent;
-      if (rotated == null &&
-          sent != null &&
-          sent.device == device &&
-          sent.token == reg.token &&
-          sent.body == body) {
+      if (rotated == null && sent != null && sent.device == device && sent.token == reg.token && sent.body == body) {
         failed.value = false;
         return;
       }
@@ -199,15 +185,11 @@ class ApnsPush {
         _clearBeforeRegister = true;
       }
       if (_clearBeforeRegister) {
-        final ok = await _post('unregister', {
-          'device': device,
-        }, current: current);
+        final ok = await _post('unregister', {'device': device}, current: current);
         if (ok) _clearBeforeRegister = false;
       }
       if (rotated != null && rotated != device) {
-        final ok = await _post('unregister', {
-          'device': rotated,
-        }, current: current);
+        final ok = await _post('unregister', {'device': rotated}, current: current);
         if (ok) _rotatedFrom = null;
       }
       if (!current()) return;
@@ -274,30 +256,19 @@ class ApnsPush {
     }
   }
 
-  Future<bool> _post(
-    String path,
-    Object body, {
-    String? token,
-    required bool Function() current,
-  }) async {
+  Future<bool> _post(String path, Object body, {String? token, required bool Function() current}) async {
     for (var attempt = 0; ; attempt++) {
       if (!current()) return false;
       try {
         final response = await _client
             .post(
               Uri.parse('$endpoint/$path'),
-              headers: {
-                'content-type': 'application/json',
-                if (token != null) 'authorization': 'Bearer $token',
-              },
+              headers: {'content-type': 'application/json', if (token != null) 'authorization': 'Bearer $token'},
               body: body is String ? body : jsonEncode(body),
             )
             .timeout(_requestTimeout);
         if (response.statusCode == 204) return true;
-        final transient =
-            response.statusCode == 408 ||
-            response.statusCode == 429 ||
-            response.statusCode >= 500;
+        final transient = response.statusCode == 408 || response.statusCode == 429 || response.statusCode >= 500;
         if (!transient || attempt >= retryDelays.length) {
           logDebug('push $path: ${response.statusCode} ${response.body}');
           return false;
@@ -349,9 +320,7 @@ class ApnsPush {
     DateTime? pausedUntil,
   }) {
     bool notifies(PingRule r) => r.enabled && r.notify && r.mention;
-    bool builtin(String type) => pingRules.any(
-      (r) => r.kind == PingRuleKind.message && r.type == type && notifies(r),
-    );
+    bool builtin(String type) => pingRules.any((r) => r.kind == PingRuleKind.message && r.type == type && notifies(r));
     return {
       'display': displayName ?? '',
       'channels': [...channels],
@@ -360,25 +329,16 @@ class ApnsPush {
       'threads': builtin('thread'),
       'words': [
         for (final r in pingRules)
-          if (r.kind == PingRuleKind.message &&
-              r.type == 'custom' &&
-              notifies(r) &&
-              r.pattern.isNotEmpty)
+          if (r.kind == PingRuleKind.message && r.type == 'custom' && notifies(r) && r.pattern.isNotEmpty)
             {'pattern': r.pattern, 'wholeWord': r.wordBoundary},
       ],
       'users': [
         for (final r in pingRules)
-          if (r.kind == PingRuleKind.user &&
-              notifies(r) &&
-              r.pattern.isNotEmpty)
-            r.pattern.toLowerCase(),
+          if (r.kind == PingRuleKind.user && notifies(r) && r.pattern.isNotEmpty) r.pattern.toLowerCase(),
       ],
       'blocked': {
         for (final r in pingRules)
-          if (r.kind == PingRuleKind.blacklist &&
-              r.enabled &&
-              r.pattern.isNotEmpty)
-            r.pattern.toLowerCase(),
+          if (r.kind == PingRuleKind.blacklist && r.enabled && r.pattern.isNotEmpty) r.pattern.toLowerCase(),
         for (final login in blocked) login.toLowerCase(),
       }.toList(),
       'pausedUntil': (pausedUntil?.millisecondsSinceEpoch ?? 0) ~/ 1000,

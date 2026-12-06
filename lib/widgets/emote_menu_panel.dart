@@ -37,8 +37,7 @@ class EmoteMenuPanelWidget extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<EmoteMenuPanelWidget> createState() =>
-      EmoteMenuPanelWidgetState();
+  ConsumerState<EmoteMenuPanelWidget> createState() => EmoteMenuPanelWidgetState();
 }
 
 class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
@@ -56,8 +55,7 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
   bool _recentEmotesLoaded = false;
   // Cached grid cells by emote id, validated against URL and padding on each
   // rebuild so a changed asset or cell size rebuilds the cell.
-  final Map<String, ({double padding, String code, Widget widget})> _cellCache =
-      {};
+  final Map<String, ({double padding, String code, Widget widget})> _cellCache = {};
   double? _lastPanelWidth;
 
   /// Ordered grids by tab, valid while [_orderedState] and [_orderedOrder]
@@ -98,9 +96,7 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _gateSyncScheduled = false;
       if (!mounted) return;
-      final pos = widget.scrollController.hasClients
-          ? widget.scrollController.position
-          : null;
+      final pos = widget.scrollController.hasClients ? widget.scrollController.position : null;
       if (pos != null) syncRowGates(_gates, pos);
     });
   }
@@ -117,16 +113,13 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
       _loadRecentEmotes();
     } else if (!widget.isActive && oldWidget.isActive) {
       _cellCache.clear();
-    } else if (widget.isActive &&
-        widget.selectedChannel != oldWidget.selectedChannel) {
+    } else if (widget.isActive && widget.selectedChannel != oldWidget.selectedChannel) {
       _loadRecentEmotes();
     }
   }
 
   Future<void> _loadRecentEmotes() async {
-    final recent = await _emoteManager.recentsForChannel(
-      widget.selectedChannel ?? '',
-    );
+    final recent = await _emoteManager.recentsForChannel(widget.selectedChannel ?? '');
     if (mounted) {
       setState(() {
         _cachedRecentEmotes = recent;
@@ -158,10 +151,7 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
         constraints: const BoxConstraints(maxWidth: _maxPanelWidth),
         child: Container(
           // Side margins match the island's, so their edges line up.
-          margin: const EdgeInsets.symmetric(
-            horizontal: kComposerIslandMargin,
-            vertical: 4,
-          ),
+          margin: const EdgeInsets.symmetric(horizontal: kComposerIslandMargin, vertical: 4),
           decoration: BoxDecoration(color: panelColor, borderRadius: radius),
           clipBehavior: Clip.none,
           child: ClipRRect(
@@ -170,11 +160,8 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
               key: const Key('emote_panel_handle'),
               behavior: HitTestBehavior.opaque,
               onVerticalDragUpdate: (details) {
-                final newPixels =
-                    widget.sheetCtrl.pixels - details.primaryDelta!;
-                final newSize = widget.sheetCtrl
-                    .pixelsToSize(newPixels)
-                    .clamp(0.0, 1.0);
+                final newPixels = widget.sheetCtrl.pixels - details.primaryDelta!;
+                final newSize = widget.sheetCtrl.pixelsToSize(newPixels).clamp(0.0, 1.0);
                 if (widget.sheetCtrl.isAttached) {
                   widget.sheetCtrl.jumpTo(newSize);
                 }
@@ -183,8 +170,7 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
               onVerticalDragEnd: (details) {
                 if (!widget.sheetCtrl.isAttached) return;
                 final velocity = details.primaryVelocity ?? 0;
-                final fraction =
-                    widget.sheetCtrl.size / widget.emoteMaxFraction;
+                final fraction = widget.sheetCtrl.size / widget.emoteMaxFraction;
                 if (shouldCloseSheet(
                   fraction: fraction,
                   velocity: velocity,
@@ -193,32 +179,19 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
                   widget.onClose();
                 } else {
                   // Settle duration scales with remaining distance and release speed.
-                  final remaining =
-                      ((widget.emoteMaxFraction - widget.sheetCtrl.size) /
-                              widget.emoteMaxFraction)
-                          .clamp(0.0, 1.0);
-                  final velocityFactor = (velocity.abs() / 5000).clamp(
+                  final remaining = ((widget.emoteMaxFraction - widget.sheetCtrl.size) / widget.emoteMaxFraction).clamp(
                     0.0,
-                    0.5,
+                    1.0,
                   );
-                  final duration = Duration(
-                    milliseconds: (150 + 200 * remaining * (1 - velocityFactor))
-                        .round(),
-                  );
-                  widget.sheetCtrl.animateTo(
-                    widget.emoteMaxFraction,
-                    duration: duration,
-                    curve: Motion.move,
-                  );
+                  final velocityFactor = (velocity.abs() / 5000).clamp(0.0, 0.5);
+                  final duration = Duration(milliseconds: (150 + 200 * remaining * (1 - velocityFactor)).round());
+                  widget.sheetCtrl.animateTo(widget.emoteMaxFraction, duration: duration, curve: Motion.move);
                 }
               },
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(
-                      top: 15,
-                      bottom: 8,
-                    ), // exactly 15 to line up with the other line
+                    padding: const EdgeInsets.only(top: 15, bottom: 8), // exactly 15 to line up with the other line
                     child: const SheetGrabber(),
                   ),
                   Expanded(
@@ -232,12 +205,9 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
                         context.l10n.emoteTabGlobal,
                       ],
                       selectedIndex: _emoteTabIndex,
-                      onSelectedIndexChanged: (i) =>
-                          setState(() => _emoteTabIndex = i),
-                      pageBuilder: (_, i) => _buildEmoteTabPage(
-                        i,
-                        i == _emoteTabIndex ? widget.scrollController : null,
-                      ),
+                      onSelectedIndexChanged: (i) => setState(() => _emoteTabIndex = i),
+                      pageBuilder: (_, i) =>
+                          _buildEmoteTabPage(i, i == _emoteTabIndex ? widget.scrollController : null),
                     ),
                   ),
                 ],
@@ -264,38 +234,24 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
 
   Widget _buildEmoteRecentGrid(ScrollController? scrollController) {
     if (!_recentEmotesLoaded) {
-      return _buildEmoteEmptyState(
-        scrollController,
-        const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return _buildEmoteEmptyState(scrollController, const Center(child: CircularProgressIndicator(strokeWidth: 2)));
     }
 
     if (_cachedRecentEmotes.isEmpty) {
-      return _buildEmoteEmptyState(
-        scrollController,
-        Center(child: Text(context.l10n.noRecentEmotes)),
-      );
+      return _buildEmoteEmptyState(scrollController, Center(child: Text(context.l10n.noRecentEmotes)));
     }
     return _buildEmoteGrid(_cachedRecentEmotes, scrollController);
   }
 
   Widget _buildEmoteSubsGrid(ScrollController? scrollController) {
-    final byChannel = _emoteManager.subsGrouped(
-      pinnedChannel: widget.selectedChannel,
-    );
+    final byChannel = _emoteManager.subsGrouped(pinnedChannel: widget.selectedChannel);
     if (byChannel.isEmpty) {
       // Fetch in flight reads as loading, not as "none". Anything else
       // empty here is genuinely empty (anon, sub-less, post-switch reset).
       if (_emoteManager.subEmoteFetchInFlight) {
-        return _buildEmoteEmptyState(
-          scrollController,
-          const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-        );
+        return _buildEmoteEmptyState(scrollController, const Center(child: CircularProgressIndicator(strokeWidth: 2)));
       }
-      return _buildEmoteEmptyState(
-        scrollController,
-        Center(child: Text(context.l10n.noSubEmotes)),
-      );
+      return _buildEmoteEmptyState(scrollController, Center(child: Text(context.l10n.noSubEmotes)));
     }
     return _buildGroupedEmoteGrid(byChannel, scrollController);
   }
@@ -304,42 +260,23 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
     final channel = widget.selectedChannel ?? '';
     final byProvider = _emoteManager.channelEmotesByProvider(channel);
     if (byProvider.isEmpty) {
-      return _buildEmoteEmptyState(
-        scrollController,
-        Center(child: Text(context.l10n.noChannelEmotes)),
-      );
+      return _buildEmoteEmptyState(scrollController, Center(child: Text(context.l10n.noChannelEmotes)));
     }
-    return _buildGroupedEmoteGrid(
-      _orderedGroups('channel:$channel', byProvider),
-      scrollController,
-    );
+    return _buildGroupedEmoteGrid(_orderedGroups('channel:$channel', byProvider), scrollController);
   }
 
   Widget _buildEmoteGlobalGrid(ScrollController? scrollController) {
     final byProvider = _emoteManager.globalEmotesByProvider();
     if (byProvider.isEmpty) {
-      return _buildEmoteEmptyState(
-        scrollController,
-        Center(child: Text(context.l10n.noGlobalEmotes)),
-      );
+      return _buildEmoteEmptyState(scrollController, Center(child: Text(context.l10n.noGlobalEmotes)));
     }
-    return _buildGroupedEmoteGrid(
-      _orderedGroups('global', byProvider),
-      scrollController,
-    );
+    return _buildGroupedEmoteGrid(_orderedGroups('global', byProvider), scrollController);
   }
 
   /// Channel and global grids follow the picker order setting. Lists without
   /// provider dates, like Twitch's, keep their alphabetical order.
-  Map<String, List<Emote>> _orderedGroups(
-    String slot,
-    Map<String, List<Emote>> groups,
-  ) {
-    final order = enumByName(
-      EmoteSortOrder.values,
-      Settings.emoteSortOrder.value,
-      EmoteSortOrder.name,
-    );
+  Map<String, List<Emote>> _orderedGroups(String slot, Map<String, List<Emote>> groups) {
+    final order = enumByName(EmoteSortOrder.values, Settings.emoteSortOrder.value, EmoteSortOrder.name);
     if (order == EmoteSortOrder.name) return groups;
     // Sorting copies and sorts every provider list, tens of thousands of
     // emotes in the global catalog, so the result holds until the catalog or
@@ -350,18 +287,12 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
       _orderedState = state;
       _orderedOrder = order;
     }
-    return _orderedCache[slot] ??= {
-      for (final entry in groups.entries)
-        entry.key: sortedEmotes(entry.value, order),
-    };
+    return _orderedCache[slot] ??= {for (final entry in groups.entries) entry.key: sortedEmotes(entry.value, order)};
   }
 
   // Sectioned grid with group headers (Subs by channel, Channel and Global
   // by provider).
-  Widget _buildGroupedEmoteGrid(
-    Map<String, List<Emote>> groups,
-    ScrollController? scrollController,
-  ) {
+  Widget _buildGroupedEmoteGrid(Map<String, List<Emote>> groups, ScrollController? scrollController) {
     final sidePadding = _panelWidth * 0.08;
     return CustomScrollView(
       controller: scrollController,
@@ -370,13 +301,7 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.only(left: 8, top: 8, right: 8),
-              child: Text(
-                entry.key,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
+              child: Text(entry.key, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
             ),
           ),
           SliverPadding(
@@ -403,10 +328,7 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
     );
   }
 
-  Widget _buildEmoteEmptyState(
-    ScrollController? scrollController,
-    Widget child,
-  ) {
+  Widget _buildEmoteEmptyState(ScrollController? scrollController, Widget child) {
     if (scrollController == null) return child;
     return CustomScrollView(
       controller: scrollController,
@@ -414,10 +336,7 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
     );
   }
 
-  Widget _buildEmoteGrid(
-    List<Emote> emotes,
-    ScrollController? scrollController,
-  ) {
+  Widget _buildEmoteGrid(List<Emote> emotes, ScrollController? scrollController) {
     final sidePadding = _panelWidth * 0.08;
     // CustomScrollView (not GridView): swapping scrollable types mid-open kills the animation.
     return CustomScrollView(
@@ -482,9 +401,7 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
   Widget _buildEmoteGridItem(Emote emote, double cellPadding) {
     // Cells resolve their own scale, so the cache only tracks layout.
     final cached = _cellCache[emote.id];
-    if (cached != null &&
-        cached.padding == cellPadding &&
-        cached.code == emote.code) {
+    if (cached != null && cached.padding == cellPadding && cached.code == emote.code) {
       return cached.widget;
     }
     // Usage marks queue for one post-frame batch (side effects must not run
@@ -527,11 +444,7 @@ class EmoteMenuPanelWidgetState extends ConsumerState<EmoteMenuPanelWidget> {
       ),
     );
     if (emote.id.isNotEmpty) {
-      _cellCache[emote.id] = (
-        padding: cellPadding,
-        code: emote.code,
-        widget: cell,
-      );
+      _cellCache[emote.id] = (padding: cellPadding, code: emote.code, widget: cell);
     }
     return cell;
   }

@@ -23,9 +23,7 @@ Future<void> showUpdateSheet(
 }) {
   final more = update.armed
       ? bundledNotes(currentVersion)
-      : updates
-            .notesFor(update.version)
-            .then((n) => n == null ? const <VersionNotes>[] : [n]);
+      : updates.notesFor(update.version).then((n) => n == null ? const <VersionNotes>[] : [n]);
   return showWhatsNewSheet(
     context,
     title: context.l10n.whatsNewIn(update.version),
@@ -99,10 +97,7 @@ Future<void> showWhatsNewSheet(
             if (onGetUpdate != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                child: FilledButton(
-                  onPressed: onGetUpdate,
-                  child: Text(context.l10n.getUpdate),
-                ),
+                child: FilledButton(onPressed: onGetUpdate, child: Text(context.l10n.getUpdate)),
               ),
           ],
         );

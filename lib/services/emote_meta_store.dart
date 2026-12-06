@@ -17,13 +17,7 @@ class EmoteMetaStore {
   // shape changed, so legacy prefixes still map to files during migration.
   // emote_usage and seventv_paints_ moved to [CacheDb] and stay mapped only
   // so it can delete their old files.
-  static const _prefixes = [
-    'emotes3_',
-    'emotes4_',
-    'emotes5_',
-    'emote_usage',
-    'seventv_paints_',
-  ];
+  static const _prefixes = ['emotes3_', 'emotes4_', 'emotes5_', 'emote_usage', 'seventv_paints_'];
   static const _dirName = 'emote_meta';
 
   // Shared by concurrent callers, so none reads before the dir resolves.
@@ -158,9 +152,7 @@ class EmoteMetaStore {
                 .whereType<File>()
                 .map((f) {
                   final name = f.uri.pathSegments.last;
-                  return name.endsWith('.json')
-                      ? name.substring(0, name.length - '.json'.length)
-                      : null;
+                  return name.endsWith('.json') ? name.substring(0, name.length - '.json'.length) : null;
                 })
                 .whereType<String>()
                 .toSet();

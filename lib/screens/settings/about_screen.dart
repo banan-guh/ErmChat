@@ -45,12 +45,7 @@ class _AboutScreenState extends State<AboutScreen> {
     _tapCount++;
     if (_tapCount >= 7) {
       _tapCount = 0;
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => DevSettingsScreen(fakeChat: widget.fakeChat),
-        ),
-      );
+      Navigator.push(context, MaterialPageRoute(builder: (_) => DevSettingsScreen(fakeChat: widget.fakeChat)));
     }
   }
 
@@ -68,16 +63,11 @@ class _AboutScreenState extends State<AboutScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'ErmChat',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
+                      Text('ErmChat', style: Theme.of(context).textTheme.titleLarge),
                       const SizedBox(height: 4),
                       Text(
                         context.l10n.versionValue(
-                          _failed
-                              ? context.l10n.versionUnknown
-                              : (_version ?? context.l10n.versionLoading),
+                          _failed ? context.l10n.versionUnknown : (_version ?? context.l10n.versionLoading),
                         ),
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),

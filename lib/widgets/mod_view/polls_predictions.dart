@@ -15,8 +15,7 @@ class PollsSection extends ModTabWidget {
   State<PollsSection> createState() => _PollsSectionState();
 }
 
-class _PollsSectionState extends State<PollsSection>
-    with ModTabState<PollsSection>, AutomaticKeepAliveClientMixin {
+class _PollsSectionState extends State<PollsSection> with ModTabState<PollsSection>, AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
@@ -25,10 +24,7 @@ class _PollsSectionState extends State<PollsSection>
   @override
   void initState() {
     super.initState();
-    _polls = loader(
-      (mod) => mod.actions.getPolls(mod.auth, mod.channel),
-      failure: mod.l10n.loadPollsFailed,
-    );
+    _polls = loader((mod) => mod.actions.getPolls(mod.auth, mod.channel), failure: mod.l10n.loadPollsFailed);
   }
 
   Future<void> _end(Poll poll, {required bool archive}) async {
@@ -44,12 +40,7 @@ class _PollsSectionState extends State<PollsSection>
     if (!confirmed || !mounted) return;
     await busy('end', () async {
       final ok = await mod.report(
-        mod.actions.endPoll(
-          mod.auth,
-          mod.channel,
-          pollId: poll.id,
-          archive: archive,
-        ),
+        mod.actions.endPoll(mod.auth, mod.channel, pollId: poll.id, archive: archive),
         done: archive ? mod.l10n.pollCancelled : mod.l10n.pollEnded,
       );
       if (ok) await _polls.load();
@@ -69,10 +60,7 @@ class _PollsSectionState extends State<PollsSection>
         }
         final endsAt = active.endsAt;
         return ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           title: Text(active.title.isEmpty ? mod.l10n.poll : active.title),
           subtitle: Text(
             [
@@ -86,14 +74,8 @@ class _PollsSectionState extends State<PollsSection>
               : Wrap(
                   spacing: 8,
                   children: [
-                    OutlinedButton(
-                      onPressed: () => _end(active, archive: false),
-                      child: Text(mod.l10n.end),
-                    ),
-                    TextButton(
-                      onPressed: () => _end(active, archive: true),
-                      child: Text(mod.l10n.archive),
-                    ),
+                    OutlinedButton(onPressed: () => _end(active, archive: false), child: Text(mod.l10n.end)),
+                    TextButton(onPressed: () => _end(active, archive: true), child: Text(mod.l10n.archive)),
                   ],
                 ),
         );
@@ -113,14 +95,7 @@ class _PollForm extends StatefulWidget {
 }
 
 class _PollFormState extends State<_PollForm> {
-  static const _durations = [
-    ('15s', 15),
-    ('1m', 60),
-    ('2m', 120),
-    ('5m', 300),
-    ('10m', 600),
-    ('30m', 1800),
-  ];
+  static const _durations = [('15s', 15), ('1m', 60), ('2m', 120), ('5m', 300), ('10m', 600), ('30m', 1800)];
 
   final _title = TextEditingController();
   final _choices = [TextEditingController(), TextEditingController()];
@@ -151,13 +126,7 @@ class _PollFormState extends State<_PollForm> {
     setState(() => _creating = true);
     try {
       final ok = await mod.report(
-        mod.actions.createPoll(
-          mod.auth,
-          mod.channel,
-          title: title,
-          choices: choices,
-          durationSeconds: _duration,
-        ),
+        mod.actions.createPoll(mod.auth, mod.channel, title: title, choices: choices, durationSeconds: _duration),
         done: mod.l10n.pollStarted,
       );
       if (ok) widget.onCreated();
@@ -181,9 +150,7 @@ class _PollFormState extends State<_PollForm> {
           for (final (i, choice) in _choices.indexed)
             TextField(
               controller: choice,
-              decoration: InputDecoration(
-                labelText: widget.mod.l10n.choiceNumber(i + 1),
-              ),
+              decoration: InputDecoration(labelText: widget.mod.l10n.choiceNumber(i + 1)),
             ),
           Row(
             children: [
@@ -192,31 +159,22 @@ class _PollFormState extends State<_PollForm> {
               DropdownButton<int>(
                 value: _duration,
                 items: [
-                  for (final (label, seconds) in _durations)
-                    DropdownMenuItem(value: seconds, child: Text(label)),
+                  for (final (label, seconds) in _durations) DropdownMenuItem(value: seconds, child: Text(label)),
                 ],
-                onChanged: _creating
-                    ? null
-                    : (v) => setState(() => _duration = v ?? 60),
+                onChanged: _creating ? null : (v) => setState(() => _duration = v ?? 60),
               ),
               const Spacer(),
               // Twitch allows 2-5 choices.
               if (_choices.length < 5)
                 TextButton(
-                  onPressed: _creating
-                      ? null
-                      : () => setState(
-                          () => _choices.add(TextEditingController()),
-                        ),
+                  onPressed: _creating ? null : () => setState(() => _choices.add(TextEditingController())),
                   child: Text(widget.mod.l10n.addChoice),
                 ),
             ],
           ),
           FilledButton(
             onPressed: _creating ? null : _create,
-            child: _creating
-                ? const ModSpinner(size: 18)
-                : Text(widget.mod.l10n.startPoll),
+            child: _creating ? const ModSpinner(size: 18) : Text(widget.mod.l10n.startPoll),
           ),
         ],
       ),
@@ -248,24 +206,20 @@ class _PredictionsSectionState extends State<PredictionsSection>
     );
   }
 
-  Future<void> _end(
-    Prediction prediction,
-    String status, {
-    String? winningOutcomeId,
-    required String done,
-  }) => busy('end', () async {
-    final ok = await mod.report(
-      mod.actions.endPrediction(
-        mod.auth,
-        mod.channel,
-        predictionId: prediction.id,
-        status: status,
-        winningOutcomeId: winningOutcomeId,
-      ),
-      done: done,
-    );
-    if (ok) await _predictions.load();
-  });
+  Future<void> _end(Prediction prediction, String status, {String? winningOutcomeId, required String done}) =>
+      busy('end', () async {
+        final ok = await mod.report(
+          mod.actions.endPrediction(
+            mod.auth,
+            mod.channel,
+            predictionId: prediction.id,
+            status: status,
+            winningOutcomeId: winningOutcomeId,
+          ),
+          done: done,
+        );
+        if (ok) await _predictions.load();
+      });
 
   Future<void> _cancel(Prediction prediction) async {
     final confirmed = await confirmDialog(
@@ -284,18 +238,10 @@ class _PredictionsSectionState extends State<PredictionsSection>
     final winner = await showChoiceDialog(
       context,
       title: mod.l10n.winningOutcome,
-      options: [
-        for (final outcome in prediction.outcomes)
-          (outcome.id, _outcomeLabel(mod.l10n, outcome), ''),
-      ],
+      options: [for (final outcome in prediction.outcomes) (outcome.id, _outcomeLabel(mod.l10n, outcome), '')],
     );
     if (winner == null || winner.isEmpty || !mounted) return;
-    await _end(
-      prediction,
-      'RESOLVED',
-      winningOutcomeId: winner,
-      done: mod.l10n.predictionResolved,
-    );
+    await _end(prediction, 'RESOLVED', winningOutcomeId: winner, done: mod.l10n.predictionResolved);
   }
 
   @override
@@ -310,17 +256,9 @@ class _PredictionsSectionState extends State<PredictionsSection>
           return ListTile(title: Text(mod.l10n.noOpenPrediction));
         }
         return ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           title: Text(open.title.isEmpty ? mod.l10n.prediction : open.title),
-          subtitle: Text(
-            [
-              mod.l10n.outcomeCount(open.outcomes.length),
-              if (open.isLocked) mod.l10n.locked,
-            ].join(' · '),
-          ),
+          subtitle: Text([mod.l10n.outcomeCount(open.outcomes.length), if (open.isLocked) mod.l10n.locked].join(' · ')),
           trailing: anyBusy
               ? const ModSpinner()
               : Wrap(
@@ -328,21 +266,11 @@ class _PredictionsSectionState extends State<PredictionsSection>
                   children: [
                     if (!open.isLocked)
                       OutlinedButton(
-                        onPressed: () => _end(
-                          open,
-                          'LOCKED',
-                          done: mod.l10n.predictionLocked,
-                        ),
+                        onPressed: () => _end(open, 'LOCKED', done: mod.l10n.predictionLocked),
                         child: Text(mod.l10n.lock),
                       ),
-                    FilledButton(
-                      onPressed: () => _resolve(open),
-                      child: Text(mod.l10n.resolve),
-                    ),
-                    TextButton(
-                      onPressed: () => _cancel(open),
-                      child: Text(mod.l10n.cancel),
-                    ),
+                    FilledButton(onPressed: () => _resolve(open), child: Text(mod.l10n.resolve)),
+                    TextButton(onPressed: () => _cancel(open), child: Text(mod.l10n.cancel)),
                   ],
                 ),
         );

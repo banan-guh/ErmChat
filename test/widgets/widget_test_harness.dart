@@ -63,9 +63,7 @@ import 'package:ermchat/widgets/tabbed_layout.dart';
 
 class FakeEventSubService extends EventSubService {
   final _statusCtrl = StreamController<EventSubStatus>.broadcast(sync: true);
-  final _notificationCtrl = StreamController<Map<String, dynamic>>.broadcast(
-    sync: true,
-  );
+  final _notificationCtrl = StreamController<Map<String, dynamic>>.broadcast(sync: true);
 
   @override
   Stream<Map<String, dynamic>> get onNotification => _notificationCtrl.stream;
@@ -78,10 +76,7 @@ class FakeEventSubService extends EventSubService {
 
   /// Delivers a user.whisper.message notification in Twitch's frame shape.
   void emitWhisper(TwitchMessage msg) => _notificationCtrl.add({
-    'metadata': {
-      'message_type': 'notification',
-      'subscription_type': 'user.whisper.message',
-    },
+    'metadata': {'message_type': 'notification', 'subscription_type': 'user.whisper.message'},
     'payload': {
       'subscription': {
         'type': 'user.whisper.message',
@@ -110,11 +105,7 @@ class FakeEventSubService extends EventSubService {
 
 class FakeRecentMessagesService extends RecentMessagesService {
   @override
-  Future<List<TwitchMessage>> fetchRecent(
-    String channel, {
-    int limit = 100,
-    DateTime? after,
-  }) async {
+  Future<List<TwitchMessage>> fetchRecent(String channel, {int limit = 100, DateTime? after}) async {
     final now = DateTime.now();
     return [
       TwitchMessage(
@@ -147,16 +138,10 @@ class FakeRecentMessagesService extends RecentMessagesService {
 }
 
 class FakeIrcService extends IrcService {
-  final _statusCtrl = StreamController<IrcConnectionStatus>.broadcast(
-    sync: true,
-  );
+  final _statusCtrl = StreamController<IrcConnectionStatus>.broadcast(sync: true);
 
   @override
-  Future<void> connect({
-    required String username,
-    required String accessToken,
-    bool useProxy = true,
-  }) async {}
+  Future<void> connect({required String username, required String accessToken, bool useProxy = true}) async {}
 
   @override
   Stream<IrcConnectionStatus> get onStatus => _statusCtrl.stream;
@@ -189,16 +174,10 @@ class FakeIrcService extends IrcService {
 }
 
 class FakeIrcReadService extends IrcReadService {
-  final _statusCtrl = StreamController<IrcConnectionStatus>.broadcast(
-    sync: true,
-  );
+  final _statusCtrl = StreamController<IrcConnectionStatus>.broadcast(sync: true);
 
   @override
-  Future<void> connect({
-    required String username,
-    required String accessToken,
-    bool useProxy = true,
-  }) async {}
+  Future<void> connect({required String username, required String accessToken, bool useProxy = true}) async {}
 
   @override
   Stream<IrcConnectionStatus> get onStatus => _statusCtrl.stream;
@@ -242,12 +221,9 @@ class FakeIrcReadService extends IrcReadService {
         'badges=${msg.badges!.map((b) => '${b.setId}/${b.versionId}').join(',')}',
       if (msg.emotePositions != null && msg.emotePositions!.isNotEmpty)
         'emotes=${_encodeEmotePositions(msg.emotePositions!)}',
-      if (msg.replyToParentId != null)
-        'reply-parent-msg-id=${_escapeTag(msg.replyToParentId!)}',
-      if (msg.replyToUser != null)
-        'reply-parent-display-name=${_escapeTag(msg.replyToUser!)}',
-      if (msg.replyToText != null)
-        'reply-parent-msg-body=${_escapeTag(msg.replyToText!)}',
+      if (msg.replyToParentId != null) 'reply-parent-msg-id=${_escapeTag(msg.replyToParentId!)}',
+      if (msg.replyToUser != null) 'reply-parent-display-name=${_escapeTag(msg.replyToUser!)}',
+      if (msg.replyToText != null) 'reply-parent-msg-body=${_escapeTag(msg.replyToText!)}',
     ];
     handleLine(
       '@${tags.join(';')} '
@@ -255,17 +231,10 @@ class FakeIrcReadService extends IrcReadService {
     );
   }
 
-  void emitBan(
-    String user, {
-    bool isTimeout = false,
-    int? durationSeconds,
-    String channel = '',
-  }) {
+  void emitBan(String user, {bool isTimeout = false, int? durationSeconds, String channel = ''}) {
     // An empty ban-duration reads back as a duration-less timeout, which raw
     // IRC cannot otherwise express.
-    final tags = isTimeout
-        ? '@ban-duration=${durationSeconds?.toString() ?? ''} '
-        : '';
+    final tags = isTimeout ? '@ban-duration=${durationSeconds?.toString() ?? ''} ' : '';
     handleLine('$tags:tmi.twitch.tv CLEARCHAT #$channel :$user');
   }
 
@@ -273,12 +242,7 @@ class FakeIrcReadService extends IrcReadService {
     handleLine(':tmi.twitch.tv NOTICE #$channel :$message');
   }
 
-  void emitDeleted(
-    String messageId,
-    String channel, {
-    String user = 'unknown',
-    String deletedMessageText = '',
-  }) {
+  void emitDeleted(String messageId, String channel, {String user = 'unknown', String deletedMessageText = ''}) {
     handleLine(
       '@login=${_escapeTag(user)};target-msg-id=${_escapeTag(messageId)} '
       ':tmi.twitch.tv CLEARMSG #$channel :$deletedMessageText',
@@ -310,10 +274,7 @@ String _encodeEmotePositions(List<EmotePosition> positions) {
     byId.putIfAbsent(p.emoteId, () => []).add(p);
   }
   return byId.entries
-      .map(
-        (e) =>
-            '${e.key}:${e.value.map((p) => '${p.startIndex}-${p.endIndex - 1}').join(',')}',
-      )
+      .map((e) => '${e.key}:${e.value.map((p) => '${p.startIndex}-${p.endIndex - 1}').join(',')}')
       .join('/');
 }
 
@@ -322,11 +283,7 @@ class ConfigurableRecentMessagesService extends RecentMessagesService {
   ConfigurableRecentMessagesService(this.messages);
 
   @override
-  Future<List<TwitchMessage>> fetchRecent(
-    String channel, {
-    int limit = 100,
-    DateTime? after,
-  }) async => messages;
+  Future<List<TwitchMessage>> fetchRecent(String channel, {int limit = 100, DateTime? after}) async => messages;
 }
 
 class ScriptedRecentMessagesService extends RecentMessagesService {
@@ -335,11 +292,7 @@ class ScriptedRecentMessagesService extends RecentMessagesService {
   ScriptedRecentMessagesService(this.responses);
 
   @override
-  Future<List<TwitchMessage>> fetchRecent(
-    String channel, {
-    int limit = 100,
-    DateTime? after,
-  }) async {
+  Future<List<TwitchMessage>> fetchRecent(String channel, {int limit = 100, DateTime? after}) async {
     final idx = callCount < responses.length ? callCount : responses.length - 1;
     callCount++;
     return responses[idx];
@@ -351,19 +304,11 @@ class CompleterRecentMessagesService extends RecentMessagesService {
   CompleterRecentMessagesService(this.completer);
 
   @override
-  Future<List<TwitchMessage>> fetchRecent(
-    String channel, {
-    int limit = 100,
-    DateTime? after,
-  }) => completer.future;
+  Future<List<TwitchMessage>> fetchRecent(String channel, {int limit = 100, DateTime? after}) => completer.future;
 }
 
 class GatedRecentMessagesService extends RecentMessagesService {
-  GatedRecentMessagesService(
-    this.responses, {
-    required this.gateOnCall,
-    required this.gate,
-  });
+  GatedRecentMessagesService(this.responses, {required this.gateOnCall, required this.gate});
 
   final List<List<TwitchMessage>> responses;
   final int gateOnCall;
@@ -371,11 +316,7 @@ class GatedRecentMessagesService extends RecentMessagesService {
   int callCount = 0;
 
   @override
-  Future<List<TwitchMessage>> fetchRecent(
-    String channel, {
-    int limit = 100,
-    DateTime? after,
-  }) async {
+  Future<List<TwitchMessage>> fetchRecent(String channel, {int limit = 100, DateTime? after}) async {
     callCount++;
     final idx = (callCount - 1).clamp(0, responses.length - 1);
     if (callCount == gateOnCall) {
@@ -403,9 +344,7 @@ Widget noticeHarness(ChatNoticeController controller) {
         threadPanel: const SizedBox.shrink(),
         mentionsPanel: const SizedBox.shrink(),
         modViewPanel: const SizedBox.shrink(),
-        emotePickerBuilder:
-            (context, {required sheetBoxHeight, required inset}) =>
-                const SizedBox.shrink(),
+        emotePickerBuilder: (context, {required sheetBoxHeight, required inset}) => const SizedBox.shrink(),
         autocomplete: const SizedBox.shrink(),
         emoteMaxFraction: 0.5,
         composer: const SizedBox(key: Key('notice-composer'), height: 56),
@@ -453,8 +392,7 @@ Widget stackedPlayerHarness({required bool showVideo}) {
                         video: stackedStubVideo(),
                         audioBar: stackedStubAudio(),
                       ),
-                      pageBuilder: (_, _) =>
-                          const ColoredBox(color: Colors.green),
+                      pageBuilder: (_, _) => const ColoredBox(color: Colors.green),
                     ),
                   ),
                 ],
@@ -463,8 +401,7 @@ Widget stackedPlayerHarness({required bool showVideo}) {
         threadPanel: const SizedBox.shrink(),
         mentionsPanel: const SizedBox.shrink(),
         modViewPanel: const SizedBox.shrink(),
-        emotePickerBuilder: (_, {required sheetBoxHeight, required inset}) =>
-            const SizedBox.shrink(),
+        emotePickerBuilder: (_, {required sheetBoxHeight, required inset}) => const SizedBox.shrink(),
         autocomplete: const SizedBox.shrink(),
         emoteMaxFraction: 0.6,
         composer: const SizedBox(height: 56),
@@ -473,10 +410,7 @@ Widget stackedPlayerHarness({required bool showVideo}) {
   );
 }
 
-Widget pipCollapseHarness({
-  required bool isInPip,
-  void Function(BuildContext)? onBodyContext,
-}) {
+Widget pipCollapseHarness({required bool isInPip, void Function(BuildContext)? onBodyContext}) {
   return MaterialApp(
     home: Scaffold(
       body: ChatBody(
@@ -495,9 +429,7 @@ Widget pipCollapseHarness({
         threadPanel: const SizedBox(key: Key('pip-thread')),
         mentionsPanel: const SizedBox.shrink(),
         modViewPanel: const SizedBox.shrink(),
-        emotePickerBuilder:
-            (context, {required sheetBoxHeight, required inset}) =>
-                const SizedBox.shrink(),
+        emotePickerBuilder: (context, {required sheetBoxHeight, required inset}) => const SizedBox.shrink(),
         autocomplete: const SizedBox.shrink(),
         emoteMaxFraction: 0.5,
         isInPip: isInPip,

@@ -119,25 +119,19 @@ class MessageInput extends StatelessWidget {
             if (action == ChromeAction.clear) {
               return ListenableBuilder(
                 listenable: focusNode,
-                builder: (context, _) =>
-                    ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: controller,
-                      builder: (context, value, _) => value.text.isEmpty
-                          ? const SizedBox.shrink()
-                          : _IconSlot(
-                              height: slotH,
-                              child: ClearMessageButton(
-                                controller: controller,
-                                color: _inputAccent(context),
-                              ),
-                            ),
-                    ),
+                builder: (context, _) => ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller,
+                  builder: (context, value, _) => value.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : _IconSlot(
+                          height: slotH,
+                          child: ClearMessageButton(controller: controller, color: _inputAccent(context)),
+                        ),
+                ),
               );
             }
             final build = actionBuilder;
-            return build == null
-                ? null
-                : _IconSlot(height: slotH, child: build(action));
+            return build == null ? null : _IconSlot(height: slotH, child: build(action));
           }
           if (item == FieldItem.emote) {
             return !emoteFits
@@ -155,11 +149,7 @@ class MessageInput extends StatelessWidget {
                           // to 18pt, and compact is dense.
                           builder: (_, _) => Tooltip(
                             message: context.l10n.pickerEmotes,
-                            child: Icon(
-                              Icons.emoji_emotions_outlined,
-                              size: 24,
-                              color: _inputAccent(context),
-                            ),
+                            child: Icon(Icons.emoji_emotions_outlined, size: 24, color: _inputAccent(context)),
                           ),
                         ),
                       ),
@@ -185,11 +175,7 @@ class MessageInput extends StatelessWidget {
                       return Icon(
                         Icons.send,
                         size: 24,
-                        color: !enabled
-                            ? theme.colorScheme.onSurface.withValues(
-                                alpha: 0.38,
-                              )
-                            : _inputAccent(context),
+                        color: !enabled ? theme.colorScheme.onSurface.withValues(alpha: 0.38) : _inputAccent(context),
                       );
                     },
                   ),
@@ -199,9 +185,8 @@ class MessageInput extends StatelessWidget {
           );
         }
 
-        Widget? side(List<Widget> buttons) => buttons.isEmpty
-            ? null
-            : Row(mainAxisSize: MainAxisSize.min, children: buttons);
+        Widget? side(List<Widget> buttons) =>
+            buttons.isEmpty ? null : Row(mainAxisSize: MainAxisSize.min, children: buttons);
 
         final start = [for (final item in startItems) ?button(item)];
         final end = [for (final item in endItems) ?button(item)];
@@ -211,9 +196,7 @@ class MessageInput extends StatelessWidget {
           // text reads high in the shell.
           // The island has no shell padding of its own, so this is the
           // field's only inset: enough room for the icon circles' ink.
-          padding: borderless
-              ? const EdgeInsets.fromLTRB(8, 4, 8, 4)
-              : EdgeInsets.fromLTRB(8, labelRoom, 8, gap * 2),
+          padding: borderless ? const EdgeInsets.fromLTRB(8, 4, 8, 4) : EdgeInsets.fromLTRB(8, labelRoom, 8, gap * 2),
           child: Stack(
             children: [
               if (fillProgress case final progress?)
@@ -232,11 +215,7 @@ class MessageInput extends StatelessWidget {
                             child: FractionallySizedBox(
                               widthFactor: sent,
                               heightFactor: 1,
-                              child: ColoredBox(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.primary.withValues(alpha: 0.16),
-                              ),
+                              child: ColoredBox(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16)),
                             ),
                           ),
                         ),
@@ -252,9 +231,7 @@ class MessageInput extends StatelessWidget {
                       child: ListenableBuilder(
                         listenable: Listenable.merge([busy, ?fillProgress]),
                         builder: (context, _) {
-                          final show =
-                              (isBusy?.call() ?? false) &&
-                              fillProgress?.value == null;
+                          final show = (isBusy?.call() ?? false) && fillProgress?.value == null;
                           return AnimatedOpacity(
                             key: const Key('classic_busy_fade'),
                             opacity: show ? 1 : 0,
@@ -264,9 +241,7 @@ class MessageInput extends StatelessWidget {
                               child: LinearProgressIndicator(
                                 minHeight: 1,
                                 backgroundColor: Colors.transparent,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.primary.withValues(alpha: 0.12),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                               ),
                             ),
                           );
@@ -284,17 +259,14 @@ class MessageInput extends StatelessWidget {
                 // Return sends instead of inserting a newline; the field still
                 // wraps up to maxLines. The no-op keeps the keyboard up.
                 keyboardType: TextInputType.text,
-                textInputAction: searchMode
-                    ? TextInputAction.search
-                    : TextInputAction.send,
+                textInputAction: searchMode ? TextInputAction.search : TextInputAction.send,
                 onEditingComplete: () {},
                 onSubmitted: onSubmitted ?? (enabled ? (_) => onSend() : null),
                 inputFormatters: inputFormatters,
                 contentInsertionConfiguration: onContentInserted == null
                     ? null
                     : ContentInsertionConfiguration(
-                        allowedMimeTypes:
-                            MediaUploadController.insertableMimeTypes,
+                        allowedMimeTypes: MediaUploadController.insertableMimeTypes,
                         onContentInserted: onContentInserted!,
                       ),
                 enabled: enabled,
@@ -318,9 +290,7 @@ class MessageInput extends StatelessWidget {
                   labelText: floatLabel ? effectiveHint : null,
                   hintText: floatLabel ? null : effectiveHint,
                   hintMaxLines: 1,
-                  border: borderless
-                      ? InputBorder.none
-                      : const OutlineInputBorder(),
+                  border: borderless ? InputBorder.none : const OutlineInputBorder(),
                   // Null keeps the stock Material3 outline colors. An explicit
                   // OutlineInputBorder here overrides them, so the borderless
                   // field would not restore the normal border.
@@ -331,9 +301,7 @@ class MessageInput extends StatelessWidget {
                   contentPadding: borderless
                       ? EdgeInsets.symmetric(
                           horizontal: 16,
-                          vertical: floatLabel
-                              ? (compact ? 2 : 4)
-                              : (compact ? 8 : 12),
+                          vertical: floatLabel ? (compact ? 2 : 4) : (compact ? 8 : 12),
                         )
                       : null,
                   prefixIcon: prefixOverride ?? side(start),
@@ -345,8 +313,7 @@ class MessageInput extends StatelessWidget {
               if (!searchMode)
                 Positioned(
                   top: compact ? 2 : 6,
-                  right:
-                      16 + (suffixOverride == null ? end.length * iconBox : 0),
+                  right: 16 + (suffixOverride == null ? end.length * iconBox : 0),
                   child: _CharsLeft(controller: controller),
                 ),
             ],
@@ -372,12 +339,10 @@ class _CharsLeft extends StatelessWidget {
       if (left > kTwitchMessageMaxChars ~/ 5) return const SizedBox.shrink();
       final scheme = Theme.of(context).colorScheme;
       return Text(
-        left >= 0
-            ? context.l10n.charsLeft(left)
-            : context.l10n.charsOver(-left),
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: left >= 0 ? scheme.onSurfaceVariant : scheme.error,
-        ),
+        left >= 0 ? context.l10n.charsLeft(left) : context.l10n.charsOver(-left),
+        style: Theme.of(
+          context,
+        ).textTheme.labelSmall?.copyWith(color: left >= 0 ? scheme.onSurfaceVariant : scheme.error),
       );
     },
   );
@@ -395,12 +360,6 @@ class _IconSlot extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 48,
     height: height,
-    child: OverflowBox(
-      minWidth: 48,
-      maxWidth: 48,
-      minHeight: 48,
-      maxHeight: 48,
-      child: child,
-    ),
+    child: OverflowBox(minWidth: 48, maxWidth: 48, minHeight: 48, maxHeight: 48, child: child),
   );
 }

@@ -17,20 +17,11 @@ Future<bool> confirmDialog(
       title: Text(title),
       content: message == null ? null : Text(message),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: Text(cancelLabel ?? ctx.l10n.cancel),
-        ),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(cancelLabel ?? ctx.l10n.cancel)),
         if (destructive)
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(confirmLabel),
-          )
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(confirmLabel))
         else
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(confirmLabel),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(confirmLabel)),
       ],
     ),
   );
@@ -62,11 +53,7 @@ Future<T?> showChoiceDialog<T>(
             shrinkWrap: true,
             children: [
               for (final (val, label, sub) in options)
-                RadioListTile<T>(
-                  value: val,
-                  title: Text(label),
-                  subtitle: sub.isEmpty ? null : Text(sub),
-                ),
+                RadioListTile<T>(value: val, title: Text(label), subtitle: sub.isEmpty ? null : Text(sub)),
             ],
           ),
         ),
@@ -94,9 +81,7 @@ Future<String?> showTextDialog(
         builder: (ctx, setLocal) {
           void submit() {
             final value = text.trim();
-            final problem = value.isEmpty && !allowEmpty
-                ? ctx.l10n.enterValue
-                : validate?.call(value);
+            final problem = value.isEmpty && !allowEmpty ? ctx.l10n.enterValue : validate?.call(value);
             if (problem != null) {
               setLocal(() => error = problem);
               return;
@@ -122,10 +107,7 @@ Future<String?> showTextDialog(
               ],
             ),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(ctx.l10n.cancel),
-              ),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l10n.cancel)),
               FilledButton(onPressed: submit, child: Text(confirmLabel)),
             ],
           );
@@ -156,16 +138,10 @@ Future<int?> showNumberDialog(
             keyboardType: TextInputType.number,
             autofocus: true,
             onChanged: (value) => text = value,
-            decoration: InputDecoration(
-              labelText: label,
-              errorText: error.isEmpty ? null : error,
-            ),
+            decoration: InputDecoration(labelText: label, errorText: error.isEmpty ? null : error),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(ctx.l10n.cancel),
-            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l10n.cancel)),
             FilledButton(
               onPressed: () {
                 final parsed = int.tryParse(text.trim());

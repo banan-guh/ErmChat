@@ -16,8 +16,7 @@ class PointsSection extends ModTabWidget {
   State<PointsSection> createState() => _PointsSectionState();
 }
 
-class _PointsSectionState extends State<PointsSection>
-    with ModTabState<PointsSection>, AutomaticKeepAliveClientMixin {
+class _PointsSectionState extends State<PointsSection> with ModTabState<PointsSection>, AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
@@ -28,10 +27,8 @@ class _PointsSectionState extends State<PointsSection>
   @override
   void initState() {
     super.initState();
-    _rewards = loader(
-      (mod) => mod.actions.getPointRewards(mod.auth, mod.channel),
-      failure: mod.l10n.loadRewardsFailed,
-    )..addListener(_dropMissingSelection);
+    _rewards = loader((mod) => mod.actions.getPointRewards(mod.auth, mod.channel), failure: mod.l10n.loadRewardsFailed)
+      ..addListener(_dropMissingSelection);
     _queue = loader(
       (mod) async {
         final rewardId = _selected;
@@ -39,8 +36,7 @@ class _PointsSectionState extends State<PointsSection>
         return mod.actions.getPointRedemptions(mod.auth, mod.channel, rewardId);
       },
       failure: mod.l10n.loadRedemptionsFailed,
-      statusFailure: (status) =>
-          status == 403 ? mod.l10n.redemptionsOtherApp : null,
+      statusFailure: (status) => status == 403 ? mod.l10n.redemptionsOtherApp : null,
     );
     // Reward edits reload the list; any redemption event reloads the queue.
     watch((mod) => mod.points?.rewardsVersion, _rewards.load);
@@ -66,23 +62,12 @@ class _PointsSectionState extends State<PointsSection>
   }
 
   Future<void> _togglePause(PointReward reward) => busy(reward.id, () async {
-    final result = await mod.actions.setRewardPaused(
-      mod.auth,
-      mod.channel,
-      reward.id,
-      !reward.isPaused,
-    );
+    final result = await mod.actions.setRewardPaused(mod.auth, mod.channel, reward.id, !reward.isPaused);
     if (result.ok) {
-      mod.notify(
-        reward.isPaused ? mod.l10n.rewardResumed : mod.l10n.rewardPaused,
-      );
+      mod.notify(reward.isPaused ? mod.l10n.rewardResumed : mod.l10n.rewardPaused);
       await _rewards.load();
     } else {
-      mod.notify(
-        result.status == 403
-            ? mod.l10n.rewardsOtherApp
-            : modErrorText(result, mod.l10n),
-      );
+      mod.notify(result.status == 403 ? mod.l10n.rewardsOtherApp : modErrorText(result, mod.l10n));
     }
   });
 
@@ -100,16 +85,8 @@ class _PointsSectionState extends State<PointsSection>
     }
     await busy(redemption.id, () async {
       final ok = await mod.report(
-        mod.actions.resolveRedemption(
-          mod.auth,
-          mod.channel,
-          redemption.rewardId,
-          redemption.id,
-          fulfilled,
-        ),
-        done: fulfilled
-            ? mod.l10n.redemptionFulfilled
-            : mod.l10n.redemptionRefunded,
+        mod.actions.resolveRedemption(mod.auth, mod.channel, redemption.rewardId, redemption.id, fulfilled),
+        done: fulfilled ? mod.l10n.redemptionFulfilled : mod.l10n.redemptionRefunded,
       );
       // A tracked redemption reloads the queue through the points version.
       if (ok && mod.points?.resolveRedemption(redemption.id) != true) {
@@ -131,16 +108,10 @@ class _PointsSectionState extends State<PointsSection>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ModHint(
-              mod.l10n.rewardsManageableHint,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-            ),
+            ModHint(mod.l10n.rewardsManageableHint, padding: const EdgeInsets.symmetric(horizontal: 16)),
             for (final reward in rewards)
               ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 selected: reward.id == _selected,
                 title: Text(reward.title),
                 subtitle: Text(
@@ -151,12 +122,8 @@ class _PointsSectionState extends State<PointsSection>
                 trailing: isBusy(reward.id)
                     ? const ModSpinner()
                     : IconButton(
-                        icon: Icon(
-                          reward.isPaused ? Icons.play_arrow : Icons.pause,
-                        ),
-                        tooltip: reward.isPaused
-                            ? mod.l10n.resume
-                            : mod.l10n.pause,
+                        icon: Icon(reward.isPaused ? Icons.play_arrow : Icons.pause),
+                        tooltip: reward.isPaused ? mod.l10n.resume : mod.l10n.pause,
                         onPressed: () => _togglePause(reward),
                       ),
               ),
@@ -167,11 +134,8 @@ class _PointsSectionState extends State<PointsSection>
                 inline: true,
                 isEmpty: (queue) => queue.isEmpty,
                 empty: ListTile(title: Text(mod.l10n.queueClear)),
-                builder: (context, queue) => Column(
-                  children: [
-                    for (final redemption in queue) _redemptionRow(redemption),
-                  ],
-                ),
+                builder: (context, queue) =>
+                    Column(children: [for (final redemption in queue) _redemptionRow(redemption)]),
               ),
             ],
           ],
@@ -187,8 +151,7 @@ class _PointsSectionState extends State<PointsSection>
       subtitle: Text(
         [
           mod.l10n.pointsValue(redemption.cost),
-          if (redemption.redeemedAt.isNotEmpty)
-            mod.l10n.redeemedAgo(formatAgoIso(redemption.redeemedAt)),
+          if (redemption.redeemedAt.isNotEmpty) mod.l10n.redeemedAgo(formatAgoIso(redemption.redeemedAt)),
           if (redemption.userInput.isNotEmpty) '"${redemption.userInput}"',
         ].join(' · '),
         maxLines: 2,

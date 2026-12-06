@@ -11,8 +11,7 @@ import 'package:flutter/foundation.dart';
 /// subsequent events. Consumers therefore never see a false "offline" window
 /// at launch.
 class ConnectivityService extends ChangeNotifier {
-  ConnectivityService({Connectivity? connectivity})
-    : _connectivity = connectivity ?? Connectivity();
+  ConnectivityService({Connectivity? connectivity}) : _connectivity = connectivity ?? Connectivity();
 
   final Connectivity _connectivity;
 
@@ -55,8 +54,7 @@ class ConnectivityService extends ChangeNotifier {
   }
 
   @visibleForTesting
-  void debugSetResults(List<ConnectivityResult> results) =>
-      _setResults(results);
+  void debugSetResults(List<ConnectivityResult> results) => _setResults(results);
 
   @override
   void dispose() {

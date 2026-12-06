@@ -14,8 +14,7 @@ import '../util/log.dart';
 /// At most one announce per channel a minute: a send blocks the channel for
 /// five minutes until it answers, and a success reopens it after one.
 class SevenTvPresence {
-  SevenTvPresence({this._client, DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  SevenTvPresence({this._client, DateTime Function()? now}) : _now = now ?? DateTime.now;
 
   final http.Client? _client;
   final DateTime Function() _now;
@@ -29,10 +28,7 @@ class SevenTvPresence {
 
   /// Announces [viewerTwitchId] in the channel [channelTwitchId] unless that
   /// channel announced within the last minute. Never throws.
-  Future<void> announce({
-    required String channelTwitchId,
-    required String viewerTwitchId,
-  }) async {
+  Future<void> announce({required String channelTwitchId, required String viewerTwitchId}) async {
     if (channelTwitchId.isEmpty || viewerTwitchId.isEmpty) return;
     final next = _nextAt[channelTwitchId];
     if (next != null && _now().isBefore(next)) return;
@@ -41,10 +37,7 @@ class SevenTvPresence {
       final sevenTvId = await _sevenTvIdFor(viewerTwitchId);
       if (sevenTvId == null) return;
       final res = await _send(
-        http.Request(
-            'POST',
-            Uri.parse('https://7tv.io/v3/users/$sevenTvId/presences'),
-          )
+        http.Request('POST', Uri.parse('https://7tv.io/v3/users/$sevenTvId/presences'))
           ..headers['content-type'] = 'application/json'
           ..body = jsonEncode({
             'kind': 1,
@@ -62,12 +55,7 @@ class SevenTvPresence {
 
   Future<String?> _sevenTvIdFor(String twitchId) async {
     if (_sevenTvIds.containsKey(twitchId)) return _sevenTvIds[twitchId];
-    final res = await _send(
-      http.Request(
-        'GET',
-        Uri.parse('https://7tv.io/v3/users/twitch/$twitchId'),
-      ),
-    );
+    final res = await _send(http.Request('GET', Uri.parse('https://7tv.io/v3/users/twitch/$twitchId')));
     // 404 means no 7TV account: remember it. Other failures retry later.
     if (res.statusCode == 404) return _sevenTvIds[twitchId] = null;
     if (res.statusCode != 200) return null;
@@ -78,10 +66,7 @@ class SevenTvPresence {
 
   Future<http.Response> _send(http.Request request) async {
     final client = _client;
-    final streamed =
-        await (client == null ? request.send() : client.send(request)).timeout(
-          httpTimeout,
-        );
+    final streamed = await (client == null ? request.send() : client.send(request)).timeout(httpTimeout);
     return http.Response.fromStream(streamed).timeout(httpTimeout);
   }
 }

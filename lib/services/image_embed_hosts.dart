@@ -31,10 +31,7 @@ class ImageEmbedHosts extends ChangeNotifier {
     } else {
       value = value.split('/').first;
     }
-    return value
-        .replaceAll(RegExp(r'^https?://'), '')
-        .replaceAll(RegExp(r'^\.+|\.+$'), '')
-        .trim();
+    return value.replaceAll(RegExp(r'^https?://'), '').replaceAll(RegExp(r'^\.+|\.+$'), '').trim();
   }
 
   Future<void> load() async {

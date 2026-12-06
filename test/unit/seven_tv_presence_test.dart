@@ -25,10 +25,7 @@ void main() {
         }
         return http.Response('{}', 200);
       });
-      final presence = SevenTvPresence(
-        client: client,
-        now: () => DateTime(2026).add(async.elapsed),
-      );
+      final presence = SevenTvPresence(client: client, now: () => DateTime(2026).add(async.elapsed));
       void announce(String channel, [String viewer = '111']) {
         presence.announce(channelTwitchId: channel, viewerTwitchId: viewer);
         async.flushMicrotasks();
@@ -37,10 +34,7 @@ void main() {
       List<String> paths() => [for (final r in requests) r.url.path];
 
       announce('chan');
-      expect(paths(), [
-        '/v3/users/twitch/111',
-        '/v3/users/7tv-viewer/presences',
-      ]);
+      expect(paths(), ['/v3/users/twitch/111', '/v3/users/7tv-viewer/presences']);
       expect(jsonDecode(requests.last.body), {
         'kind': 1,
         'passive': false,

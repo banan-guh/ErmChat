@@ -7,9 +7,7 @@ export 'app_localizations.dart';
 extension L10nContext on BuildContext {
   /// Strings for the app's current locale. English when no localizations
   /// are installed above (bare test harnesses).
-  AppLocalizations get l10n =>
-      Localizations.of<AppLocalizations>(this, AppLocalizations) ??
-      englishStrings();
+  AppLocalizations get l10n => Localizations.of<AppLocalizations>(this, AppLocalizations) ?? englishStrings();
 }
 
 /// English strings for callers with no context or injected strings (tests,

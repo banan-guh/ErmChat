@@ -21,11 +21,8 @@ abstract interface class EmoteImagePolicy {
 /// Per-URL usage history feeding disk-cache eviction priority.
 /// Rolling 24-hour histogram in hourly buckets; score favors steady use over bursts.
 class EmoteUsageRecord {
-  EmoteUsageRecord({
-    required this.lastUsedAt,
-    required this.bucketBase,
-    required List<int> buckets,
-  }) : buckets = List.unmodifiable(buckets) {
+  EmoteUsageRecord({required this.lastUsedAt, required this.bucketBase, required List<int> buckets})
+    : buckets = List.unmodifiable(buckets) {
     assert(buckets.length == _bucketCount);
   }
 
@@ -41,24 +38,15 @@ class EmoteUsageRecord {
   final List<int> buckets;
 
   /// Records a view at absolute unix hour [hour].
-  static EmoteUsageRecord bumped(
-    EmoteUsageRecord record,
-    int hour, {
-    required DateTime now,
-  }) {
+  static EmoteUsageRecord bumped(EmoteUsageRecord record, int hour, {required DateTime now}) {
     final rolled = rolledForward(record, hour);
     final index = hour % _bucketCount;
     final buckets = List<int>.of(rolled.buckets);
     buckets[index]++;
-    return EmoteUsageRecord(
-      lastUsedAt: now,
-      buckets: buckets,
-      bucketBase: rolled.bucketBase,
-    );
+    return EmoteUsageRecord(lastUsedAt: now, buckets: buckets, bucketBase: rolled.bucketBase);
   }
 
-  EmoteUsageRecord bumpedAt(int hour, {required DateTime now}) =>
-      EmoteUsageRecord.bumped(this, hour, now: now);
+  EmoteUsageRecord bumpedAt(int hour, {required DateTime now}) => EmoteUsageRecord.bumped(this, hour, now: now);
 
   /// Returns the record rolled forward to [hour].
   static EmoteUsageRecord rolledForward(EmoteUsageRecord record, int hour) {
@@ -66,11 +54,7 @@ class EmoteUsageRecord {
     if (hour < base || hour - base >= _bucketCount) {
       // Clock moved backwards or the whole window is stale: rebuild empty.
       if (hour < base) return record;
-      return EmoteUsageRecord(
-        lastUsedAt: record.lastUsedAt,
-        buckets: List.filled(_bucketCount, 0),
-        bucketBase: hour,
-      );
+      return EmoteUsageRecord(lastUsedAt: record.lastUsedAt, buckets: List.filled(_bucketCount, 0), bucketBase: hour);
     }
     if (hour == base) return record;
     final buckets = List<int>.of(record.buckets);
@@ -78,11 +62,7 @@ class EmoteUsageRecord {
     for (var h = base + 1; h <= hour; h++) {
       buckets[h % _bucketCount] = 0;
     }
-    return EmoteUsageRecord(
-      lastUsedAt: record.lastUsedAt,
-      buckets: buckets,
-      bucketBase: hour,
-    );
+    return EmoteUsageRecord(lastUsedAt: record.lastUsedAt, buckets: buckets, bucketBase: hour);
   }
 
   /// Keep-priority score at [now]; higher stays cached.
@@ -109,12 +89,8 @@ class EmoteUsageRecord {
     return entropy / math.log(_bucketCount.toDouble());
   }
 
-  UsageRow toRow(String url) => (
-    url: url,
-    lastUsed: lastUsedAt.millisecondsSinceEpoch,
-    hour: bucketBase,
-    buckets: buckets.join(','),
-  );
+  UsageRow toRow(String url) =>
+      (url: url, lastUsed: lastUsedAt.millisecondsSinceEpoch, hour: bucketBase, buckets: buckets.join(','));
 
   static EmoteUsageRecord? fromRow(UsageRow row) {
     final buckets = <int>[];
@@ -294,10 +270,7 @@ class EmoteUsageRegistry implements EmoteImagePolicy {
       final hour = now.millisecondsSinceEpoch ~/ _hourMs;
       final entries = [
         for (final e in _emoteUsage.entries)
-          (
-            key: e.key,
-            score: EmoteUsageRecord.rolledForward(e.value, hour).score(now),
-          ),
+          (key: e.key, score: EmoteUsageRecord.rolledForward(e.value, hour).score(now)),
       ]..sort((a, b) => a.score.compareTo(b.score));
       final overflow = entries.length - _usageMaxEntries;
       for (final entry in entries.take(overflow)) {
@@ -398,10 +371,7 @@ class EmoteUsageRegistry implements EmoteImagePolicy {
     return result;
   }
 
-  List<Emote> resolveRecentsForChannel(
-    List<Emote> recents,
-    List<Emote> suggestions,
-  ) {
+  List<Emote> resolveRecentsForChannel(List<Emote> recents, List<Emote> suggestions) {
     final byId = <String, Emote>{};
     for (final e in suggestions) {
       byId.putIfAbsent(e.id, () => e);

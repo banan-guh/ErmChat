@@ -13,11 +13,7 @@ enum OverlayPanel { closed, thread, mentions, modView }
 
 // Panel and emote-sheet state machine for the home screen.
 class PanelManager {
-  PanelManager({
-    required this.vsync,
-    required this.markDirty,
-    required this.isMounted,
-  });
+  PanelManager({required this.vsync, required this.markDirty, required this.isMounted});
 
   final TickerProvider vsync;
   final VoidCallback markDirty;
@@ -49,8 +45,7 @@ class PanelManager {
     duration: Motion.normal,
     value: 1.0,
   );
-  late final DraggableScrollableController emoteSheetCtrl =
-      DraggableScrollableController();
+  late final DraggableScrollableController emoteSheetCtrl = DraggableScrollableController();
 
   double panelDragStartRatio = 0.0;
   double panelDragStartY = 0.0;
@@ -80,9 +75,7 @@ class PanelManager {
   }
 
   void onSheetSizeChanged() {
-    if (emoteSheetOpen &&
-        emoteSheetCtrl.isAttached &&
-        emoteSheetCtrl.size <= 0.001) {
+    if (emoteSheetOpen && emoteSheetCtrl.isAttached && emoteSheetCtrl.size <= 0.001) {
       _emoteSheetSettled();
     }
   }
@@ -97,31 +90,15 @@ class PanelManager {
       return;
     }
     if (panelToClose == OverlayPanel.thread) {
-      await animateRatio(
-        threadSheetRatio,
-        threadSheetRatio.value,
-        0.0,
-        sheetCloseDuration,
-      );
+      await animateRatio(threadSheetRatio, threadSheetRatio.value, 0.0, sheetCloseDuration);
     } else if (panelToClose == OverlayPanel.mentions) {
-      await animateRatio(
-        mentionsSheetRatio,
-        mentionsSheetRatio.value,
-        0.0,
-        sheetCloseDuration,
-      );
+      await animateRatio(mentionsSheetRatio, mentionsSheetRatio.value, 0.0, sheetCloseDuration);
     } else if (panelToClose == OverlayPanel.modView) {
-      await animateRatio(
-        modSheetRatio,
-        modSheetRatio.value,
-        0.0,
-        sheetCloseDuration,
-      );
+      await animateRatio(modSheetRatio, modSheetRatio.value, 0.0, sheetCloseDuration);
     }
     if (isMounted()) {
       // A reopen racing the close wins: only clear when the closing panel and thread root are unchanged.
-      if (activePanel == panelToClose &&
-          identical(openThreadRoot, rootToClose)) {
+      if (activePanel == panelToClose && identical(openThreadRoot, rootToClose)) {
         activePanel = OverlayPanel.closed;
         openThreadRoot = null;
         onPanelClosed?.call(panelToClose);
@@ -134,19 +111,11 @@ class PanelManager {
   // In-flight panel animations, so dispose can stop them.
   final _animations = <AnimationController>{};
 
-  Future<void> animateRatio(
-    ValueNotifier<double> ratio,
-    double from,
-    double to,
-    Duration duration,
-  ) async {
+  Future<void> animateRatio(ValueNotifier<double> ratio, double from, double to, Duration duration) async {
     if (from == to) return;
     final controller = AnimationController(vsync: vsync, duration: duration);
     _animations.add(controller);
-    final animation = Tween(
-      begin: from,
-      end: to,
-    ).animate(CurvedAnimation(parent: controller, curve: Motion.enter));
+    final animation = Tween(begin: from, end: to).animate(CurvedAnimation(parent: controller, curve: Motion.enter));
     void listener() {
       ratio.value = animation.value;
     }
@@ -176,16 +145,10 @@ class PanelManager {
         final cumulativeDelta = details.globalPosition.dy - panelDragStartY;
         // Drag basis is the rendered sheet height, not screen math: the Scaffold strips insets below it.
         final height = maxSize * sheetH;
-        ratio.value = (panelDragStartRatio - cumulativeDelta / height).clamp(
-          0.0,
-          maxSize,
-        );
+        ratio.value = (panelDragStartRatio - cumulativeDelta / height).clamp(0.0, maxSize);
       },
       onVerticalDragEnd: (details) {
-        if (shouldCloseSheet(
-          fraction: ratio.value / maxSize,
-          velocity: details.primaryVelocity ?? 0,
-        )) {
+        if (shouldCloseSheet(fraction: ratio.value / maxSize, velocity: details.primaryVelocity ?? 0)) {
           onClose();
         } else {
           onSnap();
@@ -200,10 +163,7 @@ class PanelManager {
             width: double.infinity,
             color: Colors.transparent,
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: const SheetGrabber(width: 36),
-            ),
+            child: Align(alignment: Alignment.topCenter, child: const SheetGrabber(width: 36)),
           ),
           ?header,
         ],
@@ -254,12 +214,7 @@ class PanelManager {
                             ratio: ratio,
                             maxSize: fullHeightFraction,
                             onClose: closePanel,
-                            onSnap: () => animateRatio(
-                              ratio,
-                              ratio.value,
-                              fullHeightFraction,
-                              sheetAnimDuration,
-                            ),
+                            onSnap: () => animateRatio(ratio, ratio.value, fullHeightFraction, sheetAnimDuration),
                             sheetH: constraints.maxHeight,
                             header: header,
                           ),
@@ -271,9 +226,7 @@ class PanelManager {
                             animation: ratio,
                             builder: (context, child) => Padding(
                               padding: EdgeInsets.only(
-                                bottom:
-                                    constraints.maxHeight *
-                                    (1 - ratio.value).clamp(0.0, 1.0),
+                                bottom: constraints.maxHeight * (1 - ratio.value).clamp(0.0, 1.0),
                               ),
                               child: child,
                             ),
@@ -292,10 +245,7 @@ class PanelManager {
     );
   }
 
-  Widget buildSheetPanel({
-    required ValueNotifier<double> ratio,
-    required Widget child,
-  }) {
+  Widget buildSheetPanel({required ValueNotifier<double> ratio, required Widget child}) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
@@ -308,10 +258,7 @@ class PanelManager {
               animation: ratio,
               builder: (context, child) {
                 final closedFraction = (1.0 - ratio.value).clamp(0.0, 1.0);
-                return FractionalTranslation(
-                  translation: Offset(0, closedFraction),
-                  child: child!,
-                );
+                return FractionalTranslation(translation: Offset(0, closedFraction), child: child!);
               },
               child: child,
             ),
@@ -337,13 +284,8 @@ class PanelManager {
           animation: controller,
           builder: (context, child) {
             final size = controller.isAttached ? controller.size : 0.0;
-            final closedFraction = maxSize <= 0
-                ? 0.0
-                : (1 - (size / maxSize)).clamp(0.0, 1.0);
-            return FractionalTranslation(
-              translation: Offset(0, closedFraction),
-              child: child!,
-            );
+            final closedFraction = maxSize <= 0 ? 0.0 : (1 - (size / maxSize)).clamp(0.0, 1.0);
+            return FractionalTranslation(translation: Offset(0, closedFraction), child: child!);
           },
           child: child,
         ),
@@ -356,14 +298,8 @@ class PanelManager {
     required EmoteManager emoteManager,
     required Map<String, String> channelUserIds,
   }) {
-    if (selectedChannel != null &&
-        !emoteManager.hasChannelCache(selectedChannel)) {
-      unawaited(
-        emoteManager.resolveEmotes(
-          selectedChannel,
-          channelUserIds[selectedChannel],
-        ),
-      );
+    if (selectedChannel != null && !emoteManager.hasChannelCache(selectedChannel)) {
+      unawaited(emoteManager.resolveEmotes(selectedChannel, channelUserIds[selectedChannel]));
     }
     if (!emoteManager.hasGlobalCache) {
       unawaited(emoteManager.preloadGlobalEmotes());
@@ -374,13 +310,7 @@ class PanelManager {
     markDirty();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!isMounted() || !emoteSheetCtrl.isAttached) return;
-      unawaited(
-        emoteSheetCtrl.animateTo(
-          emoteMaxFraction,
-          duration: sheetAnimDuration,
-          curve: Motion.move,
-        ),
-      );
+      unawaited(emoteSheetCtrl.animateTo(emoteMaxFraction, duration: sheetAnimDuration, curve: Motion.move));
     });
   }
 
@@ -396,14 +326,12 @@ class PanelManager {
       emoteSheetClosing = true;
       final gen = ++_emoteCloseGen;
       unawaited(
-        emoteSheetCtrl
-            .animateTo(0, duration: duration, curve: Motion.move)
-            .then((_) {
-              // A reopen mid-close owns the sheet now.
-              if (!isMounted() || gen != _emoteCloseGen) return;
-              emoteSheetClosing = false;
-              _emoteSheetSettled();
-            }),
+        emoteSheetCtrl.animateTo(0, duration: duration, curve: Motion.move).then((_) {
+          // A reopen mid-close owns the sheet now.
+          if (!isMounted() || gen != _emoteCloseGen) return;
+          emoteSheetClosing = false;
+          _emoteSheetSettled();
+        }),
       );
     } else {
       if (isMounted()) _emoteSheetSettled();

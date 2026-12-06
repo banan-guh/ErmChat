@@ -52,8 +52,7 @@ TwitchMessage? threadReplyTarget({
   required bool replyToRoot,
   required String channel,
 }) {
-  TwitchMessage stub(String id) =>
-      TwitchMessage(login: '', text: '', messageId: id, channel: channel);
+  TwitchMessage stub(String id) => TwitchMessage(login: '', text: '', messageId: id, channel: channel);
 
   if (!replyToRoot) {
     final latest = threadMsgs.where((m) => m.messageId != null).firstOrNull;

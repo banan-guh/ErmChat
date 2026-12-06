@@ -121,8 +121,7 @@ class FieldItem {
   }
 
   @override
-  bool operator ==(Object other) =>
-      other is FieldItem && other.action == action && other.part == part;
+  bool operator ==(Object other) => other is FieldItem && other.action == action && other.part == part;
 
   @override
   int get hashCode => Object.hash(action, part);
@@ -222,8 +221,7 @@ class ChromeThemeSpec {
 
   List<FieldItem> get fieldItems => [...fieldStart, ...fieldEnd];
 
-  bool inField(FieldItem item) =>
-      fieldStart.contains(item) || fieldEnd.contains(item);
+  bool inField(FieldItem item) => fieldStart.contains(item) || fieldEnd.contains(item);
 
   /// Where send sits: in the field, else where it was put aside.
   SendPlace get send => inField(FieldItem.send)
@@ -244,8 +242,7 @@ class ChromeThemeSpec {
 
   /// Whether the island has a button row: it holds an action, or emote or
   /// send left the field.
-  bool get hasRow =>
-      rowActions.isNotEmpty || send != SendPlace.field || emoteInRow;
+  bool get hasRow => rowActions.isNotEmpty || send != SendPlace.field || emoteInRow;
 
   /// Send ends the row instead of the island side; the row stays up typing.
   bool get sendInRow => send == SendPlace.row;
@@ -260,29 +257,21 @@ class ChromeThemeSpec {
   bool get settingsInMenu => !places(ChromeAction.settings);
 
   /// Settings stays reachable: a button, or the menu it heads.
-  bool get reachesSettings =>
-      places(ChromeAction.settings) || places(ChromeAction.overflow);
+  bool get reachesSettings => places(ChromeAction.settings) || places(ChromeAction.overflow);
 
   /// Whether the theme keeps the app usable: settings reachable and the
   /// view menu placed (or the overflow fallback).
-  bool get isUsable =>
-      reachesSettings &&
-      (places(ChromeAction.viewMenu) || places(ChromeAction.overflow));
+  bool get isUsable => reachesSettings && (places(ChromeAction.viewMenu) || places(ChromeAction.overflow));
 
   /// A usable copy: hidden settings and view path restore onto the strip so
   /// it cannot lock out. Also [fitted].
   ChromeThemeSpec normalized() {
     var spec = fitted();
     if (!spec.reachesSettings) {
-      spec = spec.copyWith(
-        stripActions: [...spec.stripActions, ChromeAction.settings],
-      );
+      spec = spec.copyWith(stripActions: [...spec.stripActions, ChromeAction.settings]);
     }
-    if (!spec.places(ChromeAction.viewMenu) &&
-        !spec.places(ChromeAction.overflow)) {
-      spec = spec.copyWith(
-        stripActions: [...spec.stripActions, ChromeAction.viewMenu],
-      );
+    if (!spec.places(ChromeAction.viewMenu) && !spec.places(ChromeAction.overflow)) {
+      spec = spec.copyWith(stripActions: [...spec.stripActions, ChromeAction.viewMenu]);
     }
     return spec;
   }
@@ -308,9 +297,7 @@ class ChromeThemeSpec {
     while (start.length + end.length > fieldCap) {
       cutLast();
     }
-    if (keepsCompact &&
-        !start.contains(FieldItem.send) &&
-        !end.contains(FieldItem.send)) {
+    if (keepsCompact && !start.contains(FieldItem.send) && !end.contains(FieldItem.send)) {
       if (start.length + end.length >= fieldCap) cutLast();
       end.add(FieldItem.send);
       pulled = true;
@@ -361,12 +348,10 @@ class ChromeThemeSpec {
   }
 
   /// Whether the field row can take [item]: already inside, or room.
-  bool canPlaceField(FieldItem item) =>
-      inField(item) || fieldItems.length < fieldCap;
+  bool canPlaceField(FieldItem item) => inField(item) || fieldItems.length < fieldCap;
 
   /// Whether [action] may go to [slot].
-  bool canPlace(ChromeAction action, LayoutSlot slot) =>
-      !slot.isField || canPlaceField(FieldItem.action(action));
+  bool canPlace(ChromeAction action, LayoutSlot slot) => !slot.isField || canPlaceField(FieldItem.action(action));
 
   PartPlace placeOf(ComposerPart part) {
     final item = FieldItem.part(part);
@@ -378,17 +363,12 @@ class ChromeThemeSpec {
 
   /// Whether [part] may go to [place]; under [compact] send stays in field.
   bool canPlacePart(ComposerPart part, PartPlace place) => switch (place) {
-    PartPlace.fieldStart ||
-    PartPlace.fieldEnd => canPlaceField(FieldItem.part(part)),
+    PartPlace.fieldStart || PartPlace.fieldEnd => canPlaceField(FieldItem.part(part)),
     PartPlace.column => part == ComposerPart.send && !compact,
     PartPlace.row => part == ComposerPart.emote || !compact,
   };
 
-  static List<FieldItem> _with(
-    List<FieldItem> side,
-    FieldItem item,
-    int? index,
-  ) {
+  static List<FieldItem> _with(List<FieldItem> side, FieldItem item, int? index) {
     final out = [...side]..remove(item);
     var at = index ?? side.length;
     final from = side.indexOf(item);
@@ -509,11 +489,7 @@ class ChromeThemeSpec {
   String encode() {
     String actions(List<ChromeAction> a) => a.map((x) => x.code).join();
     String items(List<FieldItem> a) => a.map((x) => x.code).join();
-    final flags = [
-      if (islandFlush) 'F',
-      if (composer == ComposerStyle.classic) 'Q',
-      if (sendPulled) 'P',
-    ].join();
+    final flags = [if (islandFlush) 'F', if (composer == ComposerStyle.classic) 'Q', if (sendPulled) 'P'].join();
     return [
       _prefix,
       if (name.isNotEmpty) 'n=${Uri.encodeComponent(name)}',
@@ -544,16 +520,12 @@ class ChromeThemeSpec {
       if (eq <= 0) continue;
       fields[p.substring(0, eq)] = p.substring(eq + 1);
     }
-    final header = HeaderStyle.values
-        .where((h) => h.code == fields['h'])
-        .firstOrNull;
+    final header = HeaderStyle.values.where((h) => h.code == fields['h']).firstOrNull;
     if (header == null) return null;
     final seen = <FieldItem>{};
     List<ChromeAction> actions(String key) => [
       for (final c in (fields[key] ?? '').split(''))
-        if (FieldItem.fromCode(c) case final i?
-            when i.action != null && seen.add(i))
-          i.action!,
+        if (FieldItem.fromCode(c) case final i? when i.action != null && seen.add(i)) i.action!,
     ];
     List<FieldItem> items(String key) => [
       for (final c in (fields[key] ?? '').split(''))
@@ -569,9 +541,7 @@ class ChromeThemeSpec {
     }
     final flags = fields['f'] ?? '';
     final flush = flags.contains('F');
-    final send =
-        SendPlace.values.where((s) => s.code == fields['s']).firstOrNull ??
-        SendPlace.field;
+    final send = SendPlace.values.where((s) => s.code == fields['s']).firstOrNull ?? SendPlace.field;
     final strip = actions('t');
     final appBar = actions('a');
     final rowStart = actions('r');
@@ -589,19 +559,13 @@ class ChromeThemeSpec {
         'r' => false,
         _ => send == SendPlace.field,
       };
-      final hadRow =
-          rowStart.isNotEmpty ||
-          rowEnd.isNotEmpty ||
-          send != SendPlace.field ||
-          !emoteInField;
+      final hadRow = rowStart.isNotEmpty || rowEnd.isNotEmpty || send != SendPlace.field || !emoteInField;
       compact = !flush && hadRow && send != SendPlace.row;
       start = [if (emoteInField || compact) FieldItem.emote];
       end = [if (send == SendPlace.field || compact) FieldItem.send];
     }
     return ChromeThemeSpec(
-      name: name.length > maxNameLength
-          ? name.substring(0, maxNameLength)
-          : name,
+      name: name.length > maxNameLength ? name.substring(0, maxNameLength) : name,
       header: header,
       stripActions: strip,
       appBarActions: appBar,
@@ -666,12 +630,7 @@ enum ChromeTheme {
     ChromeThemeSpec(
       header: HeaderStyle.strip,
       stripActions: [ChromeAction.viewMenu],
-      rowStart: [
-        ChromeAction.settings,
-        ChromeAction.overflow,
-        ChromeAction.threads,
-        ChromeAction.mentions,
-      ],
+      rowStart: [ChromeAction.settings, ChromeAction.overflow, ChromeAction.threads, ChromeAction.mentions],
       // Send runs down the island side; compact stays off to keep it there.
       fieldEnd: [],
       sendAside: SendPlace.column,
@@ -682,11 +641,7 @@ enum ChromeTheme {
   dankchat3(
     ChromeThemeSpec(
       header: HeaderStyle.appBar,
-      appBarActions: [
-        ChromeAction.join,
-        ChromeAction.mentions,
-        ChromeAction.overflow,
-      ],
+      appBarActions: [ChromeAction.join, ChromeAction.mentions, ChromeAction.overflow],
       stripActions: [ChromeAction.viewMenu],
       composer: ComposerStyle.classic,
     ),
@@ -696,16 +651,8 @@ enum ChromeTheme {
   dankchat4(
     ChromeThemeSpec(
       header: HeaderStyle.bubbles,
-      stripActions: [
-        ChromeAction.join,
-        ChromeAction.mentions,
-        ChromeAction.overflow,
-      ],
-      rowEnd: [
-        ChromeAction.viewMenu,
-        ChromeAction.history,
-        ChromeAction.threads,
-      ],
+      stripActions: [ChromeAction.join, ChromeAction.mentions, ChromeAction.overflow],
+      rowEnd: [ChromeAction.viewMenu, ChromeAction.history, ChromeAction.threads],
       fieldStart: [],
       fieldEnd: [],
       sendAside: SendPlace.row,

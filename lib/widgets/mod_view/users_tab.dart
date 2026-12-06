@@ -16,40 +16,31 @@ class UsersTab extends ModTabWidget {
 }
 
 class _UsersTabState extends State<UsersTab> with ModTabState<UsersTab> {
-  Future<void> _unban(String login) =>
-      busy('unban:${login.toLowerCase()}', () async {
-        // The channel can switch while the request runs.
-        final moderation = mod.moderation;
-        final ok = await mod.report(
-          mod.actions.unbanUser(mod.auth, mod.channel, login: login),
-          done: mod.l10n.unbannedUser(login),
-        );
-        if (ok) moderation?.removeBan(login);
-      });
+  Future<void> _unban(String login) => busy('unban:${login.toLowerCase()}', () async {
+    // The channel can switch while the request runs.
+    final moderation = mod.moderation;
+    final ok = await mod.report(
+      mod.actions.unbanUser(mod.auth, mod.channel, login: login),
+      done: mod.l10n.unbannedUser(login),
+    );
+    if (ok) moderation?.removeBan(login);
+  });
 
-  Future<void> _clearFlag(String login) => busy(
-    'flag:${login.toLowerCase()}',
-    () async {
-      final moderation = mod.moderation;
-      final ok = await mod.report(
-        mod.actions.clearSuspiciousStatus(mod.auth, mod.channel, login: login),
-        done: mod.l10n.clearedFlagFor(login),
-      );
-      if (ok) moderation?.removeSuspicious(login);
-    },
-  );
+  Future<void> _clearFlag(String login) => busy('flag:${login.toLowerCase()}', () async {
+    final moderation = mod.moderation;
+    final ok = await mod.report(
+      mod.actions.clearSuspiciousStatus(mod.auth, mod.channel, login: login),
+      done: mod.l10n.clearedFlagFor(login),
+    );
+    if (ok) moderation?.removeSuspicious(login);
+  });
 
   void _dismissWarnings(String login) {
     mod.moderation?.dismissWarningsFor(login);
     mod.notify(mod.l10n.dismissedWarningsFor(login));
   }
 
-  Widget _row({
-    required String login,
-    required String subtitle,
-    required Widget trailing,
-    String? busyKey,
-  }) {
+  Widget _row({required String login, required String subtitle, required Widget trailing, String? busyKey}) {
     final busy = busyKey != null && isBusy(busyKey);
     final showUser = mod.showUser;
     return ListTile(
@@ -79,8 +70,7 @@ class _UsersTabState extends State<UsersTab> with ModTabState<UsersTab> {
           final key = w.target.toLowerCase();
           warnCounts[key] = (warnCounts[key] ?? 0) + 1;
         }
-        final warned = moderation.warnedLatest().values.toList()
-          ..sort((a, b) => b.at.compareTo(a.at));
+        final warned = moderation.warnedLatest().values.toList()..sort((a, b) => b.at.compareTo(a.at));
         final flagged = moderation.suspicious.values.toList();
         final rows = <Widget Function()>[
           // Bans seen this session; the Channel tab lists every ban.
@@ -91,46 +81,28 @@ class _UsersTabState extends State<UsersTab> with ModTabState<UsersTab> {
               login: ban.login,
               subtitle: _banSubtitle(mod.l10n, ban),
               busyKey: 'unban:${ban.login.toLowerCase()}',
-              trailing: OutlinedButton(
-                onPressed: () => _unban(ban.login),
-                child: Text(mod.l10n.unban),
-              ),
+              trailing: OutlinedButton(onPressed: () => _unban(ban.login), child: Text(mod.l10n.unban)),
             ),
           () => ModSectionHeader(mod.l10n.warnedCount(warned.length)),
-          if (warned.isEmpty)
-            () => ListTile(title: Text(mod.l10n.noWarningsYet)),
+          if (warned.isEmpty) () => ListTile(title: Text(mod.l10n.noWarningsYet)),
           for (final w in warned)
             () => _row(
               login: w.target,
-              subtitle: _warnSubtitle(
-                mod.l10n,
-                warnCounts[w.target.toLowerCase()] ?? 1,
-                w,
-              ),
-              trailing: TextButton(
-                onPressed: () => _dismissWarnings(w.target),
-                child: Text(mod.l10n.dismiss),
-              ),
+              subtitle: _warnSubtitle(mod.l10n, warnCounts[w.target.toLowerCase()] ?? 1, w),
+              trailing: TextButton(onPressed: () => _dismissWarnings(w.target), child: Text(mod.l10n.dismiss)),
             ),
           () => ModSectionHeader(mod.l10n.flaggedCount(flagged.length)),
-          if (flagged.isEmpty)
-            () => ListTile(title: Text(mod.l10n.noFlaggedUsers)),
+          if (flagged.isEmpty) () => ListTile(title: Text(mod.l10n.noFlaggedUsers)),
           for (final info in flagged)
             () => _row(
               login: info.login,
               subtitle: _suspiciousSubtitle(mod.l10n, info),
               busyKey: 'flag:${info.login.toLowerCase()}',
-              trailing: OutlinedButton(
-                onPressed: () => _clearFlag(info.login),
-                child: Text(mod.l10n.clear),
-              ),
+              trailing: OutlinedButton(onPressed: () => _clearFlag(info.login), child: Text(mod.l10n.clear)),
             ),
         ];
         return ListView.builder(
-          padding: islandListPadding(
-            context,
-            const EdgeInsets.fromLTRB(0, 4, 0, 24),
-          ),
+          padding: islandListPadding(context, const EdgeInsets.fromLTRB(0, 4, 0, 24)),
           itemCount: rows.length,
           itemBuilder: (context, i) => rows[i](),
         );

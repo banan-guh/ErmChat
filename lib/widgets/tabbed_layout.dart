@@ -13,28 +13,20 @@ import 'design_tokens.dart';
 class _SnapPhysics extends PageScrollPhysics {
   const _SnapPhysics({super.parent});
 
-  static final SpringDescription _spring = SpringDescription.withDampingRatio(
-    mass: 1.0,
-    stiffness: 800.0,
-    ratio: 1.0,
-  );
+  static final SpringDescription _spring = SpringDescription.withDampingRatio(mass: 1.0, stiffness: 800.0, ratio: 1.0);
 
   @override
-  _SnapPhysics applyTo(ScrollPhysics? ancestor) =>
-      _SnapPhysics(parent: buildParent(ancestor));
+  _SnapPhysics applyTo(ScrollPhysics? ancestor) => _SnapPhysics(parent: buildParent(ancestor));
 
   @override
   SpringDescription get spring => _spring;
 }
 
 /// Page physics for a panel's `TabBarView`: the main pager settle when the setting is on.
-ScrollPhysics panelPagePhysics(bool fast) =>
-    fast ? const _SnapPhysics() : const PageScrollPhysics();
+ScrollPhysics panelPagePhysics(bool fast) => fast ? const _SnapPhysics() : const PageScrollPhysics();
 
 class _AxisAwareFlingVelocityTracker extends VelocityTracker {
-  _AxisAwareFlingVelocityTracker(super.kind)
-    : _ios = IOSScrollViewFlingVelocityTracker(kind),
-      super.withKind();
+  _AxisAwareFlingVelocityTracker(super.kind) : _ios = IOSScrollViewFlingVelocityTracker(kind), super.withKind();
 
   final IOSScrollViewFlingVelocityTracker _ios;
   Offset? _lastPosition;
@@ -67,18 +59,10 @@ class _SwipeScrollBehavior extends ScrollBehavior {
   const _SwipeScrollBehavior();
 
   @override
-  Widget buildScrollbar(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) => child;
+  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) => child;
 
   @override
-  Widget buildOverscrollIndicator(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) {
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) {
     return StretchingOverscrollIndicator(
       axisDirection: details.direction,
       clipBehavior: details.decorationClipBehavior ?? Clip.hardEdge,
@@ -94,18 +78,11 @@ class _SwipeScrollBehavior extends ScrollBehavior {
 
 /// The channels chrome tied to a page shows at the pager's fractional [page], with offsets
 /// in page widths: both neighbors mid-swipe, else [selected] at rest.
-List<(String, double)> swipeShown(
-  List<String> names,
-  double? page,
-  String? selected,
-) {
+List<(String, double)> swipeShown(List<String> names, double? page, String? selected) {
   final left = page?.floor() ?? -1;
   final t = page == null ? 0.0 : page - left;
-  final swiping =
-      t >= 0.001 && t <= 0.999 && left >= 0 && left + 1 < names.length;
-  return swiping
-      ? [(names[left], -t), (names[left + 1], 1 - t)]
-      : [if (selected != null) (selected, 0.0)];
+  final swiping = t >= 0.001 && t <= 0.999 && left >= 0 && left + 1 < names.length;
+  return swiping ? [(names[left], -t), (names[left + 1], 1 - t)] : [if (selected != null) (selected, 0.0)];
 }
 
 class TabbedLayout extends StatefulWidget {
@@ -180,12 +157,7 @@ class TabbedLayout extends StatefulWidget {
   final void Function(int oldIndex, int newIndex)? onReorderTabs;
 
   /// Rows for a held tab's channel menu. [close] dismisses it.
-  final List<Widget> Function(
-    BuildContext context,
-    int index,
-    VoidCallback close,
-  )?
-  tabMenuBuilder;
+  final List<Widget> Function(BuildContext context, int index, VoidCallback close)? tabMenuBuilder;
 
   const TabbedLayout({
     super.key,
@@ -222,8 +194,7 @@ class TabbedLayout extends StatefulWidget {
   State<TabbedLayout> createState() => TabbedLayoutState();
 }
 
-class TabbedLayoutState extends State<TabbedLayout>
-    with TickerProviderStateMixin {
+class TabbedLayoutState extends State<TabbedLayout> with TickerProviderStateMixin {
   /// Row height in the channel dropdown: denser than a menu's default.
   static const double _channelRowH = 40;
 
@@ -303,9 +274,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     _tabLength = len;
     _hasAddTab = widget.addTab != null;
     _tabOrder = List.of(widget.tabs);
-    _tabKeys = [
-      for (var i = 0; i < len; i++) GlobalKey(debugLabel: 'channel tab $i'),
-    ];
+    _tabKeys = [for (var i = 0; i < len; i++) GlobalKey(debugLabel: 'channel tab $i')];
     _tabMenuControllers = [for (var i = 0; i < len; i++) MenuController()];
     _resetTabDrag();
     // Pages shift when channels change, so the old retracting list is gone.
@@ -330,11 +299,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     } else {
       _pageController ??= PageController(initialPage: idx);
     }
-    _tabController = TabController(
-      length: len + (_hasAddTab ? 1 : 0),
-      vsync: this,
-      initialIndex: idx,
-    );
+    _tabController = TabController(length: len + (_hasAddTab ? 1 : 0), vsync: this, initialIndex: idx);
     // Force page to selection on controller swap via _goTo (suppresses flyover commits).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -350,10 +315,7 @@ class TabbedLayoutState extends State<TabbedLayout>
   bool _stripDisplaced = false;
   // Glides the strip from the finger's spot to TabBar's; the moving target blends each
   // tick to land exactly.
-  late final _stripCatchUp = AnimationController(
-    vsync: this,
-    duration: Motion.normal,
-  )..addListener(_glideStrip);
+  late final _stripCatchUp = AnimationController(vsync: this, duration: Motion.normal)..addListener(_glideStrip);
   double _glideFrom = 0;
   double _glideTo = 0;
 
@@ -371,9 +333,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     _updateStripOverflow(n.metrics);
     if (n is ScrollStartNotification && n.dragDetails != null) {
       final context = n.context;
-      _stripPosition = context == null
-          ? null
-          : Scrollable.maybeOf(context)?.position;
+      _stripPosition = context == null ? null : Scrollable.maybeOf(context)?.position;
       _stripDisplaced = true;
       _stripCatchUp.stop();
     }
@@ -382,9 +342,7 @@ class TabbedLayoutState extends State<TabbedLayout>
 
   void _glideStrip() {
     final strip = _stripPosition;
-    if (strip == null ||
-        !strip.hasPixels ||
-        strip.context.notificationContext?.mounted != true) {
+    if (strip == null || !strip.hasPixels || strip.context.notificationContext?.mounted != true) {
       _stripCatchUp.stop();
       return;
     }
@@ -451,8 +409,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     if (notification is ScrollStartNotification) _moving.value = true;
     if (notification is ScrollEndNotification) _moving.value = false;
 
-    if (notification is ScrollStartNotification &&
-        notification.dragDetails != null) {
+    if (notification is ScrollStartNotification && notification.dragDetails != null) {
       // Finger grabbed pager: animated jump loses ownership.
       _pointerDragging = true;
       _programmaticTarget = null;
@@ -517,10 +474,7 @@ class TabbedLayoutState extends State<TabbedLayout>
 
   // The newest row is live chat, so the chrome returns however the list got there.
   void _syncStripToNewest(ScrollMetrics metrics, BuildContext? context) {
-    if (_stripRetracted.value &&
-        _retractContext != null &&
-        context != null &&
-        context != _retractContext) {
+    if (_stripRetracted.value && _retractContext != null && context != null && context != _retractContext) {
       return;
     }
     if (metrics.pixels > metrics.minScrollExtent + _newestEps) return;
@@ -542,8 +496,7 @@ class TabbedLayoutState extends State<TabbedLayout>
   void _updateStripRetraction(ScrollNotification notification) {
     if (!widget.stripBubbles || !widget.showTabBar) return;
     _syncStripToNewest(notification.metrics, notification.context);
-    if (notification is! ScrollUpdateNotification ||
-        notification.dragDetails == null) {
+    if (notification is! ScrollUpdateNotification || notification.dragDetails == null) {
       return;
     }
     final delta = notification.scrollDelta ?? 0;
@@ -568,9 +521,7 @@ class TabbedLayoutState extends State<TabbedLayout>
   // Bubble tab pill content width, so it stays a bubble; matches the 14pt semibold label
   // plus 12pt padding per side.
   double _bubbleTabWidth(BuildContext context) {
-    final style = DefaultTextStyle.of(
-      context,
-    ).style.merge(const TextStyle(fontSize: 14, fontWeight: FontWeight.w600));
+    final style = DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 14, fontWeight: FontWeight.w600));
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
     var width = 0.0;
@@ -597,8 +548,7 @@ class TabbedLayoutState extends State<TabbedLayout>
   /// layout land right after the frame, dropping nothing.
   void _reportPage(double page) {
     if (widget.pageNotifier == null) return;
-    if (SchedulerBinding.instance.schedulerPhase !=
-        SchedulerPhase.persistentCallbacks) {
+    if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks) {
       widget.pageNotifier!.value = page;
       return;
     }
@@ -619,8 +569,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     // The latest request wins; a queued older one is dropped.
     _pendingActiveIndex = null;
     if (_activeIndex == index) return;
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
       _pendingActiveIndex = index;
       SchedulerBinding.instance.addPostFrameCallback((_) {
         final pending = _pendingActiveIndex;
@@ -714,21 +663,15 @@ class TabbedLayoutState extends State<TabbedLayout>
         onTap: () => _onTabTap(i),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Center(
-            child: widget.tabBuilder?.call(context, i) ?? Text(widget.tabs[i]),
-          ),
+          child: Center(child: widget.tabBuilder?.call(context, i) ?? Text(widget.tabs[i])),
         ),
       ),
     );
-    final key = widget.onReorderTabs != null && i < _tabKeys.length
-        ? _tabKeys[i]
-        : null;
+    final key = widget.onReorderTabs != null && i < _tabKeys.length ? _tabKeys[i] : null;
     if (widget.onReorderTabs == null) return Tab(key: key, child: body);
 
     final gap = _tabDragGap;
-    final markerTab = gap == null
-        ? null
-        : (gap == widget.tabs.length ? widget.tabs.length - 1 : gap);
+    final markerTab = gap == null ? null : (gap == widget.tabs.length ? widget.tabs.length - 1 : gap);
     final markerRight = gap == widget.tabs.length ? !_tabDragRtl : _tabDragRtl;
     final marker = markerTab == i;
     final scheme = Theme.of(context).colorScheme;
@@ -743,23 +686,16 @@ class TabbedLayoutState extends State<TabbedLayout>
       child: AnimatedContainer(
         duration: Motion.fast,
         decoration: BoxDecoration(
-          color: marker
-              ? scheme.primary.withValues(alpha: 0.12)
-              : Colors.transparent,
+          color: marker ? scheme.primary.withValues(alpha: 0.12) : Colors.transparent,
           border: marker
-              ? Border(
-                  left: markerRight ? BorderSide.none : line,
-                  right: markerRight ? line : BorderSide.none,
-                )
+              ? Border(left: markerRight ? BorderSide.none : line, right: markerRight ? line : BorderSide.none)
               : null,
         ),
         child: body,
       ),
     );
     final menuBuilder = widget.tabMenuBuilder;
-    final controller = i < _tabMenuControllers.length
-        ? _tabMenuControllers[i]
-        : null;
+    final controller = i < _tabMenuControllers.length ? _tabMenuControllers[i] : null;
     final child = menuBuilder != null && controller != null
         ? MenuAnchor(
             controller: controller,
@@ -789,12 +725,8 @@ class TabbedLayoutState extends State<TabbedLayout>
     _tabDragStrip = strip;
     _tabDragStartPixels = strip != null && strip.hasPixels ? strip.pixels : 0;
     _tabDragSpeed = 0;
-    final box = i < _tabKeys.length
-        ? _tabKeys[i].currentContext?.findRenderObject()
-        : null;
-    final anchor = box is RenderBox && box.hasSize
-        ? box.localToGlobal(Offset.zero) & box.size
-        : null;
+    final box = i < _tabKeys.length ? _tabKeys[i].currentContext?.findRenderObject() : null;
+    final anchor = box is RenderBox && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null;
     _tabDragStartGlobal = anchor?.center;
     _tabDragIndex = i;
     if (widget.tabMenuBuilder != null && i < _tabMenuControllers.length) {
@@ -837,19 +769,9 @@ class TabbedLayoutState extends State<TabbedLayout>
         decoration: ShapeDecoration(
           color: scheme.surfaceContainerHighest,
           shape: const StadiumBorder(),
-          shadows: const [
-            BoxShadow(
-              color: Color(0x44000000),
-              blurRadius: 12,
-              offset: Offset(0, 4),
-            ),
-          ],
+          shadows: const [BoxShadow(color: Color(0x44000000), blurRadius: 12, offset: Offset(0, 4))],
         ),
-        child: Text(
-          widget.tabs[i],
-          maxLines: 1,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-        ),
+        child: Text(widget.tabs[i], maxLines: 1, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
       ),
     );
   }
@@ -859,13 +781,10 @@ class TabbedLayoutState extends State<TabbedLayout>
     final start = _tabDragStartGlobal;
     if (start == null) {
       _tabDragStartGlobal = details.globalPosition;
-    } else if (!_tabDragMoved &&
-        (details.globalPosition - start).distance > 24) {
+    } else if (!_tabDragMoved && (details.globalPosition - start).distance > 24) {
       _tabDragMoved = true;
       final index = _tabDragIndex;
-      if (widget.tabMenuBuilder != null &&
-          index != null &&
-          index < _tabMenuControllers.length) {
+      if (widget.tabMenuBuilder != null && index != null && index < _tabMenuControllers.length) {
         _tabMenuControllers[index].close();
       }
     }
@@ -883,9 +802,7 @@ class TabbedLayoutState extends State<TabbedLayout>
       return;
     }
     final strip = _tabDragStrip;
-    final scrolled = strip != null && strip.hasPixels
-        ? strip.pixels - _tabDragStartPixels
-        : 0.0;
+    final scrolled = strip != null && strip.hasPixels ? strip.pixels - _tabDragStartPixels : 0.0;
     var gap = 0;
     for (final rect in rects) {
       final center = rect.center.dx - scrolled;
@@ -901,10 +818,7 @@ class TabbedLayoutState extends State<TabbedLayout>
     }
     final box = _tabBarKey.currentContext?.findRenderObject();
     final strip = _tabDragStrip;
-    if (box is! RenderBox ||
-        !box.hasSize ||
-        strip == null ||
-        !strip.hasPixels) {
+    if (box is! RenderBox || !box.hasSize || strip == null || !strip.hasPixels) {
       _stopTabAutoScroll();
       return;
     }
@@ -943,17 +857,13 @@ class TabbedLayoutState extends State<TabbedLayout>
   }
 
   void _onTabDragTick(Duration elapsed) {
-    final dt =
-        (elapsed - _tabDragLastTick).inMicroseconds /
-        Duration.microsecondsPerSecond;
+    final dt = (elapsed - _tabDragLastTick).inMicroseconds / Duration.microsecondsPerSecond;
     _tabDragLastTick = elapsed;
     final strip = _tabDragStrip;
     if (dt <= 0 || _tabDragSpeed == 0 || strip == null || !strip.hasPixels) {
       return;
     }
-    final next = (strip.pixels + _tabDragSpeed * dt)
-        .clamp(strip.minScrollExtent, strip.maxScrollExtent)
-        .toDouble();
+    final next = (strip.pixels + _tabDragSpeed * dt).clamp(strip.minScrollExtent, strip.maxScrollExtent).toDouble();
     if (next == strip.pixels) {
       _stopTabAutoScroll();
       return;
@@ -1009,8 +919,7 @@ class TabbedLayoutState extends State<TabbedLayout>
       _retractContext = null;
     }
     final len = widget.tabs.length;
-    final orderChanged =
-        len == _tabOrder.length && !listEquals(_tabOrder, widget.tabs);
+    final orderChanged = len == _tabOrder.length && !listEquals(_tabOrder, widget.tabs);
     _tabOrder = List.of(widget.tabs);
     if (len != _tabLength || (widget.addTab != null) != _hasAddTab) {
       _initControllers();
@@ -1064,10 +973,7 @@ class TabbedLayoutState extends State<TabbedLayout>
             clipper: const ShapeBorderClipper(shape: StadiumBorder()),
             child: DecoratedBox(
               key: key,
-              decoration: ShapeDecoration(
-                color: theme.colorScheme.surfaceContainerHigh,
-                shape: const StadiumBorder(),
-              ),
+              decoration: ShapeDecoration(color: theme.colorScheme.surfaceContainerHigh, shape: const StadiumBorder()),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: horizontal),
                 child: child,
@@ -1077,12 +983,7 @@ class TabbedLayoutState extends State<TabbedLayout>
         : child;
     final tabStrip = Padding(
       padding: bubbles
-          ? EdgeInsets.fromLTRB(
-              8,
-              widget.stripTopInset + TabbedLayout._bubbleGap,
-              8,
-              TabbedLayout._bubbleGap,
-            )
+          ? EdgeInsets.fromLTRB(8, widget.stripTopInset + TabbedLayout._bubbleGap, 8, TabbedLayout._bubbleGap)
           : EdgeInsets.only(top: widget.stripTopInset),
       child: SizedBox(
         height: bubbles ? TabbedLayout._bubbleH : 40,
@@ -1117,79 +1018,40 @@ class TabbedLayoutState extends State<TabbedLayout>
                                               : _stripFade;
                                           if (fadeWidth == 0) {
                                             return const LinearGradient(
-                                              colors: [
-                                                Colors.white,
-                                                Colors.white,
-                                              ],
-                                            ).createShader(
-                                              rect,
-                                              textDirection: Directionality.of(
-                                                context,
-                                              ),
-                                            );
+                                              colors: [Colors.white, Colors.white],
+                                            ).createShader(rect, textDirection: Directionality.of(context));
                                           }
-                                          final fadeStart =
-                                              (1 - fadeWidth / rect.width)
-                                                  .clamp(0.0, 1.0);
+                                          final fadeStart = (1 - fadeWidth / rect.width).clamp(0.0, 1.0);
                                           if (bubbles) {
-                                            final fadeEnd =
-                                                (1 -
-                                                        _bubbleArrowWidth /
-                                                            rect.width)
-                                                    .clamp(0.0, 1.0);
+                                            final fadeEnd = (1 - _bubbleArrowWidth / rect.width).clamp(0.0, 1.0);
                                             return LinearGradient(
-                                              begin: AlignmentDirectional
-                                                  .centerStart,
-                                              end: AlignmentDirectional
-                                                  .centerEnd,
+                                              begin: AlignmentDirectional.centerStart,
+                                              end: AlignmentDirectional.centerEnd,
                                               colors: [
                                                 Colors.white,
                                                 Colors.white,
-                                                Colors.white.withValues(
-                                                  alpha: 0.35,
-                                                ),
-                                                Colors.white.withValues(
-                                                  alpha: 0.35,
-                                                ),
+                                                Colors.white.withValues(alpha: 0.35),
+                                                Colors.white.withValues(alpha: 0.35),
                                               ],
                                               stops: [0, fadeStart, fadeEnd, 1],
-                                            ).createShader(
-                                              rect,
-                                              textDirection: Directionality.of(
-                                                context,
-                                              ),
-                                            );
+                                            ).createShader(rect, textDirection: Directionality.of(context));
                                           }
                                           return LinearGradient(
-                                            begin: AlignmentDirectional
-                                                .centerStart,
+                                            begin: AlignmentDirectional.centerStart,
                                             end: AlignmentDirectional.centerEnd,
-                                            colors: const [
-                                              Colors.white,
-                                              Colors.white,
-                                              Colors.transparent,
-                                            ],
+                                            colors: const [Colors.white, Colors.white, Colors.transparent],
                                             stops: [0, fadeStart, 1],
-                                          ).createShader(
-                                            rect,
-                                            textDirection: Directionality.of(
-                                              context,
-                                            ),
-                                          );
+                                          ).createShader(rect, textDirection: Directionality.of(context));
                                         },
                                         // TabBar disables the behavior-built overscroll indicator for scrollable tabs, so install stretch directly.
                                         child: StretchingOverscrollIndicator(
-                                          axisDirection:
-                                              Directionality.of(context) ==
-                                                  TextDirection.rtl
+                                          axisDirection: Directionality.of(context) == TextDirection.rtl
                                               ? AxisDirection.left
                                               : AxisDirection.right,
                                           child: ScrollConfiguration(
-                                            behavior:
-                                                const _SwipeScrollBehavior(),
+                                            behavior: const _SwipeScrollBehavior(),
                                             child: NotificationListener<ScrollNotification>(
-                                              onNotification:
-                                                  _onStripNotification,
+                                              onNotification: _onStripNotification,
                                               child: NotificationListener<ScrollMetricsNotification>(
                                                 onNotification: _onStripMetrics,
                                                 child: TabBar(
@@ -1197,48 +1059,32 @@ class TabbedLayoutState extends State<TabbedLayout>
                                                   controller: _tabController,
                                                   onTap: _onTabTap,
                                                   isScrollable: true,
-                                                  tabAlignment:
-                                                      _resolveTabAlignment(),
+                                                  tabAlignment: _resolveTabAlignment(),
                                                   // Lets the last tab scroll clear of the fade.
                                                   padding: EdgeInsetsDirectional.only(
                                                     end: bubbles
                                                         ? overflow
                                                               ? _bubbleArrowSpacer
                                                               : 0
-                                                        : widget.stripTrailing ==
-                                                              null
+                                                        : widget.stripTrailing == null
                                                         ? 0
                                                         : _stripFade,
                                                   ),
                                                   labelPadding: EdgeInsets.zero,
                                                   indicator: BoxDecoration(
                                                     border: Border(
-                                                      bottom: BorderSide(
-                                                        color: theme
-                                                            .colorScheme
-                                                            .primary,
-                                                        width: 2,
-                                                      ),
+                                                      bottom: BorderSide(color: theme.colorScheme.primary, width: 2),
                                                     ),
                                                   ),
-                                                  indicatorSize:
-                                                      TabBarIndicatorSize.label,
+                                                  indicatorSize: TabBarIndicatorSize.label,
                                                   // No full-width divider; the strip's tone separates it.
                                                   dividerHeight: 0,
                                                   tabs: [
-                                                    for (
-                                                      var i = 0;
-                                                      i < tabs.length;
-                                                      i++
-                                                    )
-                                                      _buildTabItem(context, i),
+                                                    for (var i = 0; i < tabs.length; i++) _buildTabItem(context, i),
                                                     if (_hasAddTab)
                                                       Tab(
                                                         child: Padding(
-                                                          padding:
-                                                              const EdgeInsets.symmetric(
-                                                                horizontal: 12,
-                                                              ),
+                                                          padding: const EdgeInsets.symmetric(horizontal: 12),
                                                           child: widget.addTab,
                                                         ),
                                                       ),
@@ -1268,49 +1114,29 @@ class TabbedLayoutState extends State<TabbedLayout>
                                             decoration: BoxDecoration(
                                               border: BorderDirectional(
                                                 end: BorderSide(
-                                                  color: theme
-                                                      .colorScheme
-                                                      .surfaceContainerHigh,
+                                                  color: theme.colorScheme.surfaceContainerHigh,
                                                   width: 2,
                                                 ),
                                               ),
                                             ),
                                             child: Align(
-                                              alignment: AlignmentDirectional
-                                                  .centerEnd,
+                                              alignment: AlignmentDirectional.centerEnd,
                                               child: SizedBox(
                                                 width: _bubbleArrowWidth,
                                                 child: PopupMenuButton<int>(
-                                                  tooltip:
-                                                      context.l10n.pageChannels,
+                                                  tooltip: context.l10n.pageChannels,
                                                   onSelected: _onTabTap,
                                                   padding: EdgeInsets.zero,
                                                   style: const ButtonStyle(
-                                                    backgroundColor:
-                                                        WidgetStatePropertyAll(
-                                                          Colors.transparent,
-                                                        ),
+                                                    backgroundColor: WidgetStatePropertyAll(Colors.transparent),
                                                   ),
-                                                  popUpAnimationStyle:
-                                                      const AnimationStyle(
-                                                        duration: Motion.fast,
-                                                      ),
+                                                  popUpAnimationStyle: const AnimationStyle(duration: Motion.fast),
                                                   // Opens on the current channel, scrolled to it.
-                                                  initialValue:
-                                                      _lastReportedIndex,
+                                                  initialValue: _lastReportedIndex,
                                                   // Six rows plus the menu's padding, then it scrolls.
-                                                  constraints:
-                                                      const BoxConstraints(
-                                                        maxHeight:
-                                                            6 * _channelRowH +
-                                                            16,
-                                                      ),
+                                                  constraints: const BoxConstraints(maxHeight: 6 * _channelRowH + 16),
                                                   itemBuilder: (_) => [
-                                                    for (
-                                                      var i = 0;
-                                                      i < tabs.length;
-                                                      i++
-                                                    )
+                                                    for (var i = 0; i < tabs.length; i++)
                                                       PopupMenuItem(
                                                         value: i,
                                                         height: _channelRowH,
@@ -1318,31 +1144,16 @@ class TabbedLayoutState extends State<TabbedLayout>
                                                           children: [
                                                             SizedBox(
                                                               width: 32,
-                                                              child:
-                                                                  i ==
-                                                                      _lastReportedIndex
-                                                                  ? const Icon(
-                                                                      Icons
-                                                                          .done,
-                                                                      size: 20,
-                                                                    )
+                                                              child: i == _lastReportedIndex
+                                                                  ? const Icon(Icons.done, size: 20)
                                                                   : null,
                                                             ),
-                                                            Flexible(
-                                                              child: Text(
-                                                                tabs[i],
-                                                              ),
-                                                            ),
+                                                            Flexible(child: Text(tabs[i])),
                                                           ],
                                                         ),
                                                       ),
                                                   ],
-                                                  child: const Center(
-                                                    child: Icon(
-                                                      Icons.arrow_drop_down,
-                                                      size: 20,
-                                                    ),
-                                                  ),
+                                                  child: const Center(child: Icon(Icons.arrow_drop_down, size: 20)),
                                                 ),
                                               ),
                                             ),
@@ -1373,10 +1184,7 @@ class TabbedLayoutState extends State<TabbedLayout>
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                     ),
-                    child: SizedBox(
-                      height: TabbedLayout._bubbleH,
-                      child: trailing,
-                    ),
+                    child: SizedBox(height: TabbedLayout._bubbleH, child: trailing),
                   ),
                   key: const ValueKey('strip_bubble_actions'),
                   horizontal: 4,
@@ -1397,9 +1205,7 @@ class TabbedLayoutState extends State<TabbedLayout>
             ? 0.0
             : statusBarHeight(context)) +
         kChromeMenuMargin +
-        (overlayBubbles && widget.showTabBar
-            ? widget.stripTopInset + TabbedLayout.bubbleStripHeight
-            : 0);
+        (overlayBubbles && widget.showTabBar ? widget.stripTopInset + TabbedLayout.bubbleStripHeight : 0);
     final pages = Stack(
       key: widget.pagesKey ?? _pagesKey,
       children: [
@@ -1420,9 +1226,7 @@ class TabbedLayoutState extends State<TabbedLayout>
                     ),
                     child: PageView.builder(
                       controller: _pageController,
-                      physics: widget.fastSnap
-                          ? const _SnapPhysics()
-                          : const PageScrollPhysics(),
+                      physics: widget.fastSnap ? const _SnapPhysics() : const PageScrollPhysics(),
                       // Keep adjacent pages built for smooth swipes; background pages pause through disabled TickerMode.
                       allowImplicitScrolling: widget.preloadAdjacentPages,
                       itemCount: tabs.length,
@@ -1440,21 +1244,9 @@ class TabbedLayoutState extends State<TabbedLayout>
           ),
         ),
         if (edgeInset.left > 0)
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: edgeInset.left,
-            child: const EdgeExclusionZone(),
-          ),
+          Positioned(left: 0, top: 0, bottom: 0, width: edgeInset.left, child: const EdgeExclusionZone()),
         if (edgeInset.right > 0)
-          Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: edgeInset.right,
-            child: const EdgeExclusionZone(),
-          ),
+          Positioned(right: 0, top: 0, bottom: 0, width: edgeInset.right, child: const EdgeExclusionZone()),
         if (widget.fullscreen && widget.fullscreenMenu != null)
           Positioned(
             top: widget.stripTopInset + kChromeMenuMargin,
@@ -1472,10 +1264,7 @@ class TabbedLayoutState extends State<TabbedLayout>
             // The cards' own scrolling stays inside: ancestors read page scrolls as channel swipes.
             child: NotificationListener<ScrollNotification>(
               onNotification: (_) => true,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: widget.pagesOverlay,
-              ),
+              child: Align(alignment: Alignment.topCenter, child: widget.pagesOverlay),
             ),
           ),
       ],
@@ -1499,11 +1288,7 @@ class TabbedLayoutState extends State<TabbedLayout>
                     offset: retracted ? const Offset(0, -1) : Offset.zero,
                     duration: Motion.normal,
                     curve: Motion.move,
-                    child: AnimatedOpacity(
-                      opacity: retracted ? 0 : 1,
-                      duration: Motion.normal,
-                      child: tabStrip,
-                    ),
+                    child: AnimatedOpacity(opacity: retracted ? 0 : 1, duration: Motion.normal, child: tabStrip),
                   ),
                 );
               },
@@ -1529,9 +1314,7 @@ class TabbedLayoutState extends State<TabbedLayout>
                   ? tabStrip
                   : ColoredBox(
                       key: const ValueKey('strip_bar_background'),
-                      color:
-                          widget.tabBarColor ??
-                          theme.colorScheme.surfaceContainer,
+                      color: widget.tabBarColor ?? theme.colorScheme.surfaceContainer,
                       child: tabStrip,
                     );
             },
@@ -1562,12 +1345,7 @@ class EdgeExclusionZone extends StatelessWidget {
 
 /// Grows an offscreen page from a small layout to full height over a few frames, so neighbors mount cheaply.
 class _PageWarmup extends StatefulWidget {
-  const _PageWarmup({
-    required this.warm,
-    required this.active,
-    required this.moving,
-    required this.child,
-  });
+  const _PageWarmup({required this.warm, required this.active, required this.moving, required this.child});
 
   /// Whether offscreen pages may grow at all.
   final bool warm;
@@ -1657,8 +1435,7 @@ class _PageWarmupState extends State<_PageWarmup> {
 
   @override
   Widget build(BuildContext context) {
-    final full =
-        _everActive || widget.active || widget.moving.value || !widget.warm;
+    final full = _everActive || widget.active || widget.moving.value || !widget.warm;
     final step = full ? _steps.length - 1 : _step;
     return LayoutBuilder(
       builder: (context, constraints) => ClipRect(

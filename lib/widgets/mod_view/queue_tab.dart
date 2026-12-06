@@ -12,12 +12,7 @@ import '../dialogs.dart';
 
 /// AutoMod held-message queue with per-category filters.
 class QueueTab extends ModTabWidget {
-  const QueueTab({
-    super.key,
-    required super.mod,
-    required this.automodActive,
-    required this.needsScope,
-  });
+  const QueueTab({super.key, required super.mod, required this.automodActive, required this.needsScope});
 
   final bool automodActive;
 
@@ -34,21 +29,15 @@ class _QueueTabState extends State<QueueTab> with ModTabState<QueueTab> {
   @override
   void didChangeChannel() => setState(() => _filter = null);
 
-  Future<void> _decide(HeldMessage held, bool allow) =>
-      busy(held.messageId, () async {
-        final ok = await mod.report(
-          mod.actions.decideHeldMessage(
-            mod.auth,
-            mod.channel,
-            messageId: held.messageId,
-            allow: allow,
-          ),
-        );
-        if (ok) {
-          mod.moderation?.resolveHeld(held.messageId);
-          mod.chat.removeHeld(mod.channel, held.messageId);
-        }
-      });
+  Future<void> _decide(HeldMessage held, bool allow) => busy(held.messageId, () async {
+    final ok = await mod.report(
+      mod.actions.decideHeldMessage(mod.auth, mod.channel, messageId: held.messageId, allow: allow),
+    );
+    if (ok) {
+      mod.moderation?.resolveHeld(held.messageId);
+      mod.chat.removeHeld(mod.channel, held.messageId);
+    }
+  });
 
   Future<void> _timeout(HeldMessage held) async {
     final picked = await showTimeoutDialog(context, held.userLogin);
@@ -80,12 +69,7 @@ class _QueueTabState extends State<QueueTab> with ModTabState<QueueTab> {
     await busy(
       held.messageId,
       () => mod.report(
-        mod.actions.banUser(
-          mod.auth,
-          mod.channel,
-          login: held.userLogin,
-          reason: reason.isEmpty ? null : reason,
-        ),
+        mod.actions.banUser(mod.auth, mod.channel, login: held.userLogin, reason: reason.isEmpty ? null : reason),
         done: mod.l10n.bannedUser(held.userLogin),
       ),
     );
@@ -101,22 +85,13 @@ class _QueueTabState extends State<QueueTab> with ModTabState<QueueTab> {
     if (!widget.automodActive) {
       return ModEmpty(
         icon: Icons.shield_outlined,
-        title: widget.needsScope
-            ? mod.l10n.automodNeedsScope
-            : mod.l10n.automodUnavailable,
+        title: widget.needsScope ? mod.l10n.automodNeedsScope : mod.l10n.automodUnavailable,
         action: widget.needsScope
-            ? TextButton(
-                onPressed: () => mod.notify(mod.l10n.automodRelogin),
-                child: Text(mod.l10n.howToRelogin),
-              )
+            ? TextButton(onPressed: () => mod.notify(mod.l10n.automodRelogin), child: Text(mod.l10n.howToRelogin))
             : null,
       );
     }
-    final clear = ModEmpty(
-      icon: Icons.shield_outlined,
-      title: mod.l10n.queueClear,
-      subtitle: mod.l10n.queueClearHint,
-    );
+    final clear = ModEmpty(icon: Icons.shield_outlined, title: mod.l10n.queueClear, subtitle: mod.l10n.queueClearHint);
     final moderation = mod.moderation;
     if (moderation == null) return clear;
     return ValueListenableBuilder<int>(
@@ -133,13 +108,9 @@ class _QueueTabState extends State<QueueTab> with ModTabState<QueueTab> {
           children: [
             if (categories.length > 1)
               ModChoiceChips<String?>(
-                options: [
-                  (mod.l10n.filterAll, null),
-                  for (final c in categories) (c, c),
-                ],
+                options: [(mod.l10n.filterAll, null), for (final c in categories) (c, c)],
                 selected: _filter,
-                onSelected: (c) =>
-                    setState(() => _filter = c == _filter ? null : c),
+                onSelected: (c) => setState(() => _filter = c == _filter ? null : c),
               ),
             Expanded(
               child: queue.isEmpty
@@ -152,10 +123,7 @@ class _QueueTabState extends State<QueueTab> with ModTabState<QueueTab> {
                       ),
                     )
                   : ListView.builder(
-                      padding: islandListPadding(
-                        context,
-                        const EdgeInsets.fromLTRB(8, 4, 8, 16),
-                      ),
+                      padding: islandListPadding(context, const EdgeInsets.fromLTRB(8, 4, 8, 16)),
                       itemCount: queue.length,
                       itemBuilder: (_, i) {
                         final held = queue[i];
@@ -212,34 +180,20 @@ class _HeldCard extends StatelessWidget {
               title: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      held.userLogin,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
+                    child: Text(held.userLogin, style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(Radii.medium),
                     ),
-                    child: Text(
-                      held.category,
-                      style: theme.textTheme.labelSmall,
-                    ),
+                    child: Text(held.category, style: theme.textTheme.labelSmall),
                   ),
                 ],
               ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(held.text, maxLines: 4),
-              ),
-              onTap: onShowUser == null
-                  ? null
-                  : () => onShowUser!(held.userLogin),
+              subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(held.text, maxLines: 4)),
+              onTap: onShowUser == null ? null : () => onShowUser!(held.userLogin),
             ),
             if (busy)
               const Padding(padding: EdgeInsets.all(8), child: ModSpinner())
@@ -252,29 +206,17 @@ class _HeldCard extends StatelessWidget {
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: () => onDecide(true),
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                        ),
+                        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
                         icon: const Icon(Icons.check, size: 18),
-                        label: Text(
-                          context.l10n.allow,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        label: Text(context.l10n.allow, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ),
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () => onDecide(false),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                        ),
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
                         icon: const Icon(Icons.close, size: 18),
-                        label: Text(
-                          context.l10n.deny,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        label: Text(context.l10n.deny, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ),
                     PopupMenuButton<VoidCallback>(
@@ -282,18 +224,9 @@ class _HeldCard extends StatelessWidget {
                       tooltip: context.l10n.more,
                       onSelected: (action) => action(),
                       itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: onTimeout,
-                          child: Text(context.l10n.timeoutEllipsis),
-                        ),
-                        PopupMenuItem(
-                          value: onBan,
-                          child: Text(context.l10n.banEllipsis),
-                        ),
-                        PopupMenuItem(
-                          value: onCopyId,
-                          child: Text(context.l10n.copyMessageId),
-                        ),
+                        PopupMenuItem(value: onTimeout, child: Text(context.l10n.timeoutEllipsis)),
+                        PopupMenuItem(value: onBan, child: Text(context.l10n.banEllipsis)),
+                        PopupMenuItem(value: onCopyId, child: Text(context.l10n.copyMessageId)),
                       ],
                     ),
                   ],

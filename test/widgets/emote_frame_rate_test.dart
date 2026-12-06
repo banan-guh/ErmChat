@@ -59,9 +59,7 @@ void main() {
       expect(EmoteUrlProvider.joinPendingTick(() {}), isNull);
       final order = <String>[];
       EmoteUrlProvider.runOnTick(0, () => order.add('emote'));
-      final joined = EmoteUrlProvider.joinPendingTick(
-        () => order.add('joined'),
-      );
+      final joined = EmoteUrlProvider.joinPendingTick(() => order.add('joined'));
       expect(joined, isNotNull);
       expect(async.pendingTimers.length, 1);
       async.elapse(const Duration(seconds: 2));
@@ -76,25 +74,15 @@ void main() {
     late bool saver;
     late EmoteFrameRatePolicy policy;
 
-    Future<void> pumpApp(
-      WidgetTester tester, {
-      bool adaptive = true,
-      bool freezePaints = false,
-    }) async {
+    Future<void> pumpApp(WidgetTester tester, {bool adaptive = true, bool freezePaints = false}) async {
       applied = [];
       frozen = [];
       saver = false;
       // Each phase starts unfocused: a field tapped in an earlier phase
       // would otherwise keep this phase typing forever.
       FocusManager.instance.primaryFocus?.unfocus();
-      policy = EmoteFrameRatePolicy(
-        readSaver: () async => saver,
-        apply: applied.add,
-        freezePaints: frozen.add,
-      );
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: TextField())),
-      );
+      policy = EmoteFrameRatePolicy(readSaver: () async => saver, apply: applied.add, freezePaints: frozen.add);
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: TextField())));
       policy
         ..start()
         ..adaptive = adaptive
@@ -102,9 +90,7 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('policy adapts, honors saver, and freezes independently', (
-      tester,
-    ) async {
+    testWidgets('policy adapts, honors saver, and freezes independently', (tester) async {
       // Idle adapts, touches restart it, and a focused field stays active.
       await pumpApp(tester);
       expect(policy.fps, kActiveEmoteFps);

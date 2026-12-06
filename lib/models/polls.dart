@@ -1,12 +1,6 @@
 /// A Helix poll (`GET /polls`).
 class Poll {
-  const Poll({
-    required this.id,
-    required this.title,
-    required this.status,
-    required this.choices,
-    this.endsAt,
-  });
+  const Poll({required this.id, required this.title, required this.status, required this.choices, this.endsAt});
 
   factory Poll.fromJson(Map<String, dynamic> json) => Poll(
     id: json['id'] as String? ?? '',
@@ -48,12 +42,7 @@ class PollChoice {
 
 /// A Helix prediction (`GET /predictions`).
 class Prediction {
-  const Prediction({
-    required this.id,
-    required this.title,
-    required this.status,
-    required this.outcomes,
-  });
+  const Prediction({required this.id, required this.title, required this.status, required this.outcomes});
 
   factory Prediction.fromJson(Map<String, dynamic> json) => Prediction(
     id: json['id'] as String? ?? '',
@@ -93,20 +82,14 @@ class Prediction {
 }
 
 class PredictionOutcome {
-  const PredictionOutcome({
-    required this.id,
-    required this.title,
-    this.users,
-    this.channelPoints,
-  });
+  const PredictionOutcome({required this.id, required this.title, this.users, this.channelPoints});
 
-  factory PredictionOutcome.fromJson(Map<String, dynamic> json) =>
-      PredictionOutcome(
-        id: json['id'] as String? ?? '',
-        title: json['title'] as String? ?? '',
-        users: (json['users'] as num?)?.toInt(),
-        channelPoints: (json['channel_points'] as num?)?.toInt(),
-      );
+  factory PredictionOutcome.fromJson(Map<String, dynamic> json) => PredictionOutcome(
+    id: json['id'] as String? ?? '',
+    title: json['title'] as String? ?? '',
+    users: (json['users'] as num?)?.toInt(),
+    channelPoints: (json['channel_points'] as num?)?.toInt(),
+  );
 
   final String id;
   final String title;

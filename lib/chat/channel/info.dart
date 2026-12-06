@@ -36,11 +36,7 @@ class ChannelInfo {
 
   Set<String> failures() => Set.of(_loadFailures);
 
-  void setStatus(
-    String stream, {
-    bool live = false,
-    List<String> modes = const [],
-  }) {
+  void setStatus(String stream, {bool live = false, List<String> modes = const []}) {
     if (_stream == stream && _isLive == live && listEquals(_modes, modes)) {
       return;
     }

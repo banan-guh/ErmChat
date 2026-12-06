@@ -24,32 +24,22 @@ class _ConsumerEventSub extends EventSubService {
   String? get sessionId => sessionOverride;
 }
 
-Map<String, dynamic> _frame(
-  String type,
-  Map<String, dynamic> event, {
-  String broadcaster = 'broadcaster1',
-}) => <String, dynamic>{
-  'metadata': <String, dynamic>{
-    'message_type': 'notification',
-    'subscription_type': type,
-  },
-  'payload': <String, dynamic>{
-    'subscription': <String, dynamic>{
-      'condition': <String, dynamic>{'broadcaster_user_id': broadcaster},
-    },
-    'event': event,
-  },
-};
+Map<String, dynamic> _frame(String type, Map<String, dynamic> event, {String broadcaster = 'broadcaster1'}) =>
+    <String, dynamic>{
+      'metadata': <String, dynamic>{'message_type': 'notification', 'subscription_type': type},
+      'payload': <String, dynamic>{
+        'subscription': <String, dynamic>{
+          'condition': <String, dynamic>{'broadcaster_user_id': broadcaster},
+        },
+        'event': event,
+      },
+    };
 
 Map<String, dynamic> _moderate({
   required String action,
   Map<String, dynamic>? meta,
   String moderatorName = 'moduser',
-}) => _frame('channel.moderate', <String, dynamic>{
-  'action': action,
-  'moderator_user_name': moderatorName,
-  ...?meta,
-});
+}) => _frame('channel.moderate', <String, dynamic>{'action': action, 'moderator_user_name': moderatorName, ...?meta});
 
 void main() {
   late Chat chat;
@@ -129,31 +119,23 @@ void main() {
   }
 
   test('message id redelivery emits once and empty ids emit each', () async {
-    for (final (name, frame, stream)
-        in <(String, Map<String, dynamic>, Stream<Object> Function())>[
-          (
-            'moderate',
-            _moderate(
-              action: 'ban',
-              meta: {
-                'ban': {
-                  'user_login': 'spammer',
-                  'user_name': 'LocalizedSpammer',
-                },
-              },
-            ),
-            () => decoder.onModeration,
-          ),
-          (
-            'hype',
-            _frame('channel.hype_train.begin', {
-              'level': 2,
-              'progress': 30,
-              'total': 100,
-            }),
-            () => decoder.onHypeTrain,
-          ),
-        ]) {
+    for (final (name, frame, stream) in <(String, Map<String, dynamic>, Stream<Object> Function())>[
+      (
+        'moderate',
+        _moderate(
+          action: 'ban',
+          meta: {
+            'ban': {'user_login': 'spammer', 'user_name': 'LocalizedSpammer'},
+          },
+        ),
+        () => decoder.onModeration,
+      ),
+      (
+        'hype',
+        _frame('channel.hype_train.begin', {'level': 2, 'progress': 30, 'total': 100}),
+        () => decoder.onHypeTrain,
+      ),
+    ]) {
       final events = <Object>[];
       final subscription = stream().listen(events.add);
       final metadata = frame['metadata'] as Map<String, dynamic>;
@@ -190,20 +172,14 @@ void main() {
     chat
         .channelFor('testchannel')!
         .receive(
-          TwitchMessage(
-            login: login,
-            text: text,
-            channel: 'testchannel',
-            messageId: id,
-          ),
+          TwitchMessage(login: login, text: text, channel: 'testchannel', messageId: id),
           maxMessages: 100,
           isSelected: false,
           ownLogin: null,
         );
   }
 
-  bool isDeleted(String id) =>
-      chat.channelFor('testchannel')!.messages.byId(id)?.deleted ?? false;
+  bool isDeleted(String id) => chat.channelFor('testchannel')!.messages.byId(id)?.deleted ?? false;
 
   test('events without their family subscription are dropped', () {
     seedMessage('msg-1', 'spammer', 'hello');
@@ -217,17 +193,10 @@ void main() {
           },
         ),
       ),
-      (
-        'feed',
-        _frame('channel.shield_mode.begin', {'moderator_user_name': 'moduser'}),
-      ),
+      ('feed', _frame('channel.shield_mode.begin', {'moderator_user_name': 'moduser'})),
       (
         'points',
-        _frame('channel.channel_points_custom_reward.add', {
-          'id': 'reward1',
-          'title': 'Hydrate',
-          'cost': 500,
-        }),
+        _frame('channel.channel_points_custom_reward.add', {'id': 'reward1', 'title': 'Hydrate', 'cost': 500}),
       ),
       (
         'automod',
@@ -239,29 +208,14 @@ void main() {
           'automod': {'category': 'bullying', 'level': 4},
         }),
       ),
-      (
-        'widgets',
-        _frame('channel.hype_train.begin', {
-          'level': 2,
-          'progress': 30,
-          'total': 100,
-        }),
-      ),
+      ('widgets', _frame('channel.hype_train.begin', {'level': 2, 'progress': 30, 'total': 100})),
     ];
     for (final (name, frame) in frames) {
       decoder.feed(frame);
       expect(isDeleted('msg-1'), isFalse, reason: name);
       expect(lines, isEmpty, reason: name);
-      expect(
-        chat.channelFor('testchannel')!.points.rewards,
-        isEmpty,
-        reason: name,
-      );
-      expect(
-        chat.channelFor('testchannel')!.moderation.held,
-        isEmpty,
-        reason: name,
-      );
+      expect(chat.channelFor('testchannel')!.points.rewards, isEmpty, reason: name);
+      expect(chat.channelFor('testchannel')!.moderation.held, isEmpty, reason: name);
       expect(hypeKinds, isEmpty, reason: name);
     }
   });
@@ -269,11 +223,7 @@ void main() {
   test('moderate suppresses complementary inbox events', () async {
     await subscribeAll();
     final frames = <Map<String, dynamic>>[
-      _frame('channel.warning.send', {
-        'moderator_user_name': 'moduser',
-        'user_login': 'spammer',
-        'reason': 'spam',
-      }),
+      _frame('channel.warning.send', {'moderator_user_name': 'moduser', 'user_login': 'spammer', 'reason': 'spam'}),
       _frame('channel.unban_request.resolve', {
         'user_login': 'spammer',
         'moderator_user_name': 'moduser',
@@ -289,10 +239,7 @@ void main() {
     for (final frame in frames) {
       decoder.feed(frame);
     }
-    expect(
-      chat.channelFor('testchannel')!.moderation.warningsFor('spammer'),
-      isEmpty,
-    );
+    expect(chat.channelFor('testchannel')!.moderation.warningsFor('spammer'), isEmpty);
     expect(lines, isEmpty);
   });
 
@@ -304,11 +251,7 @@ void main() {
         _moderate(
           action: 'delete',
           meta: {
-            'delete': {
-              'user_name': 'spammer',
-              'message_id': 'msg-1',
-              'message_body': 'hello',
-            },
+            'delete': {'user_name': 'spammer', 'message_id': 'msg-1', 'message_body': 'hello'},
           },
         ),
       );
@@ -335,42 +278,25 @@ void main() {
         _moderate(
           action: 'ban',
           meta: {
-            'ban': {
-              'user_login': 'spammer',
-              'user_name': 'LocalizedSpammer',
-              'reason': 'spam',
-            },
+            'ban': {'user_login': 'spammer', 'user_name': 'LocalizedSpammer', 'reason': 'spam'},
           },
         ),
       );
       expect(isDeleted('msg-1'), isTrue);
-      expect(
-        chat.channelFor('testchannel')!.moderation.banFor('spammer'),
-        isNotNull,
-      );
-      expect(
-        chat.channelFor('testchannel')!.moderation.banFor('LocalizedSpammer'),
-        isNull,
-      );
+      expect(chat.channelFor('testchannel')!.moderation.banFor('spammer'), isNotNull);
+      expect(chat.channelFor('testchannel')!.moderation.banFor('LocalizedSpammer'), isNull);
       expect(lines.last.$2, 'moduser banned LocalizedSpammer: "spam".');
     });
 
     test('self timeout arms the send gate with a personal line', () async {
       await subscribeAll();
       session.seed('victim', userId: 'u9');
-      final expiresAt = DateTime.now()
-          .toUtc()
-          .add(const Duration(seconds: 600))
-          .toIso8601String();
+      final expiresAt = DateTime.now().toUtc().add(const Duration(seconds: 600)).toIso8601String();
       decoder.feed(
         _moderate(
           action: 'timeout',
           meta: {
-            'timeout': {
-              'user_login': 'victim',
-              'user_name': 'victim',
-              'expires_at': expiresAt,
-            },
+            'timeout': {'user_login': 'victim', 'user_name': 'victim', 'expires_at': expiresAt},
           },
         ),
       );
@@ -382,10 +308,7 @@ void main() {
 
     test('other timeout keeps the third-person line', () async {
       await subscribeAll();
-      final expiresAt = DateTime.now()
-          .toUtc()
-          .add(const Duration(seconds: 600))
-          .toIso8601String();
+      final expiresAt = DateTime.now().toUtc().add(const Duration(seconds: 600)).toIso8601String();
       decoder.feed(
         _moderate(
           action: 'timeout',
@@ -418,9 +341,7 @@ void main() {
   group('complement gating', () {
     test('shield toggle lands with a line', () async {
       await subscribeAll();
-      decoder.feed(
-        _frame('channel.shield_mode.begin', {'moderator_user_name': 'moduser'}),
-      );
+      decoder.feed(_frame('channel.shield_mode.begin', {'moderator_user_name': 'moduser'}));
       expect(lines.last.$2, 'moduser enabled Shield Mode.');
     });
 
@@ -429,16 +350,9 @@ void main() {
       await subscribeWithoutModeration();
       expect(topics.isFeedActive('testchannel'), isTrue);
       decoder.feed(
-        _frame('channel.warning.send', {
-          'moderator_user_name': 'moduser',
-          'user_login': 'spammer',
-          'reason': 'spam',
-        }),
+        _frame('channel.warning.send', {'moderator_user_name': 'moduser', 'user_login': 'spammer', 'reason': 'spam'}),
       );
-      expect(
-        chat.channelFor('testchannel')!.moderation.warningsFor('spammer'),
-        hasLength(1),
-      );
+      expect(chat.channelFor('testchannel')!.moderation.warningsFor('spammer'), hasLength(1));
       expect(lines.last.$2, 'moduser warned spammer: "spam".');
     });
 
@@ -448,36 +362,15 @@ void main() {
         _moderate(
           action: 'warn',
           meta: {
-            'warn': {
-              'user_login': 'spammer',
-              'user_name': 'LocalizedSpammer',
-              'reason': 'spam',
-            },
+            'warn': {'user_login': 'spammer', 'user_name': 'LocalizedSpammer', 'reason': 'spam'},
           },
         ),
       );
-      expect(
-        chat.channelFor('testchannel')!.moderation.warningsFor('spammer'),
-        hasLength(1),
-      );
-      expect(
-        chat
-            .channelFor('testchannel')!
-            .moderation
-            .warningsFor('LocalizedSpammer'),
-        isEmpty,
-      );
+      expect(chat.channelFor('testchannel')!.moderation.warningsFor('spammer'), hasLength(1));
+      expect(chat.channelFor('testchannel')!.moderation.warningsFor('LocalizedSpammer'), isEmpty);
       expect(lines.last.$2, 'moduser warned LocalizedSpammer: "spam".');
-      decoder.feed(
-        _frame('channel.warning.acknowledge', {
-          'moderator_user_name': 'moduser',
-          'user_login': 'spammer',
-        }),
-      );
-      expect(
-        chat.channelFor('testchannel')!.moderation.warningsFor('spammer'),
-        isEmpty,
-      );
+      decoder.feed(_frame('channel.warning.acknowledge', {'moderator_user_name': 'moduser', 'user_login': 'spammer'}));
+      expect(chat.channelFor('testchannel')!.moderation.warningsFor('spammer'), isEmpty);
       expect(lines.last.$2, 'spammer acknowledged a warning.');
     });
   });
@@ -485,19 +378,10 @@ void main() {
   group('inbox', () {
     test('unban create announces and touches the inbox', () async {
       await subscribeAll();
-      final inboxBefore = chat
-          .channelFor('testchannel')!
-          .moderation
-          .modInboxVersion
-          .value;
-      decoder.feed(
-        _frame('channel.unban_request.create', {'user_login': 'spammer'}),
-      );
+      final inboxBefore = chat.channelFor('testchannel')!.moderation.modInboxVersion.value;
+      decoder.feed(_frame('channel.unban_request.create', {'user_login': 'spammer'}));
       expect(lines.last.$2, 'spammer requested an unban.');
-      expect(
-        chat.channelFor('testchannel')!.moderation.modInboxVersion.value,
-        greaterThan(inboxBefore),
-      );
+      expect(chat.channelFor('testchannel')!.moderation.modInboxVersion.value, greaterThan(inboxBefore));
     });
 
     test('unban resolve lands when moderate is off', () async {
@@ -511,10 +395,7 @@ void main() {
           'resolution_text': 'second chance',
         }),
       );
-      expect(
-        lines.last.$2,
-        'moduser resolved spammer\'s unban request: "second chance".',
-      );
+      expect(lines.last.$2, 'moduser resolved spammer\'s unban request: "second chance".');
     });
 
     test('terms update lands when moderate is off', () async {
@@ -536,37 +417,18 @@ void main() {
   group('trust', () {
     test('settings update touches setup and announces', () async {
       await subscribeAll();
-      final settingsBefore = chat
-          .channelFor('testchannel')!
-          .moderation
-          .modSettingsVersion
-          .value;
-      decoder.feed(
-        _frame('automod.settings.update', {'moderator_user_name': 'moduser'}),
-      );
-      expect(
-        chat.channelFor('testchannel')!.moderation.modSettingsVersion.value,
-        greaterThan(settingsBefore),
-      );
+      final settingsBefore = chat.channelFor('testchannel')!.moderation.modSettingsVersion.value;
+      decoder.feed(_frame('automod.settings.update', {'moderator_user_name': 'moduser'}));
+      expect(chat.channelFor('testchannel')!.moderation.modSettingsVersion.value, greaterThan(settingsBefore));
       expect(lines.last.$2, 'moduser updated AutoMod settings.');
     });
 
     test('suspicious message records silently', () async {
       await subscribeAll();
       decoder.feed(
-        _frame('channel.suspicious_user.message', {
-          'user_login': 'spammer',
-          'low_trust_status': 'restricted',
-        }),
+        _frame('channel.suspicious_user.message', {'user_login': 'spammer', 'low_trust_status': 'restricted'}),
       );
-      expect(
-        chat
-            .channelFor('testchannel')!
-            .moderation
-            .suspiciousFor('spammer')
-            ?.status,
-        'restricted',
-      );
+      expect(chat.channelFor('testchannel')!.moderation.suspiciousFor('spammer')?.status, 'restricted');
       expect(lines, isEmpty);
     });
 
@@ -579,19 +441,12 @@ void main() {
           'moderator_user_name': 'moduser',
         }),
       );
-      expect(
-        lines.last.$2,
-        'moduser updated the suspicious status of spammer.',
-      );
+      expect(lines.last.$2, 'moduser updated the suspicious status of spammer.');
     });
   });
 
   group('points', () {
-    Map<String, dynamic> reward(String id, String title) => {
-      'id': id,
-      'title': title,
-      'cost': 500,
-    };
+    Map<String, dynamic> reward(String id, String title) => {'id': id, 'title': title, 'cost': 500};
 
     Map<String, dynamic> redemption(String id, String status) => {
       'id': id,
@@ -605,27 +460,12 @@ void main() {
     test('reward add merges, update replaces, remove drops', () async {
       await subscribeAll();
       final points = chat.channelFor('testchannel')!.points;
-      decoder.feed(
-        _frame(
-          'channel.channel_points_custom_reward.add',
-          reward('reward1', 'Hydrate'),
-        ),
-      );
+      decoder.feed(_frame('channel.channel_points_custom_reward.add', reward('reward1', 'Hydrate')));
       expect(points.rewards.map((r) => r.id), ['reward1']);
-      decoder.feed(
-        _frame(
-          'channel.channel_points_custom_reward.update',
-          reward('reward1', 'Hydrate+'),
-        ),
-      );
+      decoder.feed(_frame('channel.channel_points_custom_reward.update', reward('reward1', 'Hydrate+')));
       expect(points.rewards.map((r) => r.id), ['reward1']);
       expect(points.rewards.first.title, 'Hydrate+');
-      decoder.feed(
-        _frame(
-          'channel.channel_points_custom_reward.remove',
-          reward('reward1', 'Hydrate+'),
-        ),
-      );
+      decoder.feed(_frame('channel.channel_points_custom_reward.remove', reward('reward1', 'Hydrate+')));
       expect(points.rewards, isEmpty);
       expect(lines, isEmpty);
     });
@@ -633,19 +473,9 @@ void main() {
     test('unfulfilled redemption queues, update resolves', () async {
       await subscribeAll();
       final points = chat.channelFor('testchannel')!.points;
-      decoder.feed(
-        _frame(
-          'channel.channel_points_custom_reward_redemption.add',
-          redemption('red1', 'UNFULFILLED'),
-        ),
-      );
+      decoder.feed(_frame('channel.channel_points_custom_reward_redemption.add', redemption('red1', 'UNFULFILLED')));
       expect(points.redemptions.map((r) => r.id), ['red1']);
-      decoder.feed(
-        _frame(
-          'channel.channel_points_custom_reward_redemption.update',
-          redemption('red1', 'FULFILLED'),
-        ),
-      );
+      decoder.feed(_frame('channel.channel_points_custom_reward_redemption.update', redemption('red1', 'FULFILLED')));
       expect(points.redemptions, isEmpty);
     });
   });
@@ -670,9 +500,7 @@ void main() {
       expect(held.map((m) => m.messageId), ['msg-1']);
       expect(held.first.text, 'bad text here');
       expect(lines, isEmpty);
-      decoder.feed(
-        _frame('automod.message.update', heldEvent(status: 'Approved')),
-      );
+      decoder.feed(_frame('automod.message.update', heldEvent(status: 'Approved')));
       expect(chat.channelFor('testchannel')!.moderation.held, isEmpty);
     });
 
@@ -681,9 +509,7 @@ void main() {
       decoder.feed(_frame('automod.message.hold', heldEvent()));
       expect(chat.channelFor('testchannel')!.moderation.held, hasLength(1));
       topics.clearSessionState();
-      decoder.feed(
-        _frame('automod.message.update', heldEvent(status: 'Denied')),
-      );
+      decoder.feed(_frame('automod.message.update', heldEvent(status: 'Denied')));
       expect(chat.channelFor('testchannel')!.moderation.held, isEmpty);
     });
   });
@@ -691,13 +517,7 @@ void main() {
   group('widgets', () {
     test('hype train surfaces while subscribed', () async {
       await subscribeAll();
-      decoder.feed(
-        _frame('channel.hype_train.begin', {
-          'level': 2,
-          'progress': 30,
-          'total': 100,
-        }),
-      );
+      decoder.feed(_frame('channel.hype_train.begin', {'level': 2, 'progress': 30, 'total': 100}));
       expect(hypeKinds, [HypeTrainKind.begin]);
     });
   });

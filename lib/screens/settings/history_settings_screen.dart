@@ -26,10 +26,7 @@ void _showArchiveRestartPrompt(BuildContext context) {
       title: Text(ctx.l10n.archiveRestartTitle),
       content: Text(ctx.l10n.archiveRestartNote),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(ctx.l10n.cancel),
-        ),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l10n.cancel)),
         if (AppRestart.isSupported)
           FilledButton(
             onPressed: () {
@@ -90,12 +87,8 @@ class _HistoryFetchTilesState extends State<HistoryFetchTiles> {
     await Settings.historyDynamicFetch.set(false);
   }
 
-  void _blockedSnack() => AppSnack.show(
-    context,
-    context.l10n.historyLimitDynamic,
-    actionLabel: context.l10n.turnOff,
-    onAction: _turnOff,
-  );
+  void _blockedSnack() =>
+      AppSnack.show(context, context.l10n.historyLimitDynamic, actionLabel: context.l10n.turnOff, onAction: _turnOff);
 
   @override
   Widget build(BuildContext context) {
@@ -117,15 +110,11 @@ class _HistoryFetchTilesState extends State<HistoryFetchTiles> {
         SettingAnchor(
           Settings.recentMessagesLimit,
           child: ListenableBuilder(
-            listenable: Listenable.merge([
-              Settings.historyDynamicFetch,
-              Settings.archiveEnabled,
-            ]),
+            listenable: Listenable.merge([Settings.historyDynamicFetch, Settings.archiveEnabled]),
             builder: (context, _) {
               final dynamicFetch = Settings.dynamicFetchOn;
               final limit = PrefsSliderTile(
-                label: (v) =>
-                    '${Settings.recentMessagesLimit.titleOf(l)}: ${v.round()}',
+                label: (v) => '${Settings.recentMessagesLimit.titleOf(l)}: ${v.round()}',
                 labelTrailing: SettingInfoButton(Settings.recentMessagesLimit),
                 sliderLabel: (v) => '${v.round()}',
                 min: 0,
@@ -133,8 +122,7 @@ class _HistoryFetchTilesState extends State<HistoryFetchTiles> {
                 divisions: 8,
                 enabled: !dynamicFetch,
                 defaultValue: kRecentMessagesLimitDefault.toDouble(),
-                read: () =>
-                    Settings.recentMessagesLimit.value.clamp(0, 800).toDouble(),
+                read: () => Settings.recentMessagesLimit.value.clamp(0, 800).toDouble(),
                 write: (v) => Settings.recentMessagesLimit.set(v.round()),
               );
               // One tree either way, so the slider keeps its state.
@@ -215,14 +203,9 @@ class MaxMessagesTile extends StatelessWidget {
             min: 0,
             max: (kMaxMessagesPerChannelValues.length - 1).toDouble(),
             divisions: kMaxMessagesPerChannelValues.length - 1,
-            defaultValue: _stepIndexFor(
-              kMaxMessagesPerChannelDefault,
-            ).toDouble(),
-            read: () =>
-                _stepIndexFor(Settings.maxMessagesPerChannel.value).toDouble(),
-            write: (v) => Settings.maxMessagesPerChannel.set(
-              kMaxMessagesPerChannelValues[v.round()],
-            ),
+            defaultValue: _stepIndexFor(kMaxMessagesPerChannelDefault).toDouble(),
+            read: () => _stepIndexFor(Settings.maxMessagesPerChannel.value).toDouble(),
+            write: (v) => Settings.maxMessagesPerChannel.set(kMaxMessagesPerChannelValues[v.round()]),
           );
           // One tree either way, so the slider keeps its state.
           return GestureDetector(
@@ -258,12 +241,8 @@ class RecentMessagesSourceTile extends StatelessWidget {
     icon: Icons.history,
     titleTrailing: SettingInfoButton(Settings.recentMessagesMode),
     subtitle: context.l10n.chooseProvider,
-    onTap: () => Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => RecentMessagesSettingsScreen(onChanged: onChanged),
-      ),
-    ),
+    onTap: () =>
+        Navigator.push(context, MaterialPageRoute(builder: (_) => RecentMessagesSettingsScreen(onChanged: onChanged))),
   );
 }
 
@@ -367,9 +346,7 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
       final ok = await confirmDialog(
         context,
         title: l.archiveShortenTitle,
-        message: slider == 0
-            ? l.archiveShortenMessage(value)
-            : l.archiveCapMessage(value),
+        message: slider == 0 ? l.archiveShortenMessage(value) : l.archiveCapMessage(value),
         confirmLabel: l.archiveShortenConfirm,
         destructive: true,
       );
@@ -391,13 +368,7 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
     await _readSizes();
   }
 
-  Widget _slider(
-    BuildContext context,
-    Setting<Object?> setting,
-    int slider,
-    int choices, {
-    required bool enabled,
-  }) {
+  Widget _slider(BuildContext context, Setting<Object?> setting, int slider, int choices, {required bool enabled}) {
     final l = context.l10n;
     final label = _label(l, slider, _index[slider]);
     return SettingAnchor(
@@ -410,11 +381,9 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
             child: TextWithTrailing(
               '${setting.titleOf(l)}: $label',
               trailing: SettingInfoButton(setting),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: enabled
-                    ? null
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: enabled ? null : Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
           Slider(
@@ -422,9 +391,7 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
             max: (choices - 1).toDouble(),
             divisions: choices - 1,
             label: label,
-            onChanged: enabled
-                ? (v) => setState(() => _index[slider] = v.round())
-                : null,
+            onChanged: enabled ? (v) => setState(() => _index[slider] = v.round()) : null,
           ),
         ],
       ),
@@ -437,9 +404,7 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
     final theme = Theme.of(context);
     final size = _sizeBytes;
     final kept = _keptBytes ?? 0;
-    final note = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final note = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     return ListenableBuilder(
       listenable: Listenable.merge([
         Settings.archiveEnabled,
@@ -453,25 +418,10 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _slider(
-                context,
-                Settings.archiveRetentionDays,
-                0,
-                _days.length,
-                enabled: archive,
-              ),
-              _slider(
-                context,
-                Settings.archiveChannelCapMb,
-                1,
-                _mb.length,
-                enabled: archive,
-              ),
+              _slider(context, Settings.archiveRetentionDays, 0, _days.length, enabled: archive),
+              _slider(context, Settings.archiveChannelCapMb, 1, _mb.length, enabled: archive),
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 // Stacks the buttons when a label won't fit beside the other,
                 // instead of breaking it over two lines.
                 child: SettingsActionRow(
@@ -479,38 +429,23 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
                     SettingsAction(
                       l.archiveApply,
                       FilledButton(
-                        onPressed:
-                            archive &&
-                                (_index[0] != _saved[0] ||
-                                    _index[1] != _saved[1])
-                            ? _apply
-                            : null,
+                        onPressed: archive && (_index[0] != _saved[0] || _index[1] != _saved[1]) ? _apply : null,
                         child: Text(l.archiveApply),
                       ),
                     ),
                     SettingsAction(
                       l.archiveAbandon,
-                      FilledButton(
-                        onPressed: archive ? _abandon : null,
-                        child: Text(l.archiveAbandon),
-                      ),
+                      FilledButton(onPressed: archive ? _abandon : null, child: Text(l.archiveAbandon)),
                     ),
                   ],
                 ),
               ),
               if (size != null)
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.storage,
-                        size: 16,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      Icon(Icons.storage, size: 16, color: theme.colorScheme.onSurfaceVariant),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(

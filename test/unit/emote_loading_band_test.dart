@@ -10,21 +10,14 @@ void main() {
         calls++;
         return true;
       });
-      final results = await Future.wait([
-        memo.probe('u', probe),
-        memo.probe('u', probe),
-        memo.probe('u', probe),
-      ]);
+      final results = await Future.wait([memo.probe('u', probe), memo.probe('u', probe), memo.probe('u', probe)]);
       expect(results, everyElement(isTrue));
       expect(calls, 1);
     });
 
     test('caches results of either kind until ttl', () async {
       var now = DateTime(2026, 1, 1);
-      final memo = EmoteProbeMemo(
-        ttl: const Duration(seconds: 60),
-        now: () => now,
-      );
+      final memo = EmoteProbeMemo(ttl: const Duration(seconds: 60), now: () => now);
       var missCalls = 0;
       var hitCalls = 0;
       Future<bool> miss(String url) async {

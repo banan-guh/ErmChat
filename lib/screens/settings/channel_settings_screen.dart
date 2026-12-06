@@ -84,19 +84,13 @@ class _ChannelSettingsScreenState extends State<ChannelSettingsScreen> {
                 onLeave: (c) => widget.onLeaveChannel?.call(c),
                 onEdit: widget.onRenameChannel == null
                     ? null
-                    : (c) => showEditChannelDialog(
-                        context,
-                        channel: c,
-                        onSave: (to) => widget.onRenameChannel!(c, to),
-                      ),
+                    : (c) => showEditChannelDialog(context, channel: c, onSave: (to) => widget.onRenameChannel!(c, to)),
               ),
             ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: OutlinedButton.icon(
-              onPressed: channels.length >= kMaxChannels
-                  ? null
-                  : _addChannelDialog,
+              onPressed: channels.length >= kMaxChannels ? null : _addChannelDialog,
               icon: const Icon(Icons.add),
               label: Text(context.l10n.addChannels),
             ),
@@ -109,11 +103,7 @@ class _ChannelSettingsScreenState extends State<ChannelSettingsScreen> {
   Widget _proxyDecorator(Widget child, int index, Animation<double> animation) {
     final t = Motion.move.transform(animation.value);
     return Material(
-      color: Color.lerp(
-        Theme.of(context).colorScheme.surface,
-        Theme.of(context).colorScheme.primary,
-        0.08 * t,
-      ),
+      color: Color.lerp(Theme.of(context).colorScheme.surface, Theme.of(context).colorScheme.primary, 0.08 * t),
       elevation: 4 + 6 * t,
       borderRadius: BorderRadius.circular(Radii.medium),
       clipBehavior: Clip.antiAlias,
@@ -128,25 +118,14 @@ class _ReorderableChannelTile extends StatefulWidget {
   final ValueChanged<String>? onLeave;
   final ValueChanged<String>? onEdit;
 
-  const _ReorderableChannelTile({
-    super.key,
-    required this.index,
-    required this.channel,
-    this.onLeave,
-    this.onEdit,
-  });
+  const _ReorderableChannelTile({super.key, required this.index, required this.channel, this.onLeave, this.onEdit});
 
   @override
-  State<_ReorderableChannelTile> createState() =>
-      _ReorderableChannelTileState();
+  State<_ReorderableChannelTile> createState() => _ReorderableChannelTileState();
 }
 
-class _ReorderableChannelTileState extends State<_ReorderableChannelTile>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _charge = AnimationController(
-    vsync: this,
-    duration: kLongPressTimeout,
-  );
+class _ReorderableChannelTileState extends State<_ReorderableChannelTile> with SingleTickerProviderStateMixin {
+  late final AnimationController _charge = AnimationController(vsync: this, duration: kLongPressTimeout);
 
   @override
   void dispose() {
@@ -201,11 +180,7 @@ class _ReorderableChannelTileState extends State<_ReorderableChannelTile>
                   animation: _charge,
                   builder: (context, _) => DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Color.lerp(
-                        Colors.transparent,
-                        Colors.white,
-                        Motion.enter.transform(_charge.value) * 0.35,
-                      ),
+                      color: Color.lerp(Colors.transparent, Colors.white, Motion.enter.transform(_charge.value) * 0.35),
                       borderRadius: BorderRadius.circular(Radii.medium),
                     ),
                   ),

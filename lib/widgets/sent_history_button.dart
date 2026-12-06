@@ -6,11 +6,7 @@ import 'design_tokens.dart';
 
 /// Native popup menu for sent-message history.
 class SentHistoryButton extends StatefulWidget {
-  const SentHistoryButton({
-    super.key,
-    required this.history,
-    required this.onSelect,
-  });
+  const SentHistoryButton({super.key, required this.history, required this.onSelect});
 
   final ValueListenable<List<String>> history;
   final ValueChanged<String> onSelect;
@@ -38,11 +34,7 @@ class _SentHistoryButtonState extends State<SentHistoryButton> {
     tooltip: context.l10n.sentHistoryTitle,
     position: PopupMenuPosition.over,
     popUpAnimationStyle: const AnimationStyle(duration: Motion.fast),
-    constraints: const BoxConstraints(
-      minWidth: 200,
-      maxWidth: 240,
-      maxHeight: 360,
-    ),
+    constraints: const BoxConstraints(minWidth: 200, maxWidth: 240, maxHeight: 360),
     style: IconButton.styleFrom(
       foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
       minimumSize: const Size.square(40),
@@ -54,23 +46,14 @@ class _SentHistoryButtonState extends State<SentHistoryButton> {
     itemBuilder: (_) {
       final items = widget.history.value;
       if (items.isEmpty) {
-        return [
-          PopupMenuItem<String>(
-            enabled: false,
-            child: Text(context.l10n.sentHistoryEmpty),
-          ),
-        ];
+        return [PopupMenuItem<String>(enabled: false, child: Text(context.l10n.sentHistoryEmpty))];
       }
       return [
         for (var i = 0; i < items.length; i++)
           PopupMenuItem<String>(
             key: i == items.length - 1 ? _latestKey : null,
             value: items[items.length - 1 - i],
-            child: Text(
-              items[items.length - 1 - i],
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: Text(items[items.length - 1 - i], maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
       ];
     },

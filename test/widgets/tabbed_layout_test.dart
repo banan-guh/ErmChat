@@ -43,8 +43,7 @@ Widget _harness(
   );
 }
 
-double _pageDx(WidgetTester tester, int i) =>
-    tester.getTopLeft(find.byKey(Key('page-$i'))).dx;
+double _pageDx(WidgetTester tester, int i) => tester.getTopLeft(find.byKey(Key('page-$i'))).dx;
 
 // Harness with the trailing add tab. Channels and the add tab's presence can
 // change across rebuilds, like HomeScreen joining a channel or flipping the
@@ -82,8 +81,7 @@ Widget _addTabHarness(
   );
 }
 
-TabController _stripController(WidgetTester tester) =>
-    tester.widget<TabBar>(find.byType(TabBar)).controller!;
+TabController _stripController(WidgetTester tester) => tester.widget<TabBar>(find.byType(TabBar)).controller!;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -126,81 +124,74 @@ void main() {
       }
     });
 
-    testWidgets(
-      'Programmatic selection moves the page and ignores unchanged rebuilds',
-      (WidgetTester tester) async {
-        final selected = ValueNotifier<int>(0);
-        late StateSetter setStateTop;
-        final selectedReports = <int>[];
+    testWidgets('Programmatic selection moves the page and ignores unchanged rebuilds', (WidgetTester tester) async {
+      final selected = ValueNotifier<int>(0);
+      late StateSetter setStateTop;
+      final selectedReports = <int>[];
 
-        await tester.pumpWidget(
-          _harness(
-            selected,
-            captureSetState: (set) => setStateTop = set,
-            onFocusChanged: (i) => selected.value = i,
-            onSelectedIndexChanged: (i) {
-              selected.value = i;
-              selectedReports.add(i);
-            },
-          ),
-        );
-        // External navigation to channel c (index 2). The view pager must
-        // follow: the page is actually built/moved to index 2.
-        setStateTop(() => selected.value = 2);
-        await tester.pump();
-        await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        _harness(
+          selected,
+          captureSetState: (set) => setStateTop = set,
+          onFocusChanged: (i) => selected.value = i,
+          onSelectedIndexChanged: (i) {
+            selected.value = i;
+            selectedReports.add(i);
+          },
+        ),
+      );
+      // External navigation to channel c (index 2). The view pager must
+      // follow: the page is actually built/moved to index 2.
+      setStateTop(() => selected.value = 2);
+      await tester.pump();
+      await tester.pumpAndSettle();
 
-        expect(find.byKey(const Key('page-2')), findsOneWidget);
-        expect(_pageDx(tester, 2).abs(), lessThan(2.0));
-        // The landing reports once and the parent's selection guard dedupes
-        // it (the parent already committed index 2), so the state is
-        // unchanged by the redundant report.
-        expect(selectedReports, [2]);
+      expect(find.byKey(const Key('page-2')), findsOneWidget);
+      expect(_pageDx(tester, 2).abs(), lessThan(2.0));
+      // The landing reports once and the parent's selection guard dedupes
+      // it (the parent already committed index 2), so the state is
+      // unchanged by the redundant report.
+      expect(selectedReports, [2]);
 
-        // Extra unrelated rebuilds must not move the page or re-fire.
-        selectedReports.clear();
-        setStateTop(() {});
-        await tester.pump();
-        await tester.pumpAndSettle();
+      // Extra unrelated rebuilds must not move the page or re-fire.
+      selectedReports.clear();
+      setStateTop(() {});
+      await tester.pump();
+      await tester.pumpAndSettle();
 
-        expect(selectedReports, isEmpty);
-        expect(_pageDx(tester, 2).abs(), lessThan(2.0));
+      expect(selectedReports, isEmpty);
+      expect(_pageDx(tester, 2).abs(), lessThan(2.0));
 
-        final far = ValueNotifier<int>(0);
-        addTearDown(far.dispose);
-        final focused = <int>[];
-        await tester.pumpWidget(
-          MaterialApp(
-            key: UniqueKey(),
-            home: Scaffold(
-              body: ListenableBuilder(
-                listenable: far,
-                builder: (_, _) => TabbedLayout(
-                  tabs: const ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
-                  selectedIndex: far.value,
-                  focusOnHalfDrag: true,
-                  onFocusChanged: focused.add,
-                  onSelectedIndexChanged: (i) => far.value = i,
-                  pageBuilder: (_, i) => Center(child: Text('page$i')),
-                ),
+      final far = ValueNotifier<int>(0);
+      addTearDown(far.dispose);
+      final focused = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: far,
+              builder: (_, _) => TabbedLayout(
+                tabs: const ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+                selectedIndex: far.value,
+                focusOnHalfDrag: true,
+                onFocusChanged: focused.add,
+                onSelectedIndexChanged: (i) => far.value = i,
+                pageBuilder: (_, i) => Center(child: Text('page$i')),
               ),
             ),
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        // A far jump takes the pre-jump path, which used to report the flyover
-        // page as focused while the pager was updating.
-        far.value = 6;
-        await tester.pumpAndSettle();
+      // A far jump takes the pre-jump path, which used to report the flyover
+      // page as focused while the pager was updating.
+      far.value = 6;
+      await tester.pumpAndSettle();
 
-        expect(
-          focused,
-          isEmpty,
-          reason: 'programmatic jumps commit on landing, not on flyover focus',
-        );
-      },
-    );
+      expect(focused, isEmpty, reason: 'programmatic jumps commit on landing, not on flyover focus');
+    });
   });
 
   group('TabbedLayout edge exclusion zone', () {
@@ -221,9 +212,7 @@ void main() {
       return MaterialApp(
         home: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(systemGestureInsets: systemGestureInsets),
+            data: MediaQuery.of(context).copyWith(systemGestureInsets: systemGestureInsets),
             child: Scaffold(
               body: TabbedLayout(
                 key: const Key('tl'),
@@ -248,9 +237,7 @@ void main() {
       );
     }
 
-    testWidgets('Edge zone lets taps through but blocks channel drags', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Edge zone lets taps through but blocks channel drags', (WidgetTester tester) async {
       final selected = ValueNotifier<int>(0);
       final tapCount = ValueNotifier<int>(0);
 
@@ -295,23 +282,11 @@ void main() {
     // Regression: adding a channel must land on it AND scroll the tab strip to
     // reveal it, even when the pager is already parked on the target (initialPage
     // honored) so no page-scroll notification fires to drive the strip.
-    testWidgets('Adding channels lands on and reveals the new tab', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Adding channels lands on and reveals the new tab', (WidgetTester tester) async {
       final selected = ValueNotifier<int>(0);
-      final tabs = ValueNotifier<List<String>>([
-        'a',
-        'b',
-        'c',
-        'd',
-        'e',
-        'f',
-        'g',
-      ]);
+      final tabs = ValueNotifier<List<String>>(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
       final noAddTab = ValueNotifier<bool>(false);
-      await tester.pumpWidget(
-        _addTabHarness(selected, tabs, noAddTab, onAddTab: () {}),
-      );
+      await tester.pumpWidget(_addTabHarness(selected, tabs, noAddTab, onAddTab: () {}));
       await tester.pumpAndSettle();
 
       // Add channel h far off the current viewport and select it.
@@ -322,33 +297,20 @@ void main() {
 
       // The pager actually lands on the new channel (not one short).
       expect(_pageDx(tester, 7).abs(), lessThan(2.0));
-      final tabH = find.descendant(
-        of: find.byType(TabBar),
-        matching: find.text('h'),
-      );
+      final tabH = find.descendant(of: find.byType(TabBar), matching: find.text('h'));
       expect(tabH, findsOneWidget);
       expect(tabH.hitTestable(), findsOneWidget);
     });
   });
 
   group('TabbedLayout add tab', () {
-    testWidgets('add tab taps, toggles, and joins without moving selection', (
-      tester,
-    ) async {
+    testWidgets('add tab taps, toggles, and joins without moving selection', (tester) async {
       final selected = ValueNotifier<int>(1);
       final tabs = ValueNotifier<List<String>>(['a', 'b', 'c']);
       final showAddTab = ValueNotifier<bool>(true);
       final reported = <int>[];
       var adds = 0;
-      await tester.pumpWidget(
-        _addTabHarness(
-          selected,
-          tabs,
-          showAddTab,
-          onAddTab: () => adds++,
-          reported: reported,
-        ),
-      );
+      await tester.pumpWidget(_addTabHarness(selected, tabs, showAddTab, onAddTab: () => adds++, reported: reported));
       await tester.pumpAndSettle();
       reported.clear();
 
@@ -378,19 +340,11 @@ void main() {
       expect(_pageDx(tester, 3).abs(), lessThan(2.0));
       expect(_stripController(tester).index, 3);
       final plus = tester.getCenter(find.byIcon(Icons.add)).dx;
-      final d = tester
-          .getCenter(
-            find.descendant(of: find.byType(TabBar), matching: find.text('d')),
-          )
-          .dx;
+      final d = tester.getCenter(find.descendant(of: find.byType(TabBar), matching: find.text('d'))).dx;
       expect(plus, greaterThan(d));
 
       reported.clear();
-      await tester.fling(
-        find.byKey(const Key('page-3')),
-        const Offset(-400, 0),
-        2000,
-      );
+      await tester.fling(find.byKey(const Key('page-3')), const Offset(-400, 0), 2000);
       await tester.pumpAndSettle();
 
       expect(reported.where((i) => i > 3), isEmpty);
@@ -417,10 +371,7 @@ void main() {
             home: Scaffold(
               body: NotificationListener<ScrollNotification>(
                 onNotification: drag.onNotification,
-                child: TabBarView(
-                  controller: tab,
-                  children: const [Text('p0'), Text('p1'), Text('p2')],
-                ),
+                child: TabBarView(controller: tab, children: const [Text('p0'), Text('p1'), Text('p2')]),
               ),
             ),
           ),
@@ -490,9 +441,7 @@ void main() {
   });
 
   group('TabbedLayout dynamic page window', () {
-    testWidgets('a far jump never builds the pages it flies over', (
-      tester,
-    ) async {
+    testWidgets('a far jump never builds the pages it flies over', (tester) async {
       final selected = ValueNotifier<int>(0);
       final built = <int>{};
       await tester.pumpWidget(
@@ -531,9 +480,7 @@ void main() {
       expect(built, isNot(contains(2)));
     });
 
-    testWidgets('an offscreen neighbor grows instead of mounting full height', (
-      tester,
-    ) async {
+    testWidgets('an offscreen neighbor grows instead of mounting full height', (tester) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -550,11 +497,7 @@ void main() {
                 preloadAdjacentPages: true,
                 onSelectedIndexChanged: (i) => selected.value = i,
                 pageBuilder: (_, i) => LayoutBuilder(
-                  builder: (_, c) => SizedBox(
-                    key: ValueKey('page$i'),
-                    width: c.maxWidth,
-                    height: c.maxHeight,
-                  ),
+                  builder: (_, c) => SizedBox(key: ValueKey('page$i'), width: c.maxWidth, height: c.maxHeight),
                 ),
               ),
             ),
@@ -562,18 +505,10 @@ void main() {
         ),
       );
       final full = tester.getSize(find.byType(PageView)).height;
-      double heightOf(int i) => tester
-          .renderObject<RenderBox>(
-            find.byKey(ValueKey('page$i'), skipOffstage: false),
-          )
-          .size
-          .height;
+      double heightOf(int i) =>
+          tester.renderObject<RenderBox>(find.byKey(ValueKey('page$i'), skipOffstage: false)).size.height;
       expect(heightOf(0), moreOrLessEquals(full));
-      expect(
-        heightOf(1),
-        lessThan(full * 0.5),
-        reason: 'the neighbor starts at a small layout',
-      );
+      expect(heightOf(1), lessThan(full * 0.5), reason: 'the neighbor starts at a small layout');
 
       for (var i = 0; i < 8; i++) {
         await tester.pump();
@@ -582,9 +517,7 @@ void main() {
       expect(heightOf(0), moreOrLessEquals(full));
     });
 
-    testWidgets('an incoming page is full height during a drag', (
-      tester,
-    ) async {
+    testWidgets('an incoming page is full height during a drag', (tester) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -598,45 +531,26 @@ void main() {
               preloadAdjacentPages: true,
               onSelectedIndexChanged: (_) {},
               pageBuilder: (_, i) => LayoutBuilder(
-                builder: (_, c) => SizedBox(
-                  key: ValueKey('page$i'),
-                  width: c.maxWidth,
-                  height: c.maxHeight,
-                ),
+                builder: (_, c) => SizedBox(key: ValueKey('page$i'), width: c.maxWidth, height: c.maxHeight),
               ),
             ),
           ),
         ),
       );
       final full = tester.getSize(find.byType(PageView)).height;
-      double heightOf(int i) => tester
-          .renderObject<RenderBox>(
-            find.byKey(ValueKey('page$i'), skipOffstage: false),
-          )
-          .size
-          .height;
+      double heightOf(int i) =>
+          tester.renderObject<RenderBox>(find.byKey(ValueKey('page$i'), skipOffstage: false)).size.height;
       expect(heightOf(1), lessThan(full * 0.5));
 
-      final gesture = await tester.startGesture(
-        tester.getCenter(find.byType(PageView)),
-      );
+      final gesture = await tester.startGesture(tester.getCenter(find.byType(PageView)));
       await gesture.moveBy(const Offset(-80, 0));
       await tester.pump();
       await tester.pump();
       final position = tester
-          .state<ScrollableState>(
-            find.descendant(
-              of: find.byType(PageView),
-              matching: find.byType(Scrollable),
-            ),
-          )
+          .state<ScrollableState>(find.descendant(of: find.byType(PageView), matching: find.byType(Scrollable)))
           .position;
       expect(position.pixels, greaterThan(0), reason: 'the pager never moved');
-      expect(
-        heightOf(1),
-        moreOrLessEquals(full),
-        reason: 'the incoming page mounted at its warmup height mid-drag',
-      );
+      expect(heightOf(1), moreOrLessEquals(full), reason: 'the incoming page mounted at its warmup height mid-drag');
       await gesture.moveBy(const Offset(-80, 0));
       await tester.pump();
       expect(heightOf(1), moreOrLessEquals(full));
@@ -646,11 +560,8 @@ void main() {
 
     testWidgets('only the focused page has tickers enabled', (tester) async {
       final selected = ValueNotifier<int>(0);
-      Widget page(int i) => Builder(
-        builder: (context) => Text(
-          'page$i:${TickerMode.valuesOf(context).enabled ? 'on' : 'off'}',
-        ),
-      );
+      Widget page(int i) =>
+          Builder(builder: (context) => Text('page$i:${TickerMode.valuesOf(context).enabled ? 'on' : 'off'}'));
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -683,9 +594,7 @@ void main() {
   });
 
   group('TabbedLayout tab tap focus', () {
-    testWidgets('tapping a tab commits focus before the flight lands', (
-      tester,
-    ) async {
+    testWidgets('tapping a tab commits focus before the flight lands', (tester) async {
       final selected = ValueNotifier<int>(0);
       final reported = <int>[];
       await tester.pumpWidget(
@@ -709,9 +618,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.descendant(of: find.byType(TabBar), matching: find.text('c')),
-      );
+      await tester.tap(find.descendant(of: find.byType(TabBar), matching: find.text('c')));
       // One frame into the flight: focus already committed to c.
       await tester.pump();
       expect(reported, [2]);
@@ -723,9 +630,7 @@ void main() {
     });
   });
 
-  testWidgets('swiping the cards overlay never reads as a channel swipe', (
-    tester,
-  ) async {
+  testWidgets('swiping the cards overlay never reads as a channel swipe', (tester) async {
     final pages = <double?>[];
     await tester.pumpWidget(
       MaterialApp(
@@ -761,9 +666,7 @@ void main() {
   // The pages sit under ChatBody's LayoutBuilder and the composer listens to
   // the pager from outside it. A selection synced while that LayoutBuilder
   // lays out warps the pager, whose notification must not write mid-build.
-  testWidgets('a selection jump inside layout never marks listeners dirty', (
-    tester,
-  ) async {
+  testWidgets('a selection jump inside layout never marks listeners dirty', (tester) async {
     final tabs = [for (var i = 0; i < 8; i++) 'channel $i'];
     final page = ValueNotifier<double?>(null);
     addTearDown(page.dispose);
@@ -773,10 +676,7 @@ void main() {
         body: LayoutBuilder(
           builder: (context, _) => Column(
             children: [
-              ListenableBuilder(
-                listenable: page,
-                builder: (_, _) => const SizedBox.shrink(),
-              ),
+              ListenableBuilder(listenable: page, builder: (_, _) => const SizedBox.shrink()),
               Expanded(
                 child: TabbedLayout(
                   tabs: tabs,
@@ -789,9 +689,7 @@ void main() {
                   ),
                   pagesOverlay: ListenableBuilder(
                     listenable: page,
-                    builder: (_, _) => LayoutBuilder(
-                      builder: (_, _) => const SizedBox(height: 20),
-                    ),
+                    builder: (_, _) => LayoutBuilder(builder: (_, _) => const SizedBox(height: 20)),
                   ),
                 ),
               ),
@@ -807,11 +705,7 @@ void main() {
     // Past the jump span, so the sync warps the pager before flying.
     await tester.pumpWidget(harness(6));
 
-    expect(
-      tester.takeException(),
-      isNull,
-      reason: 'the pager reported its page while the frame was building',
-    );
+    expect(tester.takeException(), isNull, reason: 'the pager reported its page while the frame was building');
     await tester.pumpAndSettle();
     expect(page.value, 6, reason: 'the settle must publish the rested page');
     expect(
@@ -822,16 +716,12 @@ void main() {
   });
 
   group('TabbedLayout bubbles', () {
-    testWidgets('the channel arrow fades in on overflow and spares the last tab', (
-      tester,
-    ) async {
+    testWidgets('the channel arrow fades in on overflow and spares the last tab', (tester) async {
       tester.view.physicalSize = const Size(320, 700);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final tabs = ValueNotifier<List<String>>([
-        for (var i = 0; i < 20; i++) 'channel $i with a long name',
-      ]);
+      final tabs = ValueNotifier<List<String>>([for (var i = 0; i < 20; i++) 'channel $i with a long name']);
       addTearDown(tabs.dispose);
       await tester.pumpWidget(
         MaterialApp(
@@ -860,23 +750,14 @@ void main() {
       await tester.tap(find.byType(PopupMenuItem<int>).first);
       await tester.pumpAndSettle();
 
-      final strip = find.descendant(
-        of: find.byType(TabBar),
-        matching: find.byType(Scrollable),
-      );
+      final strip = find.descendant(of: find.byType(TabBar), matching: find.byType(Scrollable));
       final position = tester.state<ScrollableState>(strip).position;
       position.jumpTo(position.maxScrollExtent);
       await tester.pumpAndSettle();
 
       expect(
         tester.getRect(find.text('channel 19 with a long name')).right,
-        lessThanOrEqualTo(
-          tester
-                  .getRect(find.byKey(const ValueKey('strip_bubble_tabs')))
-                  .right -
-              26 +
-              0.5,
-        ),
+        lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('strip_bubble_tabs'))).right - 26 + 0.5),
         reason: 'the arrow must not cover the last channel at max scroll',
       );
 
@@ -885,13 +766,8 @@ void main() {
       expect(tester.widget<AnimatedOpacity>(fade).opacity, 0);
     });
 
-    testWidgets('bubble visibility follows scroll position, not content shape', (
-      tester,
-    ) async {
-      Future<void> pumpBubbleShell({
-        IndexedWidgetBuilder? pageBuilder,
-        Widget? singlePage,
-      }) async {
+    testWidgets('bubble visibility follows scroll position, not content shape', (tester) async {
+      Future<void> pumpBubbleShell({IndexedWidgetBuilder? pageBuilder, Widget? singlePage}) async {
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
@@ -909,18 +785,14 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      bool bubblesShown() =>
-          tester.getTopLeft(find.byType(TabBar)).dy >= 0;
+      bool bubblesShown() => tester.getTopLeft(find.byType(TabBar)).dy >= 0;
 
       // A short drag is not enough to retract; a long scroll up retracts, and
       // returning to the newest rows brings the bubbles back.
       await pumpBubbleShell(
         pageBuilder: (_, i) => ListView(
           key: ValueKey('bubble_page_$i'),
-          children: [
-            for (var n = 0; n < 100; n++)
-              SizedBox(height: 40, child: Text('$n')),
-          ],
+          children: [for (var n = 0; n < 100; n++) SizedBox(height: 40, child: Text('$n'))],
         ),
       );
       final page = find.byKey(const ValueKey('bubble_page_0'));
@@ -931,40 +803,23 @@ void main() {
 
       await tester.drag(page, const Offset(0, -400));
       await tester.pumpAndSettle();
-      expect(
-        bubblesShown(),
-        isFalse,
-        reason: 'the bubbles retract once the reader is far up history',
-      );
+      expect(bubblesShown(), isFalse, reason: 'the bubbles retract once the reader is far up history');
 
       await tester.drag(page, const Offset(0, 800));
       await tester.pumpAndSettle();
-      expect(
-        bubblesShown(),
-        isTrue,
-        reason: 'returning to the newest rows brings the bubbles back',
-      );
+      expect(bubblesShown(), isTrue, reason: 'returning to the newest rows brings the bubbles back');
 
       // An overscroll on a short page retracts nothing.
       await pumpBubbleShell(
         pageBuilder: (_, i) => ListView(
           key: ValueKey('short_page_$i'),
-          physics: const AlwaysScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
+          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           children: const [SizedBox(height: 40, child: Text('only'))],
         ),
       );
-      await tester.drag(
-        find.byKey(const ValueKey('short_page_0')),
-        const Offset(0, -400),
-      );
+      await tester.drag(find.byKey(const ValueKey('short_page_0')), const Offset(0, -400));
       await tester.pumpAndSettle();
-      expect(
-        bubblesShown(),
-        isTrue,
-        reason: 'an overscroll with nothing past the viewport retracts',
-      );
+      expect(bubblesShown(), isTrue, reason: 'an overscroll with nothing past the viewport retracts');
 
       // In a reversed list reading history retracts, but only a jump to the
       // newest row (no drag details, like a FAB) brings the bubbles back.
@@ -979,24 +834,13 @@ void main() {
           itemBuilder: (_, n) => SizedBox(height: 40, child: Text('$n')),
         ),
       );
-      await tester.drag(
-        find.byKey(const ValueKey('jump_page_0')),
-        const Offset(0, 400),
-      );
+      await tester.drag(find.byKey(const ValueKey('jump_page_0')), const Offset(0, 400));
       await tester.pumpAndSettle();
-      expect(
-        bubblesShown(),
-        isFalse,
-        reason: 'reading history retracts the bubbles',
-      );
+      expect(bubblesShown(), isFalse, reason: 'reading history retracts the bubbles');
 
       controller.jumpTo(0);
       await tester.pumpAndSettle();
-      expect(
-        bubblesShown(),
-        isTrue,
-        reason: 'a jump to the newest row brings the bubbles back',
-      );
+      expect(bubblesShown(), isTrue, reason: 'a jump to the newest row brings the bubbles back');
 
       // A split pane at newest must not pop the bubbles back: growth in the
       // other pane is not a return to the newest row.
@@ -1023,52 +867,34 @@ void main() {
           ],
         ),
       );
-      await tester.drag(
-        find.byKey(const ValueKey('split_pane_0')),
-        const Offset(0, 400),
-      );
+      await tester.drag(find.byKey(const ValueKey('split_pane_0')), const Offset(0, 400));
       await tester.pumpAndSettle();
-      expect(
-        bubblesShown(),
-        isFalse,
-        reason: 'reading history retracts the bubbles',
-      );
+      expect(bubblesShown(), isFalse, reason: 'reading history retracts the bubbles');
 
       growth.value = 3;
       await tester.pumpAndSettle();
-      expect(
-        bubblesShown(),
-        isFalse,
-        reason: 'the other split pane at newest popped the bubbles back',
-      );
+      expect(bubblesShown(), isFalse, reason: 'the other split pane at newest popped the bubbles back');
     });
   });
 
   group('TabbedLayout tab drag', () {
-    Widget harness({void Function(int, int)? onReorder, bool menu = false}) =>
-        MaterialApp(
-          key: UniqueKey(),
-          home: Scaffold(
-            body: TabbedLayout(
-              tabs: const ['a', 'b', 'c'],
-              selectedIndex: 0,
-              onSelectedIndexChanged: (_) {},
-              onReorderTabs: onReorder ?? (_, _) {},
-              tabMenuBuilder: menu
-                  ? (context, index, close) => [
-                      MenuItemButton(
-                        onPressed: close,
-                        child: const Text('Menu'),
-                      ),
-                    ]
-                  : null,
-              pageBuilder: (_, i) => Center(child: Text('page $i')),
-            ),
-          ),
-        );
+    Widget harness({void Function(int, int)? onReorder, bool menu = false}) => MaterialApp(
+      key: UniqueKey(),
+      home: Scaffold(
+        body: TabbedLayout(
+          tabs: const ['a', 'b', 'c'],
+          selectedIndex: 0,
+          onSelectedIndexChanged: (_) {},
+          onReorderTabs: onReorder ?? (_, _) {},
+          tabMenuBuilder: menu
+              ? (context, index, close) => [MenuItemButton(onPressed: close, child: const Text('Menu'))]
+              : null,
+          pageBuilder: (_, i) => Center(child: Text('page $i')),
+        ),
+      ),
+    );
 
-    Finder tab(String label) =>
-        find.descendant(of: find.byType(TabBar), matching: find.text(label));
+    Finder tab(String label) => find.descendant(of: find.byType(TabBar), matching: find.text(label));
 
     testWidgets('moving after the hold dismisses the menu', (tester) async {
       await tester.pumpWidget(harness(menu: true));
@@ -1087,9 +913,7 @@ void main() {
 
     testWidgets('holding and dragging a tab moves it', (tester) async {
       (int, int)? moved;
-      await tester.pumpWidget(
-        harness(onReorder: (from, to) => moved = (from, to)),
-      );
+      await tester.pumpWidget(harness(onReorder: (from, to) => moved = (from, to)));
       await tester.pumpAndSettle();
 
       final gesture = await tester.startGesture(tester.getCenter(tab('a')));
@@ -1114,9 +938,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: TabbedLayout(
-              tabs: [
-                for (var i = 0; i < 20; i++) 'channel $i with a long name',
-              ],
+              tabs: [for (var i = 0; i < 20; i++) 'channel $i with a long name'],
               selectedIndex: 0,
               onSelectedIndexChanged: (_) {},
               onReorderTabs: (from, to) => moved = (from, to),
@@ -1127,17 +949,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final strip = find.descendant(
-        of: find.byType(TabBar),
-        matching: find.byType(Scrollable),
-      );
+      final strip = find.descendant(of: find.byType(TabBar), matching: find.byType(Scrollable));
       final position = tester.state<ScrollableState>(strip).position;
       final startPixels = position.pixels;
       final tabBar = tester.getRect(find.byType(TabBar));
 
-      final gesture = await tester.startGesture(
-        tester.getCenter(tab('channel 0 with a long name')),
-      );
+      final gesture = await tester.startGesture(tester.getCenter(tab('channel 0 with a long name')));
       await tester.pump(const Duration(milliseconds: 700));
       await gesture.moveTo(Offset(tabBar.right - 2, tabBar.center.dy));
       await tester.pump();
@@ -1148,11 +965,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(moved, isNotNull);
       expect(moved!.$1, 0);
-      expect(
-        moved!.$2,
-        greaterThan(0),
-        reason: 'the drop lands at the scrolled gap, not the picked-up spot',
-      );
+      expect(moved!.$2, greaterThan(0), reason: 'the drop lands at the scrolled gap, not the picked-up spot');
     });
   });
 }

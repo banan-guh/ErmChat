@@ -3,12 +3,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart'
-    show
-        LicenseEntry,
-        LicenseEntryWithLineBreaks,
-        LicenseRegistry,
-        kProfileMode,
-        kReleaseMode;
+    show LicenseEntry, LicenseEntryWithLineBreaks, LicenseRegistry, kProfileMode, kReleaseMode;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -45,8 +40,7 @@ import 'widgets/tabbed_layout.dart';
 
 // The binding initializes inside the same guarded zone that runs the app,
 // so zone-bound callbacks and error reporting agree on one zone.
-void main() =>
-    runZonedGuarded(_boot, reportError, zoneSpecification: PerfProbe.zoneSpec);
+void main() => runZonedGuarded(_boot, reportError, zoneSpecification: PerfProbe.zoneSpec);
 
 /// The projects ErmChat adapts code from (THIRD_PARTY_LICENSES), for the
 /// licenses page, each named by its repository.
@@ -119,9 +113,7 @@ Future<void> _logAppVersion() async {
 /// and 7GiB. Runs off the boot path; the defaults hold until it lands.
 Future<void> _applyMemoryBudget(ImageCache imageCache) async {
   try {
-    final total = await const MethodChannel(
-      'ermchat/device',
-    ).invokeMethod<int>('totalMemBytes');
+    final total = await const MethodChannel('ermchat/device').invokeMethod<int>('totalMemBytes');
     if (total == null || total >= 7 << 30) return;
     // The 4-6GB class, where a full 100MB cache of frames sits for hours:
     // memory pressure callbacks do not fire while the app is in front.
@@ -155,12 +147,7 @@ Future<void> _warmHistory() async {
     if (channels.isEmpty) return;
     // The same channel ChannelSession.loadChannels selects for its backfill.
     final last = prefs.lastChannel;
-    final launch =
-        Settings.reopenLastChannel.value &&
-            last != null &&
-            channels.contains(last)
-        ? last
-        : channels.first;
+    final launch = Settings.reopenLastChannel.value && last != null && channels.contains(last) ? last : channels.first;
     RecentMessagesService.warm(
       [launch],
       limit: Settings.historyFetchLimit,
@@ -178,14 +165,8 @@ ThemeData buildLightTheme({Color seedColor = Colors.blue}) => ThemeData(
   snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
 );
 
-ThemeData buildDarkTheme({
-  bool trueDark = false,
-  Color seedColor = Colors.blue,
-}) {
-  final base = ColorScheme.fromSeed(
-    seedColor: seedColor,
-    brightness: Brightness.dark,
-  );
+ThemeData buildDarkTheme({bool trueDark = false, Color seedColor = Colors.blue}) {
+  final base = ColorScheme.fromSeed(seedColor: seedColor, brightness: Brightness.dark);
   // True dark keeps raised surfaces a step above black, at half their grey,
   // so sheets and menus still read as layers over the chat.
   Color half(Color c) => Color.lerp(Colors.black, c, 0.5)!;
@@ -221,9 +202,7 @@ Widget _edgeExclusionWrapper(BuildContext context, Widget? child) {
     systemNavigationBarColor: Colors.transparent,
     statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
     statusBarBrightness: dark ? Brightness.dark : Brightness.light,
-    systemNavigationBarIconBrightness: dark
-        ? Brightness.light
-        : Brightness.dark,
+    systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
   );
   // Transparency ancestor for the overlay child.
   final content = Material(type: MaterialType.transparency, child: child!);
@@ -235,22 +214,8 @@ Widget _edgeExclusionWrapper(BuildContext context, Widget? child) {
           ? Stack(
               children: [
                 content,
-                if (left > 0)
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: left,
-                    child: const EdgeExclusionZone(),
-                  ),
-                if (right > 0)
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: right,
-                    child: const EdgeExclusionZone(),
-                  ),
+                if (left > 0) Positioned(left: 0, top: 0, bottom: 0, width: left, child: const EdgeExclusionZone()),
+                if (right > 0) Positioned(right: 0, top: 0, bottom: 0, width: right, child: const EdgeExclusionZone()),
               ],
             )
           : content,
@@ -295,13 +260,8 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
     sheetActionRow: Settings.overrideSheetActionRow.value,
     compactDensity: Settings.overrideCompactDensity.value,
   );
-  ProxyConfig get _proxyConfig => ProxyConfig(
-    enabled: Settings.proxyEnabled.value,
-    url: Settings.proxyUrl.value,
-  );
-  Color get _seedColor =>
-      kAccentPresets[Settings.accentColor.value] ??
-      kAccentPresets[kDefaultAccent]!;
+  ProxyConfig get _proxyConfig => ProxyConfig(enabled: Settings.proxyEnabled.value, url: Settings.proxyUrl.value);
+  Color get _seedColor => kAccentPresets[Settings.accentColor.value] ?? kAccentPresets[kDefaultAccent]!;
 
   /// Settings the app root builds from.
   final _rootSettings = Listenable.merge([
@@ -402,8 +362,7 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
 
   void _rebuild() => setState(() {});
 
-  void _applyKeepScreenOn() =>
-      WakelockPlus.toggle(enable: Settings.keepScreenOn.value).ignore();
+  void _applyKeepScreenOn() => WakelockPlus.toggle(enable: Settings.keepScreenOn.value).ignore();
 
   void _applyEmoteFps() => _emoteFrameRate
     ..adaptive = Settings.adaptiveEmoteFps.value
@@ -465,20 +424,13 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
   List<Override> get _providerOverrides => [
     twitchAuthProvider.overrideWithValue(_twitchAuth),
     proxyConfigProvider.overrideWithValue(_proxyConfig),
-    if (widget.eventSubService != null)
-      eventSubServiceProvider.overrideWithValue(widget.eventSubService!),
-    if (widget.ircService != null)
-      ircServiceProvider.overrideWithValue(widget.ircService!),
-    if (widget.ircReadService != null)
-      ircReadServiceProvider.overrideWithValue(widget.ircReadService!),
+    if (widget.eventSubService != null) eventSubServiceProvider.overrideWithValue(widget.eventSubService!),
+    if (widget.ircService != null) ircServiceProvider.overrideWithValue(widget.ircService!),
+    if (widget.ircReadService != null) ircReadServiceProvider.overrideWithValue(widget.ircReadService!),
     if (widget.recentMessagesService != null)
-      recentMessagesServiceProvider.overrideWithValue(
-        widget.recentMessagesService!,
-      ),
-    if (widget.badgeService != null)
-      badgeServiceProvider.overrideWithValue(widget.badgeService!),
-    if (widget.pipService != null)
-      pipServiceProvider.overrideWithValue(widget.pipService!),
+      recentMessagesServiceProvider.overrideWithValue(widget.recentMessagesService!),
+    if (widget.badgeService != null) badgeServiceProvider.overrideWithValue(widget.badgeService!),
+    if (widget.pipService != null) pipServiceProvider.overrideWithValue(widget.pipService!),
   ];
 
   @override
@@ -521,9 +473,7 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
                     ),
                   ),
                 )
-              : const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
-                ),
+              : const Scaffold(body: Center(child: CircularProgressIndicator())),
         ),
       );
     }
@@ -541,10 +491,7 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
         builder: _appRoot,
         scaffoldMessengerKey: rootScaffoldMessengerKey,
         navigatorObservers: [_snackPopObserver, _routeObserver],
-        home: HomeScreen(
-          initialCurrentUserLogin: widget.initialCurrentUserLogin,
-          routeObserver: _routeObserver,
-        ),
+        home: HomeScreen(initialCurrentUserLogin: widget.initialCurrentUserLogin, routeObserver: _routeObserver),
       ),
     );
   }

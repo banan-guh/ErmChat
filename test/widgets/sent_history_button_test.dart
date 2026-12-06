@@ -3,12 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('native history menu is oldest first and opens at newest', (
-    tester,
-  ) async {
-    final history = ValueNotifier<List<String>>([
-      for (var i = 49; i >= 0; i--) 'message $i',
-    ]);
+  testWidgets('native history menu is oldest first and opens at newest', (tester) async {
+    final history = ValueNotifier<List<String>>([for (var i = 49; i >= 0; i--) 'message $i']);
     addTearDown(history.dispose);
     String? selected;
     await tester.pumpWidget(
@@ -19,10 +15,7 @@ void main() {
             body: Column(
               children: [
                 const Expanded(child: SizedBox.expand()),
-                SentHistoryButton(
-                  history: history,
-                  onSelect: (text) => selected = text,
-                ),
+                SentHistoryButton(history: history, onSelect: (text) => selected = text),
               ],
             ),
           ),
@@ -31,9 +24,7 @@ void main() {
     );
 
     final theme = Theme.of(tester.element(find.byType(SentHistoryButton)));
-    final button = tester.widget<PopupMenuButton<String>>(
-      find.byType(PopupMenuButton<String>),
-    );
+    final button = tester.widget<PopupMenuButton<String>>(find.byType(PopupMenuButton<String>));
     expect(
       button.style?.foregroundColor?.resolve({}),
       theme.colorScheme.onSurfaceVariant,
@@ -52,9 +43,7 @@ void main() {
       lessThan(tester.getTopLeft(find.text('message 49')).dy),
       reason: 'oldest is at the top and newest is at the bottom',
     );
-    final position = Scrollable.maybeOf(
-      tester.element(find.text('message 49')),
-    )!.position;
+    final position = Scrollable.maybeOf(tester.element(find.text('message 49')))!.position;
     expect(
       position.pixels,
       closeTo(position.maxScrollExtent, 0.5),

@@ -14,10 +14,7 @@ import '../util/data_usage.dart';
 
 /// One PubSub redemption, already resolved to its channel.
 class PubSubPointRedemption {
-  const PubSubPointRedemption({
-    required this.channel,
-    required this.redemption,
-  });
+  const PubSubPointRedemption({required this.channel, required this.redemption});
 
   final String channel;
   final PointRedemption redemption;
@@ -41,10 +38,7 @@ class PubSubService {
   static const _pingInterval = Duration(minutes: 5);
   static const _maxJitterMs = 250;
   static const _pingPayload = '{"type":"PING"}';
-  static const _redemptionTypes = {
-    'reward-redeemed',
-    'automatic-reward-redeemed',
-  };
+  static const _redemptionTypes = {'reward-redeemed', 'automatic-reward-redeemed'};
 
   final ConnectivityService? connectivityService;
 
@@ -63,9 +57,7 @@ class PubSubService {
     name: 'PubSub',
     attempt: _attempt,
     // Exponential (2^(n-1)), capped 30s with jitter.
-    backoff: (failures) => applyReconnectJitter(
-      Duration(seconds: min(pow(2, failures - 1).toInt(), 30)),
-    ),
+    backoff: (failures) => applyReconnectJitter(Duration(seconds: min(pow(2, failures - 1).toInt(), 30))),
     connectivity: connectivityService,
     connectTimeout: _connectTimeout,
   );
@@ -76,21 +68,13 @@ class PubSubService {
 
   /// Last known hype train expiry per channel; level-ups may omit it.
   final _hypeExpiry = <String, DateTime>{};
-  final _redemptionController =
-      StreamController<PubSubPointRedemption>.broadcast(sync: true);
-  final _hypeTrainController = StreamController<HypeTrainEvent>.broadcast(
-    sync: true,
-  );
+  final _redemptionController = StreamController<PubSubPointRedemption>.broadcast(sync: true);
+  final _hypeTrainController = StreamController<HypeTrainEvent>.broadcast(sync: true);
   final _pollController = StreamController<PollEvent>.broadcast(sync: true);
-  final _predictionController = StreamController<PredictionEvent>.broadcast(
-    sync: true,
-  );
-  final _pinnedController = StreamController<PinnedMessageEvent>.broadcast(
-    sync: true,
-  );
+  final _predictionController = StreamController<PredictionEvent>.broadcast(sync: true);
+  final _pinnedController = StreamController<PinnedMessageEvent>.broadcast(sync: true);
 
-  Stream<PubSubPointRedemption> get onRedemption =>
-      _redemptionController.stream;
+  Stream<PubSubPointRedemption> get onRedemption => _redemptionController.stream;
   Stream<HypeTrainEvent> get onHypeTrain => _hypeTrainController.stream;
   Stream<PollEvent> get onPoll => _pollController.stream;
   Stream<PredictionEvent> get onPrediction => _predictionController.stream;
@@ -232,8 +216,7 @@ class PubSubService {
   void _sendSingle(String type, List<String> topics) {
     final channel = _channel;
     if (channel == null || topics.isEmpty) return;
-    final nonce =
-        '${DateTime.now().microsecondsSinceEpoch}-${_rng.nextInt(1 << 32)}';
+    final nonce = '${DateTime.now().microsecondsSinceEpoch}-${_rng.nextInt(1 << 32)}';
     channel.sink.add(
       jsonEncode({
         'type': type,
@@ -318,10 +301,7 @@ class PubSubService {
       final timestamp = _timestampOf(payload?['timestamp']);
       if (redemption == null || timestamp == null) return;
       _redemptionController.add(
-        PubSubPointRedemption(
-          channel: channel,
-          redemption: PointRedemption.fromPubSub(redemption, timestamp),
-        ),
+        PubSubPointRedemption(channel: channel, redemption: PointRedemption.fromPubSub(redemption, timestamp)),
       );
     } catch (e) {
       logDebug('PubSub message parse error: $e');
@@ -347,8 +327,7 @@ class PubSubService {
     }
     final kind = switch (type) {
       'hype-train-start' => HypeTrainKind.begin,
-      'hype-train-progression' ||
-      'hype-train-level-up' => HypeTrainKind.progress,
+      'hype-train-progression' || 'hype-train-level-up' => HypeTrainKind.progress,
       _ => null,
     };
     final progress = data['progress'];
@@ -426,11 +405,7 @@ class PubSubService {
         status: poll['status'] as String? ?? '',
         choices: [
           for (final c in poll['choices'] as List? ?? const [])
-            if (c is Map<String, dynamic>)
-              PollChoice(
-                title: c['title'] as String? ?? '',
-                votes: votesOf(c['votes']),
-              ),
+            if (c is Map<String, dynamic>) PollChoice(title: c['title'] as String? ?? '', votes: votesOf(c['votes'])),
         ],
       ),
     );
@@ -440,9 +415,7 @@ class PubSubService {
     if (data is! Map<String, dynamic>) return;
     final id = data['id'] as String? ?? '';
     if (type == 'unpin-message') {
-      _pinnedController.add(
-        PinnedMessageEvent(channel: channel, id: id, removed: true),
-      );
+      _pinnedController.add(PinnedMessageEvent(channel: channel, id: id, removed: true));
       return;
     }
     if (type != 'pin-message') return;
@@ -450,9 +423,8 @@ class PubSubService {
     if (message is! Map<String, dynamic>) return;
     // Hype Chats ride this topic as PAID pins; the card is the mod pin.
     if (message['type'] == 'PAID') return;
-    String nameOf(Object? user) => user is Map
-        ? (user['display_name'] as String? ?? user['login'] as String? ?? '')
-        : '';
+    String nameOf(Object? user) =>
+        user is Map ? (user['display_name'] as String? ?? user['login'] as String? ?? '') : '';
     final content = message['content'];
     final text = content is Map ? content['text'] as String? ?? '' : '';
     final sender = message['sender'];
@@ -466,9 +438,7 @@ class PubSubService {
         senderId: sender is Map ? sender['id'] as String? ?? '' : '',
         senderColor: sender is Map ? sender['chat_color'] as String? : null,
         text: text,
-        emotes: content is Map
-            ? _fragmentEmotes(text, content['fragments'])
-            : const [],
+        emotes: content is Map ? _fragmentEmotes(text, content['fragments']) : const [],
         pinnedBy: nameOf(data['pinned_by']),
         endsAt: endsAt,
       ),
@@ -487,14 +457,7 @@ class PubSubService {
       final emote = f['emoticon'];
       final id = emote is Map ? emote['emoticonID'] as String? : null;
       if (id != null && part.isNotEmpty) {
-        out.add(
-          EmotePosition(
-            emoteId: id,
-            startIndex: at,
-            endIndex: at + part.length,
-            emoteCode: part,
-          ),
-        );
+        out.add(EmotePosition(emoteId: id, startIndex: at, endIndex: at + part.length, emoteCode: part));
       }
       at += part.length;
     }
@@ -502,10 +465,8 @@ class PubSubService {
   }
 
   /// Epoch numbers arrive in seconds or milliseconds.
-  static DateTime _epochDate(num value) => DateTime.fromMillisecondsSinceEpoch(
-    value > 1e11 ? value.toInt() : value.toInt() * 1000,
-    isUtc: true,
-  );
+  static DateTime _epochDate(num value) =>
+      DateTime.fromMillisecondsSinceEpoch(value > 1e11 ? value.toInt() : value.toInt() * 1000, isUtc: true);
 
   /// Timestamps arrive as ISO strings or epoch numbers, sometimes as
   /// numeric strings.

@@ -34,12 +34,7 @@ class ToolsSettingsScreen extends StatelessWidget {
   /// Whether Send feedback shows. It needs a signed-in account.
   final bool showFeedback;
 
-  const ToolsSettingsScreen({
-    super.key,
-    this.ttsController,
-    this.onPipEnabledChanged,
-    this.showFeedback = false,
-  });
+  const ToolsSettingsScreen({super.key, this.ttsController, this.onPipEnabledChanged, this.showFeedback = false});
 
   /// Both update toggles in one sheet; each saves as it flips.
   Future<void> _showUpdateOptions(BuildContext context) async {
@@ -81,11 +76,7 @@ class ToolsSettingsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _checkNow(
-    BuildContext context,
-    String current,
-    UpdateSource source,
-  ) async {
+  Future<void> _checkNow(BuildContext context, String current, UpdateSource source) async {
     final l = context.l10n;
     final updates = AppUpdates();
     final latest = await updates.checkNow(current, source);
@@ -99,13 +90,7 @@ class ToolsSettingsScreen extends StatelessWidget {
         context,
         l.updateAvailableSnack(latest),
         actionLabel: l.whatsNewAction,
-        onAction: () => showUpdateSheet(
-          context,
-          updates,
-          AvailableUpdate(latest),
-          source,
-          currentVersion: current,
-        ),
+        onAction: () => showUpdateSheet(context, updates, AvailableUpdate(latest), source, currentVersion: current),
       );
     }
   }
@@ -115,12 +100,7 @@ class ToolsSettingsScreen extends StatelessWidget {
   /// and so does a Pastebin link, which the clipboard import fetches.
   Future<void> _showBackupOptions(BuildContext context) async {
     final l = context.l10n;
-    Widget option(
-      IconData icon,
-      String title,
-      Future<void> Function() run, {
-      String? subtitle,
-    }) => Builder(
+    Widget option(IconData icon, String title, Future<void> Function() run, {String? subtitle}) => Builder(
       builder: (sheetContext) => ListTile(
         leading: Icon(icon),
         title: Text(title),
@@ -136,11 +116,7 @@ class ToolsSettingsScreen extends StatelessWidget {
       (_) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          option(
-            Icons.copy,
-            l.exportClipboard,
-            () => _exportClipboard(context),
-          ),
+          option(Icons.copy, l.exportClipboard, () => _exportClipboard(context)),
           option(Icons.save_alt, l.exportFile, () => _exportFile(context)),
           option(
             Icons.content_paste,
@@ -170,10 +146,7 @@ class ToolsSettingsScreen extends StatelessWidget {
   Future<void> _exportFile(BuildContext context) async {
     final bytes = utf8.encode(await _exportText());
     final path = await FlutterFileDialog.saveFile(
-      params: SaveFileDialogParams(
-        data: bytes,
-        fileName: 'ermchat-settings.txt',
-      ),
+      params: SaveFileDialogParams(data: bytes, fileName: 'ermchat-settings.txt'),
     );
     if (path == null || !context.mounted) return;
     AppSnack.show(context, context.l10n.exportSettingsSaved);
@@ -189,9 +162,7 @@ class ToolsSettingsScreen extends StatelessWidget {
   static final _pastebin = Uri.parse('https://pastebin.com');
 
   /// A pastebin.com link to a paste, as the address of its raw text.
-  static final _pasteLink = RegExp(
-    r'^https?://(?:www\.)?pastebin\.com/(?:raw/)?([A-Za-z0-9]+)/?$',
-  );
+  static final _pasteLink = RegExp(r'^https?://(?:www\.)?pastebin\.com/(?:raw/)?([A-Za-z0-9]+)/?$');
 
   Future<void> _importClipboard(BuildContext context) async {
     var text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
@@ -228,10 +199,7 @@ class ToolsSettingsScreen extends StatelessWidget {
     final changes = prefs.settingsToImport(text);
     if (changes == null || changes.isEmpty) {
       if (context.mounted) {
-        AppSnack.show(
-          context,
-          changes == null ? l.importSettingsInvalid : l.importSettingsNothing,
-        );
+        AppSnack.show(context, changes == null ? l.importSettingsInvalid : l.importSettingsNothing);
       }
       return;
     }
@@ -263,18 +231,13 @@ class ToolsSettingsScreen extends StatelessWidget {
             icon: Icons.record_voice_over,
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (_) => TtsSettingsScreen(ttsController: ttsController),
-              ),
+              MaterialPageRoute(builder: (_) => TtsSettingsScreen(ttsController: ttsController)),
             ),
           ),
           SettingNavTile.row(
             SettingsRow.uploader,
             icon: Icons.upload,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const UploaderSettingsScreen()),
-            ),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UploaderSettingsScreen())),
           ),
           SettingsSectionHeader(l.sectionApp),
           SettingNavTile(
@@ -297,10 +260,7 @@ class ToolsSettingsScreen extends StatelessWidget {
           SettingNavTile.row(
             SettingsRow.serviceStatus,
             icon: Icons.sensors,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ServiceStatusScreen()),
-            ),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ServiceStatusScreen())),
           ),
           // Reports carry the signed-in Twitch identity, so the entry only
           // shows for a real account.
@@ -308,10 +268,7 @@ class ToolsSettingsScreen extends StatelessWidget {
             SettingsNavTile(
               icon: Icons.bug_report,
               title: l.sendFeedback,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ReportBugScreen()),
-              ),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportBugScreen())),
             ),
         ],
       ),
@@ -332,9 +289,7 @@ class _PastebinHint extends StatelessWidget {
     // The sentence is translated whole; the site name marks where the link
     // goes.
     final parts = context.l10n.exportPastebinHint(site).split(site);
-    final style = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final style = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: Text.rich(

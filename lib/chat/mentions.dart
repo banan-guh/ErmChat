@@ -6,8 +6,7 @@ import 'channel/messages.dart';
 /// The @mentions pseudo buffer. Cross-channel mirroring stays in the caller;
 /// this owns buffer laws only.
 class Mentions {
-  Mentions({required String channel, DateTime Function()? now})
-    : messages = Messages(channel: channel, now: now);
+  Mentions({required String channel, DateTime Function()? now}) : messages = Messages(channel: channel, now: now);
 
   final Messages messages;
 
@@ -22,8 +21,7 @@ class Mentions {
   }
 
   /// Removes every mirrored row matching [test]. Returns the number removed.
-  int removeWhere(bool Function(TwitchMessage) test) =>
-      messages.removeWhere(test);
+  int removeWhere(bool Function(TwitchMessage) test) => messages.removeWhere(test);
 
   /// An in-place edit of a shared row: the channel buffer already bumped its
   /// own version and emitted its mutation, so the mirror drops its cached

@@ -55,33 +55,12 @@ class ChromeMenuButtonState extends State<ChromeMenuButton> {
         final showStream = widget.showStreamToggle?.call() ?? false;
         final active = widget.streamActive?.call() ?? false;
         return [
-          if (showMod)
-            ChromeMenuEntry(
-              l10n.modView,
-              () => widget.onShowModView?.call(),
-              icon: Icons.shield_outlined,
-            ),
-          ChromeMenuEntry(
-            l10n.search,
-            () => widget.onToggleSearch?.call(),
-            icon: Icons.search,
-          ),
+          if (showMod) ChromeMenuEntry(l10n.modView, () => widget.onShowModView?.call(), icon: Icons.shield_outlined),
+          ChromeMenuEntry(l10n.search, () => widget.onToggleSearch?.call(), icon: Icons.search),
           if (widget.onCalendar case final onCalendar?)
-            ChromeMenuEntry(
-              l10n.historyCalendar,
-              onCalendar,
-              icon: Icons.calendar_month_outlined,
-            ),
-          ChromeMenuEntry(
-            l10n.toggleFullscreen,
-            widget.onToggleFullscreen,
-            icon: Icons.fullscreen,
-          ),
-          ChromeMenuEntry(
-            l10n.toggleInput,
-            widget.onToggleInput,
-            icon: Icons.keyboard_outlined,
-          ),
+            ChromeMenuEntry(l10n.historyCalendar, onCalendar, icon: Icons.calendar_month_outlined),
+          ChromeMenuEntry(l10n.toggleFullscreen, widget.onToggleFullscreen, icon: Icons.fullscreen),
+          ChromeMenuEntry(l10n.toggleInput, widget.onToggleInput, icon: Icons.keyboard_outlined),
           if (showStream)
             ChromeMenuEntry(
               active ? l10n.hideStream : l10n.showStream,
@@ -91,11 +70,7 @@ class ChromeMenuButtonState extends State<ChromeMenuButton> {
         ];
       },
       buttonStyle: const ButtonStyle(),
-      trigger: AnimatedRotation(
-        turns: _open ? 0.0 : 0.5,
-        duration: Motion.fast,
-        child: const Icon(Icons.expand_more),
-      ),
+      trigger: AnimatedRotation(turns: _open ? 0.0 : 0.5, duration: Motion.fast, child: const Icon(Icons.expand_more)),
     );
   }
 }
@@ -139,13 +114,7 @@ class ChromeMenuEntry {
 /// A chrome dropdown. [entries] is read on each open, so rows that depend on
 /// state stay current.
 class ChromeMenu extends StatefulWidget {
-  const ChromeMenu({
-    super.key,
-    required this.trigger,
-    required this.entries,
-    this.onOpenChanged,
-    this.buttonStyle,
-  });
+  const ChromeMenu({super.key, required this.trigger, required this.entries, this.onOpenChanged, this.buttonStyle});
 
   /// The tap target; with [buttonStyle], the icon of an [IconButton] in that
   /// style, which draws its own ink.
@@ -188,13 +157,8 @@ class _ChromeMenuState extends State<ChromeMenu> {
                 value: i,
                 child: Row(
                   children: [
-                    if (_entries[i].icon case final icon?) ...[
-                      Icon(icon, size: 20),
-                      const SizedBox(width: 12),
-                    ],
-                    Flexible(
-                      child: Text(label, overflow: TextOverflow.ellipsis),
-                    ),
+                    if (_entries[i].icon case final icon?) ...[Icon(icon, size: 20), const SizedBox(width: 12)],
+                    Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
                   ],
                 ),
               )

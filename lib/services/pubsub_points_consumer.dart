@@ -137,13 +137,7 @@ class PubSubPointsConsumer {
     final header = _headerMessage(channel, redemption);
     final target = chat.channelFor(channel);
     if (target == null) return false;
-    final result = chat.receive(
-      channel,
-      header,
-      maxMessages: getMaxMessages(),
-      isSelected: true,
-      ownLogin: null,
-    );
+    final result = chat.receive(channel, header, maxMessages: getMaxMessages(), isSelected: true, ownLogin: null);
     if (result.inserted) onArchive?.call(channel, header);
     return result.inserted;
   }
@@ -155,28 +149,13 @@ class PubSubPointsConsumer {
       logDebug('PubSub points: no channel $channel for standalone header');
       return;
     }
-    final result = chat.receive(
-      channel,
-      header,
-      maxMessages: getMaxMessages(),
-      isSelected: true,
-      ownLogin: null,
-    );
+    final result = chat.receive(channel, header, maxMessages: getMaxMessages(), isSelected: true, ownLogin: null);
     if (result.inserted) onArchive?.call(channel, header);
   }
 
-  bool _retroInsert(
-    String channel,
-    String targetMessageId,
-    PointRedemption redemption,
-  ) {
+  bool _retroInsert(String channel, String targetMessageId, PointRedemption redemption) {
     final header = _headerMessage(channel, redemption);
-    final inserted = chat.insertHeaderAbove(
-      channel,
-      targetMessageId,
-      header,
-      maxMessages: getMaxMessages(),
-    );
+    final inserted = chat.insertHeaderAbove(channel, targetMessageId, header, maxMessages: getMaxMessages());
     if (inserted) onArchive?.call(channel, header);
     return inserted;
   }
@@ -185,21 +164,12 @@ class PubSubPointsConsumer {
   /// sentence on its own and stays clear when the reward's chat line is just
   /// an emote.
   TwitchMessage _headerMessage(String channel, PointRedemption redemption) {
-    final title = redemption.rewardTitle.isNotEmpty
-        ? redemption.rewardTitle
-        : strings().channelRewardFallback;
+    final title = redemption.rewardTitle.isNotEmpty ? redemption.rewardTitle : strings().channelRewardFallback;
     // Points render as an icon plus the number in the tile; bits stay text.
     final bits = redemption.cost > 0 && redemption.costInBits;
-    final points = redemption.cost > 0 && !redemption.costInBits
-        ? redemption.cost
-        : null;
-    final cost = bits
-        ? ' ${strings().redemptionCostBits(redemption.cost)}'
-        : '';
-    final text = strings().userRedeemed(
-      _displayName(redemption),
-      '$title$cost',
-    );
+    final points = redemption.cost > 0 && !redemption.costInBits ? redemption.cost : null;
+    final cost = bits ? ' ${strings().redemptionCostBits(redemption.cost)}' : '';
+    final text = strings().userRedeemed(_displayName(redemption), '$title$cost');
     final id = redemption.id.isNotEmpty
         ? 'redemp:${redemption.id}'
         : 'redemp:${redemption.rewardId}:${redemption.redeemedAt}';
@@ -224,13 +194,10 @@ class PubSubPointsConsumer {
     if (redemption.userDisplayName.isNotEmpty) {
       return redemption.userDisplayName;
     }
-    return redemption.userLogin.isNotEmpty
-        ? redemption.userLogin
-        : strings().someone;
+    return redemption.userLogin.isNotEmpty ? redemption.userLogin : strings().someone;
   }
 
-  static String _key(String channel, String rewardId) =>
-      '$channel\x00$rewardId';
+  static String _key(String channel, String rewardId) => '$channel\x00$rewardId';
 
   static void _prune(List<_Expiring> queue, DateTime now) {
     queue.removeWhere((e) => now.difference(e.at) > _partnerTtl);

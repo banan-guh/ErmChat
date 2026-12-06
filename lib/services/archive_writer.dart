@@ -16,8 +16,7 @@ import 'archive_store.dart';
 import 'fake_chat_feed.dart';
 import 'set_history.dart';
 
-Future<Uint8List> encodeOffIsolate(List<ArchiveRow> rows) =>
-    Isolate.run(() => ArchiveBlock.encode(rows));
+Future<Uint8List> encodeOffIsolate(List<ArchiveRow> rows) => Isolate.run(() => ArchiveBlock.encode(rows));
 
 /// Message ids of each packed block, oldest block first; a damaged block
 /// yields none.
@@ -124,9 +123,7 @@ class ArchiveWriter {
 
   /// Queues [msg] for [channel]. Never throws and never blocks the caller.
   void add(String channel, TwitchMessage msg) {
-    if (_disposed ||
-        _wiping ||
-        (!FakeChatFeed.archived && FakeChatFeed.owns(msg))) {
+    if (_disposed || _wiping || (!FakeChatFeed.archived && FakeChatFeed.owns(msg))) {
       return;
     }
     final c = _chans.putIfAbsent(channel, _Chan.new);
@@ -181,8 +178,7 @@ class ArchiveWriter {
 
   /// Whether [channel]'s tables belong to the writer: it holds rows for the
   /// channel, or is sealing the last ones after a [forget].
-  bool _writing(String channel) =>
-      _chans.containsKey(channel) || _leaving.containsKey(channel);
+  bool _writing(String channel) => _chans.containsKey(channel) || _leaving.containsKey(channel);
 
   Future<void> _load(String channel, _Chan c) async {
     try {
@@ -246,11 +242,7 @@ class ArchiveWriter {
 
   /// Records an edit of every id in [messageIds]. Ids the writer still holds
   /// change in place; the rest are written to the store in one transaction.
-  Future<void> recordEdits(
-    String channel,
-    Iterable<String> messageIds,
-    ArchiveEdit edit,
-  ) {
+  Future<void> recordEdits(String channel, Iterable<String> messageIds, ArchiveEdit edit) {
     if (_disposed) return Future.value();
     final c = _chans[channel];
     final stored = <String>[];
@@ -268,10 +260,7 @@ class ArchiveWriter {
   Set<String> heldIds(String channel) {
     final c = _chans[channel];
     if (c == null) return const {};
-    return {
-      for (final m in c.waiting) ?m.messageId,
-      for (final m in c.unsealed) ?m.messageId,
-    };
+    return {for (final m in c.waiting) ?m.messageId, for (final m in c.unsealed) ?m.messageId};
   }
 
   /// User states the unsealed rows of [channel] name. Pruning the user
@@ -318,11 +307,7 @@ class ArchiveWriter {
     return false;
   }
 
-  Future<void> _writeEdits(
-    String channel,
-    List<String> messageIds,
-    ArchiveEdit edit,
-  ) async {
+  Future<void> _writeEdits(String channel, List<String> messageIds, ArchiveEdit edit) async {
     try {
       final store = await _store;
       await store?.addEdits(channel, messageIds, edit);
@@ -370,11 +355,7 @@ class ArchiveWriter {
     return [...c.waiting, ...c.unsealed];
   }
 
-  Future<bool> _write(
-    String channel,
-    List<ArchiveRow> rows,
-    Map<String, String> defs,
-  ) async {
+  Future<bool> _write(String channel, List<ArchiveRow> rows, Map<String, String> defs) async {
     try {
       final data = await encode(rows);
       final store = await _store;
@@ -430,10 +411,7 @@ class ArchiveWriter {
   /// [sealAttempts] times. A locked write stored nothing, so a retry cannot
   /// duplicate the block. The pause goes through [createTimer], so a test
   /// fires the retry by hand.
-  Future<void> _retryLocked(
-    String channel,
-    Future<void> Function() write,
-  ) async {
+  Future<void> _retryLocked(String channel, Future<void> Function() write) async {
     for (var attempt = 1; ; attempt++) {
       try {
         return await write();

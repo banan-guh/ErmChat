@@ -27,8 +27,7 @@ final channelSessionProvider = Provider<ChannelSession>((ref) {
     // Read-state stays imperative: the session reads it at call time and must
     // not rebuild when selection or caps change.
     selectedChannel: () => ref.read(selectedChannelProvider),
-    setSelectedChannel: (value) =>
-        ref.read(selectedChannelProvider.notifier).set(value),
+    setSelectedChannel: (value) => ref.read(selectedChannelProvider.notifier).set(value),
     maxMessages: () => ref.read(maxMessagesPerChannelProvider),
     recentMessagesLimit: () => Settings.historyFetchLimit,
     strings: ref.read(stringsProvider),

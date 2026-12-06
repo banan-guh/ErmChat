@@ -64,18 +64,15 @@ class EmoteEffectClock extends ChangeNotifier {
       });
       return;
     }
-    _tick = EmoteUrlProvider.runOnTick(
-      1000000 ~/ EmoteUrlProvider.frameRate,
-      () {
-        _tick = null;
-        if (!SchedulerBinding.instance.framesEnabled) {
-          _arm();
-          return;
-        }
-        notifyListeners();
+    _tick = EmoteUrlProvider.runOnTick(1000000 ~/ EmoteUrlProvider.frameRate, () {
+      _tick = null;
+      if (!SchedulerBinding.instance.framesEnabled) {
         _arm();
-      },
-    );
+        return;
+      }
+      notifyListeners();
+      _arm();
+    });
   }
 
   @override
@@ -112,17 +109,11 @@ Size emoteEffectSize(int effects, Size size, double height) {
   return Size(w, h);
 }
 
-bool emoteEffectStretches(int effects) =>
-    effects & (FfzEffect.growX | BttvEffect.wide) != 0;
+bool emoteEffectStretches(int effects) => effects & (FfzEffect.growX | BttvEffect.wide) != 0;
 
 /// Applies FFZ [effects]; [slide] needs two side-by-side copies [width] each.
 class EmoteEffectBox extends SingleChildRenderObjectWidget {
-  const EmoteEffectBox({
-    super.key,
-    required this.effects,
-    required this.unit,
-    super.child,
-  });
+  const EmoteEffectBox({super.key, required this.effects, required this.unit, super.child});
 
   final int effects;
 
@@ -130,19 +121,15 @@ class EmoteEffectBox extends SingleChildRenderObjectWidget {
   final double unit;
 
   @override
-  RenderEmoteEffect createRenderObject(BuildContext context) =>
-      RenderEmoteEffect(
-        effects: effects,
-        unit: unit,
-        animate: TickerMode.valuesOf(context).enabled,
-        clock: EmoteEffectClock.instance,
-      );
+  RenderEmoteEffect createRenderObject(BuildContext context) => RenderEmoteEffect(
+    effects: effects,
+    unit: unit,
+    animate: TickerMode.valuesOf(context).enabled,
+    clock: EmoteEffectClock.instance,
+  );
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    RenderEmoteEffect renderObject,
-  ) {
+  void updateRenderObject(BuildContext context, RenderEmoteEffect renderObject) {
     renderObject
       ..effects = effects
       ..unit = unit
@@ -152,12 +139,8 @@ class EmoteEffectBox extends SingleChildRenderObjectWidget {
 
 /// Paints the child through the effect transform and color layers.
 class RenderEmoteEffect extends RenderProxyBox {
-  RenderEmoteEffect({
-    required int effects,
-    required this._unit,
-    required this._animate,
-    required this._clock,
-  }) : _plan = EmoteEffectPlan(effects);
+  RenderEmoteEffect({required int effects, required this._unit, required this._animate, required this._clock})
+    : _plan = EmoteEffectPlan(effects);
 
   final EmoteEffectClock _clock;
   bool _listening = false;
@@ -234,8 +217,7 @@ class RenderEmoteEffect extends RenderProxyBox {
             needsCompositing,
             offset,
             Offset.zero & size,
-            (context, offset) =>
-                context.paintChild(child, offset.translate(slide, 0)),
+            (context, offset) => context.paintChild(child, offset.translate(slide, 0)),
           );
         }
         return;
@@ -276,8 +258,7 @@ class EmoteEffectPlan {
   final bool _rainbow;
   final bool _slide;
 
-  bool get animated =>
-      effects & (FfzEffect.animated | BttvEffect.animated) != 0;
+  bool get animated => effects & (FfzEffect.animated | BttvEffect.animated) != 0;
 
   static _Motion _pickMotion(int f) {
     bool has(int bit) => f & bit != 0;
@@ -295,13 +276,9 @@ class EmoteEffectPlan {
   Matrix4? transform(double? t, Size size, double unit) {
     final ffz = _ffzTransform(t, size, unit);
     final bttv = _bttvTransform(size);
-    final shake = t != null && effects & BttvEffect.shake != 0
-        ? _stepSample(_shakeFrames, _phase(t, 0.5))
-        : null;
+    final shake = t != null && effects & BttvEffect.shake != 0 ? _stepSample(_shakeFrames, _phase(t, 0.5)) : null;
     if (bttv == null && shake == null) return ffz;
-    final m = shake == null
-        ? Matrix4.identity()
-        : Matrix4.translationValues(shake[0] * unit, shake[1] * unit, 0);
+    final m = shake == null ? Matrix4.identity() : Matrix4.translationValues(shake[0] * unit, shake[1] * unit, 0);
     if (bttv != null) m.multiply(bttv);
     if (ffz != null) m.multiply(ffz);
     return m;
@@ -330,8 +307,7 @@ class EmoteEffectPlan {
 
   Matrix4? _ffzTransform(double? t, Size size, double unit) {
     final motion = t == null ? _Motion.none : _motion;
-    if (motion == _Motion.none &&
-        effects & (FfzEffect.flipX | FfzEffect.flipY) == 0) {
+    if (motion == _Motion.none && effects & (FfzEffect.flipX | FfzEffect.flipY) == 0) {
       return null;
     }
     final flips = Matrix4.identity();
@@ -349,14 +325,10 @@ class EmoteEffectPlan {
       flips.translateByDouble(0, size.height, 0, 1);
     }
     if (motion == _Motion.none && !flipped) return null;
-    final anim = motion == _Motion.none
-        ? Matrix4.identity()
-        : _motionAt(motion, t!, unit);
+    final anim = motion == _Motion.none ? Matrix4.identity() : _motionAt(motion, t!, unit);
     // FFZ composes flips then anim, except bounce around the bottom edge.
     final m = bounce ? (anim..multiply(flips)) : (flips..multiply(anim));
-    final origin = bounce
-        ? Offset(size.width / 2, size.height)
-        : size.center(Offset.zero);
+    final origin = bounce ? Offset(size.width / 2, size.height) : size.center(Offset.zero);
     return Matrix4.translationValues(origin.dx, origin.dy, 0)
       ..multiply(m)
       ..translateByDouble(-origin.dx, -origin.dy, 0, 1);
@@ -364,12 +336,7 @@ class EmoteEffectPlan {
 
   /// Color matrices in order at [t]. Effects without color share one list.
   List<List<double>> filters(double? t) {
-    if (effects &
-            (FfzEffect.hyperRed |
-                FfzEffect.cursed |
-                FfzEffect.rainbow |
-                BttvEffect.cursed |
-                BttvEffect.party) ==
+    if (effects & (FfzEffect.hyperRed | FfzEffect.cursed | FfzEffect.rainbow | BttvEffect.cursed | BttvEffect.party) ==
         0) {
       return const [];
     }
@@ -405,8 +372,7 @@ class EmoteEffectPlan {
         return Matrix4.translationValues(f[0] * unit, f[1] * unit, 0);
       case _Motion.jam:
         final f = _sample(_jamFrames, _phase(t, 0.6));
-        return Matrix4.translationValues(f[0] * unit, f[1] * unit, 0)
-          ..rotateZ(f[2] * math.pi / 180);
+        return Matrix4.translationValues(f[0] * unit, f[1] * unit, 0)..rotateZ(f[2] * math.pi / 180);
       case _Motion.bounce:
         final f = _sample(_bounceFrames, _phase(t, 0.5));
         return Matrix4.diagonal3Values(f[0], f[1], 1);
@@ -416,22 +382,16 @@ class EmoteEffectPlan {
         return _appearLeave(_sample(_leaveFrames, _phase(t, 3)), unit);
       case _Motion.inOut:
         final p = _phase(t, 6);
-        return _appearLeave(
-          p < 0.5
-              ? _sample(_appearFrames, p * 2)
-              : _sample(_leaveFrames, p * 2 - 1),
-          unit,
-        );
+        return _appearLeave(p < 0.5 ? _sample(_appearFrames, p * 2) : _sample(_leaveFrames, p * 2 - 1), unit);
       case _Motion.none:
         return Matrix4.identity();
     }
   }
 
   // translateX(tx) scale(sx, sy) translateY(ty)
-  static Matrix4 _appearLeave(List<double> f, double unit) =>
-      Matrix4.translationValues(f[0] * unit, 0, 0)
-        ..scaleByDouble(f[1], f[2], 1, 1)
-        ..translateByDouble(0, f[3] * unit, 0, 1);
+  static Matrix4 _appearLeave(List<double> f, double unit) => Matrix4.translationValues(f[0] * unit, 0, 0)
+    ..scaleByDouble(f[1], f[2], 1, 1)
+    ..translateByDouble(0, f[3] * unit, 0, 1);
 
   /// Keyframe values at [p] under CSS step-start.
   static List<double> _stepSample(List<List<double>> frames, double p) {
@@ -558,16 +518,10 @@ class EmoteEffectPlan {
     0.272, 0.534, 0.131,
   ]);
 
-  static final _cursed = _mul(
-    _contrast(2.5),
-    _mul(_brightness(0.7), _grayscale),
-  );
+  static final _cursed = _mul(_contrast(2.5), _mul(_brightness(0.7), _grayscale));
 
   /// Shared HyperRed matrices; constant across frames.
-  static final _hyperRedA = _mul(
-    _contrast(3),
-    _mul(_brightness(2.2), _mul(_sepia, _brightness(0.2))),
-  );
+  static final _hyperRedA = _mul(_contrast(3), _mul(_brightness(2.2), _mul(_sepia, _brightness(0.2))));
   static final _hyperRedB = _saturate(8);
 
   /// Constant party steps; the hue rotation varies with time.
@@ -575,17 +529,13 @@ class EmoteEffectPlan {
   static final _partySaturate = _saturate(2.5);
 
   /// sepia(amount) blends identity toward [_sepia].
-  static List<double> _sepiaBy(double a) => [
-    for (var i = 0; i < 20; i++) _identity[i] * (1 - a) + _sepia[i] * a,
-  ];
+  static List<double> _sepiaBy(double a) => [for (var i = 0; i < 20; i++) _identity[i] * (1 - a) + _sepia[i] * a];
 
   static final _identity = _rgb([1, 0, 0, 0, 1, 0, 0, 0, 1]);
 
-  static List<double> _brightness(double b) =>
-      _rgb([b, 0, 0, 0, b, 0, 0, 0, b]);
+  static List<double> _brightness(double b) => _rgb([b, 0, 0, 0, b, 0, 0, 0, b]);
 
-  static List<double> _contrast(double c) =>
-      _rgb([c, 0, 0, 0, c, 0, 0, 0, c], (0.5 - 0.5 * c) * 255);
+  static List<double> _contrast(double c) => _rgb([c, 0, 0, 0, c, 0, 0, 0, c], (0.5 - 0.5 * c) * 255);
 
   static List<double> _saturate(double s) => _rgb([
     0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s, //

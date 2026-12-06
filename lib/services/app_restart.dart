@@ -8,8 +8,7 @@ abstract final class AppRestart {
   static const _channel = MethodChannel('ermchat/app');
 
   /// Only Android restarts the activity itself; other platforms reopen manually.
-  static bool get isSupported =>
-      defaultTargetPlatform == TargetPlatform.android;
+  static bool get isSupported => defaultTargetPlatform == TargetPlatform.android;
 
   static Future<void> restart() async {
     if (!isSupported) return;

@@ -37,11 +37,7 @@ Future<void> showHistoryMarkerSheet(
             ),
             if (stream) ...[
               if (onJumpToStart != null)
-                SheetMenuTile(
-                  icon: Icons.vertical_align_top,
-                  label: l10n.historyJumpToStart,
-                  onTap: onJumpToStart,
-                ),
+                SheetMenuTile(icon: Icons.vertical_align_top, label: l10n.historyJumpToStart, onTap: onJumpToStart),
               if (vod != null && onWatchVod != null)
                 FutureBuilder<String?>(
                   future: vod,
@@ -51,11 +47,7 @@ Future<void> showHistoryMarkerSheet(
                       icon: Icons.play_circle_outline,
                       label: l10n.historyWatchVod,
                       onTap: id == null ? null : () => onWatchVod(id),
-                      subtitle:
-                          snap.connectionState == ConnectionState.done &&
-                              id == null
-                          ? l10n.historyNoVod
-                          : null,
+                      subtitle: snap.connectionState == ConnectionState.done && id == null ? l10n.historyNoVod : null,
                     );
                   },
                 ),
@@ -74,9 +66,7 @@ Future<void> showHistoryMarkerSheet(
             ],
             if (kept != null && onKeep != null)
               SheetMenuTile(
-                icon: kept
-                    ? Icons.bookmark_remove_outlined
-                    : Icons.bookmark_border,
+                icon: kept ? Icons.bookmark_remove_outlined : Icons.bookmark_border,
                 label: kept ? l10n.historyUnkeepDay : l10n.historyKeepDay,
                 onTap: () => onKeep(!kept),
               ),

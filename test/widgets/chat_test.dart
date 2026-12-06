@@ -8,14 +8,10 @@ import 'package:ermchat/providers/ui_state_providers.dart';
 import 'package:flutter/foundation.dart';
 
 /// A channel page list, live ([ChatView]) or archive-backed ([HistoryView]).
-Finder _channelPages() =>
-    find.byWidgetPredicate((w) => w is ChatView || w is HistoryView);
+Finder _channelPages() => find.byWidgetPredicate((w) => w is ChatView || w is HistoryView);
 
 void _allowChat(WidgetTester tester) {
-  final container = ProviderScope.containerOf(
-    tester.element(find.byType(HomeScreen)),
-    listen: false,
-  );
+  final container = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)), listen: false);
   container.read(chatReadyProvider.notifier).set(true);
 }
 
@@ -37,123 +33,97 @@ void main() {
     HomeScreen.disableJoinSpinner = true;
   });
 
-  testWidgets(
-    'Adding channel without credentials is view-only: sending blocked, '
-    'incoming messages still render',
-    (WidgetTester tester) async {
-      final fakeEventSub = FakeEventSubService();
-      final fakeIrc = FakeIrcService();
-      final fakeIrcRead = FakeIrcReadService();
-      final fakeRecent = FakeRecentMessagesService();
+  testWidgets('Adding channel without credentials is view-only: sending blocked, '
+      'incoming messages still render', (WidgetTester tester) async {
+    final fakeEventSub = FakeEventSubService();
+    final fakeIrc = FakeIrcService();
+    final fakeIrcRead = FakeIrcReadService();
+    final fakeRecent = FakeRecentMessagesService();
 
-      await tester.pumpWidget(
-        TwitchChatApp(
-          key: UniqueKey(),
-          eventSubService: fakeEventSub,
-          ircService: fakeIrc,
-          ircReadService: fakeIrcRead,
-          recentMessagesService: fakeRecent,
-        ),
-      );
-      await tester.pump();
+    await tester.pumpWidget(
+      TwitchChatApp(
+        key: UniqueKey(),
+        eventSubService: fakeEventSub,
+        ircService: fakeIrc,
+        ircReadService: fakeIrcRead,
+        recentMessagesService: fakeRecent,
+      ),
+    );
+    await tester.pump();
 
-      await tester.tap(find.byTooltip('Add channels'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add channels'));
+    await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).last, 'xqc');
-      await tester.tap(find.text('Add', skipOffstage: false));
-      await tester.pump();
+    await tester.enterText(find.byType(TextField).last, 'xqc');
+    await tester.tap(find.text('Add', skipOffstage: false));
+    await tester.pump();
 
-      expect(
-        find.text('Connect an account to chat', skipOffstage: false),
-        findsOneWidget,
-      );
+    expect(find.text('Connect an account to chat', skipOffstage: false), findsOneWidget);
 
-      // Trying to send does nothing (input is disabled without credentials).
-      await tester.enterText(
-        find.byKey(const Key('message_input')),
-        'hello chat',
-      );
-      await tester.tap(find.byIcon(Icons.send), warnIfMissed: false);
-      await tester.pump();
-      expect(find.textContaining('hello chat'), findsNothing);
+    // Trying to send does nothing (input is disabled without credentials).
+    await tester.enterText(find.byKey(const Key('message_input')), 'hello chat');
+    await tester.tap(find.byIcon(Icons.send), warnIfMissed: false);
+    await tester.pump();
+    expect(find.textContaining('hello chat'), findsNothing);
 
-      // EventSub messages still appear in view-only mode.
-      fakeIrcRead.emitMessage(
-        TwitchMessage(
-          login: 'xqc',
-          text: 'hello chat',
-          channel: 'xqc',
-          messageId: 'm1',
-        ),
-      );
-      await tester.pump();
-      await tester.pumpAndSettle();
+    // EventSub messages still appear in view-only mode.
+    fakeIrcRead.emitMessage(TwitchMessage(login: 'xqc', text: 'hello chat', channel: 'xqc', messageId: 'm1'));
+    await tester.pump();
+    await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining('hello chat', skipOffstage: false),
-        findsOneWidget,
-      );
+    expect(find.textContaining('hello chat', skipOffstage: false), findsOneWidget);
 
-      SharedPreferences.setMockInitialValues({'access_token': 'test_token'});
-      // Resolved identity so the session fast path applies. The test is about
-      // JOIN gating; identity resolution now locks the input on its own.
-      FlutterSecureStorage.setMockInitialValues({
-        'accounts':
-            '[{"login":"me","user_id":"42","access_token":"test_token"}]',
-        'active_login': 'me',
-      });
-      final joinedEventSub = FakeEventSubService();
-      final joinedIrc = FakeIrcService();
-      final joinedRead = FakeIrcReadService();
-      await tester.pumpWidget(
-        TwitchChatApp(
-          key: UniqueKey(),
-          eventSubService: joinedEventSub,
-          recentMessagesService: FakeRecentMessagesService(),
-          ircService: joinedIrc,
-          ircReadService: joinedRead,
-        ),
-      );
-      await tester.pump();
+    SharedPreferences.setMockInitialValues({'access_token': 'test_token'});
+    // Resolved identity so the session fast path applies. The test is about
+    // JOIN gating; identity resolution now locks the input on its own.
+    FlutterSecureStorage.setMockInitialValues({
+      'accounts': '[{"login":"me","user_id":"42","access_token":"test_token"}]',
+      'active_login': 'me',
+    });
+    final joinedEventSub = FakeEventSubService();
+    final joinedIrc = FakeIrcService();
+    final joinedRead = FakeIrcReadService();
+    await tester.pumpWidget(
+      TwitchChatApp(
+        key: UniqueKey(),
+        eventSubService: joinedEventSub,
+        recentMessagesService: FakeRecentMessagesService(),
+        ircService: joinedIrc,
+        ircReadService: joinedRead,
+      ),
+    );
+    await tester.pump();
 
-      await tester.tap(find.byTooltip('Add channels'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).last, 'testchannel');
-      await tester.tap(find.text('Add', skipOffstage: false));
-      await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add channels'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'testchannel');
+    await tester.tap(find.text('Add', skipOffstage: false));
+    await tester.pumpAndSettle();
 
-      // Sockets up but JOIN not confirmed yet: input locked with a hint.
-      joinedIrc.triggerConnect();
-      joinedRead.triggerConnect();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump();
+    // Sockets up but JOIN not confirmed yet: input locked with a hint.
+    joinedIrc.triggerConnect();
+    joinedRead.triggerConnect();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
 
-      bool inputEnabled() =>
-          tester
-              .widget<TextField>(find.byKey(const Key('message_input')))
-              .enabled ??
-          false;
-      expect(inputEnabled(), isFalse);
-      expect(find.text('Disconnected'), findsOneWidget);
+    bool inputEnabled() => tester.widget<TextField>(find.byKey(const Key('message_input'))).enabled ?? false;
+    expect(inputEnabled(), isFalse);
+    expect(find.text('Disconnected'), findsOneWidget);
 
-      // JOIN confirms on both sockets: input unlocks and the hint goes away.
-      joinedIrc.triggerJoin('testchannel');
-      joinedRead.triggerJoin('testchannel');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump();
+    // JOIN confirms on both sockets: input unlocks and the hint goes away.
+    joinedIrc.triggerJoin('testchannel');
+    joinedRead.triggerJoin('testchannel');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
 
-      expect(inputEnabled(), isTrue);
-      expect(find.text('Disconnected'), findsNothing);
-    },
-  );
+    expect(inputEnabled(), isTrue);
+    expect(find.text('Disconnected'), findsNothing);
+  });
 
   group('stacked player with keyboard', () {
-    testWidgets('keyboard swaps video for audio without remounting', (
-      tester,
-    ) async {
+    testWidgets('keyboard swaps video for audio without remounting', (tester) async {
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 3.0;
       tester.view.viewInsets = FakeViewPadding(bottom: 0);
@@ -172,10 +142,7 @@ void main() {
       expect(find.byKey(stackedVideoKey), findsOneWidget);
       expect(find.byKey(stackedAudioKey), findsOneWidget);
       // Same element: WebView state would survive the toggle.
-      expect(
-        identical(tester.element(find.byKey(stackedVideoKey)), before),
-        isTrue,
-      );
+      expect(identical(tester.element(find.byKey(stackedVideoKey)), before), isTrue);
 
       // Rapid flapping never errors.
       for (final show in [true, false, true, false]) {
@@ -211,9 +178,7 @@ void main() {
               threadPanel: const SizedBox.shrink(),
               mentionsPanel: const SizedBox.shrink(),
               modViewPanel: const SizedBox.shrink(),
-              emotePickerBuilder:
-                  (_, {required sheetBoxHeight, required inset}) =>
-                      const SizedBox.shrink(),
+              emotePickerBuilder: (_, {required sheetBoxHeight, required inset}) => const SizedBox.shrink(),
               autocomplete: const SizedBox.shrink(),
               emoteMaxFraction: 0.6,
               composer: const SizedBox(height: 56),
@@ -226,18 +191,14 @@ void main() {
       // Open past the safe area, then close back through it.
       for (final h in [10.0, 20.0, 30.0, 40.0, 300.0]) {
         tester.view.viewInsets = FakeViewPadding(bottom: h * 3.0);
-        tester.view.padding = FakeViewPadding(
-          bottom: (45 - h).clamp(0.0, 45.0) * 3.0,
-        );
+        tester.view.padding = FakeViewPadding(bottom: (45 - h).clamp(0.0, 45.0) * 3.0);
         await tester.pump(const Duration(milliseconds: 16));
       }
       await tester.pump(const Duration(milliseconds: 300));
       final opened = builds;
       for (final h in [200.0, 40.0, 30.0, 20.0, 10.0]) {
         tester.view.viewInsets = FakeViewPadding(bottom: h * 3.0);
-        tester.view.padding = FakeViewPadding(
-          bottom: (45 - h).clamp(0.0, 45.0) * 3.0,
-        );
+        tester.view.padding = FakeViewPadding(bottom: (45 - h).clamp(0.0, 45.0) * 3.0);
         await tester.pump(const Duration(milliseconds: 16));
       }
       // Still open: no decision flipped, so no tick rebuilt the body.
@@ -247,9 +208,7 @@ void main() {
     // Search from the view menu stayed without a keyboard: the menu took
     // focus, the keyboard closed, and the close's dismiss unfocused the
     // search field that focused mid-close.
-    testWidgets('a close only dismisses the focus it began with', (
-      tester,
-    ) async {
+    testWidgets('a close only dismisses the focus it began with', (tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 3.0;
@@ -278,9 +237,7 @@ void main() {
               threadPanel: const SizedBox.shrink(),
               mentionsPanel: const SizedBox.shrink(),
               modViewPanel: const SizedBox.shrink(),
-              emotePickerBuilder:
-                  (_, {required sheetBoxHeight, required inset}) =>
-                      const SizedBox.shrink(),
+              emotePickerBuilder: (_, {required sheetBoxHeight, required inset}) => const SizedBox.shrink(),
               autocomplete: const SizedBox.shrink(),
               emoteMaxFraction: 0.6,
               composer: TextField(focusNode: field),
@@ -317,9 +274,7 @@ void main() {
     // Decisions read the learned open height, so a reopen flips the video
     // on its first tick and holds, instead of flipping when the live box
     // crosses the threshold mid-animation.
-    testWidgets('video decision flips once on the first keyboard tick', (
-      tester,
-    ) async {
+    testWidgets('video decision flips once on the first keyboard tick', (tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 3.0;
@@ -355,9 +310,7 @@ void main() {
               threadPanel: const SizedBox.shrink(),
               mentionsPanel: const SizedBox.shrink(),
               modViewPanel: const SizedBox.shrink(),
-              emotePickerBuilder:
-                  (_, {required sheetBoxHeight, required inset}) =>
-                      const SizedBox.shrink(),
+              emotePickerBuilder: (_, {required sheetBoxHeight, required inset}) => const SizedBox.shrink(),
               autocomplete: const SizedBox.shrink(),
               emoteMaxFraction: 0.6,
               composer: const SizedBox(height: 56),
@@ -400,9 +353,7 @@ void main() {
     // Rapid inset ticks (a keyboard gesture) must keep showing cached rows,
     // and rows arriving mid-gesture must still appear despite the page, tab
     // and delegate caches. Guards the stable-identity rebuild skipping.
-    testWidgets('ticks keep rows live and new rows arrive mid-gesture', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('ticks keep rows live and new rows arrive mid-gesture', (WidgetTester tester) async {
       const channel = 'testchannel';
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 3.0;
@@ -436,44 +387,24 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(
-        find.textContaining('cached rows stay live', skipOffstage: false),
-        findsWidgets,
-      );
+      expect(find.textContaining('cached rows stay live', skipOffstage: false), findsWidgets);
 
       // Keyboard opening ramp: one pump per tick, like the real gesture.
       for (final h in [100.0, 200.0, 300.0]) {
         tester.view.viewInsets = FakeViewPadding(bottom: h * 3.0);
         await tester.pump();
-        expect(
-          find.textContaining('cached rows stay live', skipOffstage: false),
-          findsWidgets,
-        );
+        expect(find.textContaining('cached rows stay live', skipOffstage: false), findsWidgets);
       }
 
       // A live row landing mid-gesture still appears: the delegate recreates
       // on data change even with warm caches everywhere.
       ircRead.emitMessage(
-        TwitchMessage(
-          login: 'bob',
-          text: 'live row arrives mid gesture',
-          messageId: 'k2',
-          channel: channel,
-        ),
+        TwitchMessage(login: 'bob', text: 'live row arrives mid gesture', messageId: 'k2', channel: channel),
       );
       await tester.pump();
       await tester.pump();
-      expect(
-        find.textContaining(
-          'live row arrives mid gesture',
-          skipOffstage: false,
-        ),
-        findsWidgets,
-      );
-      expect(
-        find.textContaining('cached rows stay live', skipOffstage: false),
-        findsWidgets,
-      );
+      expect(find.textContaining('live row arrives mid gesture', skipOffstage: false), findsWidgets);
+      expect(find.textContaining('cached rows stay live', skipOffstage: false), findsWidgets);
 
       // And back down without errors, composer parked above the keyboard.
       for (final h in [200.0, 100.0, 0.0]) {
@@ -539,11 +470,7 @@ void main() {
         tops.add(tester.getRect(find.byKey(const Key('message_input'))).top);
       }
       for (var i = 1; i < tops.length; i++) {
-        expect(
-          tops[i],
-          greaterThanOrEqualTo(tops[i - 1] - 1.0),
-          reason: 'frame $i bounced up: $tops',
-        );
+        expect(tops[i], greaterThanOrEqualTo(tops[i - 1] - 1.0), reason: 'frame $i bounced up: $tops');
       }
       expect(tester.takeException(), isNull);
     });
@@ -557,9 +484,7 @@ void main() {
 
     // Opening search filters rows and closing restores them, even though
     // pages are cached: search mode joins the cache validity check.
-    testWidgets('open filters rows, close restores them', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('open filters rows, close restores them', (WidgetTester tester) async {
       const channel = 'testchannel';
       tester.view.physicalSize = const Size(1080, 2340);
       tester.view.devicePixelRatio = 3.0;
@@ -592,10 +517,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(
-        find.textContaining('visible apple', skipOffstage: false),
-        findsWidgets,
-      );
+      expect(find.textContaining('visible apple', skipOffstage: false), findsWidgets);
 
       await tester.tap(find.byIcon(Icons.expand_more));
       await tester.pumpAndSettle();
@@ -603,38 +525,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Search...'), findsOneWidget);
 
-      await tester.enterText(
-        find.byKey(const Key('message_input')),
-        'zzz-no-match',
-      );
+      await tester.enterText(find.byKey(const Key('message_input')), 'zzz-no-match');
       await tester.pump();
       await tester.pump();
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('visible apple', skipOffstage: false),
-        findsNothing,
-      );
-      expect(
-        find.textContaining('No matches', skipOffstage: false),
-        findsOneWidget,
-      );
+      expect(find.textContaining('visible apple', skipOffstage: false), findsNothing);
+      expect(find.textContaining('No matches', skipOffstage: false), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.expand_more));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Search'));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('visible apple', skipOffstage: false),
-        findsWidgets,
-      );
+      expect(find.textContaining('visible apple', skipOffstage: false), findsWidgets);
       expect(find.byKey(const Key('message_input')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
-  testWidgets('Notification bell gates only on unfocused mentions', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Notification bell gates only on unfocused mentions', (WidgetTester tester) async {
     final eventSub = FakeEventSubService();
     final irc = FakeIrcService();
     final ircRead = FakeIrcReadService();
@@ -664,41 +572,18 @@ void main() {
     ircRead.emitNotice('b', 'This room requires a verified email.');
     await tester.pump();
     expect(find.byKey(const Key('unread_mention_dot')), findsNothing);
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color,
-      isNull,
-    );
+    expect(tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color, isNull);
 
     // Mention in the focused channel keeps the bell calm.
-    ircRead.emitMessage(
-      TwitchMessage(
-        login: 'bob',
-        text: 'hey @me how are you',
-        channel: 'a',
-        messageId: 'm1',
-      ),
-    );
+    ircRead.emitMessage(TwitchMessage(login: 'bob', text: 'hey @me how are you', channel: 'a', messageId: 'm1'));
     await tester.pump();
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color,
-      isNull,
-    );
+    expect(tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color, isNull);
     expect(find.byKey(const Key('unread_mention_dot')), findsNothing);
 
     // Mention in the unfocused channel turns the bell red with a tab dot.
-    ircRead.emitMessage(
-      TwitchMessage(
-        login: 'carol',
-        text: 'hello @me',
-        channel: 'b',
-        messageId: 'm2',
-      ),
-    );
+    ircRead.emitMessage(TwitchMessage(login: 'carol', text: 'hello @me', channel: 'b', messageId: 'm2'));
     await tester.pump();
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color,
-      isNotNull,
-    );
+    expect(tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color, isNotNull);
     expect(find.byKey(const Key('unread_mention_dot')), findsOneWidget);
 
     Future<void> tapNamed(String name) async {
@@ -711,14 +596,7 @@ void main() {
     }
 
     void emitMention(String id) {
-      ircRead.emitMessage(
-        TwitchMessage(
-          login: 'carol',
-          text: 'hello @me',
-          channel: 'b',
-          messageId: id,
-        ),
-      );
+      ircRead.emitMessage(TwitchMessage(login: 'carol', text: 'hello @me', channel: 'b', messageId: id));
     }
 
     // Tab tap path: select 'b' to clear, then back to 'a' so 'b' reverts grey.
@@ -742,10 +620,7 @@ void main() {
     // exactly the path that used to leave the bell stale.
     emitMention('m6');
     await tester.pump();
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color,
-      isNotNull,
-    );
+    expect(tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color, isNotNull);
     final barSize = tester.getSize(find.byType(PageView));
     final barCenter = tester.getCenter(find.byType(PageView));
     final gesture = await tester.startGesture(barCenter);
@@ -757,10 +632,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump();
 
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color,
-      isNull,
-    );
+    expect(tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color, isNull);
     expect(find.byKey(const Key('unread_mention_dot')), findsNothing);
 
     // Panel open path: a new mention clears when the bell panel opens.
@@ -770,114 +642,70 @@ void main() {
     expect(find.byKey(const Key('unread_mention_dot')), findsOneWidget);
     await tester.tap(find.byIcon(Icons.notifications_active));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color,
-      isNull,
-    );
+    expect(tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color, isNull);
     expect(find.byKey(const Key('unread_mention_dot')), findsNothing);
   });
 
-  testWidgets(
-    'Whispers tab unlocks the composer and routes replies to the partner',
-    (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({'access_token': 'test_token'});
-      FlutterSecureStorage.setMockInitialValues({
-        'accounts':
-            '[{"login":"me","user_id":"42","access_token":"test_token"}]',
-        'active_login': 'me',
-      });
-      final eventSub = FakeEventSubService();
-      final irc = FakeIrcService();
-      final ircRead = FakeIrcReadService();
-      final recent = ConfigurableRecentMessagesService(const []);
-      await tester.pumpWidget(
-        TwitchChatApp(
-          key: UniqueKey(),
-          eventSubService: eventSub,
-          ircService: irc,
-          ircReadService: ircRead,
-          recentMessagesService: recent,
-        ),
-      );
-      await tester.pump();
+  testWidgets('Whispers tab unlocks the composer and routes replies to the partner', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({'access_token': 'test_token'});
+    FlutterSecureStorage.setMockInitialValues({
+      'accounts': '[{"login":"me","user_id":"42","access_token":"test_token"}]',
+      'active_login': 'me',
+    });
+    final eventSub = FakeEventSubService();
+    final irc = FakeIrcService();
+    final ircRead = FakeIrcReadService();
+    final recent = ConfigurableRecentMessagesService(const []);
+    await tester.pumpWidget(
+      TwitchChatApp(
+        key: UniqueKey(),
+        eventSubService: eventSub,
+        ircService: irc,
+        ircReadService: ircRead,
+        recentMessagesService: recent,
+      ),
+    );
+    await tester.pump();
 
-      for (final name in ['b', 'a']) {
-        await tester.tap(find.byTooltip('Add channels'));
-        await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField).last, name);
-        await tester.tap(find.text('Add', skipOffstage: false));
-        await tester.pump();
-      }
-      irc.triggerConnect();
-      ircRead.triggerConnect();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump();
-
-      eventSub.emitWhisper(
-        TwitchMessage(
-          login: 'carol',
-          text: 'hi',
-          channel: null,
-          messageId: 'w2',
-        ),
-      );
-      await tester.pump();
-      expect(
-        tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color,
-        isNotNull,
-      );
-
-      await tester.tap(find.byIcon(Icons.notifications_active));
+    for (final name in ['b', 'a']) {
+      await tester.tap(find.byTooltip('Add channels'));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color,
-        isNull,
-      );
-
-      // Mentions tab keeps the box locked.
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('message_input')))
-            .enabled,
-        isFalse,
-      );
-
-      await tester.tap(find.text('Whispers', skipOffstage: false));
-      await tester.pumpAndSettle();
-
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('message_input')))
-            .enabled,
-        isTrue,
-      );
-      expect(
-        find.text('Whisper to carol...', skipOffstage: false),
-        findsOneWidget,
-      );
-
-      // Plain text routes as a whisper to the latest partner and clears.
-      await tester.enterText(
-        find.byKey(const Key('message_input')),
-        'back at you',
-      );
-      await tester.tap(find.byIcon(Icons.send));
-      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, name);
+      await tester.tap(find.text('Add', skipOffstage: false));
       await tester.pump();
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('message_input')))
-            .controller!
-            .text,
-        isEmpty,
-      );
-    },
-  );
+    }
+    irc.triggerConnect();
+    ircRead.triggerConnect();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
 
-  testWidgets('Sending a reply dismisses the reply header', (
-    WidgetTester tester,
-  ) async {
+    eventSub.emitWhisper(TwitchMessage(login: 'carol', text: 'hi', channel: null, messageId: 'w2'));
+    await tester.pump();
+    expect(tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color, isNotNull);
+
+    await tester.tap(find.byIcon(Icons.notifications_active));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color, isNull);
+
+    // Mentions tab keeps the box locked.
+    expect(tester.widget<TextField>(find.byKey(const Key('message_input'))).enabled, isFalse);
+
+    await tester.tap(find.text('Whispers', skipOffstage: false));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(find.byKey(const Key('message_input'))).enabled, isTrue);
+    expect(find.text('Whisper to carol...', skipOffstage: false), findsOneWidget);
+
+    // Plain text routes as a whisper to the latest partner and clears.
+    await tester.enterText(find.byKey(const Key('message_input')), 'back at you');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byKey(const Key('message_input'))).controller!.text, isEmpty);
+  });
+
+  testWidgets('Sending a reply dismisses the reply header', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({'access_token': 'test_token'});
     FlutterSecureStorage.setMockInitialValues({
       'accounts': '[{"login":"me","user_id":"42","access_token":"test_token"}]',
@@ -911,18 +739,9 @@ void main() {
     ircRead.triggerJoin('a');
     await tester.pump();
 
-    ircRead.emitMessage(
-      TwitchMessage(
-        login: 'alice',
-        text: 'parent msg',
-        messageId: 'p1',
-        channel: 'a',
-      ),
-    );
+    ircRead.emitMessage(TwitchMessage(login: 'alice', text: 'parent msg', messageId: 'p1', channel: 'a'));
     await tester.pumpAndSettle();
-    await tester.longPress(
-      find.textContaining('alice: parent msg', skipOffstage: false),
-    );
+    await tester.longPress(find.textContaining('alice: parent msg', skipOffstage: false));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reply to message', skipOffstage: false));
     await tester.pumpAndSettle();
@@ -934,9 +753,7 @@ void main() {
     expect(find.textContaining('Replying to @alice'), findsNothing);
   });
 
-  testWidgets('Thread tab reopened from the dashboard replies to its thread', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Thread tab reopened from the dashboard replies to its thread', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({'access_token': 'test_token'});
     FlutterSecureStorage.setMockInitialValues({
       'accounts': '[{"login":"me","user_id":"42","access_token":"test_token"}]',
@@ -968,14 +785,7 @@ void main() {
     ircRead.triggerJoin('a');
     await tester.pump();
 
-    ircRead.emitMessage(
-      TwitchMessage(
-        login: 'alice',
-        text: 'parent msg',
-        messageId: 'p1',
-        channel: 'a',
-      ),
-    );
+    ircRead.emitMessage(TwitchMessage(login: 'alice', text: 'parent msg', messageId: 'p1', channel: 'a'));
     ircRead.emitMessage(
       TwitchMessage(
         login: 'bob',
@@ -990,12 +800,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Open the thread, then close the panel: the close drops the open root.
-    await tester.tap(
-      find.textContaining(
-        'Replying to @alice: parent msg',
-        skipOffstage: false,
-      ),
-    );
+    await tester.tap(find.textContaining('Replying to @alice: parent msg', skipOffstage: false));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
@@ -1052,29 +857,13 @@ void main() {
       replyToText: 'parent msg',
       channel: 'a',
     );
-    ircRead.emitMessage(
-      TwitchMessage(
-        login: 'alice',
-        text: 'parent msg',
-        messageId: 'p1',
-        channel: 'a',
-      ),
-    );
+    ircRead.emitMessage(TwitchMessage(login: 'alice', text: 'parent msg', messageId: 'p1', channel: 'a'));
     ircRead.emitMessage(reply('c1', 'first reply'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.textContaining('Replying to @alice: parent msg').first,
-    );
+    await tester.tap(find.textContaining('Replying to @alice: parent msg').first);
     await tester.pumpAndSettle();
 
-    ircRead.emitMessage(
-      TwitchMessage(
-        login: 'carol',
-        text: 'noise',
-        messageId: 'n1',
-        channel: 'a',
-      ),
-    );
+    ircRead.emitMessage(TwitchMessage(login: 'carol', text: 'noise', messageId: 'n1', channel: 'a'));
     ircRead.emitMessage(reply('c2', 'second reply'));
     await tester.pumpAndSettle();
 
@@ -1123,10 +912,7 @@ void main() {
 
     // The thread index knows the thread, but the live buffer does not hold its
     // rows, like a thread reopened from the archive.
-    final chat = ProviderScope.containerOf(
-      tester.element(find.byType(HomeScreen)),
-      listen: false,
-    ).read(chatProvider);
+    final chat = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)), listen: false).read(chatProvider);
     final now = DateTime.now();
     final root = TwitchMessage(
       login: 'alice',
@@ -1161,15 +947,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Active', skipOffstage: false));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.textContaining('old thread root', skipOffstage: false),
-    );
+    await tester.tap(find.textContaining('old thread root', skipOffstage: false));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byKey(const Key('message_input')),
-      'old thread reply',
-    );
+    await tester.enterText(find.byKey(const Key('message_input')), 'old thread reply');
     await tester.tap(find.byIcon(Icons.send));
     await tester.pumpAndSettle();
 
@@ -1221,20 +1002,12 @@ void main() {
 
     ScrollPosition positionOf(String channel) => tester
         .state<ScrollableState>(
-          find
-              .descendant(
-                of: find.byKey(ValueKey(channel)),
-                matching: find.byType(Scrollable),
-              )
-              .first,
+          find.descendant(of: find.byKey(ValueKey(channel)), matching: find.byType(Scrollable)).first,
         )
         .position;
 
     await tester.drag(
-      find.descendant(
-        of: find.byKey(const ValueKey(FakeHistory.testChannel)),
-        matching: find.byType(CustomScrollView),
-      ),
+      find.descendant(of: find.byKey(const ValueKey(FakeHistory.testChannel)), matching: find.byType(CustomScrollView)),
       const Offset(0, 1200),
     );
     await tester.pumpAndSettle();
@@ -1272,10 +1045,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.drag(
-      find.descendant(
-        of: find.byKey(const ValueKey(FakeHistory.testChannel)),
-        matching: find.byType(CustomScrollView),
-      ),
+      find.descendant(of: find.byKey(const ValueKey(FakeHistory.testChannel)), matching: find.byType(CustomScrollView)),
       const Offset(0, 1200),
     );
     await tester.pumpAndSettle();
@@ -1297,9 +1067,7 @@ void main() {
     );
   });
 
-  testWidgets('swiping away and back keeps a scrolled channel in place', (
-    tester,
-  ) async {
+  testWidgets('swiping away and back keeps a scrolled channel in place', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -1321,31 +1089,19 @@ void main() {
 
     ScrollPosition positionOf(String channel) => tester
         .state<ScrollableState>(
-          find
-              .descendant(
-                of: find.byKey(ValueKey(channel)),
-                matching: find.byType(Scrollable),
-              )
-              .first,
+          find.descendant(of: find.byKey(ValueKey(channel)), matching: find.byType(Scrollable)).first,
         )
         .position;
 
     await tester.drag(
-      find.descendant(
-        of: find.byKey(const ValueKey(FakeHistory.testChannel)),
-        matching: find.byType(CustomScrollView),
-      ),
+      find.descendant(of: find.byKey(const ValueKey(FakeHistory.testChannel)), matching: find.byType(CustomScrollView)),
       const Offset(0, 1200),
     );
     await tester.pumpAndSettle();
     final before = positionOf(FakeHistory.testChannel);
     expect(before.pixels, greaterThan(before.minScrollExtent));
 
-    await tester.fling(
-      find.byType(PageView).first,
-      const Offset(-400, 0),
-      2000,
-    );
+    await tester.fling(find.byType(PageView).first, const Offset(-400, 0), 2000);
     await tester.pumpAndSettle();
     await tester.fling(find.byType(PageView).first, const Offset(400, 0), 2000);
     await tester.pumpAndSettle();
@@ -1358,9 +1114,7 @@ void main() {
     );
   });
 
-  testWidgets('split chat focuses the pane the composer sends to', (
-    tester,
-  ) async {
+  testWidgets('split chat focuses the pane the composer sends to', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -1402,12 +1156,8 @@ void main() {
 
     // The split sits above the island, so neither pane keeps its gap.
     final clearing = [
-      ...tester
-          .widgetList<ChatView>(find.byType(ChatView))
-          .map((v) => v.clearsIsland),
-      ...tester
-          .widgetList<HistoryView>(find.byType(HistoryView))
-          .map((v) => v.clearsIsland),
+      ...tester.widgetList<ChatView>(find.byType(ChatView)).map((v) => v.clearsIsland),
+      ...tester.widgetList<HistoryView>(find.byType(HistoryView)).map((v) => v.clearsIsland),
     ];
     expect(clearing, isNotEmpty);
     expect(clearing.where((clears) => !clears).length, clearing.length);
@@ -1429,10 +1179,7 @@ void main() {
     await tester.pump();
 
     expect(irc.sent, isNotEmpty);
-    expect(
-      irc.sent.any((e) => e.channel == 'c' && e.text == 'hello c'),
-      isTrue,
-    );
+    expect(irc.sent.any((e) => e.channel == 'c' && e.text == 'hello c'), isTrue);
 
     // The active pane's close button returns to the pager.
     await tester.tap(find.byTooltip('Close split'));
@@ -1488,9 +1235,7 @@ void main() {
     expect(find.text('#a'), findsNWidgets(2));
   });
 
-  testWidgets('deleting the selected channel keeps the next tab', (
-    tester,
-  ) async {
+  testWidgets('deleting the selected channel keeps the next tab', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -1535,16 +1280,10 @@ void main() {
 
     final layout = tester.widget<TabbedLayout>(find.byType(TabbedLayout));
     expect(layout.tabs, ['a', 'c', 'd']);
-    expect(
-      layout.selectedIndex,
-      1,
-      reason: 'the next channel takes the deleted slot, not the last tab',
-    );
+    expect(layout.selectedIndex, 1, reason: 'the next channel takes the deleted slot, not the last tab');
   });
 
-  testWidgets('Reconnect refetch shows gaps and merges in order', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Reconnect refetch shows gaps and merges in order', (WidgetTester tester) async {
     {
       SharedPreferences.setMockInitialValues({
         'access_token': 'test_token',
@@ -1589,17 +1328,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining('old message', skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining(
-          'History: Not all messages retrieved',
-          skipOffstage: false,
-        ),
-        findsNothing,
-      );
+      expect(find.textContaining('old message', skipOffstage: false), findsOneWidget);
+      expect(find.textContaining('History: Not all messages retrieved', skipOffstage: false), findsNothing);
 
       fakeRead.triggerDisconnect();
       await tester.pump();
@@ -1608,21 +1338,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump();
 
-      expect(
-        find.textContaining('fresh message', skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('old message', skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining(
-          'History: Not all messages retrieved',
-          skipOffstage: false,
-        ),
-        findsOneWidget,
-      );
+      expect(find.textContaining('fresh message', skipOffstage: false), findsOneWidget);
+      expect(find.textContaining('old message', skipOffstage: false), findsOneWidget);
+      expect(find.textContaining('History: Not all messages retrieved', skipOffstage: false), findsOneWidget);
     }
     {
       SharedPreferences.setMockInitialValues({
@@ -1671,10 +1389,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('old history', skipOffstage: false),
-        findsOneWidget,
-      );
+      expect(find.textContaining('old history', skipOffstage: false), findsOneWidget);
 
       fakeIrc.triggerConnect();
       fakeIrcRead.triggerConnect();
@@ -1695,59 +1410,27 @@ void main() {
 
       // Live messages arrive while the re-fetch is still in flight.
       fakeIrcRead.emitMessage(
-        TwitchMessage(
-          login: 'carol',
-          text: 'live after reconnect',
-          channel: 'xqc',
-          messageId: 'c1',
-          timestamp: now,
-        ),
+        TwitchMessage(login: 'carol', text: 'live after reconnect', channel: 'xqc', messageId: 'c1', timestamp: now),
       );
       await tester.pump();
-      expect(
-        find.textContaining('live after reconnect', skipOffstage: false),
-        findsOneWidget,
-      );
+      expect(find.textContaining('live after reconnect', skipOffstage: false), findsOneWidget);
 
       refetchGate.complete();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump();
 
-      expect(
-        find.textContaining('missed message', skipOffstage: false),
-        findsOneWidget,
-      );
-      final liveY = tester
-          .getTopLeft(
-            find.textContaining('live after reconnect', skipOffstage: false),
-          )
-          .dy;
-      final missedY = tester
-          .getTopLeft(
-            find.textContaining('missed message', skipOffstage: false),
-          )
-          .dy;
-      expect(
-        liveY,
-        greaterThan(missedY),
-        reason: 'newer live messages must stay above re-fetched history',
-      );
-      final oldY = tester
-          .getTopLeft(find.textContaining('old history', skipOffstage: false))
-          .dy;
-      expect(
-        missedY,
-        greaterThan(oldY),
-        reason: 'missed history is newer than pre-disconnect messages',
-      );
+      expect(find.textContaining('missed message', skipOffstage: false), findsOneWidget);
+      final liveY = tester.getTopLeft(find.textContaining('live after reconnect', skipOffstage: false)).dy;
+      final missedY = tester.getTopLeft(find.textContaining('missed message', skipOffstage: false)).dy;
+      expect(liveY, greaterThan(missedY), reason: 'newer live messages must stay above re-fetched history');
+      final oldY = tester.getTopLeft(find.textContaining('old history', skipOffstage: false)).dy;
+      expect(missedY, greaterThan(oldY), reason: 'missed history is newer than pre-disconnect messages');
     }
   });
 
   group('Notification launch', () {
-    testWidgets('a cold-launch tap waits for saved channels to restore', (
-      tester,
-    ) async {
+    testWidgets('a cold-launch tap waits for saved channels to restore', (tester) async {
       SharedPreferences.setMockInitialValues({
         'channels': ['first', 'target'],
         'welcome_seen': true,
@@ -1757,9 +1440,7 @@ void main() {
       const channel = MethodChannel('ermchat/apns');
       String? launch = 'target';
       var cleared = false;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-        call,
-      ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
         if (call.method == 'launchChannel') return launch;
         if (call.method == 'clearLaunchChannel') {
           cleared = true;
@@ -1769,12 +1450,7 @@ void main() {
         if (call.method == 'blocked') return false;
         return null;
       });
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          channel,
-          null,
-        ),
-      );
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
 
       await tester.pumpWidget(
         TwitchChatApp(
@@ -1840,213 +1516,157 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets(
-      'Thread replies open from indicators and menus with full chains',
-      (WidgetTester tester) async {
-        {
-          const channel = 'testchannel';
-          final parent = TwitchMessage(
-            login: 'alice',
-            text: 'parent msg',
-            messageId: 'p1',
-            timestamp: now.subtract(const Duration(minutes: 5)),
-            channel: channel,
-          );
-          final child1 = TwitchMessage(
-            login: 'bob',
-            text: 'child one',
-            messageId: 'c1',
-            replyToParentId: 'p1',
-            replyToUser: 'alice',
-            replyToText: 'parent preview',
-            timestamp: now.subtract(const Duration(minutes: 4)),
-            isHistory: true,
-            channel: channel,
-          );
-          final child2 = TwitchMessage(
-            login: 'charlie',
-            text: 'child two',
-            messageId: 'c2',
-            replyToParentId: 'p1',
-            replyToUser: 'alice',
-            replyToText: 'parent preview',
-            timestamp: now.subtract(const Duration(minutes: 3)),
-            isHistory: true,
-            channel: channel,
-          );
-          await joinChannel(
-            tester,
-            channelName: channel,
-            history: [parent, child1, child2],
-          );
-
-          await tester.longPress(
-            find.textContaining('alice: parent msg', skipOffstage: false),
-          );
-          await tester.pumpAndSettle();
-
-          await tester.tap(find.text('View thread', skipOffstage: false));
-          await tester.pumpAndSettle();
-
-          expect(find.text('Thread', skipOffstage: false), findsOneWidget);
-          expect(
-            find.textContaining('parent msg', skipOffstage: false),
-            findsAtLeast(1),
-          );
-          expect(
-            find.textContaining('child one', skipOffstage: false),
-            findsAtLeast(1),
-          );
-          expect(
-            find.textContaining('child two', skipOffstage: false),
-            findsAtLeast(1),
-          );
-        }
-        {
-          const channel = 'testchannel';
-          final root = TwitchMessage(
-            login: 'alice',
-            text: 'root level',
-            messageId: 'd1',
-            timestamp: now.subtract(const Duration(minutes: 7)),
-            channel: channel,
-          );
-          final mid = TwitchMessage(
-            login: 'bob',
-            text: 'mid level',
-            messageId: 'd2',
-            replyToParentId: 'd1',
-            replyToUser: 'alice',
-            replyToText: 'root level',
-            timestamp: now.subtract(const Duration(minutes: 5)),
-            isHistory: true,
-            channel: channel,
-          );
-          final leaf = TwitchMessage(
-            login: 'charlie',
-            text: 'leaf level',
-            messageId: 'd3',
-            replyToParentId: 'd2',
-            replyToUser: 'bob',
-            replyToText: 'mid level',
-            timestamp: now.subtract(const Duration(minutes: 3)),
-            isHistory: true,
-            channel: channel,
-          );
-          await joinChannel(
-            tester,
-            channelName: channel,
-            history: [root, mid, leaf],
-          );
-
-          await tester.tap(
-            find.textContaining(
-              'Replying to @bob: mid level',
-              skipOffstage: false,
-            ),
-          );
-          await tester.pumpAndSettle();
-
-          expect(find.text('Thread', skipOffstage: false), findsOneWidget);
-          expect(
-            find.textContaining('root level', skipOffstage: false),
-            findsAtLeast(1),
-          );
-          expect(
-            find.textContaining('mid level', skipOffstage: false),
-            findsAtLeast(1),
-          );
-          expect(
-            find.textContaining('leaf level', skipOffstage: false),
-            findsAtLeast(1),
-          );
-        }
-      },
-    );
-
-    testWidgets(
-      'open thread panel survives scrollback trimming without going empty',
-      (WidgetTester tester) async {
+    testWidgets('Thread replies open from indicators and menus with full chains', (WidgetTester tester) async {
+      {
         const channel = 'testchannel';
-        // Small window so flooding live chat pushes the thread out quickly.
-        SharedPreferences.setMockInitialValues({'max_messages_per_channel': 5});
         final parent = TwitchMessage(
           login: 'alice',
-          text: 'thread root',
+          text: 'parent msg',
           messageId: 'p1',
           timestamp: now.subtract(const Duration(minutes: 5)),
           channel: channel,
         );
-        final child = TwitchMessage(
+        final child1 = TwitchMessage(
           login: 'bob',
-          text: 'child msg',
+          text: 'child one',
           messageId: 'c1',
           replyToParentId: 'p1',
-          replyThreadRootId: 'p1',
           replyToUser: 'alice',
-          replyToText: 'parent msg',
+          replyToText: 'parent preview',
           timestamp: now.subtract(const Duration(minutes: 4)),
+          isHistory: true,
           channel: channel,
         );
-        final irc = FakeIrcService();
-        final ircRead = FakeIrcReadService();
-        await joinChannel(
-          tester,
-          channelName: channel,
-          history: [parent, child],
-          irc: irc,
-          ircReadService: ircRead,
+        final child2 = TwitchMessage(
+          login: 'charlie',
+          text: 'child two',
+          messageId: 'c2',
+          replyToParentId: 'p1',
+          replyToUser: 'alice',
+          replyToText: 'parent preview',
+          timestamp: now.subtract(const Duration(minutes: 3)),
+          isHistory: true,
+          channel: channel,
         );
+        await joinChannel(tester, channelName: channel, history: [parent, child1, child2]);
 
-        await tester.pump();
-        await tester.pump();
-
-        await tester.tap(
-          find.textContaining('Replying to @alice', skipOffstage: false),
-        );
+        await tester.longPress(find.textContaining('alice: parent msg', skipOffstage: false));
         await tester.pumpAndSettle();
+
+        await tester.tap(find.text('View thread', skipOffstage: false));
+        await tester.pumpAndSettle();
+
         expect(find.text('Thread', skipOffstage: false), findsOneWidget);
-        expect(
-          find.textContaining('thread root', skipOffstage: false),
-          findsAtLeast(1),
+        expect(find.textContaining('parent msg', skipOffstage: false), findsAtLeast(1));
+        expect(find.textContaining('child one', skipOffstage: false), findsAtLeast(1));
+        expect(find.textContaining('child two', skipOffstage: false), findsAtLeast(1));
+      }
+      {
+        const channel = 'testchannel';
+        final root = TwitchMessage(
+          login: 'alice',
+          text: 'root level',
+          messageId: 'd1',
+          timestamp: now.subtract(const Duration(minutes: 7)),
+          channel: channel,
         );
+        final mid = TwitchMessage(
+          login: 'bob',
+          text: 'mid level',
+          messageId: 'd2',
+          replyToParentId: 'd1',
+          replyToUser: 'alice',
+          replyToText: 'root level',
+          timestamp: now.subtract(const Duration(minutes: 5)),
+          isHistory: true,
+          channel: channel,
+        );
+        final leaf = TwitchMessage(
+          login: 'charlie',
+          text: 'leaf level',
+          messageId: 'd3',
+          replyToParentId: 'd2',
+          replyToUser: 'bob',
+          replyToText: 'mid level',
+          timestamp: now.subtract(const Duration(minutes: 3)),
+          isHistory: true,
+          channel: channel,
+        );
+        await joinChannel(tester, channelName: channel, history: [root, mid, leaf]);
 
-        // Flood the channel so truncation evicts every thread member from
-        // the main chat buffer while the panel is open.
-        for (var i = 0; i < 12; i++) {
-          ircRead.emitMessage(
-            TwitchMessage(
-              login: 'user$i',
-              text: 'flood $i',
-              messageId: 'fl$i',
-              timestamp: now.add(Duration(seconds: i)),
-              channel: channel,
-            ),
-          );
-          await tester.pump();
-        }
+        await tester.tap(find.textContaining('Replying to @bob: mid level', skipOffstage: false));
         await tester.pumpAndSettle();
 
-        // The panel must not collapse to an empty state: the pinned root
-        // keeps the thread viewable even though the buffer forgot it.
-        expect(find.text('No messages found'), findsNothing);
-        expect(
-          find.textContaining('thread root', skipOffstage: false),
-          findsAtLeast(1),
-        );
-      },
-    );
+        expect(find.text('Thread', skipOffstage: false), findsOneWidget);
+        expect(find.textContaining('root level', skipOffstage: false), findsAtLeast(1));
+        expect(find.textContaining('mid level', skipOffstage: false), findsAtLeast(1));
+        expect(find.textContaining('leaf level', skipOffstage: false), findsAtLeast(1));
+      }
+    });
 
-    testWidgets('emote sheet survives a keyboard close and drags shut', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('open thread panel survives scrollback trimming without going empty', (WidgetTester tester) async {
+      const channel = 'testchannel';
+      // Small window so flooding live chat pushes the thread out quickly.
+      SharedPreferences.setMockInitialValues({'max_messages_per_channel': 5});
+      final parent = TwitchMessage(
+        login: 'alice',
+        text: 'thread root',
+        messageId: 'p1',
+        timestamp: now.subtract(const Duration(minutes: 5)),
+        channel: channel,
+      );
+      final child = TwitchMessage(
+        login: 'bob',
+        text: 'child msg',
+        messageId: 'c1',
+        replyToParentId: 'p1',
+        replyThreadRootId: 'p1',
+        replyToUser: 'alice',
+        replyToText: 'parent msg',
+        timestamp: now.subtract(const Duration(minutes: 4)),
+        channel: channel,
+      );
+      final irc = FakeIrcService();
+      final ircRead = FakeIrcReadService();
+      await joinChannel(tester, channelName: channel, history: [parent, child], irc: irc, ircReadService: ircRead);
+
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.textContaining('Replying to @alice', skipOffstage: false));
+      await tester.pumpAndSettle();
+      expect(find.text('Thread', skipOffstage: false), findsOneWidget);
+      expect(find.textContaining('thread root', skipOffstage: false), findsAtLeast(1));
+
+      // Flood the channel so truncation evicts every thread member from
+      // the main chat buffer while the panel is open.
+      for (var i = 0; i < 12; i++) {
+        ircRead.emitMessage(
+          TwitchMessage(
+            login: 'user$i',
+            text: 'flood $i',
+            messageId: 'fl$i',
+            timestamp: now.add(Duration(seconds: i)),
+            channel: channel,
+          ),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      // The panel must not collapse to an empty state: the pinned root
+      // keeps the thread viewable even though the buffer forgot it.
+      expect(find.text('No messages found'), findsNothing);
+      expect(find.textContaining('thread root', skipOffstage: false), findsAtLeast(1));
+    });
+
+    testWidgets('emote sheet survives a keyboard close and drags shut', (WidgetTester tester) async {
       {
         SharedPreferences.setMockInitialValues({'access_token': 'test_token'});
         // Resolved identity: the emote sheet toggle needs an enabled
         // composer, which now requires the session user (not just a token).
         FlutterSecureStorage.setMockInitialValues({
-          'accounts':
-              '[{"login":"me","user_id":"42","access_token":"test_token"}]',
+          'accounts': '[{"login":"me","user_id":"42","access_token":"test_token"}]',
           'active_login': 'me',
         });
         final irc = FakeIrcService();
@@ -2074,9 +1694,7 @@ void main() {
         await tester.pump();
         // The emote sheet stays up when the keyboard closes; tapping back
         // into the field dismisses it.
-        final field = tester.widget<TextField>(
-          find.byKey(const Key('message_input')),
-        );
+        final field = tester.widget<TextField>(find.byKey(const Key('message_input')));
         field.focusNode!.requestFocus();
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Emotes'));
@@ -2090,14 +1708,8 @@ void main() {
 
         await tester.tap(find.byTooltip('Emotes'));
         await tester.pumpAndSettle();
-        final tabSize = tester.getSize(
-          find.text('Recent', skipOffstage: false),
-        );
-        await tester.fling(
-          find.text('Recent', skipOffstage: false),
-          Offset(0, tabSize.height * 5),
-          1000,
-        );
+        final tabSize = tester.getSize(find.text('Recent', skipOffstage: false));
+        await tester.fling(find.text('Recent', skipOffstage: false), Offset(0, tabSize.height * 5), 1000);
         await tester.pumpAndSettle();
         expect(find.text('Recent'), findsNothing);
       }
@@ -2138,24 +1750,12 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('Ban, timeout and deletion notices render as system rows', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Ban, timeout and deletion notices render as system rows', (WidgetTester tester) async {
       final ircRead = FakeIrcReadService();
-      await setupChannel(
-        tester,
-        eventSub: FakeEventSubService(),
-        irc: FakeIrcService(),
-        ircReadService: ircRead,
-      );
+      await setupChannel(tester, eventSub: FakeEventSubService(), irc: FakeIrcService(), ircReadService: ircRead);
 
       ircRead.emitBan('baduser', isTimeout: false, channel: 'testchannel');
-      ircRead.emitBan(
-        'spammer',
-        isTimeout: true,
-        durationSeconds: 300,
-        channel: 'testchannel',
-      );
+      ircRead.emitBan('spammer', isTimeout: true, durationSeconds: 300, channel: 'testchannel');
       ircRead.emitBan('quiet', isTimeout: true, channel: 'testchannel');
       await tester.pump();
       Finder row(String t) => find.textContaining(t, skipOffstage: false);
@@ -2166,36 +1766,14 @@ void main() {
 
       // A tombstone for a message never seen, then a live row that is
       // deleted after a second row shifts it: the text stays, greyed out.
-      ircRead.emitDeleted(
-        'root-1',
-        'testchannel',
-        user: 'alice',
-        deletedMessageText: 'hello world',
-      );
+      ircRead.emitDeleted('root-1', 'testchannel', user: 'alice', deletedMessageText: 'hello world');
       ircRead.emitMessage(
-        TwitchMessage(
-          login: 'bob',
-          text: 'will be deleted',
-          channel: 'testchannel',
-          messageId: 'live-1',
-        ),
+        TwitchMessage(login: 'bob', text: 'will be deleted', channel: 'testchannel', messageId: 'live-1'),
       );
       await tester.pump();
-      ircRead.emitMessage(
-        TwitchMessage(
-          login: 'carol',
-          text: 'shift me',
-          channel: 'testchannel',
-          messageId: 'live-2',
-        ),
-      );
+      ircRead.emitMessage(TwitchMessage(login: 'carol', text: 'shift me', channel: 'testchannel', messageId: 'live-2'));
       await tester.pump();
-      ircRead.emitDeleted(
-        'live-1',
-        'testchannel',
-        user: 'mod',
-        deletedMessageText: 'will be deleted',
-      );
+      ircRead.emitDeleted('live-1', 'testchannel', user: 'mod', deletedMessageText: 'will be deleted');
       await tester.pump();
       expect(row('A message from alice was deleted'), findsOneWidget);
       expect(row('hello world'), findsAtLeast(1));
@@ -2203,9 +1781,7 @@ void main() {
     });
   });
 
-  testWidgets('Autocomplete suggests users and commands and inserts picks', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Autocomplete suggests users and commands and inserts picks', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({'access_token': 'test_token'});
     // Resolved identity: typing needs an enabled composer.
     FlutterSecureStorage.setMockInitialValues({
@@ -2231,14 +1807,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'xqc');
     await tester.tap(find.text('Add', skipOffstage: false));
     await tester.pump();
-    ircRead.emitMessage(
-      TwitchMessage(
-        login: 'UserOne',
-        text: 'hello chat',
-        channel: 'xqc',
-        messageId: 'm1',
-      ),
-    );
+    ircRead.emitMessage(TwitchMessage(login: 'UserOne', text: 'hello chat', channel: 'xqc', messageId: 'm1'));
     await tester.pump();
     irc.triggerConnect(joinChannel: 'xqc');
     ircRead.triggerConnect(joinChannel: 'xqc');
@@ -2246,9 +1815,8 @@ void main() {
 
     final input = find.byKey(const Key('message_input'));
     final dropdown = find.byKey(const Key('autocomplete_dropdown'));
-    void select(Suggestion suggestion) => tester
-        .widget<AutocompleteDropdown>(find.byType(AutocompleteDropdown))
-        .onSelect(suggestion);
+    void select(Suggestion suggestion) =>
+        tester.widget<AutocompleteDropdown>(find.byType(AutocompleteDropdown)).onSelect(suggestion);
     String text() => tester.widget<TextField>(input).controller!.text;
 
     // One character is too short to suggest.
@@ -2258,13 +1826,7 @@ void main() {
 
     await tester.enterText(input, 'Us');
     await tester.pump();
-    expect(
-      find.descendant(
-        of: dropdown,
-        matching: find.text('UserOne', skipOffstage: false),
-      ),
-      findsOneWidget,
-    );
+    expect(find.descendant(of: dropdown, matching: find.text('UserOne', skipOffstage: false)), findsOneWidget);
 
     await tester.enterText(input, '@Us');
     await tester.pump();
@@ -2276,10 +1838,7 @@ void main() {
     await tester.enterText(input, '/');
     await tester.pump();
     for (final command in ['/me', '/color', '/ban']) {
-      expect(
-        find.descendant(of: dropdown, matching: find.text(command)),
-        findsOneWidget,
-      );
+      expect(find.descendant(of: dropdown, matching: find.text(command)), findsOneWidget);
     }
     select(const CommandSuggestion(command: '/me'));
     await tester.pump();
@@ -2293,13 +1852,8 @@ void main() {
     // The usage write is fire-and-forget; two pumps flush its microtasks.
     await tester.pump();
     await tester.pump();
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(HomeScreen)),
-    );
-    expect(
-      container.read(emoteUsageRegistryProvider).recentEmoteIds,
-      contains('recent-e1'),
-    );
+    final container = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+    expect(container.read(emoteUsageRegistryProvider).recentEmoteIds, contains('recent-e1'));
     await tester.pumpAndSettle();
   });
 
@@ -2311,10 +1865,7 @@ void main() {
   Future<void> joinChannel(WidgetTester tester, String name) async {
     await tester.tap(find.byTooltip('Add channels'));
     await tester.pumpAndSettle();
-    final dialogField = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextField),
-    );
+    final dialogField = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
     await tester.enterText(dialogField, name);
     await tester.tap(find.text('Add', skipOffstage: false).last);
     await tester.pumpAndSettle();
@@ -2322,9 +1873,7 @@ void main() {
   }
 
   group('Channel bar', () {
-    testWidgets('Joining a channel selects it, not its neighbor', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Joining a channel selects it, not its neighbor', (WidgetTester tester) async {
       await tester.pumpWidget(TwitchChatApp(key: UniqueKey()));
       await tester.pump();
 
@@ -2381,91 +1930,66 @@ void main() {
     );
   }
 
-  testWidgets(
-    'SevenTV list updates reuse elements across inserts and removals',
-    (WidgetTester tester) async {
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        usageFlushDelay: Duration.zero,
-        removeCachedFile: (url) async {},
-      );
-      manager.updateSevenTvEmotes(
-        'ch',
-        added: [
-          sevenTv('a', 'Alpha'),
-          sevenTv('c', 'Charlie'),
-          sevenTv('d', 'Delta'),
-        ],
-      );
+  testWidgets('SevenTV list updates reuse elements across inserts and removals', (WidgetTester tester) async {
+    final manager = EmoteManager(
+      fetchStagger: Duration.zero,
+      usageFlushDelay: Duration.zero,
+      removeCachedFile: (url) async {},
+    );
+    manager.updateSevenTvEmotes('ch', added: [sevenTv('a', 'Alpha'), sevenTv('c', 'Charlie'), sevenTv('d', 'Delta')]);
 
-      await tester.pumpWidget(wrapEmoteMenu(manager));
-      await tester.tap(find.text('Channel', skipOffstage: false));
-      // The loading band animates indefinitely, so pump fixed durations
-      // instead of pumpAndSettle (which would never settle).
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpWidget(wrapEmoteMenu(manager));
+    await tester.tap(find.text('Channel', skipOffstage: false));
+    // The loading band animates indefinitely, so pump fixed durations
+    // instead of pumpAndSettle (which would never settle).
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
-      final alphaElement = tester.element(find.byKey(const ValueKey('a')));
-      final deltaElement = tester.element(find.byKey(const ValueKey('d')));
+    final alphaElement = tester.element(find.byKey(const ValueKey('a')));
+    final deltaElement = tester.element(find.byKey(const ValueKey('d')));
 
-      void expectReused() {
-        expect(
-          tester.element(find.byKey(const ValueKey('a'))),
-          same(alphaElement),
-        );
-        expect(
-          tester.element(find.byKey(const ValueKey('d'))),
-          same(deltaElement),
-        );
-      }
+    void expectReused() {
+      expect(tester.element(find.byKey(const ValueKey('a'))), same(alphaElement));
+      expect(tester.element(find.byKey(const ValueKey('d'))), same(deltaElement));
+    }
 
-      // Keyed reconciliation: neighbors keep their elements on insert/remove.
-      manager.updateSevenTvEmotes('ch', added: [sevenTv('b', 'Bravo')]);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expectReused();
-      expect(find.byKey(const ValueKey('b')), findsOneWidget);
+    // Keyed reconciliation: neighbors keep their elements on insert/remove.
+    manager.updateSevenTvEmotes('ch', added: [sevenTv('b', 'Bravo')]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expectReused();
+    expect(find.byKey(const ValueKey('b')), findsOneWidget);
 
-      manager.updateSevenTvEmotes('ch', removedIds: ['b']);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expectReused();
-      expect(find.byKey(const ValueKey('b')), findsNothing);
+    manager.updateSevenTvEmotes('ch', removedIds: ['b']);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expectReused();
+    expect(find.byKey(const ValueKey('b')), findsNothing);
 
-      SharedPreferences.setMockInitialValues({'emote_sort_order': 'newest'});
-      await Settings.bind();
-      addTearDown(() => Settings.emoteSortOrder.set('name'));
-      final sorted = EmoteManager(
-        fetchStagger: Duration.zero,
-        usageFlushDelay: Duration.zero,
-        removeCachedFile: (url) async {},
-      );
-      sorted.updateSevenTvEmotes(
-        'ch',
-        added: [sevenTv('a', 'Alpha'), sevenTv('c', 'Charlie')],
-      );
+    SharedPreferences.setMockInitialValues({'emote_sort_order': 'newest'});
+    await Settings.bind();
+    addTearDown(() => Settings.emoteSortOrder.set('name'));
+    final sorted = EmoteManager(
+      fetchStagger: Duration.zero,
+      usageFlushDelay: Duration.zero,
+      removeCachedFile: (url) async {},
+    );
+    sorted.updateSevenTvEmotes('ch', added: [sevenTv('a', 'Alpha'), sevenTv('c', 'Charlie')]);
 
-      await tester.pumpWidget(wrapEmoteMenu(sorted));
-      await tester.tap(find.text('Channel', skipOffstage: false));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byKey(const ValueKey('a')), findsOneWidget);
+    await tester.pumpWidget(wrapEmoteMenu(sorted));
+    await tester.tap(find.text('Channel', skipOffstage: false));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('a')), findsOneWidget);
 
-      sorted.updateSevenTvEmotes('ch', added: [sevenTv('b', 'Bravo')]);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(
-        find.byKey(const ValueKey('b')),
-        findsOneWidget,
-        reason: 'a live delta must reach the sorted grid',
-      );
-    },
-  );
+    sorted.updateSevenTvEmotes('ch', added: [sevenTv('b', 'Bravo')]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('b')), findsOneWidget, reason: 'a live delta must reach the sorted grid');
+  });
 
   group('Chat notices and snackbars', () {
-    testWidgets('notice floats above the composer, acts, and dismisses', (
-      tester,
-    ) async {
+    testWidgets('notice floats above the composer, acts, and dismisses', (tester) async {
       final controller = ChatNoticeController();
       addTearDown(controller.dispose);
       await tester.pumpWidget(noticeHarness(controller));
@@ -2475,9 +1999,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       final barBottom = tester.getBottomLeft(find.text('hello')).dy;
-      final composerTop = tester
-          .getTopLeft(find.byKey(const Key('notice-composer')))
-          .dy;
+      final composerTop = tester.getTopLeft(find.byKey(const Key('notice-composer'))).dy;
       expect(composerTop, greaterThan(barBottom));
       // Overlay: the chat keeps its size instead of shrinking.
       expect(tester.getSize(find.byKey(const Key('notice-chat'))), chatSize);
@@ -2487,11 +2009,7 @@ void main() {
       expect(find.text('hello'), findsNothing);
 
       var pressed = 0;
-      controller.show(
-        'copied',
-        actionLabel: 'Paste',
-        onAction: () => pressed++,
-      );
+      controller.show('copied', actionLabel: 'Paste', onAction: () => pressed++);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       await tester.tap(find.text('Paste'));
@@ -2528,9 +2046,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('menu closes the keyboard so it never opens under it', (
-      tester,
-    ) async {
+    testWidgets('menu closes the keyboard so it never opens under it', (tester) async {
       final focus = FocusNode();
       addTearDown(focus.dispose);
       var searched = false;
@@ -2569,9 +2085,7 @@ void main() {
     expect(find.byKey(const Key('pip-thread')), findsNothing);
 
     BuildContext? body;
-    await tester.pumpWidget(
-      pipCollapseHarness(isInPip: false, onBodyContext: (c) => body ??= c),
-    );
+    await tester.pumpWidget(pipCollapseHarness(isInPip: false, onBodyContext: (c) => body ??= c));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pip-composer')), findsOneWidget);
     expect(find.byKey(const Key('pip-thread')), findsOneWidget);
@@ -2586,9 +2100,7 @@ void main() {
   });
 
   group('Background channel window', () {
-    testWidgets('a background channel freezes and catches up on refocus', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('a background channel freezes and catches up on refocus', (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({});
       final irc = FakeIrcService();
@@ -2614,9 +2126,7 @@ void main() {
       }
 
       Future<void> focusTab(String name) async {
-        await tester.tap(
-          find.descendant(of: find.byType(TabBar), matching: find.text(name)),
-        );
+        await tester.tap(find.descendant(of: find.byType(TabBar), matching: find.text(name)));
         await tester.pumpAndSettle();
       }
 
@@ -2627,19 +2137,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump();
 
-      ircRead.emitMessage(
-        TwitchMessage(
-          login: 'alice',
-          text: 'alpha first',
-          channel: 'alpha',
-          messageId: 'a1',
-        ),
-      );
+      ircRead.emitMessage(TwitchMessage(login: 'alice', text: 'alpha first', channel: 'alpha', messageId: 'a1'));
       await tester.pump();
-      expect(
-        find.textContaining('alpha first', skipOffstage: false),
-        findsOneWidget,
-      );
+      expect(find.textContaining('alpha first', skipOffstage: false), findsOneWidget);
 
       // Join beta and focus it; alpha stays mounted as the adjacent page.
       await join('beta');
@@ -2647,46 +2147,21 @@ void main() {
       await tester.pump();
       await focusTab('beta');
 
-      ircRead.emitMessage(
-        TwitchMessage(
-          login: 'bob',
-          text: 'alpha second',
-          channel: 'alpha',
-          messageId: 'a2',
-        ),
-      );
-      ircRead.emitMessage(
-        TwitchMessage(
-          login: 'carol',
-          text: 'beta first',
-          channel: 'beta',
-          messageId: 'b1',
-        ),
-      );
+      ircRead.emitMessage(TwitchMessage(login: 'bob', text: 'alpha second', channel: 'alpha', messageId: 'a2'));
+      ircRead.emitMessage(TwitchMessage(login: 'carol', text: 'beta first', channel: 'beta', messageId: 'b1'));
       await tester.pump();
 
       // The focused channel updates; the background one holds its last frame.
-      expect(
-        find.textContaining('beta first', skipOffstage: false),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('alpha second', skipOffstage: false),
-        findsNothing,
-      );
+      expect(find.textContaining('beta first', skipOffstage: false), findsOneWidget);
+      expect(find.textContaining('alpha second', skipOffstage: false), findsNothing);
 
       // Refocusing alpha flushes the messages it missed.
       await focusTab('alpha');
-      expect(
-        find.textContaining('alpha second', skipOffstage: false),
-        findsOneWidget,
-      );
+      expect(find.textContaining('alpha second', skipOffstage: false), findsOneWidget);
     });
   });
 
-  testWidgets('a display setting rebuilds rows already on screen', (
-    tester,
-  ) async {
+  testWidgets('a display setting rebuilds rows already on screen', (tester) async {
     addTearDown(() => Settings.showTimestamps.set(true));
     final fakeIrcRead = FakeIrcReadService();
     await tester.pumpWidget(
@@ -2705,31 +2180,18 @@ void main() {
     await tester.tap(find.text('Add', skipOffstage: false));
     await tester.pump();
 
-    fakeIrcRead.emitMessage(
-      TwitchMessage(
-        login: 'xqc',
-        text: 'hello chat',
-        channel: 'xqc',
-        messageId: 'display-1',
-      ),
-    );
+    fakeIrcRead.emitMessage(TwitchMessage(login: 'xqc', text: 'hello chat', channel: 'xqc', messageId: 'display-1'));
     await tester.pump();
     await tester.pumpAndSettle();
 
     ChatMessageTile tile() => tester.widget<ChatMessageTile>(
-      find.byWidgetPredicate(
-        (w) => w is ChatMessageTile && w.message.text == 'hello chat',
-      ),
+      find.byWidgetPredicate((w) => w is ChatMessageTile && w.message.text == 'hello chat'),
     );
     expect(tile().showTimestamp, isTrue);
 
     Settings.showTimestamps.set(false);
     await tester.pump();
-    expect(
-      tile().showTimestamp,
-      isFalse,
-      reason: 'the cached row was not rebuilt for the new setting',
-    );
+    expect(tile().showTimestamp, isFalse, reason: 'the cached row was not rebuilt for the new setting');
   });
 }
 
@@ -2738,16 +2200,7 @@ class _RecordingIrcService extends FakeIrcService {
   final sent = <({String channel, String text, String? replyParent})>[];
 
   @override
-  void sendMessage(
-    String channelName,
-    String text, {
-    String? replyParentMessageId,
-    String? clientNonce,
-  }) {
-    sent.add((
-      channel: channelName,
-      text: text,
-      replyParent: replyParentMessageId,
-    ));
+  void sendMessage(String channelName, String text, {String? replyParentMessageId, String? clientNonce}) {
+    sent.add((channel: channelName, text: text, replyParent: replyParentMessageId));
   }
 }

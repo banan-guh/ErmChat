@@ -14,8 +14,7 @@ import 'widget_test_harness.dart';
 
 mixin _Unimplemented {
   @override
-  Never noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('$runtimeType.${invocation.memberName}');
+  Never noSuchMethod(Invocation invocation) => throw UnimplementedError('$runtimeType.${invocation.memberName}');
 }
 
 class _UnusedCommandHandler with _Unimplemented implements CommandHandler {}
@@ -58,21 +57,13 @@ class _SpamConn with _Unimplemented implements ChatConnectionManager {
   bool isCommandText(String text) => sender.isCommandText(text);
 
   @override
-  Duration repeatDelay(
-    String channel, {
-    Duration? gap,
-    Duration? privilegedGap,
-  }) {
+  Duration repeatDelay(String channel, {Duration? gap, Duration? privilegedGap}) {
     delayCalls++;
     return delays.isEmpty ? const Duration(seconds: 1) : delays.removeAt(0);
   }
 
   @override
-  Future<void> doSendMessage(
-    String text,
-    String channel, {
-    TwitchMessage? replyTo,
-  }) async {
+  Future<void> doSendMessage(String text, String channel, {TwitchMessage? replyTo}) async {
     sent.add(text);
   }
 
@@ -149,9 +140,7 @@ void main() {
     HomeScreen.disableJoinSpinner = true;
   });
 
-  testWidgets('spam never starts or continues for a command macro', (
-    tester,
-  ) async {
+  testWidgets('spam never starts or continues for a command macro', (tester) async {
     final macros = <String, String>{'repeat': 'hello'};
     final blocked = _spamComposer(macros);
     macros['repeat'] = '/ban friend';
@@ -168,36 +157,19 @@ void main() {
     expect(edited.conn.delayCalls, 1);
     macros['repeat'] = '/ban friend';
     await tester.pump(const Duration(seconds: 1));
-    expect(
-      edited.conn.sent,
-      isEmpty,
-      reason: 'spam continued after the macro became a command',
-    );
-    expect(
-      edited.conn.delayCalls,
-      1,
-      reason: 'command macro reached the repeat loop',
-    );
+    expect(edited.conn.sent, isEmpty, reason: 'spam continued after the macro became a command');
+    expect(edited.conn.delayCalls, 1, reason: 'command macro reached the repeat loop');
     blocked.composer.dispose();
     edited.composer.dispose();
   });
 
-  testWidgets('a zero repeat delay sends once without a zero-delay loop', (
-    tester,
-  ) async {
-    final spam = _spamComposer(
-      {},
-      delays: [Duration.zero, Duration.zero, Duration.zero],
-    );
+  testWidgets('a zero repeat delay sends once without a zero-delay loop', (tester) async {
+    final spam = _spamComposer({}, delays: [Duration.zero, Duration.zero, Duration.zero]);
     spam.composer.messageController.text = 'hello';
     spam.composer.startSpam();
     await tester.pump(const Duration(seconds: 5));
     expect(spam.conn.sent, ['hello']);
-    expect(
-      spam.conn.delayCalls,
-      3,
-      reason: 'a zero delay re-armed the repeat timer',
-    );
+    expect(spam.conn.delayCalls, 3, reason: 'a zero delay re-armed the repeat timer');
     spam.composer.dispose();
   });
 
@@ -217,10 +189,7 @@ void main() {
     for (var i = 0; i < ComposerController.maxSentHistory + 5; i++) {
       send('m$i');
     }
-    expect(
-      c.composer.sentHistory.value.length,
-      ComposerController.maxSentHistory,
-    );
+    expect(c.composer.sentHistory.value.length, ComposerController.maxSentHistory);
     expect(c.composer.sentHistory.value.first, 'm54');
 
     c.composer.messageController.text = 'draft';
@@ -290,9 +259,7 @@ void main() {
             threadPanel: const SizedBox.shrink(),
             mentionsPanel: const SizedBox.shrink(),
             modViewPanel: const SizedBox.shrink(),
-            emotePickerBuilder:
-                (_, {required sheetBoxHeight, required inset}) =>
-                    const SizedBox.shrink(),
+            emotePickerBuilder: (_, {required sheetBoxHeight, required inset}) => const SizedBox.shrink(),
             autocomplete: const SizedBox.shrink(),
           ),
         ),
@@ -324,13 +291,9 @@ void main() {
       onBodyBuild: (inner) => scope = IslandScope.maybeOf(inner),
     );
     await tester.pumpAndSettle();
-    double islandGap() =>
-        800 - tester.getRect(find.byKey(const ValueKey('composer_island'))).top;
+    double islandGap() => 800 - tester.getRect(find.byKey(const ValueKey('composer_island'))).top;
 
-    expect(
-      scope!.metrics.clearance(),
-      moreOrLessEquals(islandGap(), epsilon: 1),
-    );
+    expect(scope!.metrics.clearance(), moreOrLessEquals(islandGap(), epsilon: 1));
     expect(
       scope!.metrics.clearance(page: 'chan'),
       moreOrLessEquals(islandGap(), epsilon: 1),
@@ -341,18 +304,13 @@ void main() {
     // coming or going and kept its first frame's height.
     status.value = 40;
     await tester.pumpAndSettle();
-    expect(
-      scope!.metrics.clearance(),
-      moreOrLessEquals(islandGap(), epsilon: 1),
-    );
+    expect(scope!.metrics.clearance(), moreOrLessEquals(islandGap(), epsilon: 1));
   });
 
   // Shipped bug: the body's viewPadding loses the nav bar under the keyboard,
   // so a closing keyboard dragged the field past its rest, and it climbed
   // back as the row reappeared.
-  testWidgets('a keyboard close never dips the field below its rest', (
-    tester,
-  ) async {
+  testWidgets('a keyboard close never dips the field below its rest', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(bottom: 42);
@@ -360,12 +318,7 @@ void main() {
     addTearDown(tester.view.reset);
     final focus = FocusNode();
     addTearDown(focus.dispose);
-    await pumpBody(
-      tester,
-      focus: focus,
-      keyboardHidesButtons: true,
-      bottomBar: const SizedBox(height: 48),
-    );
+    await pumpBody(tester, focus: focus, keyboardHidesButtons: true, bottomBar: const SizedBox(height: 48));
     await tester.pumpAndSettle();
     final field = find.byKey(const Key('message_input'));
     final rest = tester.getRect(field).bottom;
@@ -417,21 +370,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(
-      tester.getRect(island).bottom,
-      closeTo(800 - 300, 0.5),
-      reason: 'edge to edge stays on the body bottom',
-    );
+    expect(tester.getRect(island).bottom, closeTo(800 - 300, 0.5), reason: 'edge to edge stays on the body bottom');
     expect(
       tester.getSize(island).height,
       closeTo(tester.getSize(field).height, 1.0),
       reason: 'the row is clipped away, leaving the field',
     );
-    expect(
-      tester.getSize(island).height,
-      lessThan(openHeight),
-      reason: 'the bar collapses while typing',
-    );
+    expect(tester.getSize(island).height, lessThan(openHeight), reason: 'the bar collapses while typing');
   });
 
   Future<void> moveKeyboard(WidgetTester tester, List<double> insets) async {
@@ -495,22 +440,7 @@ void main() {
       await tick(kb);
     }
     await tester.pump(const Duration(milliseconds: 400));
-    for (final kb in <double>[
-      100,
-      50,
-      20,
-      12.1,
-      8.2,
-      4.6,
-      2.5,
-      1.4,
-      1.1,
-      0.7,
-      0.4,
-      0.4,
-      0.0,
-      0.0,
-    ]) {
+    for (final kb in <double>[100, 50, 20, 12.1, 8.2, 4.6, 2.5, 1.4, 1.1, 0.7, 0.4, 0.4, 0.0, 0.0]) {
       await tick(kb);
     }
     await tester.pump(const Duration(milliseconds: 400));
@@ -518,78 +448,68 @@ void main() {
     expect(focus.hasFocus, isFalse);
   });
 
-  testWidgets(
-    'keyboard ticks cache the body, request frames, and learn height',
-    (tester) async {
-      tester.view.physicalSize = const Size(400, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+  testWidgets('keyboard ticks cache the body, request frames, and learn height', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
 
-      Future<FocusNode> fresh() async {
-        tester.view.viewInsets = FakeViewPadding.zero;
-        tester.view.padding = FakeViewPadding.zero;
-        tester.view.viewPadding = FakeViewPadding.zero;
-        final focus = FocusNode();
-        addTearDown(focus.dispose);
-        await pumpBody(tester, focus: focus, dismissUnfocuses: true);
-        await tester.pumpAndSettle();
-        return focus;
-      }
-
-      // Without a stacked player the body ignores the keyboard numbers, so a
-      // gesture must not rebuild it (a few hundred elements on open and close).
-      await fresh();
-      final builds = <double>[];
-      final blindFocus = FocusNode();
-      addTearDown(blindFocus.dispose);
-      await pumpBody(
-        tester,
-        focus: blindFocus,
-        keyboardHs: builds,
-        bodyReadsKeyboard: false,
-      );
+    Future<FocusNode> fresh() async {
+      tester.view.viewInsets = FakeViewPadding.zero;
+      tester.view.padding = FakeViewPadding.zero;
+      tester.view.viewPadding = FakeViewPadding.zero;
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      await pumpBody(tester, focus: focus, dismissUnfocuses: true);
       await tester.pumpAndSettle();
-      builds.clear();
-      await moveKeyboard(tester, [100, 200, 300]);
-      await tester.pump(const Duration(milliseconds: 400));
-      await moveKeyboard(tester, [200, 100, 0]);
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(builds, isEmpty);
+      return focus;
+    }
 
-      // Inset ticks land inside Android's frame. With no frame already
-      // requested, each one missed its vsync and a reopen after unfocus drew
-      // at 30fps.
-      await fresh();
-      for (final kb in <double>[100, 200, 300]) {
-        tester.view.viewInsets = FakeViewPadding(bottom: kb);
-        await tester.pump(const Duration(milliseconds: 16));
-        expect(tester.binding.hasScheduledFrame, isTrue, reason: 'kb=$kb');
-      }
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(tester.binding.hasScheduledFrame, isFalse, reason: 'settled');
+    // Without a stacked player the body ignores the keyboard numbers, so a
+    // gesture must not rebuild it (a few hundred elements on open and close).
+    await fresh();
+    final builds = <double>[];
+    final blindFocus = FocusNode();
+    addTearDown(blindFocus.dispose);
+    await pumpBody(tester, focus: blindFocus, keyboardHs: builds, bodyReadsKeyboard: false);
+    await tester.pumpAndSettle();
+    builds.clear();
+    await moveKeyboard(tester, [100, 200, 300]);
+    await tester.pump(const Duration(milliseconds: 400));
+    await moveKeyboard(tester, [200, 100, 0]);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(builds, isEmpty);
 
-      // An IME that stalls mid-close settles at a partial height. Learning it
-      // made the next open assume that height, then flip decisions on settle.
-      final focus = await fresh();
-      final keyboardHs = <double>[];
-      await pumpBody(tester, focus: focus, keyboardHs: keyboardHs);
-      await tester.pumpAndSettle();
-      await moveKeyboard(tester, [100, 200, 300]);
-      await tester.pump(const Duration(milliseconds: 400));
-      await moveKeyboard(tester, [250, 200]);
-      await tester.pump(const Duration(milliseconds: 200));
-      await moveKeyboard(tester, [100, 0]);
-      await tester.pump(const Duration(milliseconds: 400));
+    // Inset ticks land inside Android's frame. With no frame already
+    // requested, each one missed its vsync and a reopen after unfocus drew
+    // at 30fps.
+    await fresh();
+    for (final kb in <double>[100, 200, 300]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: kb);
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.binding.hasScheduledFrame, isTrue, reason: 'kb=$kb');
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: 'settled');
 
-      keyboardHs.clear();
-      await moveKeyboard(tester, [30]);
-      expect(keyboardHs.first, 300, reason: 'next open uses the real height');
-    },
-  );
+    // An IME that stalls mid-close settles at a partial height. Learning it
+    // made the next open assume that height, then flip decisions on settle.
+    final focus = await fresh();
+    final keyboardHs = <double>[];
+    await pumpBody(tester, focus: focus, keyboardHs: keyboardHs);
+    await tester.pumpAndSettle();
+    await moveKeyboard(tester, [100, 200, 300]);
+    await tester.pump(const Duration(milliseconds: 400));
+    await moveKeyboard(tester, [250, 200]);
+    await tester.pump(const Duration(milliseconds: 200));
+    await moveKeyboard(tester, [100, 0]);
+    await tester.pump(const Duration(milliseconds: 400));
 
-  testWidgets('typing a new line lifts the chat with the growing field', (
-    tester,
-  ) async {
+    keyboardHs.clear();
+    await moveKeyboard(tester, [30]);
+    expect(keyboardHs.first, 300, reason: 'next open uses the real height');
+  });
+
+  testWidgets('typing a new line lifts the chat with the growing field', (tester) async {
     IslandMetrics? metrics;
     double clearance() => metrics?.clearance() ?? 0;
     final text = TextEditingController();
@@ -607,10 +527,8 @@ void main() {
       },
     );
     await tester.pumpAndSettle();
-    final screenH =
-        tester.view.physicalSize.height / tester.view.devicePixelRatio;
-    double fieldGap() =>
-        screenH - tester.getRect(find.byKey(const Key('message_input'))).top;
+    final screenH = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    double fieldGap() => screenH - tester.getRect(find.byKey(const Key('message_input'))).top;
     focus.requestFocus();
     await tester.pump();
     for (var line = 2; line <= 4; line++) {
@@ -653,8 +571,7 @@ void main() {
     final island = find.byKey(const ValueKey('composer_island'));
     final bar = find.byKey(const Key('test_bar'));
     double hiddenFieldGap() =>
-        tester.getRect(find.byType(ChatBody)).bottom -
-        tester.getRect(find.byKey(const Key('message_input'))).top;
+        tester.getRect(find.byType(ChatBody)).bottom - tester.getRect(find.byKey(const Key('message_input'))).top;
     // Two lines typed before the keyboard opens and hides the row.
     hiddenFocus.requestFocus();
     await tester.pump();

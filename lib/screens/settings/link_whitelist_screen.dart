@@ -17,21 +17,11 @@ class LinkWhitelistSettingsScreen extends StatefulWidget {
   const LinkWhitelistSettingsScreen({super.key});
 
   @override
-  State<LinkWhitelistSettingsScreen> createState() =>
-      _LinkWhitelistSettingsScreenState();
+  State<LinkWhitelistSettingsScreen> createState() => _LinkWhitelistSettingsScreenState();
 }
 
-class _LinkWhitelistSettingsScreenState
-    extends State<LinkWhitelistSettingsScreen> {
-  static const List<String> _examples = [
-    'lol',
-    'gg',
-    'tv',
-    'kappalol.com',
-    'kappa.lol',
-    'gachi.gay',
-    'youtu.be',
-  ];
+class _LinkWhitelistSettingsScreenState extends State<LinkWhitelistSettingsScreen> {
+  static const List<String> _examples = ['lol', 'gg', 'tv', 'kappalol.com', 'kappa.lol', 'gachi.gay', 'youtu.be'];
 
   Future<void> _add(BuildContext context) async {
     final l = context.l10n;
@@ -41,8 +31,7 @@ class _LinkWhitelistSettingsScreenState
       label: l.domainOrTld,
       helper: l.domainOrTldHint,
       confirmLabel: l.add,
-      validate: (v) =>
-          LinkWhitelist.normalize(v).isEmpty ? l.domainOrTldHint : null,
+      validate: (v) => LinkWhitelist.normalize(v).isEmpty ? l.domainOrTldHint : null,
     );
     if (value != null) LinkWhitelist.instance.add(value);
   }
@@ -63,9 +52,7 @@ class _LinkWhitelistSettingsScreenState
       floatingActionButton: ListenableBuilder(
         listenable: LinkWhitelist.instance,
         builder: (context, _) => FloatingActionButton(
-          onPressed: LinkWhitelist.instance.enabled
-              ? () => _add(context)
-              : null,
+          onPressed: LinkWhitelist.instance.enabled ? () => _add(context) : null,
           child: const Icon(Icons.add),
         ),
       ),
@@ -77,10 +64,7 @@ class _LinkWhitelistSettingsScreenState
           return ListView(
             padding: const EdgeInsets.only(bottom: 80),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Text(context.l10n.splitLinksHint),
-              ),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text(context.l10n.splitLinksHint)),
               SettingAnchor(
                 Settings.linkWhitelistEnabled,
                 child: SwitchListTile(
@@ -95,9 +79,7 @@ class _LinkWhitelistSettingsScreenState
                   title: Text(context.l10n.joinAnyDomain),
                   subtitle: Text(context.l10n.joinAnyDomainHint),
                   value: LinkWhitelist.instance.joinAll,
-                  onChanged: enabled
-                      ? (v) => LinkWhitelist.instance.setJoinAll(v)
-                      : null,
+                  onChanged: enabled ? (v) => LinkWhitelist.instance.setJoinAll(v) : null,
                 ),
               ),
               IgnorePointer(
@@ -122,8 +104,7 @@ class _LinkWhitelistSettingsScreenState
                                     context,
                                     context.l10n.entryRemoved,
                                     actionLabel: context.l10n.undo,
-                                    onAction: () =>
-                                        LinkWhitelist.instance.add(entry),
+                                    onAction: () => LinkWhitelist.instance.add(entry),
                                   );
                                 },
                               ),
@@ -131,16 +112,10 @@ class _LinkWhitelistSettingsScreenState
                           ),
                         ),
                       if (entries.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(context.l10n.noEntriesYet),
-                        ),
+                        Padding(padding: const EdgeInsets.all(16), child: Text(context.l10n.noEntriesYet)),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-                        child: Text(
-                          context.l10n.examplesTapToAdd,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
+                        child: Text(context.l10n.examplesTapToAdd, style: const TextStyle(fontWeight: FontWeight.bold)),
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -149,16 +124,11 @@ class _LinkWhitelistSettingsScreenState
                           runSpacing: 8,
                           children: [
                             for (final ex in _examples)
-                              if (!entries.contains(
-                                LinkWhitelist.normalize(ex),
-                              ))
+                              if (!entries.contains(LinkWhitelist.normalize(ex)))
                                 InputChip(
                                   label: Text(ex),
-                                  avatar: _TypeBadge(
-                                    LinkWhitelist.classify(ex),
-                                  ),
-                                  onPressed: () =>
-                                      LinkWhitelist.instance.add(ex),
+                                  avatar: _TypeBadge(LinkWhitelist.classify(ex)),
+                                  onPressed: () => LinkWhitelist.instance.add(ex),
                                 ),
                           ],
                         ),
@@ -202,18 +172,12 @@ class _TypeBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: isTld
-            ? Colors.orange.withValues(alpha: 0.18)
-            : Colors.green.withValues(alpha: 0.18),
+        color: isTld ? Colors.orange.withValues(alpha: 0.18) : Colors.green.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(Radii.small),
       ),
       child: Text(
         isTld ? context.l10n.linkTypeTld : context.l10n.linkTypeDomain,
-        style: TextStyle(
-          fontSize: 11,
-          color: isTld ? Colors.orange : Colors.green,
-          fontWeight: FontWeight.w600,
-        ),
+        style: TextStyle(fontSize: 11, color: isTld ? Colors.orange : Colors.green, fontWeight: FontWeight.w600),
       ),
     );
   }

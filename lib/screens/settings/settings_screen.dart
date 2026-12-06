@@ -129,10 +129,7 @@ class SettingsScreen extends StatelessWidget {
       endsGroup: false,
     ),
     SettingsPageId.chat: (
-      build: () => ChatSettingsScreen(
-        twitchAuth: twitchAuth,
-        onBackgroundServiceChanged: onBackgroundServiceChanged,
-      ),
+      build: () => ChatSettingsScreen(twitchAuth: twitchAuth, onBackgroundServiceChanged: onBackgroundServiceChanged),
       icon: Icons.chat_bubble,
       listed: true,
       endsGroup: false,
@@ -180,17 +177,13 @@ class SettingsScreen extends StatelessWidget {
       endsGroup: false,
     ),
     SettingsPageId.history: (
-      build: () => HistorySettingsScreen(
-        onRecentMessagesModeChanged: onRecentMessagesModeChanged,
-      ),
+      build: () => HistorySettingsScreen(onRecentMessagesModeChanged: onRecentMessagesModeChanged),
       icon: Icons.history,
       listed: true,
       endsGroup: false,
     ),
     SettingsPageId.battery: (
-      build: () => BatterySettingsScreen(
-        onBackgroundServiceChanged: onBackgroundServiceChanged,
-      ),
+      build: () => BatterySettingsScreen(onBackgroundServiceChanged: onBackgroundServiceChanged),
       icon: Icons.battery_saver,
       listed: true,
       endsGroup: true,
@@ -218,11 +211,8 @@ class SettingsScreen extends StatelessWidget {
       endsGroup: false,
     ),
     SettingsPageId.account: (
-      build: () => AccountScreen(
-        twitchAuth: twitchAuth,
-        oAuthStarter: oAuthStarter,
-        onWebSessionChanged: onWebSessionChanged,
-      ),
+      build: () =>
+          AccountScreen(twitchAuth: twitchAuth, oAuthStarter: oAuthStarter, onWebSessionChanged: onWebSessionChanged),
       icon: Icons.person,
       listed: true,
       endsGroup: false,
@@ -261,12 +251,8 @@ class SettingsScreen extends StatelessWidget {
         IconButton(
           icon: const Icon(Icons.search),
           tooltip: context.l10n.searchSettings,
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => SettingsSearchPage(openPage: _page),
-            ),
-          ),
+          onPressed: () =>
+              Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsSearchPage(openPage: _page))),
         ),
       ],
       body: ListView(
@@ -275,11 +261,7 @@ class SettingsScreen extends StatelessWidget {
         children: [
           for (final MapEntry(key: page, value: entry) in _pages.entries)
             if (entry.listed) ...[
-              SettingsNavTile(
-                icon: entry.icon,
-                title: page.labelOf(context.l10n),
-                onTap: () => _go(context, page),
-              ),
+              SettingsNavTile(icon: entry.icon, title: page.labelOf(context.l10n), onTap: () => _go(context, page)),
               if (entry.endsGroup) const Divider(),
             ],
           const UpdateBanner(),

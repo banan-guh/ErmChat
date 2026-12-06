@@ -38,10 +38,7 @@ void main() {
       // 01:30 EST and 03:30 EDT on Mar 8 are the same local day.
       final a = DateTime.utc(2026, 3, 8, 6, 30);
       final b = DateTime.utc(2026, 3, 8, 7, 30);
-      expect(
-        markersBefore(prev: a, time: b, now: now, local: newYork),
-        isEmpty,
-      );
+      expect(markersBefore(prev: a, time: b, now: now, local: newYork), isEmpty);
       // 23:59 EDT Mar 8, then 00:01 EDT Mar 9.
       final c = DateTime.utc(2026, 3, 9, 3, 59);
       final d = DateTime.utc(2026, 3, 9, 4, 1);
@@ -86,11 +83,7 @@ void main() {
         streams: [started, ended],
         local: local,
       );
-      expect(keys(m), [
-        'se-a',
-        'day-${dayNumber(DateTime.utc(2026, 10, 14))}',
-        'ss-b',
-      ]);
+      expect(keys(m), ['se-a', 'day-${dayNumber(DateTime.utc(2026, 10, 14))}', 'ss-b']);
       expect(m[1].time, started.start, reason: 'stamped with its first event');
     });
   });
@@ -117,9 +110,7 @@ void main() {
     );
 
     test('start and end each land in exactly one gap', () {
-      final times = [
-        for (var h = 8; h <= 16; h++) DateTime.utc(2026, 10, 5, h, 30),
-      ];
+      final times = [for (var h = 8; h <= 16; h++) DateTime.utc(2026, 10, 5, h, 30)];
       List<String> found(HistoryStream s) => [
         for (var i = 0; i < times.length; i++)
           ...keys(
@@ -133,17 +124,8 @@ void main() {
           ),
       ];
       expect(found(stream), ['ss-s1', 'se-s1'], reason: 'one row per stream');
-      final live = HistoryStream(
-        id: 's1',
-        start: stream.start,
-        end: stream.end,
-        title: 't',
-        game: 'g',
-        live: true,
-      );
-      expect(found(live), [
-        'ss-s1',
-      ], reason: 'a live stream ended mid-chat at the time it was read');
+      final live = HistoryStream(id: 's1', start: stream.start, end: stream.end, title: 't', game: 'g', live: true);
+      expect(found(live), ['ss-s1'], reason: 'a live stream ended mid-chat at the time it was read');
     });
   });
 
@@ -184,18 +166,8 @@ void main() {
       expect(rail.countBetween(from, to), 6336);
 
       final nine = from.add(const Duration(hours: 9));
-      final late = ActivityRail(
-        from: nine,
-        to: to,
-        bucket: bucket,
-        counts: counts.sublist(108),
-        local: fixedOffset(0),
-      );
-      expect(
-        late.days.first.start,
-        from,
-        reason: 'a day the archive starts mid-way still opens at midnight',
-      );
+      final late = ActivityRail(from: nine, to: to, bucket: bucket, counts: counts.sublist(108), local: fixedOffset(0));
+      expect(late.days.first.start, from, reason: 'a day the archive starts mid-way still opens at midnight');
       final w = late.window(from, from.add(day));
       expect(w.positionOf(nine), inExclusiveRange(0.0, 0.05));
       expect(

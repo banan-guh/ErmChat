@@ -67,10 +67,7 @@ class JoinRateLimiter {
     return _tokens;
   }
 
-  void registerHandler(
-    IrcSocketRole role,
-    bool Function(List<String> channels) send,
-  ) {
+  void registerHandler(IrcSocketRole role, bool Function(List<String> channels) send) {
     _handlers[role] = send;
   }
 
@@ -78,15 +75,12 @@ class JoinRateLimiter {
   void enqueue(String channel, IrcSocketRole role, {bool force = false}) {
     if (!force) {
       final completedAt = _completed[channel];
-      if (completedAt != null &&
-          _now().difference(completedAt) < _completionMemory) {
+      if (completedAt != null && _now().difference(completedAt) < _completionMemory) {
         return;
       }
       _completed.remove(channel);
     }
-    final existing = _queue.indexWhere(
-      (unit) => unit.channel == channel && unit.role == role,
-    );
+    final existing = _queue.indexWhere((unit) => unit.channel == channel && unit.role == role);
     if (existing >= 0) {
       // Duplicate: single JOIN, nothing to add.
       _schedulePump();

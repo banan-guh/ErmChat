@@ -37,8 +37,7 @@ class UploaderConfig {
   List<({String name, String value})> get parsedHeaders => _parsePairs(headers);
 
   /// Extra multipart text fields as `Name: value` pairs, `;` separated.
-  List<({String name, String value})> get parsedExtraFields =>
-      _parsePairs(extraFields);
+  List<({String name, String value})> get parsedExtraFields => _parsePairs(extraFields);
 
   static List<({String name, String value})> _parsePairs(String? raw) {
     if (raw == null || raw.isEmpty) return const [];
@@ -47,10 +46,7 @@ class UploaderConfig {
       // Values may hold colons (URLs, tokens); the name ends at the first.
       final i = part.indexOf(':');
       if (i <= 0) continue;
-      result.add((
-        name: part.substring(0, i).trim(),
-        value: part.substring(i + 1).trim(),
-      ));
+      result.add((name: part.substring(0, i).trim(), value: part.substring(i + 1).trim()));
     }
     return result;
   }
@@ -74,14 +70,7 @@ class UploaderConfig {
       other.deletionLinkPattern == deletionLinkPattern;
 
   @override
-  int get hashCode => Object.hash(
-    uploadUrl,
-    formField,
-    headers,
-    extraFields,
-    imageLinkPattern,
-    deletionLinkPattern,
-  );
+  int get hashCode => Object.hash(uploadUrl, formField, headers, extraFields, imageLinkPattern, deletionLinkPattern);
 
   Map<String, Object?> toJson() => {
     'upload_url': uploadUrl,
@@ -139,13 +128,7 @@ const uploaderPresets = <UploaderPreset>[
       deletionLinkPattern: '{delete}',
     ),
   ),
-  UploaderPreset(
-    'nuuls',
-    UploaderConfig(
-      uploadUrl: 'https://i.nuuls.com/upload',
-      formField: 'attachment',
-    ),
-  ),
+  UploaderPreset('nuuls', UploaderConfig(uploadUrl: 'https://i.nuuls.com/upload', formField: 'attachment')),
   UploaderPreset(
     'gachi',
     UploaderConfig(
@@ -157,11 +140,7 @@ const uploaderPresets = <UploaderPreset>[
   ),
   UploaderPreset(
     'olrite',
-    UploaderConfig(
-      uploadUrl: 'https://olrite.lol/api/upload',
-      formField: 'file',
-      imageLinkPattern: '{url}',
-    ),
+    UploaderConfig(uploadUrl: 'https://olrite.lol/api/upload', formField: 'file', imageLinkPattern: '{url}'),
   ),
   UploaderPreset(
     'catbox',
@@ -207,24 +186,14 @@ class RecentUpload {
   final String? deleteLink;
   final DateTime timestamp;
 
-  const RecentUpload({
-    required this.imageLink,
-    this.deleteLink,
-    required this.timestamp,
-  });
+  const RecentUpload({required this.imageLink, this.deleteLink, required this.timestamp});
 
-  Map<String, Object?> toJson() => {
-    'link': imageLink,
-    'delete': deleteLink,
-    'timestamp': timestamp.toIso8601String(),
-  };
+  Map<String, Object?> toJson() => {'link': imageLink, 'delete': deleteLink, 'timestamp': timestamp.toIso8601String()};
 
   static RecentUpload fromJson(Map<String, Object?> json) => RecentUpload(
     imageLink: json['link'] as String? ?? '',
     deleteLink: json['delete'] as String?,
-    timestamp:
-        DateTime.tryParse(json['timestamp'] as String? ?? '') ??
-        DateTime.fromMillisecondsSinceEpoch(0),
+    timestamp: DateTime.tryParse(json['timestamp'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
   );
 }
 
@@ -268,10 +237,7 @@ class MediaUploader {
   static bool isVideo(File file) => _mimeTypeFor(file).startsWith('video/');
 
   /// Uploads file via multipart/form-data, or raw body without a pattern.
-  Future<UploadResult> uploadMedia(
-    File file, {
-    void Function(double sent)? onProgress,
-  }) async {
+  Future<UploadResult> uploadMedia(File file, {void Function(double sent)? onProgress}) async {
     final mimeType = _mimeTypeFor(file);
     var bytes = await file.readAsBytes();
     if (mimeType == 'image/jpeg') {
@@ -279,9 +245,7 @@ class MediaUploader {
     }
     return uploadBytes(
       bytes,
-      filename: file.uri.pathSegments.isNotEmpty
-          ? file.uri.pathSegments.last
-          : 'upload',
+      filename: file.uri.pathSegments.isNotEmpty ? file.uri.pathSegments.last : 'upload',
       mimeType: mimeType,
       onProgress: onProgress,
     );
@@ -310,11 +274,7 @@ class MediaUploader {
     }
     final chunks = Stream.fromIterable([
       for (var i = 0; i < bytes.length; i += _chunkBytes)
-        Uint8List.sublistView(
-          bytes,
-          i,
-          i + _chunkBytes < bytes.length ? i + _chunkBytes : bytes.length,
-        ),
+        Uint8List.sublistView(bytes, i, i + _chunkBytes < bytes.length ? i + _chunkBytes : bytes.length),
     ]);
     request.files.add(
       http.MultipartFile(
@@ -337,10 +297,7 @@ class MediaUploader {
       request.finish();
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw HttpException(
-        'Upload failed with HTTP ${response.statusCode}',
-        uri: uri,
-      );
+      throw HttpException('Upload failed with HTTP ${response.statusCode}', uri: uri);
     }
 
     final pattern = config.imageLinkPattern;
@@ -411,9 +368,7 @@ class MediaUploader {
     if (raw == null) return [];
     try {
       final list = jsonDecode(raw) as List<dynamic>;
-      return list
-          .map((e) => RecentUpload.fromJson(e as Map<String, Object?>))
-          .toList();
+      return list.map((e) => RecentUpload.fromJson(e as Map<String, Object?>)).toList();
     } catch (e) {
       logDebug('MediaUploader: failed to parse recent uploads: $e');
       return [];
@@ -424,11 +379,7 @@ class MediaUploader {
     final uploads = await recentUploads();
     uploads.insert(
       0,
-      RecentUpload(
-        imageLink: result.imageLink,
-        deleteLink: result.deleteLink,
-        timestamp: timestamp ?? DateTime.now(),
-      ),
+      RecentUpload(imageLink: result.imageLink, deleteLink: result.deleteLink, timestamp: timestamp ?? DateTime.now()),
     );
     // Keep every entry: the delete link is the only way to remove the image.
     await _writeRecents(uploads);
@@ -441,9 +392,7 @@ class MediaUploader {
 
   Future<void> _writeRecents(List<RecentUpload> uploads) async {
     final prefs = await Prefs.load();
-    await prefs.setRecentUploadsRaw(
-      jsonEncode(uploads.map((e) => e.toJson()).toList()),
-    );
+    await prefs.setRecentUploadsRaw(jsonEncode(uploads.map((e) => e.toJson()).toList()));
   }
 }
 

@@ -128,12 +128,8 @@ class _SendHoldState extends State<SendHold> {
     final scheme = Theme.of(context).colorScheme;
     final lit = _charging || _spamming;
     final box = _pagesKey?.currentContext?.findRenderObject();
-    final origin = box is RenderBox && box.attached && box.hasSize
-        ? box.localToGlobal(Offset.zero)
-        : null;
-    final top = origin == null
-        ? padding.top + kToolbarHeight
-        : math.max(origin.dy, padding.top + kToolbarHeight);
+    final origin = box is RenderBox && box.attached && box.hasSize ? box.localToGlobal(Offset.zero) : null;
+    final top = origin == null ? padding.top + kToolbarHeight : math.max(origin.dy, padding.top + kToolbarHeight);
     return Positioned(
       left: (origin?.dx ?? padding.left) + _inset,
       top: top + _inset,
@@ -152,10 +148,7 @@ class _SendHoldState extends State<SendHold> {
               foregroundColor: lit ? scheme.onPrimary : null,
               child: const Icon(Icons.repeat),
             ),
-            Text(
-              context.l10n.sendMenuSpam,
-              style: Theme.of(context).textTheme.labelMedium,
-            ),
+            Text(context.l10n.sendMenuSpam, style: Theme.of(context).textTheme.labelMedium),
           ],
         ),
       ),

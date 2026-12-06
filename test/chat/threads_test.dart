@@ -3,12 +3,7 @@ import 'package:ermchat/chat/chat.dart';
 import 'package:ermchat/models/twitch_message.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-TwitchMessage _root(String id) => TwitchMessage(
-  login: 'alice',
-  text: 'root $id',
-  messageId: id,
-  channel: 'test',
-);
+TwitchMessage _root(String id) => TwitchMessage(login: 'alice', text: 'root $id', messageId: id, channel: 'test');
 
 TwitchMessage _reply(String id, String rootId) => TwitchMessage(
   login: 'bob',
@@ -19,20 +14,10 @@ TwitchMessage _reply(String id, String rootId) => TwitchMessage(
   replyThreadRootId: rootId,
 );
 
-TwitchMessage _filler(String id) => TwitchMessage(
-  login: 'z',
-  text: 'filler $id',
-  messageId: id,
-  channel: 'test',
-);
+TwitchMessage _filler(String id) => TwitchMessage(login: 'z', text: 'filler $id', messageId: id, channel: 'test');
 
-TwitchMessage _parentedReply(String id, String parentId) => TwitchMessage(
-  login: 'bob',
-  text: 'reply $id',
-  messageId: id,
-  channel: 'test',
-  replyToParentId: parentId,
-);
+TwitchMessage _parentedReply(String id, String parentId) =>
+    TwitchMessage(login: 'bob', text: 'reply $id', messageId: id, channel: 'test', replyToParentId: parentId);
 
 TwitchMessage _fallbackReply(String id, String parentId) => TwitchMessage(
   login: 'bob',
@@ -75,16 +60,11 @@ void main() {
   group('Threads.activeThreads', () {
     test('sorts newest activity first with reply counts', () {
       final channel = _liveChannel();
-      ReceiveResult ingest(String id, {String? root}) =>
-          _live(channel, root == null ? _root(id) : _reply(id, root));
+      ReceiveResult ingest(String id, {String? root}) => _live(channel, root == null ? _root(id) : _reply(id, root));
       expect(ingest('r1').inserted, isTrue);
       expect(ingest('c1', root: 'r1').inserted, isTrue);
       expect(ingest('c1b', root: 'r1').inserted, isTrue);
-      expect(
-        channel.threads.activeThreads(),
-        isEmpty,
-        reason: 'two replies are not an active thread',
-      );
+      expect(channel.threads.activeThreads(), isEmpty, reason: 'two replies are not an active thread');
       expect(ingest('r2').inserted, isTrue);
       expect(ingest('c2', root: 'r2').inserted, isTrue);
       expect(ingest('c2b', root: 'r2').inserted, isTrue);
@@ -133,57 +113,37 @@ void main() {
 
         channel.threads.index([root, parent], lookupRoot: lookup);
         final before = channel.threads.version.value;
-        channel.threads.index([
-          child,
-        ], lookupRoot: evicted ? (_) => null : lookup);
+        channel.threads.index([child], lookupRoot: evicted ? (_) => null : lookup);
 
         expect(
           channel.threads.threadFor('r1')!.map((m) => m.messageId),
           containsAll(['r1', 'c1', 'c2']),
           reason: '$name must resolve to the thread root',
         );
-        expect(
-          channel.threads.threadFor('c1'),
-          isNull,
-          reason: '$name must not create a thread under the parent',
-        );
-        expect(
-          channel.threads.version.value,
-          greaterThan(before),
-          reason: '$name must refresh the open thread',
-        );
+        expect(channel.threads.threadFor('c1'), isNull, reason: '$name must not create a thread under the parent');
+        expect(channel.threads.version.value, greaterThan(before), reason: '$name must refresh the open thread');
       }
     });
 
-    test(
-      'unknown parents fall back to the pinned root for own echoes only',
-      () {
-        for (final (name, own) in [
-          ('own echo', true),
-          ('foreign reply', false),
-        ]) {
-          final channel = _liveChannel();
-          channel.threads.pin('r1');
+    test('unknown parents fall back to the pinned root for own echoes only', () {
+      for (final (name, own) in [('own echo', true), ('foreign reply', false)]) {
+        final channel = _liveChannel();
+        channel.threads.pin('r1');
 
-          channel.threads.index(
-            [_fallbackReply('m1', 'c1')],
-            lookupRoot: (_) => null,
-            own: own,
-          );
+        channel.threads.index([_fallbackReply('m1', 'c1')], lookupRoot: (_) => null, own: own);
 
-          expect(
-            channel.threads.threadFor('r1')?.map((m) => m.messageId),
-            own ? contains('m1') : isNull,
-            reason: '$name ${own ? 'joins' : 'stays out of'} the open thread',
-          );
-          expect(
-            channel.threads.threadFor('c1')?.map((m) => m.messageId),
-            own ? isNull : contains('m1'),
-            reason: '$name ${own ? 'is not' : 'keeps'} its own root',
-          );
-        }
-      },
-    );
+        expect(
+          channel.threads.threadFor('r1')?.map((m) => m.messageId),
+          own ? contains('m1') : isNull,
+          reason: '$name ${own ? 'joins' : 'stays out of'} the open thread',
+        );
+        expect(
+          channel.threads.threadFor('c1')?.map((m) => m.messageId),
+          own ? isNull : contains('m1'),
+          reason: '$name ${own ? 'is not' : 'keeps'} its own root',
+        );
+      }
+    });
 
     test('decayed threads with no replies left drop out', () {
       final channel = _liveChannel();
@@ -199,35 +159,29 @@ void main() {
       expect(channel.threads.activeThreads(), isEmpty);
     });
 
-    test(
-      'a nested reply with a parent root tag decays from its walked thread',
-      () {
-        final channel = _liveChannel();
-        final root = _root('r1');
-        final parent = _reply('c1', 'r1');
-        final byId = {
-          for (final m in [root, parent]) m.messageId!: m,
-        };
-        channel.threads.index([root, parent], lookupRoot: (id) => byId[id]);
+    test('a nested reply with a parent root tag decays from its walked thread', () {
+      final channel = _liveChannel();
+      final root = _root('r1');
+      final parent = _reply('c1', 'r1');
+      final byId = {
+        for (final m in [root, parent]) m.messageId!: m,
+      };
+      channel.threads.index([root, parent], lookupRoot: (id) => byId[id]);
 
-        // The codec stores the parent in replyThreadRootId when Twitch omits
-        // the thread tag, but the index walks up to r1. Decay must find the
-        // entry that actually holds the reply.
-        final nested = _fallbackReply('c2', 'c1');
-        channel.threads.index([nested], lookupRoot: (id) => byId[id]);
-        expect(
-          channel.threads.threadFor('r1')!.map((m) => m.messageId),
-          contains('c2'),
-        );
+      // The codec stores the parent in replyThreadRootId when Twitch omits
+      // the thread tag, but the index walks up to r1. Decay must find the
+      // entry that actually holds the reply.
+      final nested = _fallbackReply('c2', 'c1');
+      channel.threads.index([nested], lookupRoot: (id) => byId[id]);
+      expect(channel.threads.threadFor('r1')!.map((m) => m.messageId), contains('c2'));
 
-        channel.threads.decay([nested]);
-        expect(
-          channel.threads.threadFor('r1')!.map((m) => m.messageId),
-          isNot(contains('c2')),
-          reason: 'an evicted nested reply must be released',
-        );
-      },
-    );
+      channel.threads.decay([nested]);
+      expect(
+        channel.threads.threadFor('r1')!.map((m) => m.messageId),
+        isNot(contains('c2')),
+        reason: 'an evicted nested reply must be released',
+      );
+    });
 
     test('a thread stays until pushed past the limit', () {
       final chat = Chat();
@@ -247,63 +201,33 @@ void main() {
         at(_reply('c3', 'p3'), 1),
         for (var i = 0; i < 9; i++) at(_filler('h$i'), 2 + i),
       ];
-      chat.receiveHistory(
-        'test',
-        history,
-        rawHistory: history,
-        maxMessages: 10,
-        ownLogin: null,
-      );
-      Set<String?> ids() => {
-        for (final m in chat.channelFor('test')!.messages.items) m.messageId,
-      };
+      chat.receiveHistory('test', history, rawHistory: history, maxMessages: 10, ownLogin: null);
+      Set<String?> ids() => {for (final m in chat.channelFor('test')!.messages.items) m.messageId};
       expect(ids(), containsAll(['p3', 'c3']), reason: 'within the limit');
       // Enough arrivals to cross the trim slack and run the thread pass.
       for (var i = 0; i < 10; i++) {
-        chat.receive(
-          'test',
-          at(_filler('new$i'), 20 + i),
-          maxMessages: 10,
-          isSelected: true,
-          ownLogin: null,
-        );
+        chat.receive('test', at(_filler('new$i'), 20 + i), maxMessages: 10, isSelected: true, ownLogin: null);
       }
       expect(ids(), isNot(contains('p3')), reason: 'pushed past the limit');
       expect(ids(), isNot(contains('c3')));
     });
 
     test('held threads survive truncation and decay until released', () {
-      for (final (name, hold, release)
-          in <(String, void Function(Channel), void Function(Channel))>[
-            (
-              'saved',
-              (c) => c.threads.syncSavedKeys('test', {'test:r1'}),
-              (c) => c.threads.syncSavedKeys('test', {}),
-            ),
-            (
-              'pinned',
-              (c) => c.threads.pin('c1'),
-              (c) => c.threads.clearPinned(),
-            ),
-          ]) {
+      for (final (name, hold, release) in <(String, void Function(Channel), void Function(Channel))>[
+        ('saved', (c) => c.threads.syncSavedKeys('test', {'test:r1'}), (c) => c.threads.syncSavedKeys('test', {})),
+        ('pinned', (c) => c.threads.pin('c1'), (c) => c.threads.clearPinned()),
+      ]) {
         final chat = Chat();
         addTearDown(chat.dispose);
         final channel = chat.ensure('test');
-        final r = _root('r1'),
-            a = _reply('c1', 'r1'),
-            b = _reply('c2', 'r1'),
-            c = _reply('c3', 'r1');
+        final r = _root('r1'), a = _reply('c1', 'r1'), b = _reply('c2', 'r1'), c = _reply('c3', 'r1');
         _bufferThread(channel, [c, b, a, r]);
         channel.threads.index([r, a, b, c], lookupRoot: channel.messages.byId);
         hold(channel);
         channel.truncate(5);
 
         final ids = channel.messages.items.map((m) => m.messageId).toSet();
-        expect(
-          ids,
-          containsAll(['r1', 'c1', 'c2', 'c3']),
-          reason: '$name survives truncation',
-        );
+        expect(ids, containsAll(['r1', 'c1', 'c2', 'c3']), reason: '$name survives truncation');
         expect(ids, isNot(contains('o0')), reason: '$name evicts filler');
         channel.threads.decay([a, b, c]);
         expect(
@@ -313,11 +237,7 @@ void main() {
         );
         release(channel);
         channel.threads.decay([a, b, c]);
-        expect(
-          channel.threads.activeThreads(),
-          isEmpty,
-          reason: '$name releases after unhold',
-        );
+        expect(channel.threads.activeThreads(), isEmpty, reason: '$name releases after unhold');
       }
     });
 
@@ -351,18 +271,8 @@ void main() {
     test('thread map cap never evicts saved or pinned threads', () {
       final channel = _liveChannel();
       void thread(String n) {
-        for (final m in [
-          _root('r$n'),
-          _reply('c$n', 'r$n'),
-          _reply('d$n', 'r$n'),
-          _reply('e$n', 'r$n'),
-        ]) {
-          channel.receive(
-            m,
-            maxMessages: 10000,
-            isSelected: true,
-            ownLogin: null,
-          );
+        for (final m in [_root('r$n'), _reply('c$n', 'r$n'), _reply('d$n', 'r$n'), _reply('e$n', 'r$n')]) {
+          channel.receive(m, maxMessages: 10000, isSelected: true, ownLogin: null);
         }
       }
 
@@ -376,40 +286,28 @@ void main() {
       expect(channel.threads.threadFor('r0'), isNotNull, reason: 'saved');
       expect(channel.threads.threadFor('r1'), isNotNull, reason: 'pinned');
       expect(channel.threads.threadFor('r2'), isNull, reason: 'oldest unheld');
-      expect(
-        channel.threads.activeThreads().map((t) => t.rootId),
-        containsAll(['r0', 'r1']),
-      );
+      expect(channel.threads.activeThreads().map((t) => t.rootId), containsAll(['r0', 'r1']));
       expect(channel.threads.activeThreads().length, lessThanOrEqualTo(66));
     });
 
-    test(
-      'thread index is visible in threads.version, not messages.version',
-      () {
-        final channel = _liveChannel();
-        _live(channel, _root('r1'));
-        _live(channel, _reply('c1', 'r1'));
+    test('thread index is visible in threads.version, not messages.version', () {
+      final channel = _liveChannel();
+      _live(channel, _root('r1'));
+      _live(channel, _reply('c1', 'r1'));
 
-        // Messages.version fires before the index runs, so a thread read there
-        // misses the new reply. Threads.version fires after, so it sees it.
-        List<String?> seenInMessages = const [];
-        List<String?> seenInThreads = const [];
-        channel.messages.version.addListener(() {
-          seenInMessages = [
-            for (final m in channel.threads.threadFor('r1') ?? const [])
-              m.messageId,
-          ];
-        });
-        channel.threads.version.addListener(() {
-          seenInThreads = [
-            for (final m in channel.threads.threadFor('r1') ?? const [])
-              m.messageId,
-          ];
-        });
-        _live(channel, _reply('c2', 'r1'));
-        expect(seenInMessages, isNot(contains('c2')));
-        expect(seenInThreads, contains('c2'));
-      },
-    );
+      // Messages.version fires before the index runs, so a thread read there
+      // misses the new reply. Threads.version fires after, so it sees it.
+      List<String?> seenInMessages = const [];
+      List<String?> seenInThreads = const [];
+      channel.messages.version.addListener(() {
+        seenInMessages = [for (final m in channel.threads.threadFor('r1') ?? const []) m.messageId];
+      });
+      channel.threads.version.addListener(() {
+        seenInThreads = [for (final m in channel.threads.threadFor('r1') ?? const []) m.messageId];
+      });
+      _live(channel, _reply('c2', 'r1'));
+      expect(seenInMessages, isNot(contains('c2')));
+      expect(seenInThreads, contains('c2'));
+    });
   });
 }

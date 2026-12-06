@@ -111,9 +111,7 @@ class EmoteFrameRatePolicy with WidgetsBindingObserver {
       }
       return;
     }
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.detached) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
       _saverTimer?.cancel();
       _saverTimer = null;
     }
@@ -121,9 +119,7 @@ class EmoteFrameRatePolicy with WidgetsBindingObserver {
 
   void _onPointer(PointerEvent event) {
     if (!_adaptive && !_freezePaintsWhileIdle) return;
-    if (event is PointerDownEvent ||
-        event is PointerSignalEvent ||
-        event is PointerPanZoomStartEvent) {
+    if (event is PointerDownEvent || event is PointerSignalEvent || event is PointerPanZoomStartEvent) {
       _touch();
     }
   }
@@ -161,10 +157,7 @@ class EmoteFrameRatePolicy with WidgetsBindingObserver {
     _update();
   }
 
-  bool get _typing =>
-      FocusManager.instance.primaryFocus?.context
-          ?.findAncestorStateOfType<EditableTextState>() !=
-      null;
+  bool get _typing => FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null;
 
   Future<void> _checkSaver() async {
     bool saver;

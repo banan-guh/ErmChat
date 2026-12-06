@@ -17,5 +17,4 @@ class StatusBarScope extends InheritedWidget {
 /// Status bar height without subscribing the caller to keyboard ticks.
 /// Falls back to viewPadding when no [StatusBarScope] is mounted (tests).
 double statusBarHeight(BuildContext context) =>
-    context.dependOnInheritedWidgetOfExactType<StatusBarScope>()?.top ??
-    MediaQuery.viewPaddingOf(context).top;
+    context.dependOnInheritedWidgetOfExactType<StatusBarScope>()?.top ?? MediaQuery.viewPaddingOf(context).top;

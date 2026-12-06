@@ -73,10 +73,7 @@ class ModPanels {
 
   /// Panel-wide refresh: tab focus plus live ROOMSTATE changes, so mode
   /// toggles settle without a reopen.
-  late final Listenable modRefresh = Listenable.merge([
-    modPanelVersion,
-    chatConn.roomStateVersion,
-  ]);
+  late final Listenable modRefresh = Listenable.merge([modPanelVersion, chatConn.roomStateVersion]);
 
   /// Shared blocked-term input. The Terms tab owns no field; the composer
   /// borrows this controller while the Terms tab is open (search pattern).
@@ -103,10 +100,7 @@ class ModPanels {
 
   /// Half-drag focus: crossings report at 50% via [_onModFocus], settle
   /// syncs through [onModTabChanged].
-  late final tabDragFocus = TabDragFocus(
-    tab: modTab,
-    onFocusChanged: _onModFocus,
-  );
+  late final tabDragFocus = TabDragFocus(tab: modTab, onFocusChanged: _onModFocus);
 
   void dispose() {
     modPanelVersion.dispose();
@@ -119,8 +113,7 @@ class ModPanels {
 
   /// The dev override shows mod tools without EventSub, but only where the
   /// account owns or moderates the channel.
-  bool devModViewFor(String channel) =>
-      Settings.devForceModTools.value && chatConn.hasModRole(channel);
+  bool devModViewFor(String channel) => Settings.devForceModTools.value && chatConn.hasModRole(channel);
 
   // Mod branch of panel data fan-out.
   void refreshOnData(String? changedChannel) {
@@ -189,9 +182,7 @@ class ModPanels {
   void _onModFocus(int index) {
     if (!isMounted()) return;
     final active =
-        panelManager.activePanel == OverlayPanel.modView &&
-        selectedChannel() != null &&
-        index == termsTabIndex;
+        panelManager.activePanel == OverlayPanel.modView && selectedChannel() != null && index == termsTabIndex;
     _termsWasActive = active;
     // Live drag: the morph follows the finger through ComposerBar's drag
     // subscription alone, no HomeScreen rebuild; keyboard and layout
@@ -292,9 +283,7 @@ class ModPanels {
 
   Color _termsAccent(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return composerFocusNode.hasFocus
-        ? scheme.primary
-        : scheme.onSurfaceVariant;
+    return composerFocusNode.hasFocus ? scheme.primary : scheme.onSurfaceVariant;
   }
 
   // 48px prefix slot for the borrowed input: static block marker.
@@ -305,8 +294,7 @@ class ModPanels {
         height: 48,
         child: ListenableBuilder(
           listenable: composerFocusNode,
-          builder: (_, _) =>
-              Icon(Icons.block_outlined, color: _termsAccent(context)),
+          builder: (_, _) => Icon(Icons.block_outlined, color: _termsAccent(context)),
         ),
       ),
     );
@@ -327,10 +315,7 @@ class ModPanels {
               listenable: Listenable.merge([termsAdding, composerFocusNode]),
               builder: (_, _) {
                 if (termsAdding.value) {
-                  return const Padding(
-                    padding: EdgeInsets.all(14),
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  );
+                  return const Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator(strokeWidth: 2));
                 }
                 return Icon(Icons.add, color: _termsAccent(context));
               },
@@ -348,9 +333,7 @@ class ModPanels {
       valueListenable: moderation.heldVersion,
       builder: (_, _, _) {
         final pending = moderation.held.length;
-        return Tab(
-          text: pending > 0 ? l.modTabQueueCount(pending) : l.modTabQueue,
-        );
+        return Tab(text: pending > 0 ? l.modTabQueueCount(pending) : l.modTabQueue);
       },
     );
   }
@@ -382,11 +365,7 @@ class ModPanels {
       offstage: false,
       ratio: panelManager.modSheetRatio,
       header: panelHeader(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: context.l10n.back,
-          onPressed: closePanel,
-        ),
+        leading: IconButton(icon: const Icon(Icons.arrow_back), tooltip: context.l10n.back, onPressed: closePanel),
         // Stream-first order: live work before people, settings last.
         // Matches ModViewPanel children in mod_view.dart; keep Queue at 0.
         tabs: SizedBox(
@@ -400,12 +379,7 @@ class ModPanels {
             labelPadding: const EdgeInsets.symmetric(horizontal: 12),
             // Keep the focused-tab underline, drop only the grey divider.
             indicator: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: Theme.of(context).colorScheme.primary,
-                  width: 2,
-                ),
-              ),
+              border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)),
             ),
             dividerHeight: 0,
             indicatorSize: TabBarIndicatorSize.label,
@@ -434,9 +408,7 @@ class ModPanels {
         onNotice: showNotice,
         onShowUser: onShowUser,
         isBroadcaster: channel.isNotEmpty && chatConn.isBroadcaster(channel),
-        isModerationActive: (c) =>
-            c.isNotEmpty &&
-            (chatConn.isModerationActive(c) || devModViewFor(c)),
+        isModerationActive: (c) => c.isNotEmpty && (chatConn.isModerationActive(c) || devModViewFor(c)),
         isAutomodActive: (c) => c.isNotEmpty && chatConn.isAutomodActive(c),
         getRoomModes: (c) => c.isEmpty ? const {} : chatConn.roomStateTags(c),
       ),

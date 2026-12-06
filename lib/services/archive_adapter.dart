@@ -46,28 +46,18 @@ class ArchiveAdapter {
     if (shared && m.emotesPartial) return null;
     return [
       for (final t in tokens)
-        if (t.emote case final e?
-            when e.type != EmoteType.twitch &&
-                (shared || e.scope == EmoteScope.personal))
-          t,
+        if (t.emote case final e? when e.type != EmoteType.twitch && (shared || e.scope == EmoteScope.personal)) t,
     ];
   }
 
   ArchiveRow toRow(TwitchMessage m) {
     final who = users.internWho(
-      Who(
-        userId: m.userId ?? '',
-        login: m.login,
-        displayName: m.displayName == m.login ? null : m.displayName,
-      ),
+      Who(userId: m.userId ?? '', login: m.login, displayName: m.displayName == m.login ? null : m.displayName),
     );
     final look = users.internLook(
       Look(
         color: m.color,
-        badges: [
-          for (final b in m.badges ?? const <MessageBadge>[])
-            '${b.setId}/${b.versionId}',
-        ].join(','),
+        badges: [for (final b in m.badges ?? const <MessageBadge>[]) '${b.setId}/${b.versionId}'].join(','),
       ),
     );
     final sent = m.sent;
@@ -97,28 +87,22 @@ class ArchiveAdapter {
       sourceBroadcasterId: m.sourceBroadcasterId,
       sourceMessageId: m.sourceMessageId,
       emotes: [
-        for (final e
-            in (sent == null ? m.emotePositions : sent.positions) ??
-                const <EmotePosition>[])
+        for (final e in (sent == null ? m.emotePositions : sent.positions) ?? const <EmotePosition>[])
           ArchiveEmote(e.emoteId, e.startIndex, e.endIndex),
       ],
       tokensStored: tokens != null && m.sourceBroadcasterId != null,
       tokens: [
-        for (final t in tokens ?? const <EmoteToken>[])
-          ArchiveToken(SetHistory.emoteKey(t.emote!), t.start, t.end),
+        for (final t in tokens ?? const <EmoteToken>[]) ArchiveToken(SetHistory.emoteKey(t.emote!), t.start, t.end),
       ],
       extraTags: [
         if (replyBody != null) (_replyBody, replyBody),
         if (accent != null) (_accent, '${accent.toARGB32()}'),
         if (m.redemptionImageUrl != null) (_redeemImage, m.redemptionImageUrl!),
-        if (m.redemptionPoints != null)
-          (_redeemPoints, '${m.redemptionPoints}'),
-        if (gifs != null && gifs.isNotEmpty)
-          (_gifs, jsonEncode([for (final g in gifs) g.toJson()])),
+        if (m.redemptionPoints != null) (_redeemPoints, '${m.redemptionPoints}'),
+        if (gifs != null && gifs.isNotEmpty) (_gifs, jsonEncode([for (final g in gifs) g.toJson()])),
         // A foreign message already stores its origin; this keeps the origin
         // of a shared-chat message from the room being read.
-        if (m.sharedChatChannelId != null && m.sourceBroadcasterId == null)
-          (_sharedChannel, m.sharedChatChannelId!),
+        if (m.sharedChatChannelId != null && m.sourceBroadcasterId == null) (_sharedChannel, m.sharedChatChannelId!),
         if (m.automodApproved) (_automod, '1'),
       ],
     );
@@ -141,9 +125,7 @@ class ArchiveAdapter {
     final who = users.whos[state?.who] ?? _unknown;
     final look = users.looks[state?.look] ?? const Look();
     // Most rows carry no extra tags, so only index them when they do.
-    final extra = r.extraTags.isEmpty
-        ? const <String, String>{}
-        : {for (final (k, v) in r.extraTags) k: v};
+    final extra = r.extraTags.isEmpty ? const <String, String>{} : {for (final (k, v) in r.extraTags) k: v};
     final gifs = extra[_gifs];
     final accent = int.tryParse(extra[_accent] ?? '');
     final positions = r.emotes.isEmpty ? null : _positions(r);
@@ -153,10 +135,7 @@ class ArchiveAdapter {
       userId: who.userId.isEmpty ? null : who.userId,
       text: r.text,
       color: look.color,
-      timestamp: DateTime.fromMillisecondsSinceEpoch(
-        r.timestampMs,
-        isUtc: true,
-      ),
+      timestamp: DateTime.fromMillisecondsSinceEpoch(r.timestampMs, isUtc: true),
       isSystem: r.isSystem,
       systemAccent: accent == null ? null : Color(accent),
       isAction: r.isAction,
@@ -181,13 +160,8 @@ class ArchiveAdapter {
       emotePositions: positions,
       gifAttachments: gifs == null
           ? null
-          : [
-              for (final g in jsonDecode(gifs) as List)
-                GifAttachment.fromJson(Map<String, dynamic>.from(g as Map)),
-            ],
-      badges: look.badges.isEmpty
-          ? null
-          : _badges(look.badges, sets?.badgesAt(r.timestampMs)),
+          : [for (final g in jsonDecode(gifs) as List) GifAttachment.fromJson(Map<String, dynamic>.from(g as Map))],
+      badges: look.badges.isEmpty ? null : _badges(look.badges, sets?.badgesAt(r.timestampMs)),
       sourceBroadcasterId: r.sourceBroadcasterId,
       sharedChatChannelId: extra[_sharedChannel] ?? r.sourceBroadcasterId,
       sourceMessageId: r.sourceMessageId,
@@ -202,12 +176,7 @@ class ArchiveAdapter {
   /// The row's emotes: the stored ones over the sets at the row's time,
   /// through the live tokenizer, or only the stored ones for a row that
   /// stored them all. Null sends the row through a parse on render.
-  static List<EmoteToken>? _tokens(
-    ArchiveRow r,
-    TwitchMessage m,
-    Map<String, Emote> defs,
-    ChannelSets? sets,
-  ) {
+  static List<EmoteToken>? _tokens(ArchiveRow r, TwitchMessage m, Map<String, Emote> defs, ChannelSets? sets) {
     if (r.isSystem) return null;
     // Most rows store no emotes; those draw straight from the sets with no
     // copy. Tokenize only reads the map, so sharing the cached one is safe.
@@ -254,18 +223,13 @@ class ArchiveAdapter {
         emoteId: e.id,
         startIndex: e.start,
         endIndex: e.end,
-        emoteCode: e.start >= 0 && e.start <= e.end && e.end <= r.text.length
-            ? r.text.substring(e.start, e.end)
-            : '',
+        emoteCode: e.start >= 0 && e.start <= e.end && e.end <= r.text.length ? r.text.substring(e.start, e.end) : '',
       ),
   ];
 
   /// Badges of [combo], drawn as [versions] held them when given; a badge
   /// they miss draws as today.
-  static List<MessageBadge> _badges(
-    String combo,
-    Map<String, BadgeVersion>? versions,
-  ) => [
+  static List<MessageBadge> _badges(String combo, Map<String, BadgeVersion>? versions) => [
     for (final part in combo.split(','))
       if (part.contains('/'))
         MessageBadge(

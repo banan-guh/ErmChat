@@ -14,11 +14,7 @@ int? embedDecodePixels(BuildContext context, double logical) {
 
 /// Full-screen viewer for an expanded chat image embed. Pass the preview's
 /// [bytes] to open without a second fetch.
-Future<void> showImageEmbedViewer(
-  BuildContext context,
-  String url, {
-  Uint8List? bytes,
-}) {
+Future<void> showImageEmbedViewer(BuildContext context, String url, {Uint8List? bytes}) {
   return showGeneralDialog(
     context: context,
     barrierDismissible: true,
@@ -26,8 +22,7 @@ Future<void> showImageEmbedViewer(
     barrierColor: Colors.black.withValues(alpha: 0.8),
     transitionDuration: Motion.fast,
     pageBuilder: (_, _, _) => _ImageEmbedViewer(url: url, bytes: bytes),
-    transitionBuilder: (_, animation, _, child) =>
-        FadeTransition(opacity: animation, child: child),
+    transitionBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
   );
 }
 
@@ -41,20 +36,13 @@ class _ImageEmbedViewer extends StatefulWidget {
   State<_ImageEmbedViewer> createState() => _ImageEmbedViewerState();
 }
 
-class _ImageEmbedViewerState extends State<_ImageEmbedViewer>
-    with SingleTickerProviderStateMixin {
+class _ImageEmbedViewerState extends State<_ImageEmbedViewer> with SingleTickerProviderStateMixin {
   /// Pixels dragged down. Resets on release unless past the dismiss line.
   double _drag = 0;
 
   /// Snap-back driver for under-threshold releases.
-  late final AnimationController _snapBack = AnimationController(
-    vsync: this,
-    duration: Motion.fast,
-  );
-  late final CurvedAnimation _snapCurve = CurvedAnimation(
-    parent: _snapBack,
-    curve: Motion.enter,
-  );
+  late final AnimationController _snapBack = AnimationController(vsync: this, duration: Motion.fast);
+  late final CurvedAnimation _snapCurve = CurvedAnimation(parent: _snapBack, curve: Motion.enter);
   double _snapFrom = 0;
 
   @override
@@ -115,36 +103,24 @@ class _ImageEmbedViewerState extends State<_ImageEmbedViewer>
                       // Decode to the screen box: the full-size photo would
                       // otherwise hold its native resolution in the cache.
                       final bytes = widget.bytes;
-                      final width = embedDecodePixels(
-                        context,
-                        constraints.maxWidth,
-                      );
-                      final height = embedDecodePixels(
-                        context,
-                        constraints.maxHeight,
-                      );
+                      final width = embedDecodePixels(context, constraints.maxWidth);
+                      final height = embedDecodePixels(context, constraints.maxHeight);
                       return bytes == null
                           ? Image.network(
                               widget.url,
                               fit: BoxFit.contain,
                               cacheWidth: width,
                               cacheHeight: height,
-                              errorBuilder: (_, _, _) => const Icon(
-                                Icons.broken_image,
-                                size: 48,
-                                color: Colors.white70,
-                              ),
+                              errorBuilder: (_, _, _) =>
+                                  const Icon(Icons.broken_image, size: 48, color: Colors.white70),
                             )
                           : Image.memory(
                               bytes,
                               fit: BoxFit.contain,
                               cacheWidth: width,
                               cacheHeight: height,
-                              errorBuilder: (_, _, _) => const Icon(
-                                Icons.broken_image,
-                                size: 48,
-                                color: Colors.white70,
-                              ),
+                              errorBuilder: (_, _, _) =>
+                                  const Icon(Icons.broken_image, size: 48, color: Colors.white70),
                             );
                     },
                   ),
@@ -156,10 +132,7 @@ class _ImageEmbedViewerState extends State<_ImageEmbedViewer>
                   child: Padding(
                     padding: const EdgeInsets.all(8),
                     child: Container(
-                      decoration: const BoxDecoration(
-                        color: Colors.black45,
-                        shape: BoxShape.circle,
-                      ),
+                      decoration: const BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
                       child: IconButton(
                         icon: const Icon(Icons.close, color: Colors.white),
                         tooltip: context.l10n.close,

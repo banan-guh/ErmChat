@@ -12,15 +12,7 @@ String formatBytes(int bytes) {
 }
 
 /// Where counted bytes come from, one per usage row.
-enum DataSource {
-  chat,
-  sent,
-  history,
-  twitchApi,
-  events,
-  emoteLists,
-  emoteImages,
-}
+enum DataSource { chat, sent, history, twitchApi, events, emoteLists, emoteImages }
 
 enum UsagePeriod { session, day, week, month, all }
 
@@ -111,11 +103,7 @@ class DataUsageStats {
 
   /// Bytes for [source], or only those sent or received on mobile data, over
   /// [period]. Windows include the unflushed session.
-  int bytesFor(
-    DataSource source, {
-    bool mobileOnly = false,
-    UsagePeriod period = UsagePeriod.session,
-  }) {
+  int bytesFor(DataSource source, {bool mobileOnly = false, UsagePeriod period = UsagePeriod.session}) {
     if (period == UsagePeriod.session) {
       if (mobileOnly) return _mobileBytes[source.index];
       return switch (source) {
@@ -137,22 +125,13 @@ class DataUsageStats {
       UsagePeriod.month => const Duration(days: 30),
       UsagePeriod.session || UsagePeriod.all => Duration.zero,
     });
-    final before = _totalBefore(
-      period == UsagePeriod.day ? _hours : _days,
-      start,
-    );
+    final before = _totalBefore(period == UsagePeriod.day ? _hours : _days, start);
     final used = current[index] - before[index];
     return used > 0 ? used : 0;
   }
 
-  int totalFor({
-    bool mobileOnly = false,
-    UsagePeriod period = UsagePeriod.session,
-  }) => DataSource.values.fold(
-    0,
-    (sum, source) =>
-        sum + bytesFor(source, mobileOnly: mobileOnly, period: period),
-  );
+  int totalFor({bool mobileOnly = false, UsagePeriod period = UsagePeriod.session}) =>
+      DataSource.values.fold(0, (sum, source) => sum + bytesFor(source, mobileOnly: mobileOnly, period: period));
 
   void _add(SessionCount c, [int n = 1]) {
     c.all += n;
@@ -170,8 +149,7 @@ class DataUsageStats {
   }
 
   /// An emote list served from its fresh disk copy, or fetched.
-  void recordEmoteList({required bool fromDisk}) =>
-      _add(fromDisk ? listsFromDisk : listsFetched);
+  void recordEmoteList({required bool fromDisk}) => _add(fromDisk ? listsFromDisk : listsFetched);
 
   /// A fetch of the whole history gap, and whether it reached the gap.
   void recordGapFetch({required bool filled}) {
@@ -248,11 +226,7 @@ class DataUsageStats {
   ];
 
   /// [count] over [period], or only its mobile part.
-  int savedCount(
-    SessionCount count, {
-    bool mobileOnly = false,
-    UsagePeriod period = UsagePeriod.session,
-  }) {
+  int savedCount(SessionCount count, {bool mobileOnly = false, UsagePeriod period = UsagePeriod.session}) {
     final index = _savedCounters.indexOf(count);
     if (index < 0) return 0;
     final session = count.of(mobileOnly: mobileOnly);
@@ -266,10 +240,7 @@ class DataUsageStats {
       UsagePeriod.month => const Duration(days: 30),
       UsagePeriod.session || UsagePeriod.all => Duration.zero,
     });
-    final before = _totalBefore(
-      period == UsagePeriod.day ? _savedHours : _savedDays,
-      start,
-    );
+    final before = _totalBefore(period == UsagePeriod.day ? _savedHours : _savedDays, start);
     final used = current - before[slot];
     return used > 0 ? used : 0;
   }
@@ -302,10 +273,7 @@ class DataUsageStats {
   /// Bytes since install, including the session not flushed yet.
   List<int> _currentValues() {
     final session = _sessionValues();
-    return [
-      for (var i = 0; i < _base.length; i++)
-        _base[i] + session[i] - _flushed[i],
-    ];
+    return [for (var i = 0; i < _base.length; i++) _base[i] + session[i] - _flushed[i]];
   }
 
   /// [snapshots]' cumulative totals just before [at], or zeros when the app
@@ -387,13 +355,7 @@ class DataUsageStats {
     _append(_savedDays, day, const Duration(days: 31), 48, _savedBase);
   }
 
-  void _append(
-    List<List<int>> snapshots,
-    DateTime bucket,
-    Duration keep,
-    int max,
-    List<int> values,
-  ) {
+  void _append(List<List<int>> snapshots, DateTime bucket, Duration keep, int max, List<int> values) {
     final ts = bucket.millisecondsSinceEpoch;
     if (snapshots.isEmpty || snapshots.last[0] != ts) {
       snapshots.add([ts, ...values]);
@@ -404,9 +366,7 @@ class DataUsageStats {
     for (final entry in snapshots) {
       if (entry[0] <= cutoff) anchor = entry;
     }
-    snapshots.removeWhere(
-      (entry) => entry[0] < cutoff && !identical(entry, anchor),
-    );
+    snapshots.removeWhere((entry) => entry[0] < cutoff && !identical(entry, anchor));
     if (snapshots.length > max) {
       snapshots.removeRange(0, snapshots.length - max);
     }

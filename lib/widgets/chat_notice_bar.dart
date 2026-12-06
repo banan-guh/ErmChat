@@ -32,11 +32,7 @@ class ChatNoticeController extends ChangeNotifier {
     Duration duration = AppSnack.defaultDuration,
     bool queue = false,
   }) {
-    final notice = ChatBarNotice(
-      message,
-      actionLabel: actionLabel,
-      onAction: onAction,
-    );
+    final notice = ChatBarNotice(message, actionLabel: actionLabel, onAction: onAction);
     // Startup notices land unpredictably; queued ones wait their turn instead of wiping each other.
     if (queue && _current != null) {
       _queue.add((notice, duration));
@@ -115,11 +111,7 @@ class ChatNoticeBar extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 notice.message,
-                                style: TextStyle(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onInverseSurface,
-                                ),
+                                style: TextStyle(color: Theme.of(context).colorScheme.onInverseSurface),
                               ),
                             ),
                             if (notice.actionLabel != null)
@@ -129,15 +121,10 @@ class ChatNoticeBar extends StatelessWidget {
                                   controller.dismiss();
                                 },
                                 style: TextButton.styleFrom(
-                                  foregroundColor: Theme.of(
-                                    context,
-                                  ).colorScheme.inversePrimary,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                  ),
+                                  foregroundColor: Theme.of(context).colorScheme.inversePrimary,
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
                                   minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 ),
                                 child: Text(notice.actionLabel!),
                               ),

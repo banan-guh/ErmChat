@@ -11,12 +11,7 @@ import 'island_metrics.dart' show kComposerIslandRadius;
 // without a line. Without one, it tints the shell toward primary in its own
 // [shape]. Neither shifts layout.
 class ComposerFocusGlow extends StatelessWidget {
-  const ComposerFocusGlow({
-    super.key,
-    required this.shape,
-    this.surface,
-    required this.child,
-  });
+  const ComposerFocusGlow({super.key, required this.shape, this.surface, required this.child});
 
   final OutlinedBorder shape;
   final Color? surface;
@@ -40,9 +35,7 @@ class ComposerFocusGlow extends StatelessWidget {
               curve: Motion.enter,
               decoration: ShapeDecoration(
                 shape: shape,
-                color: lit
-                    ? Color.alphaBlend(primary.withValues(alpha: 0.06), fill)
-                    : fill.withValues(alpha: 0.94),
+                color: lit ? Color.alphaBlend(primary.withValues(alpha: 0.06), fill) : fill.withValues(alpha: 0.94),
               ),
               child: child,
             );
@@ -70,12 +63,7 @@ class ComposerFocusGlow extends StatelessWidget {
 // runs only while [busy] holds; the ring fades over 200ms and, with
 // animations disabled, shows static at reduced opacity.
 class IslandBusyRing extends StatefulWidget {
-  const IslandBusyRing({
-    super.key,
-    required this.listenable,
-    required this.busy,
-    required this.child,
-  });
+  const IslandBusyRing({super.key, required this.listenable, required this.busy, required this.child});
 
   final Listenable listenable;
   final bool Function() busy;
@@ -85,8 +73,7 @@ class IslandBusyRing extends StatefulWidget {
   State<IslandBusyRing> createState() => _IslandBusyRingState();
 }
 
-class _IslandBusyRingState extends State<IslandBusyRing>
-    with TickerProviderStateMixin {
+class _IslandBusyRingState extends State<IslandBusyRing> with TickerProviderStateMixin {
   late final _spin = AnimationController(
     vsync: this,
     duration: _IslandRingPainter.cycle * _IslandRingPainter.cyclesPerLap,
@@ -151,12 +138,8 @@ class _IslandBusyRingState extends State<IslandBusyRing>
 }
 
 class _IslandRingPainter extends CustomPainter {
-  _IslandRingPainter({
-    required this.spin,
-    required this.fade,
-    required this.color,
-    required this.still,
-  }) : super(repaint: Listenable.merge([spin, fade]));
+  _IslandRingPainter({required this.spin, required this.fade, required this.color, required this.still})
+    : super(repaint: Listenable.merge([spin, fade]));
 
   final Animation<double> spin;
   final Animation<double> fade;
@@ -169,26 +152,10 @@ class _IslandRingPainter extends CustomPainter {
   /// Cycles per lap of the closed outline's drift. [spin] runs one lap, so
   /// it wraps where the drift does.
   static const cyclesPerLap = 3;
-  static const line1Head = Interval(
-    0.0,
-    750.0 / 1800,
-    curve: Cubic(0.2, 0.0, 0.8, 1.0),
-  );
-  static const line1Tail = Interval(
-    333.0 / 1800,
-    (333.0 + 750.0) / 1800,
-    curve: Cubic(0.4, 0.0, 1.0, 1.0),
-  );
-  static const line2Head = Interval(
-    1000.0 / 1800,
-    (1000.0 + 567.0) / 1800,
-    curve: Cubic(0.0, 0.0, 0.65, 1.0),
-  );
-  static const line2Tail = Interval(
-    1267.0 / 1800,
-    (1267.0 + 533.0) / 1800,
-    curve: Cubic(0.10, 0.0, 0.45, 1.0),
-  );
+  static const line1Head = Interval(0.0, 750.0 / 1800, curve: Cubic(0.2, 0.0, 0.8, 1.0));
+  static const line1Tail = Interval(333.0 / 1800, (333.0 + 750.0) / 1800, curve: Cubic(0.4, 0.0, 1.0, 1.0));
+  static const line2Head = Interval(1000.0 / 1800, (1000.0 + 567.0) / 1800, curve: Cubic(0.0, 0.0, 0.65, 1.0));
+  static const line2Tail = Interval(1267.0 / 1800, (1267.0 + 533.0) / 1800, curve: Cubic(0.10, 0.0, 0.45, 1.0));
 
   static Path outline(Size size) {
     const inset = _width / 2;
@@ -241,19 +208,14 @@ class _IslandRingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_IslandRingPainter old) =>
-      old.color != color || old.still != still;
+  bool shouldRepaint(_IslandRingPainter old) => old.color != color || old.still != still;
 }
 
 /// Traces the island's outline as far as [progress] has come, from 0 to 1,
 /// in the busy ring's stroke. Shows while [progress] holds a value and fades
 /// out full once it clears.
 class IslandProgressRing extends StatefulWidget {
-  const IslandProgressRing({
-    super.key,
-    required this.progress,
-    required this.child,
-  });
+  const IslandProgressRing({super.key, required this.progress, required this.child});
 
   final ValueListenable<double?> progress;
   final Widget child;
@@ -262,8 +224,7 @@ class IslandProgressRing extends StatefulWidget {
   State<IslandProgressRing> createState() => _IslandProgressRingState();
 }
 
-class _IslandProgressRingState extends State<IslandProgressRing>
-    with SingleTickerProviderStateMixin {
+class _IslandProgressRingState extends State<IslandProgressRing> with SingleTickerProviderStateMixin {
   late final _fade = AnimationController(vsync: this, duration: Motion.normal);
 
   @override
@@ -313,11 +274,7 @@ class _IslandProgressRingState extends State<IslandProgressRing>
 }
 
 class _IslandProgressPainter extends CustomPainter {
-  _IslandProgressPainter({
-    required this.share,
-    required this.fade,
-    required this.color,
-  }) : super(repaint: fade);
+  _IslandProgressPainter({required this.share, required this.fade, required this.color}) : super(repaint: fade);
 
   /// How far round the outline to draw, from 0 to 1.
   final double share;
@@ -340,6 +297,5 @@ class _IslandProgressPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_IslandProgressPainter old) =>
-      old.color != color || old.share != share;
+  bool shouldRepaint(_IslandProgressPainter old) => old.color != color || old.share != share;
 }

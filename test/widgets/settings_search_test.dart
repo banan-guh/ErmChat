@@ -33,19 +33,13 @@ Widget? _page(SettingsPageId page) => switch (page) {
     mobileNotifier: ValueNotifier(false),
     emoteManager: EmoteManager(fetchStagger: Duration.zero),
   ),
-  SettingsPageId.data => DataSettingsScreen(
-    mobileNotifier: ValueNotifier(false),
-    images: EmoteImages(),
-  ),
+  SettingsPageId.data => DataSettingsScreen(mobileNotifier: ValueNotifier(false), images: EmoteImages()),
   SettingsPageId.history => const HistorySettingsScreen(),
   SettingsPageId.battery => const BatterySettingsScreen(),
   SettingsPageId.tools => const ToolsSettingsScreen(),
   SettingsPageId.tts => const TtsSettingsScreen(),
   SettingsPageId.uploader => const UploaderSettingsScreen(),
-  SettingsPageId.channels ||
-  SettingsPageId.account ||
-  SettingsPageId.about ||
-  SettingsPageId.language => null,
+  SettingsPageId.channels || SettingsPageId.account || SettingsPageId.about || SettingsPageId.language => null,
 };
 
 Future<void> _pump(WidgetTester tester, Widget page) async {
@@ -65,9 +59,7 @@ void main() {
   });
 
   // A renamed, moved or deleted tile would leave search pointing at nothing.
-  testWidgets('every searchable row is on the page search opens', (
-    tester,
-  ) async {
+  testWidgets('every searchable row is on the page search opens', (tester) async {
     // Tall enough that lazy lists build every row.
     tester.view.physicalSize = const Size(1000, 12000);
     tester.view.devicePixelRatio = 1;
@@ -79,10 +71,7 @@ void main() {
       // Aggregate pages show their mirrors' own tiles, so those count too.
       final settings = [
         for (final s in Settings.all)
-          if (s.anchored &&
-              gateOpen(s.gate) &&
-              (s.page == page.name || s.mirrors.contains(page.name)))
-            s,
+          if (s.anchored && gateOpen(s.gate) && (s.page == page.name || s.mirrors.contains(page.name))) s,
       ];
       final rows = [
         for (final r in SettingsRow.all)
@@ -95,11 +84,7 @@ void main() {
       }
       await _pump(tester, widget);
       for (final s in settings) {
-        expect(
-          find.byKey(ValueKey('setting:${s.id}')),
-          findsOneWidget,
-          reason: '${s.id} missing from $page',
-        );
+        expect(find.byKey(ValueKey('setting:${s.id}')), findsOneWidget, reason: '${s.id} missing from $page');
         expect(
           find.textContaining(s.enTitle, skipOffstage: false),
           findsWidgets,
@@ -107,24 +92,14 @@ void main() {
         );
       }
       for (final r in rows) {
-        expect(
-          find.byKey(ValueKey('setting:${r.id}')),
-          findsOneWidget,
-          reason: '${r.id} missing from $page',
-        );
+        expect(find.byKey(ValueKey('setting:${r.id}')), findsOneWidget, reason: '${r.id} missing from $page');
         expect(
           find.textContaining(r.enTitle, skipOffstage: false),
           findsWidgets,
           reason: '${r.id} label drifted on $page',
         );
       }
-      for (final e
-          in find
-              .byWidgetPredicate(
-                (w) => w is SwitchListTile,
-                skipOffstage: false,
-              )
-              .evaluate()) {
+      for (final e in find.byWidgetPredicate((w) => w is SwitchListTile, skipOffstage: false).evaluate()) {
         switches++;
         expect(
           e.findAncestorWidgetOfExactType<SettingAnchor>(),
@@ -136,21 +111,13 @@ void main() {
     expect(switches, greaterThan(0), reason: 'switches exist to check');
   });
 
-  testWidgets('a result far down an unbuilt list scrolls into view', (
-    tester,
-  ) async {
+  testWidgets('a result far down an unbuilt list scrolls into view', (tester) async {
     tester.view.physicalSize = const Size(400, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     // The last row of Appearance: not built until the list pages down.
-    await _pump(
-      tester,
-      const SettingsTarget(
-        id: 'fast_channel_swipe',
-        child: CustomizationScreen(),
-      ),
-    );
+    await _pump(tester, const SettingsTarget(id: 'fast_channel_swipe', child: CustomizationScreen()));
     await tester.pumpAndSettle();
 
     final row = find.byKey(const ValueKey('setting:fast_channel_swipe'));

@@ -174,28 +174,18 @@ class SevenTvPersonalSets {
   /// from an earlier session cannot outlive the socket's missed edits. A
   /// failed fetch keeps the seeded contents. A gap heal fetches only sets the
   /// socket named or sets with no cached contents.
-  Future<void> loadViewerPersonalSevenTvSets({
-    bool reconcile = false,
-    Set<String> changedSetIds = const {},
-  }) {
+  Future<void> loadViewerPersonalSevenTvSets({bool reconcile = false, Set<String> changedSetIds = const {}}) {
     final running = _viewerLoad;
     if (running != null) return running;
     late final Future<void> future;
-    future =
-        _loadViewerPersonalSevenTvSets(
-          reconcile: reconcile,
-          changedSetIds: changedSetIds,
-        ).whenComplete(() {
-          if (identical(_viewerLoad, future)) _viewerLoad = null;
-        });
+    future = _loadViewerPersonalSevenTvSets(reconcile: reconcile, changedSetIds: changedSetIds).whenComplete(() {
+      if (identical(_viewerLoad, future)) _viewerLoad = null;
+    });
     _viewerLoad = future;
     return future;
   }
 
-  Future<void> _loadViewerPersonalSevenTvSets({
-    required bool reconcile,
-    required Set<String> changedSetIds,
-  }) async {
+  Future<void> _loadViewerPersonalSevenTvSets({required bool reconcile, required Set<String> changedSetIds}) async {
     // A gap heal runs after boot, so the persisted seed is already in memory.
     if (!reconcile) await loadPersisted();
     final viewerId = viewerTwitchId;
@@ -221,10 +211,7 @@ class SevenTvPersonalSets {
       final snapshots = <String, List<Emote>>{};
       for (final setId in setIds) {
         final cached = _personalSevenTvSets[setId];
-        if (reconcile &&
-            !changedSetIds.contains(setId) &&
-            cached != null &&
-            cached.isNotEmpty) {
+        if (reconcile && !changedSetIds.contains(setId) && cached != null && cached.isNotEmpty) {
           continue;
         }
         List<Emote> emotes;
@@ -247,18 +234,12 @@ class SevenTvPersonalSets {
           if (!_viewerReconcileRevoked.contains(id)) id,
       }..addAll(_viewerReconcileGranted);
       final nextSets = <String, List<Emote>>{};
-      var changed =
-          nextIds.length != _personalSevenTvSetIds.length ||
-          !nextIds.containsAll(_personalSevenTvSetIds);
+      var changed = nextIds.length != _personalSevenTvSetIds.length || !nextIds.containsAll(_personalSevenTvSetIds);
       for (final id in nextIds) {
         final edits = _viewerReconcileEdits[id];
         List<Emote> contents;
         if (edits != null && edits.isNotEmpty) {
-          final base =
-              snapshots[id] ??
-              (_viewerReconcileGranted.contains(id)
-                  ? _personalSevenTvSets[id]
-                  : null);
+          final base = snapshots[id] ?? (_viewerReconcileGranted.contains(id) ? _personalSevenTvSets[id] : null);
           contents = base == null ? <Emote>[] : List<Emote>.from(base);
           for (final edit in edits) {
             _applyEdits(
@@ -361,10 +342,7 @@ class SevenTvPersonalSets {
 
   /// Maps foreign users to a personal set from a socket entitlement grant.
   /// Unknown set contents fetch once per set id (shared by all owners).
-  Future<void> trackForeignGrant(
-    Iterable<String> userTwitchIds,
-    String setId,
-  ) async {
+  Future<void> trackForeignGrant(Iterable<String> userTwitchIds, String setId) async {
     if (setId.isEmpty) return;
     var mappingChanged = false;
     for (final userId in userTwitchIds) {
@@ -377,8 +355,7 @@ class SevenTvPersonalSets {
       _foreignPersonalSetOwners.putIfAbsent(setId, () => {}).add(userId);
     }
     _touchForeignSet(setId);
-    if (_foreignPersonalSetContents.containsKey(setId) &&
-        !_foreignPlaceholderSets.contains(setId)) {
+    if (_foreignPersonalSetContents.containsKey(setId) && !_foreignPlaceholderSets.contains(setId)) {
       if (mappingChanged) {
         _rebuildForeignUsers(setId);
         _notifyChanged();
@@ -458,10 +435,8 @@ class SevenTvPersonalSets {
     _foreignPersonalSetContents.remove(setId);
     _foreignPersonalSetContents[setId] = contents;
     final idle = [
-      for (final MapEntry(key: id, value: emotes)
-          in _foreignPersonalSetContents.entries)
-        if (emotes.isEmpty || _foreignPersonalSetOwners[id]?.isNotEmpty != true)
-          id,
+      for (final MapEntry(key: id, value: emotes) in _foreignPersonalSetContents.entries)
+        if (emotes.isEmpty || _foreignPersonalSetOwners[id]?.isNotEmpty != true) id,
     ];
     for (var i = 0; i < idle.length - _maxIdleForeignSets; i++) {
       _evictForeignSet(idle[i]);
@@ -561,9 +536,7 @@ class SevenTvPersonalSets {
       if (idx < 0) continue;
       var renamedEmote = contents[idx].copyWith(code: entry.value);
       if (renamedBaseNames.containsKey(entry.key)) {
-        renamedEmote = renamedEmote.withSevenTvBaseName(
-          renamedBaseNames[entry.key],
-        );
+        renamedEmote = renamedEmote.withSevenTvBaseName(renamedBaseNames[entry.key]);
       }
       contents[idx] = renamedEmote;
       changed = true;
@@ -589,9 +562,7 @@ class SevenTvPersonalSets {
   /// One-time REST fill for a socket-announced set. Once per set id, shared
   /// by all owners; failures stay uncached so a later grant retries.
   Future<void> _fillForeignSet(String setId) async {
-    final filled =
-        _foreignPersonalSetContents.containsKey(setId) &&
-        !_foreignPlaceholderSets.contains(setId);
+    final filled = _foreignPersonalSetContents.containsKey(setId) && !_foreignPlaceholderSets.contains(setId);
     if (filled) return;
     if (_tier() == EmoteFetchTier.nothing) return;
     if (!_isProviderOn(EmoteType.sevenTv)) return;
@@ -647,19 +618,14 @@ class SevenTvPersonalSets {
     if (merged.isEmpty) {
       _foreignPersonalSets.remove(userId);
     } else {
-      final suggestions = merged.values.toList()
-        ..sort((a, b) => a.code.compareTo(b.code));
-      _foreignPersonalSets[userId] = EmoteLookup(
-        byCode: merged,
-        suggestions: suggestions,
-      );
+      final suggestions = merged.values.toList()..sort((a, b) => a.code.compareTo(b.code));
+      _foreignPersonalSets[userId] = EmoteLookup(byCode: merged, suggestions: suggestions);
     }
   }
 
   Future<void> flushForTest() => _flushSave();
 
-  static Future<T> _offIsolate<T>(FutureOr<T> Function() action) =>
-      Isolate.run(action);
+  static Future<T> _offIsolate<T>(FutureOr<T> Function() action) => Isolate.run(action);
 
   int get foreignSetCount => _foreignPersonalSetContents.length;
 
@@ -743,15 +709,9 @@ class SevenTvPersonalSets {
   }) => jsonEncode({
     'ts': timestamp,
     'viewerId': viewerId,
-    'viewer': {
-      for (final entry in viewer.entries)
-        entry.key: entry.value.map((e) => e.toJson()).toList(),
-    },
+    'viewer': {for (final entry in viewer.entries) entry.key: entry.value.map((e) => e.toJson()).toList()},
     'foreignOwners': owners,
-    'foreign': {
-      for (final entry in foreign.entries)
-        entry.key: entry.value.map((e) => e.toJson()).toList(),
-    },
+    'foreign': {for (final entry in foreign.entries) entry.key: entry.value.map((e) => e.toJson()).toList()},
   });
 
   /// Restores persisted personal sets. Viewer sets apply only to the matching
@@ -784,8 +744,7 @@ class SevenTvPersonalSets {
       }
       for (final entry in data.foreign.entries) {
         final placeholder = _foreignPlaceholderSets.contains(entry.key);
-        if (_foreignPersonalSetContents.containsKey(entry.key) &&
-            !placeholder) {
+        if (_foreignPersonalSetContents.containsKey(entry.key) && !placeholder) {
           continue;
         }
         if (entry.value.isEmpty) continue;
@@ -819,11 +778,8 @@ class SevenTvPersonalSets {
         viewer: _decodeSets(data['viewer']),
         foreign: _decodeSets(data['foreign']),
         owners: {
-          for (final entry
-              in (data['foreignOwners'] as Map<String, dynamic>? ?? {}).entries)
-            entry.key: (entry.value as List<dynamic>? ?? const [])
-                .whereType<String>()
-                .toList(),
+          for (final entry in (data['foreignOwners'] as Map<String, dynamic>? ?? {}).entries)
+            entry.key: (entry.value as List<dynamic>? ?? const []).whereType<String>().toList(),
         },
       );
     } catch (_) {
@@ -835,9 +791,7 @@ class SevenTvPersonalSets {
     if (raw is! Map<String, dynamic>) return {};
     return {
       for (final entry in raw.entries)
-        if (_decodeEmoteList(entry.value) case final emotes
-            when emotes.isNotEmpty)
-          entry.key: emotes,
+        if (_decodeEmoteList(entry.value) case final emotes when emotes.isNotEmpty) entry.key: emotes,
     };
   }
 

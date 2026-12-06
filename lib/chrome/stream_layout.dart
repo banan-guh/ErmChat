@@ -70,8 +70,7 @@ Widget buildStackedPlayer({
                     height: 16,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onVerticalDragUpdate: (details) =>
-                          onResize(details.delta.dy / base),
+                      onVerticalDragUpdate: (details) => onResize(details.delta.dy / base),
                       onVerticalDragEnd: (_) => onResizeEnd?.call(),
                       child: Center(
                         child: Container(
@@ -79,9 +78,7 @@ Widget buildStackedPlayer({
                           height: 4,
                           decoration: const BoxDecoration(
                             color: Colors.grey,
-                            borderRadius: BorderRadius.all(
-                              Radius.circular(Radii.small),
-                            ),
+                            borderRadius: BorderRadius.all(Radius.circular(Radii.small)),
                           ),
                         ),
                       ),
@@ -210,18 +207,10 @@ class StreamPanels {
       builder: (context, setLocal) => buildStackedPlayer(
         show: show,
         video: video,
-        audioBar: StreamAudioBar(
-          key: ValueKey('audio:$channel'),
-          controller: streamPlayer,
-          channel: channel,
-        ),
+        audioBar: StreamAudioBar(key: ValueKey('audio:$channel'), controller: streamPlayer, channel: channel),
         scale: streamPlayer.stackedScale,
-        onResize: (delta) => setLocal(
-          () =>
-              streamPlayer.dragStackedScale(streamPlayer.stackedScale + delta),
-        ),
-        onResizeEnd: () =>
-            streamPlayer.setStackedScale(streamPlayer.stackedScale),
+        onResize: (delta) => setLocal(() => streamPlayer.dragStackedScale(streamPlayer.stackedScale + delta)),
+        onResizeEnd: () => streamPlayer.setStackedScale(streamPlayer.stackedScale),
       ),
     );
   }
@@ -246,9 +235,7 @@ class StreamPanels {
                 bottom: false,
                 child: Column(
                   children: [
-                    Expanded(
-                      child: channels.channelStack(context, hideChrome: true),
-                    ),
+                    Expanded(child: channels.channelStack(context, hideChrome: true)),
                     const ComposerPaneSlot(),
                   ],
                 ),
@@ -260,13 +247,9 @@ class StreamPanels {
           right: theaterChatVisible() ? panelW + 8 : 8,
           child: FloatingActionButton.small(
             heroTag: 'theater_chat_toggle',
-            tooltip: theaterChatVisible()
-                ? context.l10n.hideChat
-                : context.l10n.showChat,
+            tooltip: theaterChatVisible() ? context.l10n.hideChat : context.l10n.showChat,
             onPressed: toggleTheaterChat,
-            child: Icon(
-              theaterChatVisible() ? Icons.visibility_off : Icons.visibility,
-            ),
+            child: Icon(theaterChatVisible() ? Icons.visibility_off : Icons.visibility),
           ),
         ),
       ],
@@ -274,28 +257,17 @@ class StreamPanels {
   }
 
   /// Drops the chat pane chrome when the keyboard leaves too little room.
-  Widget split(
-    BuildContext context,
-    String channel,
-    double maxWidth, {
-    bool hideChrome = false,
-  }) {
+  Widget split(BuildContext context, String channel, double maxWidth, {bool hideChrome = false}) {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Past 16:9 the video only gains side bars; stop growing there.
-        final maxFrac = (constraints.maxHeight * 16 / 9 / maxWidth).clamp(
-          0.2,
-          0.8,
-        );
+        final maxFrac = (constraints.maxHeight * 16 / 9 / maxWidth).clamp(0.2, 0.8);
         return StatefulBuilder(
           builder: (context, setLocal) {
             final frac = streamPlayer.splitFraction.clamp(0.2, maxFrac);
             return Row(
               children: [
-                SizedBox(
-                  width: maxWidth * frac,
-                  child: _dismissesKeyboard(playerView(channel)),
-                ),
+                SizedBox(width: maxWidth * frac, child: _dismissesKeyboard(playerView(channel))),
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   // Fraction follows the handle position, not summed deltas.
@@ -303,16 +275,10 @@ class StreamPanels {
                     final row = context.findRenderObject()! as RenderBox;
                     final x = row.globalToLocal(details.globalPosition).dx;
                     setLocal(
-                      () => streamPlayer.dragSplitFraction(
-                        ((x - _splitHandleW / 2) / maxWidth).clamp(
-                          0.2,
-                          maxFrac,
-                        ),
-                      ),
+                      () => streamPlayer.dragSplitFraction(((x - _splitHandleW / 2) / maxWidth).clamp(0.2, maxFrac)),
                     );
                   },
-                  onHorizontalDragEnd: (_) =>
-                      streamPlayer.setSplitFraction(streamPlayer.splitFraction),
+                  onHorizontalDragEnd: (_) => streamPlayer.setSplitFraction(streamPlayer.splitFraction),
                   child: const SizedBox(
                     width: _splitHandleW,
                     child: Center(
@@ -322,9 +288,7 @@ class StreamPanels {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: Colors.grey,
-                            borderRadius: BorderRadius.all(
-                              Radius.circular(Radii.small),
-                            ),
+                            borderRadius: BorderRadius.all(Radius.circular(Radii.small)),
                           ),
                         ),
                       ),
@@ -334,12 +298,7 @@ class StreamPanels {
                 Expanded(
                   child: Column(
                     children: [
-                      Expanded(
-                        child: channels.channelStack(
-                          context,
-                          hideChrome: hideChrome,
-                        ),
-                      ),
+                      Expanded(child: channels.channelStack(context, hideChrome: hideChrome)),
                       const ComposerPaneSlot(),
                     ],
                   ),
@@ -354,21 +313,16 @@ class StreamPanels {
 
   // A stream tap also drops the keyboard (iOS has no back key);
   // taps still reach the player.
-  Widget _dismissesKeyboard(Widget child) => Listener(
-    onPointerDown: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-    child: child,
-  );
+  Widget _dismissesKeyboard(Widget child) =>
+      Listener(onPointerDown: (_) => FocusManager.instance.primaryFocus?.unfocus(), child: child);
 
   /// Whether chat sits beside the stream, matching [bodyColumn]; the
   /// composer then docks under that pane.
   bool chatInPane(BuildContext context) {
-    if (streamPlayer.currentChannel == null ||
-        streamPlayer.isAudioOnly ||
-        streamPlayer.isInPip) {
+    if (streamPlayer.currentChannel == null || streamPlayer.isAudioOnly || streamPlayer.isInPip) {
       return false;
     }
-    final landscape =
-        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
     if (streamPlayer.isTheaterMode && landscape) return theaterChatVisible();
     return landscape;
   }
@@ -382,8 +336,7 @@ class StreamPanels {
     required double composerH,
   }) {
     final channel = streamPlayer.currentChannel;
-    final landscape =
-        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
     final hideChrome = hideChromeForKeyboard;
     // PiP shows the whole activity, so collapse to video-only (DankChat
     // parity); this stays black so one player holds the key.
@@ -392,20 +345,13 @@ class StreamPanels {
         children: [Expanded(child: ColoredBox(color: Colors.black))],
       );
     }
-    if (channel != null &&
-        !streamPlayer.isAudioOnly &&
-        streamPlayer.isTheaterMode &&
-        landscape) {
+    if (channel != null && !streamPlayer.isAudioOnly && streamPlayer.isTheaterMode && landscape) {
       return Column(children: [Expanded(child: theater(context, channel))]);
     }
     // Landscape always splits; stacked 16:9 would fill a small phone.
     if (channel != null && !streamPlayer.isAudioOnly && landscape) {
       return Column(
-        children: [
-          Expanded(
-            child: split(context, channel, maxWidth, hideChrome: hideChrome),
-          ),
-        ],
+        children: [Expanded(child: split(context, channel, maxWidth, hideChrome: hideChrome))],
       );
     }
     // Actions live in the strip unless the theme keeps an app bar; the
@@ -415,36 +361,22 @@ class StreamPanels {
     final merged = hasChannels && header != HeaderStyle.appBar;
     final showVideo =
         channel == null ||
-        showStreamVideo(
-          maxWidth: maxWidth,
-          maxHeight: maxHeight + composerH,
-          keyboardH: keyboardH,
-          inputH: composerH,
-        );
+        showStreamVideo(maxWidth: maxWidth, maxHeight: maxHeight + composerH, keyboardH: keyboardH, inputH: composerH);
     // Welcome keeps the app bar; with channels the player rides the strip.
     return Column(
       children: [
         AnimatedSize(
           duration: Motion.normal,
           curve: Motion.move,
-          child: !isFullscreen() && !hideChrome && !merged
-              ? homeAppBar.appBar(context)
-              : const SizedBox.shrink(),
+          child: !isFullscreen() && !hideChrome && !merged ? homeAppBar.appBar(context) : const SizedBox.shrink(),
         ),
         AnimatedSize(
           duration: Motion.normal,
           curve: Motion.move,
           alignment: Alignment.topCenter,
-          child: channel == null
-              ? const SizedBox(width: double.infinity)
-              : stackedPlayer(channel, showVideo),
+          child: channel == null ? const SizedBox(width: double.infinity) : stackedPlayer(channel, showVideo),
         ),
-        channels.channelTabs(
-          context,
-          hideChrome: hideChrome,
-          merged: merged,
-          underStream: channel != null,
-        ),
+        channels.channelTabs(context, hideChrome: hideChrome, merged: merged, underStream: channel != null),
       ],
     );
   }

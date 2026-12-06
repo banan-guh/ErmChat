@@ -58,8 +58,7 @@ void main() {
       now: () => clockNow,
       onStreamSeen: (channel, id, startedAt, title, game) =>
           archived.add('seen $channel $id ${startedAt.toUtc()} $title $game'),
-      onStreamEnded: (id, endedAt) =>
-          archived.add('ended $id ${endedAt.toUtc()}'),
+      onStreamEnded: (id, endedAt) => archived.add('ended $id ${endedAt.toUtc()}'),
     )..startFor('test');
   }
 
@@ -79,13 +78,8 @@ void main() {
     await pumpEventQueue();
   }
 
-  List<String> rows() => chat
-      .channelFor('test')!
-      .messages
-      .items
-      .where((m) => m.isSystem)
-      .map((m) => '${m.messageId}|${m.text}')
-      .toList();
+  List<String> rows() =>
+      chat.channelFor('test')!.messages.items.where((m) => m.isSystem).map((m) => '${m.messageId}|${m.text}').toList();
 
   void restart() {
     composer.dispose();
@@ -122,10 +116,7 @@ void main() {
     stream = live('s1', '2026-10-13T09:00:00Z');
     await poll();
     expect(rows(), ['sys_stream:s1:start|Stream: Speedrun - Zelda']);
-    final start = chat
-        .channelFor('test')!
-        .messages
-        .byId('sys_stream:s1:start')!;
+    final start = chat.channelFor('test')!.messages.byId('sys_stream:s1:start')!;
     expect(start.timestamp.toUtc(), DateTime.utc(2026, 10, 13, 9));
 
     await poll();
@@ -189,11 +180,7 @@ void main() {
     streamRequests = null;
     stream = null;
     await poll();
-    expect(
-      rows(),
-      hasLength(1),
-      reason: 'the stale offline poll did not count toward an end',
-    );
+    expect(rows(), hasLength(1), reason: 'the stale offline poll did not count toward an end');
     await poll();
     expect(rows(), contains(startsWith('sys_stream:s1:end')));
   });
@@ -203,14 +190,8 @@ void main() {
     await poll();
     stream = live('s2', '2026-10-13T12:20:00Z');
     await poll();
-    expect(
-      rows().where((r) => r.startsWith('sys_stream:s1:end')),
-      hasLength(1),
-    );
-    expect(
-      rows().where((r) => r.startsWith('sys_stream:s2:start|')),
-      hasLength(1),
-    );
+    expect(rows().where((r) => r.startsWith('sys_stream:s1:end')), hasLength(1));
+    expect(rows().where((r) => r.startsWith('sys_stream:s2:start|')), hasLength(1));
   });
 
   test('an ended id seen live again takes back its end', () async {
@@ -269,12 +250,7 @@ void main() {
     'duration': duration,
   };
 
-  DateTime? endRowTime() => chat
-      .channelFor('test')!
-      .messages
-      .byId('sys_stream:s1:end')
-      ?.timestamp
-      .toUtc();
+  DateTime? endRowTime() => chat.channelFor('test')!.messages.byId('sys_stream:s1:end')?.timestamp.toUtc();
 
   test('the archive end moves the end row to the real end', () async {
     stream = live('s1', '2026-10-13T09:00:00Z');
@@ -284,10 +260,7 @@ void main() {
     await poll();
     await poll();
 
-    expect(rows(), [
-      'sys_stream:s1:end|Stream ended - 3h5m',
-      'sys_stream:s1:start|Stream: Speedrun - Zelda',
-    ]);
+    expect(rows(), ['sys_stream:s1:end|Stream ended - 3h5m', 'sys_stream:s1:start|Stream: Speedrun - Zelda']);
     expect(endRowTime(), DateTime.utc(2026, 10, 13, 12, 5, 20));
     expect(
       archived.last,
@@ -295,8 +268,6 @@ void main() {
       reason: 'the archive end overwrites the last-poll estimate',
     );
   });
-
-
 
   test('a delayed archive lookup does not re-end a reopened stream', () async {
     stream = live('s1', '2026-10-13T09:00:00Z');
@@ -312,9 +283,7 @@ void main() {
 
     stream = live('s1', '2026-10-13T09:00:00Z');
     await poll();
-    expect(rows(), [
-      'sys_stream:s1:start|Stream: Speedrun - Zelda',
-    ], reason: 'the same stream is live again');
+    expect(rows(), ['sys_stream:s1:start|Stream: Speedrun - Zelda'], reason: 'the same stream is live again');
 
     requests.single.complete(http.Response(jsonEncode({'data': videos}), 200));
     await pumpEventQueue();
@@ -328,8 +297,4 @@ void main() {
       reason: 'the archive keeps only the original last-poll end',
     );
   });
-
-
-
-
 }

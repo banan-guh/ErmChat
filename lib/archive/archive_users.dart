@@ -4,20 +4,11 @@ import 'intern_table.dart';
 /// thousands, so it holds one string: the display name, with the login only
 /// when it is not that name lowercased, and a numeric user id as an int.
 class Who {
-  factory Who({
-    required String userId,
-    required String login,
-    String? displayName,
-  }) {
+  factory Who({required String userId, required String login, String? displayName}) {
     final name = displayName ?? login;
     final id = int.tryParse(userId);
     final numeric = id != null && '$id' == userId;
-    return Who._(
-      numeric ? id : null,
-      numeric ? null : userId,
-      name,
-      name.toLowerCase() == login ? null : login,
-    );
+    return Who._(numeric ? id : null, numeric ? null : userId, name, name.toLowerCase() == login ? null : login);
   }
 
   const Who._(this._id, this._idText, this._name, this._login);
@@ -36,11 +27,7 @@ class Who {
 
   @override
   bool operator ==(Object other) =>
-      other is Who &&
-      other._id == _id &&
-      other._idText == _idText &&
-      other._name == _name &&
-      other._login == _login;
+      other is Who && other._id == _id && other._idText == _idText && other._name == _name && other._login == _login;
 
   @override
   int get hashCode => Object.hash(_id, _idText, _name, _login);
@@ -59,11 +46,7 @@ class Look {
   /// Extensible key/value pairs (7TV paint, third-party badges).
   final List<(String, String)> extra;
 
-  String get _key => [
-    color ?? '\u0000',
-    badges,
-    for (final (k, v) in extra) '$k\u0001$v',
-  ].join('\u0002');
+  String get _key => [color ?? '\u0000', badges, for (final (k, v) in extra) '$k\u0001$v'].join('\u0002');
 
   @override
   bool operator ==(Object other) => other is Look && other._key == _key;
@@ -80,8 +63,7 @@ class UserState {
   final int look;
 
   @override
-  bool operator ==(Object other) =>
-      other is UserState && other.who == who && other.look == look;
+  bool operator ==(Object other) => other is UserState && other.who == who && other.look == look;
 
   @override
   int get hashCode => Object.hash(who, look);
@@ -118,8 +100,7 @@ class UserTables {
 
   void putLook(int id, Look look) => looks.put(id, look);
 
-  void putState(int id, int who, int look) =>
-      states.put(id, UserState(who, look));
+  void putState(int id, int who, int look) => states.put(id, UserState(who, look));
 
   /// Drops every state outside [live], then the whos and looks no state
   /// left uses. Returns the dropped ids.
@@ -153,8 +134,7 @@ class UserTables {
 
   /// What [compact] would do now, without doing it: each old id's new id,
   /// or -1 for a gap.
-  ({List<int> whos, List<int> looks}) compactPlan() =>
-      (whos: whos.compactPlan(), looks: looks.compactPlan());
+  ({List<int> whos, List<int> looks}) compactPlan() => (whos: whos.compactPlan(), looks: looks.compactPlan());
 
   /// Closes the gaps in whos and looks and points every state at the new
   /// ids. Returns the remaps, as [compactPlan] gave them.

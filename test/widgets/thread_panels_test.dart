@@ -20,8 +20,7 @@ class _SlowArchive extends ArchiveReader {
   final rows = Completer<List<TwitchMessage>>();
 
   @override
-  Future<List<TwitchMessage>> threadRows(String channel, String rootId) =>
-      rows.future;
+  Future<List<TwitchMessage>> threadRows(String channel, String rootId) => rows.future;
 }
 
 class _FakeComposer implements ComposerController {
@@ -39,12 +38,7 @@ class _FakeUserSheets implements UserSheets {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-TwitchMessage _msg(
-  String id, {
-  String? parent,
-  String? root,
-  String text = '',
-}) => TwitchMessage(
+TwitchMessage _msg(String id, {String? parent, String? root, String text = ''}) => TwitchMessage(
   login: 'x',
   text: text.isEmpty ? id : text,
   messageId: id,
@@ -64,11 +58,7 @@ void main() {
     final reply = _msg('c1', parent: 'r1', root: 'r1', text: 'reply');
     channel.threads.index([root, reply], lookupRoot: channel.messages.byId);
 
-    final panelManager = PanelManager(
-      vsync: const TestVSync(),
-      markDirty: () {},
-      isMounted: () => true,
-    );
+    final panelManager = PanelManager(vsync: const TestVSync(), markDirty: () {}, isMounted: () => true);
     addTearDown(panelManager.dispose);
     final tab = TabController(length: 3, vsync: const TestVSync());
     addTearDown(tab.dispose);
@@ -116,11 +106,7 @@ void main() {
       ownLogin: 'me',
     );
     panels.refreshOnData('test');
-    expect(
-      panels.threadMsgCount.value,
-      0,
-      reason: 'a closed panel must not follow live rows',
-    );
+    expect(panels.threadMsgCount.value, 0, reason: 'a closed panel must not follow live rows');
 
     await panels.showThreadView(root);
     // The list the panel's ChatView was built with.
@@ -151,10 +137,6 @@ void main() {
     );
     panels.refreshOnData('test');
 
-    expect(
-      openList.map((m) => m.messageId),
-      contains('c2'),
-      reason: 'a live reply must reach the list the view holds',
-    );
+    expect(openList.map((m) => m.messageId), contains('c2'), reason: 'a live reply must reach the list the view holds');
   });
 }

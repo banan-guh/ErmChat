@@ -4,9 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('every effect paints and the clock stops when unmounted', (
-    tester,
-  ) async {
+  testWidgets('every effect paints and the clock stops when unmounted', (tester) async {
     final clock = EmoteEffectClock.instance;
     // Each bit alone plus the combinations FFZ special-cases.
     final effects = [

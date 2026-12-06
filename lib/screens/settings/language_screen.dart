@@ -19,8 +19,7 @@ class LanguageScreen extends StatelessWidget {
 
   /// Every shipped translation, as `pt_BR` style tags.
   static final _localeTags = [
-    for (final l in AppLocalizations.supportedLocales)
-      [l.languageCode, ?l.countryCode].join('_'),
+    for (final l in AppLocalizations.supportedLocales) [l.languageCode, ?l.countryCode].join('_'),
   ];
 
   /// Each language in its own words, so a reader finds theirs.
@@ -45,14 +44,8 @@ class LanguageScreen extends StatelessWidget {
           children: [
             for (final tag in ['', ..._localeTags])
               ListTile(
-                title: Text(
-                  tag.isEmpty
-                      ? context.l10n.languageSystem
-                      : _languageName(tag),
-                ),
-                trailing: tag == (locale ?? '')
-                    ? Icon(Icons.check, color: primary)
-                    : null,
+                title: Text(tag.isEmpty ? context.l10n.languageSystem : _languageName(tag)),
+                trailing: tag == (locale ?? '') ? Icon(Icons.check, color: primary) : null,
                 onTap: () => _select(tag),
               ),
           ],

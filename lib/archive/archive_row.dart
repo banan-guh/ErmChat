@@ -12,11 +12,7 @@ class ArchiveEmote {
   final int end;
 
   @override
-  bool operator ==(Object other) =>
-      other is ArchiveEmote &&
-      other.id == id &&
-      other.start == start &&
-      other.end == end;
+  bool operator ==(Object other) => other is ArchiveEmote && other.id == id && other.start == start && other.end == end;
 
   @override
   int get hashCode => Object.hash(id, start, end);
@@ -34,10 +30,7 @@ class ArchiveToken {
 
   @override
   bool operator ==(Object other) =>
-      other is ArchiveToken &&
-      other.key == key &&
-      other.start == start &&
-      other.end == end;
+      other is ArchiveToken && other.key == key && other.start == start && other.end == end;
 
   @override
   int get hashCode => Object.hash(key, start, end);
@@ -126,18 +119,13 @@ class ArchiveRow {
   /// This row with its message id dropped unless [keep], and its shared-chat
   /// source id dropped. Reply references stay so replies still find kept
   /// parents.
-  ArchiveRow withoutIds({required bool keep}) =>
-      _copy(keepMessageId: keep, keepSourceMessageId: false);
+  ArchiveRow withoutIds({required bool keep}) => _copy(keepMessageId: keep, keepSourceMessageId: false);
 
   /// A copy of this row: [deleted] replaces the flag when given (null keeps
   /// it, so `false` stays distinct from "unchanged"), and the message id and
   /// shared-chat source id are kept only when their keep flag is true. Every
   /// other field, reply references and collections included, is copied as is.
-  ArchiveRow _copy({
-    bool? deleted,
-    bool keepMessageId = true,
-    bool keepSourceMessageId = true,
-  }) => ArchiveRow(
+  ArchiveRow _copy({bool? deleted, bool keepMessageId = true, bool keepSourceMessageId = true}) => ArchiveRow(
     timestampMs: timestampMs,
     text: text,
     user: user,

@@ -161,31 +161,10 @@ class ArchiveBlock {
     }
 
     final payload = ByteWriter()..varint(rows.length);
-    for (final w in [
-      ts,
-      flags,
-      presence,
-      user,
-      textLen,
-      textBytes,
-      ids,
-      refs,
-      bits,
-      emoteCol,
-      tagCol,
-      tagVals,
-    ]) {
+    for (final w in [ts, flags, presence, user, textLen, textBytes, ids, refs, bits, emoteCol, tagCol, tagVals]) {
       payload.section(w);
     }
-    for (final d in [
-      msgIds,
-      replyUsers,
-      rewards,
-      paid,
-      sourceBroadcasters,
-      emoteIds,
-      tagKeys,
-    ]) {
+    for (final d in [msgIds, replyUsers, rewards, paid, sourceBroadcasters, emoteIds, tagKeys]) {
       payload
         ..section(d.codes)
         ..section(d.strings);
@@ -287,9 +266,7 @@ class ArchiveBlock {
       final reward = p & _bitReward != 0 ? rewards.read() : null;
       final bitsAmount = p & _bitBits != 0 ? bits.varint() : null;
       final paidAmount = p & _bitPaid != 0 ? paid.read() : null;
-      final sourceBroadcaster = p & _bitSourceBroadcaster != 0
-          ? sourceBroadcasters.read()
-          : null;
+      final sourceBroadcaster = p & _bitSourceBroadcaster != 0 ? sourceBroadcasters.read() : null;
       final sourceId = p & _bitSourceMessage != 0 ? _readId(ids) : null;
 
       var emotes = const <ArchiveEmote>[];
@@ -405,24 +382,14 @@ class ArchiveBlock {
     // Reply references resolve after every message id is known.
     final rows = <ArchiveRow>[];
     for (var i = 0; i < count; i++) {
-      final parent = parentCodes[i] < 0
-          ? null
-          : resolve(parentCodes[i], parentLits[i], null);
-      final root = rootCodes[i] < 0
-          ? null
-          : resolve(rootCodes[i], rootLits[i], parent);
+      final parent = parentCodes[i] < 0 ? null : resolve(parentCodes[i], parentLits[i], null);
+      final root = rootCodes[i] < 0 ? null : resolve(rootCodes[i], rootLits[i], parent);
       rows.add(builders[i](parent, root));
     }
     return rows;
   }
 
-  static void _writeRef(
-    ByteWriter refs,
-    ByteWriter ids,
-    String id,
-    Map<String, int> rowOfId,
-    String? parent,
-  ) {
+  static void _writeRef(ByteWriter refs, ByteWriter ids, String id, Map<String, int> rowOfId, String? parent) {
     if (parent != null && id == parent) {
       refs.varint(_refSameAsParent);
       return;
@@ -436,9 +403,7 @@ class ArchiveBlock {
     _writeId(ids, id);
   }
 
-  static final _uuid = RegExp(
-    r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
-  );
+  static final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
 
   static void _writeId(ByteWriter w, String id) {
     if (!_uuid.hasMatch(id)) {

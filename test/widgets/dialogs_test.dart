@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('closing a dialog does not use a disposed controller', (
-    tester,
-  ) async {
+  testWidgets('closing a dialog does not use a disposed controller', (tester) async {
     final cases =
         <
           ({
@@ -18,21 +16,14 @@ void main() {
         >[
           (
             title: 'Add host',
-            open: (context) =>
-                showTextDialog(context, title: 'Add host', confirmLabel: 'Add'),
+            open: (context) => showTextDialog(context, title: 'Add host', confirmLabel: 'Add'),
             input: 'kappa.lol',
             confirm: 'Add',
             expected: 'kappa.lol',
           ),
           (
             title: 'Timeout',
-            open: (context) => showNumberDialog(
-              context,
-              title: 'Timeout',
-              label: 'Seconds',
-              min: 1,
-              max: 600,
-            ),
+            open: (context) => showNumberDialog(context, title: 'Timeout', label: 'Seconds', min: 1, max: 600),
             input: '30',
             confirm: 'Use value',
             expected: 30,

@@ -4,8 +4,7 @@ import '../../color_utils.dart';
 /// else uses PRIMARY purple.
 Color userNoticeAccent(String msgId, {String? announcementColorParam}) {
   if (msgId == 'announcement') {
-    return announcementColorFor(announcementColorParam) ??
-        announcementColors['PRIMARY']!;
+    return announcementColorFor(announcementColorParam) ?? announcementColors['PRIMARY']!;
   }
   return announcementColors['PRIMARY']!;
 }
@@ -29,8 +28,7 @@ String buildUserNoticeText({
   final base = systemMsg;
   if (base == null || base.isEmpty) return '$displayName $msgId.';
   // Twitch's modiversary notice leaves the name out of system-msg.
-  if (msgId == 'modiversary' &&
-      !base.toLowerCase().startsWith(displayName.toLowerCase())) {
+  if (msgId == 'modiversary' && !base.toLowerCase().startsWith(displayName.toLowerCase())) {
     return '$displayName $base';
   }
   return base;

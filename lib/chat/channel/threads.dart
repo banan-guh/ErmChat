@@ -13,8 +13,7 @@ class ThreadEntry {
   // its reply list growing for the whole session.
   final Set<String> _replyIds = {};
 
-  bool hasMessage(String messageId) =>
-      root?.messageId == messageId || _replyIds.contains(messageId);
+  bool hasMessage(String messageId) => root?.messageId == messageId || _replyIds.contains(messageId);
 
   bool holdsReply(String id) => _replyIds.contains(id);
 
@@ -76,10 +75,8 @@ class Threads {
 
   int get length => _threads.length;
 
-  TruncateExemptions get exemptions => TruncateExemptions(
-    savedRootIds: Set.of(_savedRootIds),
-    pinnedMessageIds: Set.of(_pinnedMessageIds),
-  );
+  TruncateExemptions get exemptions =>
+      TruncateExemptions(savedRootIds: Set.of(_savedRootIds), pinnedMessageIds: Set.of(_pinnedMessageIds));
 
   void pin(String messageId) {
     _pinnedMessageIds.add(messageId);
@@ -96,8 +93,7 @@ class Threads {
     for (final k in globalKeys) {
       if (k.startsWith(prefix)) next.add(k.substring(prefix.length));
     }
-    if (next.length == _savedRootIds.length &&
-        next.containsAll(_savedRootIds)) {
+    if (next.length == _savedRootIds.length && next.containsAll(_savedRootIds)) {
       return;
     }
     _savedRootIds
@@ -107,11 +103,7 @@ class Threads {
 
   /// [own] marks the account's own echo, whose missing parent may resolve to
   /// the open thread's pinned root.
-  void index(
-    Iterable<TwitchMessage> msgs, {
-    TwitchMessage? Function(String rootId)? lookupRoot,
-    bool own = false,
-  }) {
+  void index(Iterable<TwitchMessage> msgs, {TwitchMessage? Function(String rootId)? lookupRoot, bool own = false}) {
     var changed = false;
     for (final msg in msgs) {
       if (_indexOne(msg, lookupRoot, own)) changed = true;
@@ -122,21 +114,13 @@ class Threads {
   }
 
   /// Live path for one message: avoids wrapping it in a list per arrival.
-  void indexOne(
-    TwitchMessage msg, {
-    TwitchMessage? Function(String rootId)? lookupRoot,
-    bool own = false,
-  }) {
+  void indexOne(TwitchMessage msg, {TwitchMessage? Function(String rootId)? lookupRoot, bool own = false}) {
     if (!_indexOne(msg, lookupRoot, own)) return;
     _enforceCap();
     _bump();
   }
 
-  bool _indexOne(
-    TwitchMessage msg,
-    TwitchMessage? Function(String rootId)? lookupRoot,
-    bool own,
-  ) {
+  bool _indexOne(TwitchMessage msg, TwitchMessage? Function(String rootId)? lookupRoot, bool own) {
     final id = msg.messageId;
     if (id == null || msg.isSystem) return false;
     final rootId = _resolveRootId(msg, lookupRoot, own);
@@ -166,10 +150,7 @@ class Threads {
       return false;
     }
 
-    final entry = _threads.putIfAbsent(
-      rootId,
-      () => ThreadEntry()..lastActivity = now(),
-    );
+    final entry = _threads.putIfAbsent(rootId, () => ThreadEntry()..lastActivity = now());
     if (entry.hasMessage(id)) return false;
     entry.lastActivity = now();
     entry.root ??= lookupRoot?.call(rootId);
@@ -180,11 +161,7 @@ class Threads {
   /// The root a reply belongs to. An explicit root wins. A row that only
   /// carries its parent walks the parent chain through the channel buffer,
   /// matching [threadKeyFor], so live indexing and the thread panel agree.
-  String? _resolveRootId(
-    TwitchMessage msg,
-    TwitchMessage? Function(String rootId)? lookupRoot,
-    bool own,
-  ) {
+  String? _resolveRootId(TwitchMessage msg, TwitchMessage? Function(String rootId)? lookupRoot, bool own) {
     final explicit = msg.replyThreadRootId;
     final parentId = msg.replyToParentId;
     // The codec falls back to the parent when Twitch omits the thread tag.
@@ -196,8 +173,7 @@ class Threads {
     final seen = <String>{};
     while (seen.add(current)) {
       // A pinned or saved root is authoritative even if it has a parent.
-      if (_pinnedMessageIds.contains(current) ||
-          _savedRootIds.contains(current)) {
+      if (_pinnedMessageIds.contains(current) || _savedRootIds.contains(current)) {
         return current;
       }
       final parent = lookupRoot?.call(current);
@@ -225,13 +201,9 @@ class Threads {
     if (_threads.length <= maxTrackedThreads) return false;
     var dropped = false;
     while (true) {
-      final unsaved = _threads.entries
-          .where((e) => !_savedRootIds.contains(e.key) && !_isHeld(e.key))
-          .toList();
+      final unsaved = _threads.entries.where((e) => !_savedRootIds.contains(e.key) && !_isHeld(e.key)).toList();
       if (unsaved.length <= maxTrackedThreads) break;
-      unsaved.sort(
-        (a, b) => a.value.lastActivity.compareTo(b.value.lastActivity),
-      );
+      unsaved.sort((a, b) => a.value.lastActivity.compareTo(b.value.lastActivity));
       _threads.remove(unsaved.first.key);
       dropped = true;
     }
@@ -242,13 +214,10 @@ class Threads {
     if (_pinnedMessageIds.contains(rootId)) return true;
     final entry = _threads[rootId];
     if (entry == null) return false;
-    if (entry.root?.messageId != null &&
-        _pinnedMessageIds.contains(entry.root!.messageId!)) {
+    if (entry.root?.messageId != null && _pinnedMessageIds.contains(entry.root!.messageId!)) {
       return true;
     }
-    return entry.replies.any(
-      (r) => r.messageId != null && _pinnedMessageIds.contains(r.messageId!),
-    );
+    return entry.replies.any((r) => r.messageId != null && _pinnedMessageIds.contains(r.messageId!));
   }
 
   List<TwitchMessage>? threadFor(String rootId) {

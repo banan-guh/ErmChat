@@ -42,8 +42,7 @@ class StreamPlayerController extends ChangeNotifier {
   int get generation => _generation;
 
   /// PiP eligibility: active video with PiP opted in; audio-only never enters.
-  bool get canPip =>
-      isActive && !isAudioOnly && _pipEnabled && pipService != null;
+  bool get canPip => isActive && !isAudioOnly && _pipEnabled && pipService != null;
 
   String? _vodId;
   DateTime? _vodStart;
@@ -58,10 +57,7 @@ class StreamPlayerController extends ChangeNotifier {
   /// Whether the VOD channel's page shows live chat instead of the replay.
   final vodChatLive = ValueNotifier<bool>(false);
 
-  bool replaysVod(String? channel) =>
-      channel != null &&
-      vodPlayback.value?.channel == channel &&
-      !vodChatLive.value;
+  bool replaysVod(String? channel) => channel != null && vodPlayback.value?.channel == channel && !vodChatLive.value;
 
   String playerUrl(String channel) {
     final vod = _vodId;
@@ -84,12 +80,7 @@ class StreamPlayerController extends ChangeNotifier {
   }
 
   /// Plays [vodId] of [channel] from [at]; [streamStart] is the archive-clock broadcast start.
-  void watchVod(
-    String channel,
-    String vodId,
-    DateTime streamStart, {
-    Duration at = Duration.zero,
-  }) {
+  void watchVod(String channel, String vodId, DateTime streamStart, {Duration at = Duration.zero}) {
     _vodId = vodId;
     _vodStart = streamStart;
     vodChatLive.value = false;
@@ -212,8 +203,7 @@ class StreamPlayerController extends ChangeNotifier {
   }
 
   /// Moves the split live during a drag without notifying; [setSplitFraction] commits.
-  void dragSplitFraction(double value) =>
-      _splitFraction = value.clamp(0.2, 0.8);
+  void dragSplitFraction(double value) => _splitFraction = value.clamp(0.2, 0.8);
 
   void setSplitFraction(double value) {
     _splitFraction = value.clamp(0.2, 0.8);

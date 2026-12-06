@@ -39,12 +39,7 @@ List<ArchiveRow> _mixedBlock() {
       threadRootId: 'root-outside-block',
       replyToUser: 'bob',
     ),
-    const ArchiveRow(
-      timestampMs: 1760000005000,
-      text: 'Stream started',
-      isSystem: true,
-      isHistory: true,
-    ),
+    const ArchiveRow(timestampMs: 1760000005000, text: 'Stream started', isSystem: true, isHistory: true),
     const ArchiveRow(timestampMs: 1760000006000, text: '', user: 2),
     ArchiveRow(
       timestampMs: 1760000007000,
@@ -61,12 +56,7 @@ List<ArchiveRow> _mixedBlock() {
       sourceMessageId: _id1,
       extraTags: const [('flags', '0-4:A.3'), ('vip', '1'), ('empty', '')],
     ),
-    ArchiveRow(
-      timestampMs: 1760000008000,
-      text: List.filled(500, 'x').join(),
-      user: 0,
-      messageId: _id1,
-    ),
+    ArchiveRow(timestampMs: 1760000008000, text: List.filled(500, 'x').join(), user: 0, messageId: _id1),
     // Third-party emotes as parsed on arrival, beside a Twitch one.
     const ArchiveRow(
       timestampMs: 1760000009000,
@@ -74,19 +64,11 @@ List<ArchiveRow> _mixedBlock() {
       user: 1,
       emotes: [ArchiveEmote('25', 0, 5)],
       tokensStored: true,
-      tokens: [
-        ArchiveToken('sevenTv:01F6:catJAM', 6, 12),
-        ArchiveToken('sevenTv:01F6:catJAM', 16, 22),
-      ],
+      tokens: [ArchiveToken('sevenTv:01F6:catJAM', 6, 12), ArchiveToken('sevenTv:01F6:catJAM', 16, 22)],
     ),
     // Parsed, with no third-party emotes: still stored, so reads skip the
     // parse.
-    const ArchiveRow(
-      timestampMs: 1760000010000,
-      text: 'plain',
-      user: 2,
-      tokensStored: true,
-    ),
+    const ArchiveRow(timestampMs: 1760000010000, text: 'plain', user: 2, tokensStored: true),
   ];
 }
 
@@ -154,9 +136,7 @@ void main() {
 
   test('user tables intern by value', () {
     final t = UserTables();
-    final alice = t.internWho(
-      Who(userId: '1', login: 'alice', displayName: 'Alice'),
-    );
+    final alice = t.internWho(Who(userId: '1', login: 'alice', displayName: 'Alice'));
     final bob = t.internWho(Who(userId: '2', login: 'bob'));
     // One string per who: the login comes back from the display name unless
     // it differs, and a non-numeric id survives as text.
@@ -166,23 +146,12 @@ void main() {
       ('007', 'x', 'X'),
       ('9', 'jp_user', 'ジェイピー'),
     ]) {
-      final w = t
-          .whos[t.internWho(Who(userId: id, login: login, displayName: name))]!;
-      expect(
-        (w.userId, w.login, w.displayName),
-        (id, login, name),
-        reason: login,
-      );
+      final w = t.whos[t.internWho(Who(userId: id, login: login, displayName: name))]!;
+      expect((w.userId, w.login, w.displayName), (id, login, name), reason: login);
     }
-    final red = t.internLook(
-      const Look(color: '#FF0000', badges: 'subscriber/12,vip/1'),
-    );
-    final redAgain = t.internLook(
-      const Look(color: '#FF0000', badges: 'subscriber/12,vip/1'),
-    );
-    final plain = t.internLook(
-      const Look(extra: [('paint', 'abc'), ('badge7tv', 'x')]),
-    );
+    final red = t.internLook(const Look(color: '#FF0000', badges: 'subscriber/12,vip/1'));
+    final redAgain = t.internLook(const Look(color: '#FF0000', badges: 'subscriber/12,vip/1'));
+    final plain = t.internLook(const Look(extra: [('paint', 'abc'), ('badge7tv', 'x')]));
     expect(redAgain, red, reason: 'identical looks share one id');
     final a = t.internState(alice, red);
     expect(t.internState(alice, red), a);

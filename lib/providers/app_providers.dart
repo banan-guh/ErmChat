@@ -76,9 +76,7 @@ final twitchApiProvider = Provider<TwitchApi>((ref) {
 });
 
 final eventSubServiceProvider = Provider<EventSubService>((ref) {
-  final service = EventSubService(
-    connectivityService: ref.watch(connectivityServiceProvider),
-  );
+  final service = EventSubService(connectivityService: ref.watch(connectivityServiceProvider));
   ref.onDispose(service.dispose);
   return service;
 });
@@ -86,9 +84,7 @@ final eventSubServiceProvider = Provider<EventSubService>((ref) {
 /// Unauthenticated PubSub socket for channel-point redemption banners.
 /// One app-scope socket shared by every joined channel.
 final pubSubServiceProvider = Provider<PubSubService>((ref) {
-  final service = PubSubService(
-    connectivityService: ref.watch(connectivityServiceProvider),
-  );
+  final service = PubSubService(connectivityService: ref.watch(connectivityServiceProvider));
   ref.onDispose(service.dispose);
   return service;
 });
@@ -127,9 +123,7 @@ final ircReadServiceProvider = Provider<IrcReadService>((ref) {
 final proxyConfigProvider = Provider<ProxyConfig>((ref) => const ProxyConfig());
 
 final sevenTvClientProvider = Provider<SevenTvEventClient>((ref) {
-  final client = SevenTvEventClient(
-    connectivityService: ref.watch(connectivityServiceProvider),
-  );
+  final client = SevenTvEventClient(connectivityService: ref.watch(connectivityServiceProvider));
   ref.onDispose(client.dispose);
   return client;
 });
@@ -146,15 +140,13 @@ final emoteManagerProvider = Provider<EmoteManager>((ref) {
     persistence: ref.watch(emotePersistenceProvider),
     readTier: () => ref.read(emoteFetchTierProvider),
     writeTier: (value) => ref.read(emoteFetchTierProvider.notifier).set(value),
-    writeCacheCap: (value) =>
-        ref.read(emoteCacheCapProvider.notifier).set(value),
+    writeCacheCap: (value) => ref.read(emoteCacheCapProvider.notifier).set(value),
     getChannelUserIds: ref.read(channelUserIdsProvider),
   );
   // The set's sender callback cannot read emoteManagerProvider from inside
   // sevenTvPersonalSetsProvider; that provider feeds this manager. Wire it
   // after construction so an entitlement arriving mid-build cannot cycle.
-  ref.watch(sevenTvPersonalSetsProvider).onSendersChanged =
-      manager.notifyPersonalSenders;
+  ref.watch(sevenTvPersonalSetsProvider).onSendersChanged = manager.notifyPersonalSenders;
   ref.onDispose(manager.dispose);
   return manager;
 });
@@ -179,10 +171,7 @@ final thirdPartyBadgeServiceProvider = Provider<ThirdPartyBadgeService>((ref) {
 });
 
 final sevenTvPaintServiceProvider = Provider<SevenTvPaintService>((ref) {
-  final service = SevenTvPaintService(
-    db: CacheDb.I,
-    images: ref.watch(emoteImagesProvider),
-  );
+  final service = SevenTvPaintService(db: CacheDb.I, images: ref.watch(emoteImagesProvider));
   ref.onDispose(service.dispose);
   return service;
 });
@@ -212,13 +201,9 @@ final streamPlayerProvider = Provider<StreamPlayerController>((ref) {
   return controller;
 });
 
-final pingManagerProvider = Provider<PingManager>(
-  (ref) => PingManager.instance,
-);
+final pingManagerProvider = Provider<PingManager>((ref) => PingManager.instance);
 
-final ignoreManagerProvider = Provider<IgnoreManager>(
-  (ref) => IgnoreManager.instance,
-);
+final ignoreManagerProvider = Provider<IgnoreManager>((ref) => IgnoreManager.instance);
 
 final chatProvider = Provider<Chat>((ref) {
   final strings = ref.read(stringsProvider);

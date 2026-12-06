@@ -37,13 +37,9 @@ class EventSubService {
 
   DateTime _now() => clock?.call() ?? DateTime.now();
 
-  final _notificationController =
-      StreamController<Map<String, dynamic>>.broadcast(sync: true);
-  final _statusController = StreamController<EventSubStatus>.broadcast(
-    sync: true,
-  );
-  final _revocationController =
-      StreamController<Map<String, dynamic>>.broadcast(sync: true);
+  final _notificationController = StreamController<Map<String, dynamic>>.broadcast(sync: true);
+  final _statusController = StreamController<EventSubStatus>.broadcast(sync: true);
+  final _revocationController = StreamController<Map<String, dynamic>>.broadcast(sync: true);
 
   bool get isConnected => _channel != null;
 
@@ -51,15 +47,13 @@ class EventSubService {
   bool get isReconnecting => !isConnected && _loop.running;
   String? get sessionId => _sessionId;
 
-  Duration get _keepaliveGrace =>
-      Duration(seconds: (_keepaliveTimeout * 1.5).round());
+  Duration get _keepaliveGrace => Duration(seconds: (_keepaliveTimeout * 1.5).round());
 
   /// True when socket exists but no frame arrived for >1.5x keepalive
   /// (zombie).
   bool get isStale {
     if (_channel == null) return false;
-    return _now().difference(_lastActivity).inSeconds >
-        _keepaliveGrace.inSeconds;
+    return _now().difference(_lastActivity).inSeconds > _keepaliveGrace.inSeconds;
   }
 
   /// Tears down zombie session and reconnects. Used on app resume.
@@ -75,16 +69,13 @@ class EventSubService {
       name: 'EventSub',
       attempt: _attempt,
       // Exponential (2^(n-1)), capped 30s with jitter.
-      backoff: (failures) => applyReconnectJitter(
-        Duration(seconds: min(pow(2, failures - 1).toInt(), 30)),
-      ),
+      backoff: (failures) => applyReconnectJitter(Duration(seconds: min(pow(2, failures - 1).toInt(), 30))),
       connectivity: connectivityService,
       connectTimeout: _connectTimeout,
     );
   }
 
-  Stream<Map<String, dynamic>> get onNotification =>
-      _notificationController.stream;
+  Stream<Map<String, dynamic>> get onNotification => _notificationController.stream;
   Stream<EventSubStatus> get onStatus => _statusController.stream;
 
   /// Revoked subscriptions (the payload's `subscription` object), e.g.
@@ -156,8 +147,7 @@ class EventSubService {
 
   /// Opens the socket; overridable in tests.
   @visibleForTesting
-  WebSocketChannel openChannel(String url) =>
-      WebSocketChannel.connect(Uri.parse(url));
+  WebSocketChannel openChannel(String url) => WebSocketChannel.connect(Uri.parse(url));
 
   void _endSocket(SocketEnd how) {
     final end = _socketEnd;

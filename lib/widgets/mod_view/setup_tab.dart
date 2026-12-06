@@ -103,11 +103,7 @@ class _SetupTabState extends State<SetupTab> with ModTabState<SetupTab> {
     // Helix takes a preset or per-category levels, never both.
     final preset = _preset;
     final ok = await mod.report(
-      mod.actions.updateAutoModSettings(
-        mod.auth,
-        mod.channel,
-        preset != null ? {'overall_level': preset} : _levels,
-      ),
+      mod.actions.updateAutoModSettings(mod.auth, mod.channel, preset != null ? {'overall_level': preset} : _levels),
       done: mod.l10n.automodSaved,
     );
     if (!ok) return;
@@ -125,10 +121,7 @@ class _SetupTabState extends State<SetupTab> with ModTabState<SetupTab> {
         final saving = isBusy('save');
         final dirty = _dirty && !saving;
         return ListView(
-          padding: islandListPadding(
-            context,
-            const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          ),
+          padding: islandListPadding(context, const EdgeInsets.fromLTRB(16, 8, 16, 24)),
           children: [
             ModHint(mod.l10n.automodPresetHint),
             const SizedBox(height: 8),
@@ -144,35 +137,26 @@ class _SetupTabState extends State<SetupTab> with ModTabState<SetupTab> {
                   ),
               ],
             ),
-            if (_preset == null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(mod.l10n.customLevels),
-              ),
+            if (_preset == null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(mod.l10n.customLevels)),
             const SizedBox(height: 8),
             for (final (key, label) in _categories)
               Card(
                 margin: const EdgeInsets.symmetric(vertical: 6),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Row(
                     children: [
                       Expanded(child: Text(label)),
                       DropdownButton<int>(
                         value: _levels[key] ?? 0,
                         items: [
-                          for (final (name, level) in _levelNames)
-                            DropdownMenuItem(value: level, child: Text(name)),
+                          for (final (name, level) in _levelNames) DropdownMenuItem(value: level, child: Text(name)),
                         ],
                         onChanged: saving
                             ? null
                             : (level) {
                                 // Re-picking the shown level keeps a preset.
-                                if (level != null &&
-                                    level != (_levels[key] ?? 0)) {
+                                if (level != null && level != (_levels[key] ?? 0)) {
                                   _setLevel(key, level);
                                 }
                               },
@@ -187,9 +171,7 @@ class _SetupTabState extends State<SetupTab> with ModTabState<SetupTab> {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: dirty
-                        ? () => setState(() => _adopt(_saved!))
-                        : null,
+                    onPressed: dirty ? () => setState(() => _adopt(_saved!)) : null,
                     child: Text(mod.l10n.reset),
                   ),
                 ),
@@ -197,9 +179,7 @@ class _SetupTabState extends State<SetupTab> with ModTabState<SetupTab> {
                   flex: 2,
                   child: FilledButton(
                     onPressed: dirty ? _save : null,
-                    child: saving
-                        ? const ModSpinner(size: 18)
-                        : Text(mod.l10n.saveChanges),
+                    child: saving ? const ModSpinner(size: 18) : Text(mod.l10n.saveChanges),
                   ),
                 ),
               ],

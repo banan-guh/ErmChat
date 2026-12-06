@@ -34,21 +34,15 @@ typedef ChatBodyBuilder =
 /// inset from the stack edges (above the floating island, or into the chat
 /// pane).
 typedef EmotePickerBuilder =
-    Widget Function(
-      BuildContext context, {
-      required double sheetBoxHeight,
-      required EdgeInsets inset,
-    });
+    Widget Function(BuildContext context, {required double sheetBoxHeight, required EdgeInsets inset});
 
 /// Below this box height the keyboard collapses the top chrome instantly so the
 /// chat keeps room. Tuned so portrait phones and roomy tablets keep the bar.
 const double kKeyboardChromeCollapseBelowHeight = 300.0;
 
 /// Collapses the top chrome when the keyboard would overflow the chat.
-bool collapseChromeForKeyboard({
-  required double keyboardH,
-  required double maxHeight,
-}) => keyboardH > 0 && maxHeight < kKeyboardChromeCollapseBelowHeight;
+bool collapseChromeForKeyboard({required double keyboardH, required double maxHeight}) =>
+    keyboardH > 0 && maxHeight < kKeyboardChromeCollapseBelowHeight;
 
 /// Layout assembly for the chat screen: body stack plus composer.
 /// Geometry rides the stock Scaffold resize: a keyboard tick only relayouts,
@@ -164,8 +158,7 @@ class ChatBody extends StatefulWidget {
   State<ChatBody> createState() => _ChatBodyState();
 }
 
-class _ChatBodyState extends State<ChatBody>
-    with WidgetsBindingObserver, TickerProviderStateMixin {
+class _ChatBodyState extends State<ChatBody> with WidgetsBindingObserver, TickerProviderStateMixin {
   // Bottom safe area and island clearance (0 to 1); both ease with bars and island,
   // keyboard ticks move them directly.
   late final _bottomPad = _Eased(this, _onEasedTick);
@@ -263,11 +256,7 @@ class _ChatBodyState extends State<ChatBody>
     if (v <= 50 || v >= 1500) return;
     if ((v - _persistedH).abs() < 10) return;
     _persistedH = v;
-    unawaited(
-      Prefs.load()
-          .then((prefs) => prefs.setKeyboardSettledHeight(v))
-          .catchError((Object _) {}),
-    );
+    unawaited(Prefs.load().then((prefs) => prefs.setKeyboardSettledHeight(v)).catchError((Object _) {}));
   }
 
   @override
@@ -346,9 +335,7 @@ class _ChatBodyState extends State<ChatBody>
         final now = FocusManager.instance.primaryFocus;
         if (!identical(now, before)) {
           // The field's request landed mid-close and the IME dropped it.
-          now?.context
-              ?.findAncestorStateOfType<EditableTextState>()
-              ?.requestKeyboard();
+          now?.context?.findAncestorStateOfType<EditableTextState>()?.requestKeyboard();
         } else if (!_retapped) {
           widget.onKeyboardDismissed?.call();
         }
@@ -381,12 +368,7 @@ class _ChatBodyState extends State<ChatBody>
     if (bar is! RenderBox || stack is! RenderBox) return;
     if (!bar.hasSize || !stack.hasSize) return;
     final at = bar.localToGlobal(Offset.zero, ancestor: stack);
-    final insets = EdgeInsets.fromLTRB(
-      at.dx,
-      0,
-      stack.size.width - at.dx - bar.size.width,
-      stack.size.height - at.dy,
-    );
+    final insets = EdgeInsets.fromLTRB(at.dx, 0, stack.size.width - at.dx - bar.size.width, stack.size.height - at.dy);
     bool moved(double a, double b) => (a - b).abs() > 0.5;
     if (moved(insets.left, _paneInsets.left) ||
         moved(insets.right, _paneInsets.right) ||
@@ -402,9 +384,7 @@ class _ChatBodyState extends State<ChatBody>
     // inputBarKey sits on the padded wrapper: cache content height alone, re-adding safe
     // area live so clearance never lags the keyboard.
     final wrapper = inputBarKey.currentWidget;
-    final padBottom = wrapper is Padding
-        ? wrapper.padding.resolve(TextDirection.ltr).bottom
-        : 0.0;
+    final padBottom = wrapper is Padding ? wrapper.padding.resolve(TextDirection.ltr).bottom : 0.0;
     final contentH = h - padBottom;
     if ((contentH - _composerH).abs() > 0.5) {
       setState(() => _composerH = contentH);
@@ -513,9 +493,7 @@ class _ChatBodyState extends State<ChatBody>
                     });
                     return true;
                   },
-                  child: SizeChangedLayoutNotifier(
-                    child: _composerSlot(composer),
-                  ),
+                  child: SizeChangedLayoutNotifier(child: _composerSlot(composer)),
                 ),
               ),
       ),
@@ -526,14 +504,8 @@ class _ChatBodyState extends State<ChatBody>
     // they stay in the row so the keyboard retract clips them with the buttons.
     // With the keyboard up it leaves the page clearance, so no channel carries a splash offset.
     final hideFooter = _keyboardEngaged && widget.hideFooterOnKeyboard;
-    final status = _Report(
-      slot: _statusH,
-      child: widget.islandStatus ?? const SizedBox.shrink(),
-    );
-    final footer = _Report(
-      slot: _footerH,
-      child: widget.islandFooter ?? const SizedBox.shrink(),
-    );
+    final status = _Report(slot: _statusH, child: widget.islandStatus ?? const SizedBox.shrink());
+    final footer = _Report(slot: _footerH, child: widget.islandFooter ?? const SizedBox.shrink());
     // Classic draws busy motion inside the field; edge-to-edge keeps the separate line.
     final busyLine = layout.classic ? null : _busyLine(layout);
     final island = _outer(
@@ -566,17 +538,10 @@ class _ChatBodyState extends State<ChatBody>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Padding(
-                            padding: const EdgeInsets.only(
-                              right: ChatBody.sideActionWidth,
-                            ),
+                            padding: const EdgeInsets.only(right: ChatBody.sideActionWidth),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
-                              children: [
-                                flowComposer,
-                                status,
-                                ?busyLine,
-                                ?widget.bottomBar,
-                              ],
+                              children: [flowComposer, status, ?busyLine, ?widget.bottomBar],
                             ),
                           ),
                           footer,
@@ -669,23 +634,14 @@ class _ChatBodyState extends State<ChatBody>
                               : layout.pane
                               ? _paneInsets.bottom
                               : 0.0;
-                          final fullBoxH =
-                              (_fullBoxHeight ?? constraints.maxHeight) -
-                              statusBarH -
-                              inFlowH;
+                          final fullBoxH = (_fullBoxHeight ?? constraints.maxHeight) - statusBarH - inFlowH;
                           // Full-box canvas for the sheet: the Positioned box may run past the shrunk
                           // Stack's top (clipped, harmless) so fractions measure the full box and the sheet
                           // anchors to the bottom above the keyboard.
-                          final maxFitBoxH =
-                              (constraints.maxHeight - statusBarH - inFlowH) /
-                              widget.emoteMaxFraction;
-                          final fitH = fullBoxH < maxFitBoxH
-                              ? fullBoxH
-                              : maxFitBoxH;
+                          final maxFitBoxH = (constraints.maxHeight - statusBarH - inFlowH) / widget.emoteMaxFraction;
+                          final fitH = fullBoxH < maxFitBoxH ? fullBoxH : maxFitBoxH;
                           final sheetBoxHeight = layout.floating
-                              ? fitH -
-                                    (layout.clearance - inFlowH) /
-                                        widget.emoteMaxFraction
+                              ? fitH - (layout.clearance - inFlowH) / widget.emoteMaxFraction
                               : fitH;
                           // Tight, so the island lays out at the stack's width before the body does.
                           return SizedBox.fromSize(
@@ -697,17 +653,11 @@ class _ChatBodyState extends State<ChatBody>
                               trim: layout.classic ? MessageInput.labelRoom : 0,
                               // Pages add their own channel's footer so a switch moves only the island;
                               // with the keyboard up every page predicts zero.
-                              footerFor: hideFooter
-                                  ? _zeroFooter
-                                  : widget.islandFooterHeightFor,
+                              footerFor: hideFooter ? _zeroFooter : widget.islandFooterHeightFor,
                               // The footer clips away with the row, so its laid-out height must not reach
                               // page clearance while the keyboard is up.
-                              footer: hideFooter || widget.islandFooter == null
-                                  ? null
-                                  : _footerH,
-                              status: hideFooter || widget.islandStatus == null
-                                  ? null
-                                  : _statusH,
+                              footer: hideFooter || widget.islandFooter == null ? null : _footerH,
+                              status: hideFooter || widget.islandStatus == null ? null : _statusH,
                               children: [
                                 ComposerPaneScope(slot: paneSlot, child: body),
                                 reply,
@@ -719,11 +669,7 @@ class _ChatBodyState extends State<ChatBody>
                                   sheetBoxHeight: sheetBoxHeight,
                                   inset: layout.pane
                                       ? _paneInsets
-                                      : EdgeInsets.only(
-                                          bottom: layout.floating
-                                              ? layout.clearance
-                                              : 0,
-                                        ),
+                                      : EdgeInsets.only(bottom: layout.floating ? layout.clearance : 0),
                                 ),
                                 autocomplete,
                                 ?notice,
@@ -763,24 +709,15 @@ class _ChatBodyState extends State<ChatBody>
     // Only viewPadding changes mean system bars moved: ease those, follow the keyboard.
     // While a keyboard transition flies, snap instead: the Scaffold already moves the body.
     final viewPadBottom = MediaQuery.viewPaddingOf(context).bottom;
-    final barsMoved =
-        !_keyboardEngaged &&
-        _lastViewPadBottom != null &&
-        viewPadBottom != _lastViewPadBottom;
+    final barsMoved = !_keyboardEngaged && _lastViewPadBottom != null && viewPadBottom != _lastViewPadBottom;
     _lastViewPadBottom = viewPadBottom;
-    final bottomPad = _bottomPad.resolve(
-      MediaQuery.paddingOf(context).bottom,
-      animate: barsMoved,
-    );
+    final bottomPad = _bottomPad.resolve(MediaQuery.paddingOf(context).bottom, animate: barsMoved);
     final composer = widget.composer;
     final decisionH = _decisionHeight(
       _fullBoxHeight ?? MediaQuery.sizeOf(context).height,
       composer == null ? 0 : _composerH,
     );
-    final collapseChrome = collapseChromeForKeyboard(
-      keyboardH: keyboardH,
-      maxHeight: decisionH,
-    );
+    final collapseChrome = collapseChromeForKeyboard(keyboardH: keyboardH, maxHeight: decisionH);
     // The pane docks the composer inside the chat pane; the island covers full-width paths.
     final pane = widget.composerInPane && composer != null && !widget.isInPip;
     // The bottom bar owns the safe area when present and the island pays it outside its shell, so the composer never pays twice.
@@ -796,9 +733,7 @@ class _ChatBodyState extends State<ChatBody>
     // the row from below as the keyboard rises; then the field rides too. Offsets are
     // from the body's bottom, and the nav bar height comes from the view.
     final view = View.of(context);
-    final navPad = frameKb > 0.5
-        ? view.viewPadding.bottom / view.devicePixelRatio
-        : bottomPad;
+    final navPad = frameKb > 0.5 ? view.viewPadding.bottom / view.devicePixelRatio : bottomPad;
     final islandBottom = _resolveIslandBottom(
       flush: flush,
       hidden: hidden,
@@ -810,10 +745,7 @@ class _ChatBodyState extends State<ChatBody>
     // Rows under the island ease with its space; composer growth and keyboard ticks move directly.
     final floatingFlipped = _lastFloating != null && floating != _lastFloating;
     _lastFloating = floating;
-    final presence = _presence.resolve(
-      floating ? 1.0 : 0.0,
-      animate: floatingFlipped,
-    );
+    final presence = _presence.resolve(floating ? 1.0 : 0.0, animate: floatingFlipped);
     return _Layout(
       keyboardH: keyboardH,
       bottomPad: bottomPad,
@@ -892,19 +824,12 @@ class _ChatBodyState extends State<ChatBody>
     final progress = widget.progress;
     final busy = busyListenable == null || isBusy == null
         ? island
-        : IslandBusyRing(
-            listenable: busyListenable,
-            busy: isBusy,
-            child: island,
-          );
+        : IslandBusyRing(listenable: busyListenable, busy: isBusy, child: island);
     if (progress == null) return busy;
     // A run with a share traces the outline itself; busy motion steps aside until it settles.
     return ValueListenableBuilder<double?>(
       valueListenable: progress,
-      builder: (context, value, _) => IslandProgressRing(
-        progress: progress,
-        child: value == null ? busy : island,
-      ),
+      builder: (context, value, _) => IslandProgressRing(progress: progress, child: value == null ? busy : island),
     );
   }
 
@@ -940,17 +865,11 @@ class _ChatBodyState extends State<ChatBody>
     final lineUpload = layout.classic ? null : widget.progress;
     if (!showsBusy && lineUpload == null) return null;
     if (busyListenable == null) return _busyLineBody(lineUpload, isBusy);
-    return ListenableBuilder(
-      listenable: busyListenable,
-      builder: (_, _) => _busyLineBody(lineUpload, isBusy),
-    );
+    return ListenableBuilder(listenable: busyListenable, builder: (_, _) => _busyLineBody(lineUpload, isBusy));
   }
 
   /// What the busy line draws, re-read every busy tick so line and ring agree.
-  Widget _busyLineBody(
-    ValueListenable<double?>? lineUpload,
-    bool Function()? isBusy,
-  ) {
+  Widget _busyLineBody(ValueListenable<double?>? lineUpload, bool Function()? isBusy) {
     final joining = isBusy?.call() ?? false;
     Widget line(double? value, bool shown) => AnimatedSize(
       duration: Motion.normal,
@@ -963,11 +882,7 @@ class _ChatBodyState extends State<ChatBody>
           duration: Motion.normal,
           child: TickerMode(
             enabled: shown,
-            child: LinearProgressIndicator(
-              value: value,
-              minHeight: 2,
-              backgroundColor: Colors.transparent,
-            ),
+            child: LinearProgressIndicator(value: value, minHeight: 2, backgroundColor: Colors.transparent),
           ),
         ),
       ),
@@ -1056,8 +971,7 @@ class _Layout {
 /// rebuilds while it runs.
 class _Eased {
   _Eased(TickerProvider vsync, VoidCallback onTick)
-    : _ctrl = AnimationController(vsync: vsync, duration: Motion.normal)
-        ..addListener(onTick);
+    : _ctrl = AnimationController(vsync: vsync, duration: Motion.normal)..addListener(onTick);
 
   final AnimationController _ctrl;
   bool _seeded = false;
@@ -1106,17 +1020,12 @@ class _Eased {
 
 /// Carries the docked composer from [ChatBody] down to the chat pane.
 class ComposerPaneScope extends InheritedWidget {
-  const ComposerPaneScope({
-    super.key,
-    required this.slot,
-    required super.child,
-  });
+  const ComposerPaneScope({super.key, required this.slot, required super.child});
 
   final Widget? slot;
 
   @override
-  bool updateShouldNotify(ComposerPaneScope oldWidget) =>
-      slot != oldWidget.slot;
+  bool updateShouldNotify(ComposerPaneScope oldWidget) => slot != oldWidget.slot;
 }
 
 /// Where a side pane shows the docked composer; only this rebuilds with it, not the pane.
@@ -1125,8 +1034,7 @@ class ComposerPaneSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<ComposerPaneScope>()?.slot ??
-      const SizedBox.shrink();
+      context.dependOnInheritedWidgetOfExactType<ComposerPaneScope>()?.slot ?? const SizedBox.shrink();
 }
 
 /// A laid-out height one island part reports for another in the same layout.
@@ -1144,8 +1052,7 @@ class _Report extends SingleChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) => _RenderReport(slot);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderReport r) =>
-      r.slot = slot;
+  void updateRenderObject(BuildContext context, _RenderReport r) => r.slot = slot;
 }
 
 class _RenderReport extends RenderProxyBox {
@@ -1163,20 +1070,14 @@ class _RenderReport extends RenderProxyBox {
 /// Hides the island's row from below by [keyboard], up to the whole row, and writes
 /// its height to [row].
 class _RowClip extends SingleChildRenderObjectWidget {
-  const _RowClip({
-    required this.keyboard,
-    required this.flow,
-    required this.row,
-    super.child,
-  });
+  const _RowClip({required this.keyboard, required this.flow, required this.row, super.child});
 
   final double keyboard;
   final _Slot flow;
   final _Slot row;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderRowClip(keyboard, flow, row);
+  RenderObject createRenderObject(BuildContext context) => _RenderRowClip(keyboard, flow, row);
 
   @override
   void updateRenderObject(BuildContext context, _RenderRowClip r) {
@@ -1249,14 +1150,7 @@ class _IslandStackParentData extends StackParentData {
 /// Places an [_IslandStack] child by [role]: the island at [bottom], overlays on
 /// its top unless [bottom] pins them.
 class _IslandPositioned extends ParentDataWidget<_IslandStackParentData> {
-  const _IslandPositioned({
-    super.key,
-    required this.role,
-    this.left,
-    this.right,
-    this.bottom,
-    required super.child,
-  });
+  const _IslandPositioned({super.key, required this.role, this.left, this.right, this.bottom, required super.child});
 
   final _IslandRole role;
   final double? left;
@@ -1266,10 +1160,7 @@ class _IslandPositioned extends ParentDataWidget<_IslandStackParentData> {
   @override
   void applyParentData(RenderObject renderObject) {
     final data = renderObject.parentData! as _IslandStackParentData;
-    if (data.role == role &&
-        data.left == left &&
-        data.right == right &&
-        data.anchor == bottom) {
+    if (data.role == role && data.left == left && data.right == right && data.anchor == bottom) {
       return;
     }
     data
@@ -1410,9 +1301,7 @@ class _RenderIslandStack extends RenderStack {
       (_) => metrics.publish(
         top: top,
         height: islandH ?? 0,
-        footer: islandH == null
-            ? 0
-            : (footer?.value ?? 0) + (status?.value ?? 0),
+        footer: islandH == null ? 0 : (footer?.value ?? 0) + (status?.value ?? 0),
         extra: extra,
         trim: _trim,
         footerFor: _footerFor,

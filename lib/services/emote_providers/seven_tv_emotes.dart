@@ -13,12 +13,7 @@ class SevenTvChannelResponse {
   /// the payload has none, so a socket update cannot be attributed safely.
   final int connectionIndex;
 
-  SevenTvChannelResponse({
-    required this.emotes,
-    this.userId,
-    this.emoteSetId,
-    this.connectionIndex = -1,
-  });
+  SevenTvChannelResponse({required this.emotes, this.userId, this.emoteSetId, this.connectionIndex = -1});
 }
 
 class SevenTvEmoteProvider {
@@ -47,9 +42,7 @@ class SevenTvEmoteProvider {
     });
   }
 
-  static Future<SevenTvChannelResponse> fetchChannelResponse(
-    String channelId,
-  ) async {
+  static Future<SevenTvChannelResponse> fetchChannelResponse(String channelId) async {
     final uri = Uri.parse('https://7tv.io/v3/users/twitch/$channelId');
     final res = await getEmoteList(uri);
     if (res.statusCode != 200) return SevenTvChannelResponse(emotes: []);
@@ -75,8 +68,7 @@ class SevenTvEmoteProvider {
     final connections = user?['connections'] as List<dynamic>? ?? const [];
     for (var i = 0; i < connections.length; i++) {
       final connection = connections[i];
-      if (connection is Map<String, dynamic> &&
-          connection['platform'] == 'TWITCH') {
+      if (connection is Map<String, dynamic> && connection['platform'] == 'TWITCH') {
         return i;
       }
     }
@@ -105,10 +97,7 @@ class SevenTvEmoteProvider {
     final sets = user?['emote_sets'] as List<dynamic>? ?? [];
     return [
       for (final entry in sets)
-        if (entry is Map<String, dynamic> &&
-            entry['id'] is String &&
-            isPersonalSet(entry))
-          entry['id'] as String,
+        if (entry is Map<String, dynamic> && entry['id'] is String && isPersonalSet(entry)) entry['id'] as String,
     ];
   }
 
@@ -118,9 +107,7 @@ class SevenTvEmoteProvider {
   /// itself.
   static Future<bool?> exists(String emoteId) async {
     try {
-      final res = await getEmoteList(
-        Uri.parse('https://7tv.io/v3/emotes/$emoteId'),
-      );
+      final res = await getEmoteList(Uri.parse('https://7tv.io/v3/emotes/$emoteId'));
       if (res.statusCode == 200) return true;
       if (res.statusCode == 404) return false;
       return null;
@@ -146,11 +133,7 @@ class SevenTvEmoteProvider {
     });
   }
 
-  static Emote? parseSingleEmote(
-    Map<String, dynamic> item, {
-    bool channel = false,
-    bool personal = false,
-  }) {
+  static Emote? parseSingleEmote(Map<String, dynamic> item, {bool channel = false, bool personal = false}) {
     final emotes = _parseEmotes([item], channel: channel, personal: personal);
     return emotes.isNotEmpty ? emotes.first : null;
   }
@@ -229,9 +212,7 @@ class SevenTvEmoteProvider {
       if (flags is int) {
         isZeroWidth = (flags & _zeroWidthFlag) != 0;
       } else if (flags != null) {
-        logDebug(
-          '7TV: unexpected flags type: ${flags.runtimeType} (value: $flags)',
-        );
+        logDebug('7TV: unexpected flags type: ${flags.runtimeType} (value: $flags)');
       }
 
       // Alias name recorded when it differs from display name.

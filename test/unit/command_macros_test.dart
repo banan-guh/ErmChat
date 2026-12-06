@@ -4,32 +4,20 @@ import 'package:ermchat/services/command_macros.dart';
 
 void main() {
   group('expandMacro', () {
-    final macros = {
-      '!so': '/shoutout {1}',
-      '!love': '{1} loves {2}',
-      '!multi': '{1} then {2+} end',
-      '!plain': 'hello',
-    };
+    final macros = {'!so': '/shoutout {1}', '!love': '{1} loves {2}', '!multi': '{1} then {2+} end', '!plain': 'hello'};
 
-    test(
-      'substitutes positional and tail args, leaving missing args empty',
-      () {
-        const cases = {
-          '!so forsen': '/shoutout forsen',
-          '!love forsen forsen2': 'forsen loves forsen2',
-          '!so': '/shoutout ',
-          '!multi a b c d': 'a then b c d end',
-          '!multi a': 'a then  end',
-        };
-        cases.forEach((input, expected) {
-          expect(
-            expandMacro(input, macros),
-            expected,
-            reason: 'input: "$input"',
-          );
-        });
-      },
-    );
+    test('substitutes positional and tail args, leaving missing args empty', () {
+      const cases = {
+        '!so forsen': '/shoutout forsen',
+        '!love forsen forsen2': 'forsen loves forsen2',
+        '!so': '/shoutout ',
+        '!multi a b c d': 'a then b c d end',
+        '!multi a': 'a then  end',
+      };
+      cases.forEach((input, expected) {
+        expect(expandMacro(input, macros), expected, reason: 'input: "$input"');
+      });
+    });
 
     test('matches the trigger case-insensitively as the first token only', () {
       expect(expandMacro('!SO forsen', macros), '/shoutout forsen');
@@ -38,10 +26,7 @@ void main() {
 
     test('keeps invalid specs literal and never re-expands output', () {
       const body = 'keep {0} and {x} and {} but use {1}';
-      expect(
-        expandMacro('!t hi', {'!t': body}),
-        'keep {0} and {x} and {} but use hi',
-      );
+      expect(expandMacro('!t hi', {'!t': body}), 'keep {0} and {x} and {} but use hi');
       // "!plain" expands to "hello", never to the !love chain.
       final nested = {'!a': '!b {1}', '!b': 'done'};
       expect(expandMacro('!a x', nested), '!b x');

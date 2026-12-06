@@ -53,12 +53,7 @@ class _IntroScreenState extends State<IntroScreen> {
   }
 
   Future<void> _logIn() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AccountScreen(twitchAuth: widget.twitchAuth),
-      ),
-    );
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => AccountScreen(twitchAuth: widget.twitchAuth)));
     if (mounted) setState(() {});
   }
 
@@ -88,17 +83,10 @@ class _IntroScreenState extends State<IntroScreen> {
                   IconButton(
                     icon: const Icon(Icons.translate),
                     tooltip: l10n.settingLanguage,
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const LanguageScreen()),
-                    ),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LanguageScreen())),
                   ),
                   const Spacer(),
-                  if (!last)
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(l10n.introSkip),
-                    ),
+                  if (!last) TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.introSkip)),
                 ],
               ),
             ),
@@ -111,10 +99,7 @@ class _IntroScreenState extends State<IntroScreen> {
                     title: l10n.introWelcomeTitle,
                     body: l10n.introLoginBody,
                     child: widget.twitchAuth.isConfigured
-                        ? Text(
-                            l10n.introLoggedIn(widget.twitchAuth.login ?? ''),
-                            style: theme.textTheme.titleMedium,
-                          )
+                        ? Text(l10n.introLoggedIn(widget.twitchAuth.login ?? ''), style: theme.textTheme.titleMedium)
                         : FilledButton.icon(
                             icon: const Icon(Icons.login),
                             label: Text(l10n.introLogIn),
@@ -134,17 +119,11 @@ class _IntroScreenState extends State<IntroScreen> {
                                 autocorrect: false,
                                 textInputAction: TextInputAction.go,
                                 onSubmitted: (_) => _join(),
-                                decoration: InputDecoration(
-                                  hintText: l10n.channelNameHint,
-                                  prefixText: '#',
-                                ),
+                                decoration: InputDecoration(hintText: l10n.channelNameHint, prefixText: '#'),
                               ),
                             ),
                             const SizedBox(width: 12),
-                            FilledButton.tonal(
-                              onPressed: _join,
-                              child: Text(l10n.join),
-                            ),
+                            FilledButton.tonal(onPressed: _join, child: Text(l10n.join)),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -153,10 +132,7 @@ class _IntroScreenState extends State<IntroScreen> {
                           runSpacing: 8,
                           children: [
                             for (final name in _joined)
-                              Chip(
-                                avatar: const Icon(Icons.check, size: 18),
-                                label: Text('#$name'),
-                              ),
+                              Chip(avatar: const Icon(Icons.check, size: 18), label: Text('#$name')),
                           ],
                         ),
                       ],
@@ -189,10 +165,7 @@ class _IntroScreenState extends State<IntroScreen> {
                 children: [
                   _PageDots(count: _pageCount, page: _page),
                   const Spacer(),
-                  FilledButton(
-                    onPressed: _next,
-                    child: Text(last ? l10n.introStart : l10n.introNext),
-                  ),
+                  FilledButton(onPressed: _next, child: Text(last ? l10n.introStart : l10n.introNext)),
                 ],
               ),
             ),
@@ -232,11 +205,7 @@ class _PageDots extends StatelessWidget {
 }
 
 class _IntroPage extends StatelessWidget {
-  const _IntroPage({
-    required this.title,
-    required this.body,
-    required this.child,
-  });
+  const _IntroPage({required this.title, required this.body, required this.child});
 
   final String title;
   final String body;
@@ -250,12 +219,7 @@ class _IntroPage extends StatelessWidget {
       children: [
         Text(title, style: theme.textTheme.headlineMedium),
         const SizedBox(height: 12),
-        Text(
-          body,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
+        Text(body, style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         const SizedBox(height: 32),
         Align(alignment: Alignment.centerLeft, child: child),
       ],
@@ -308,10 +272,7 @@ class _EmoteTourState extends State<_EmoteTour> {
       _timer = null;
       return;
     }
-    _timer ??= Timer.periodic(
-      _step,
-      (_) => setState(() => _index = (_index + 1) % _sections.length),
-    );
+    _timer ??= Timer.periodic(_step, (_) => setState(() => _index = (_index + 1) % _sections.length));
   }
 
   @override
@@ -324,19 +285,12 @@ class _EmoteTourState extends State<_EmoteTour> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final captions = [
-      l10n.introEmoteFetching,
-      l10n.introEmoteDataSaver,
-      l10n.introEmoteCache,
-    ];
+    final captions = [l10n.introEmoteFetching, l10n.introEmoteDataSaver, l10n.introEmoteCache];
     const shotHeight = _frameWidth / _shotAspect;
     final (top, bottom) = _sections[_index];
     // Centres the section in the frame, clamped to the screenshot's edges.
     final centre = (top + bottom) / 2 * shotHeight;
-    final offset = (centre - _frameHeight / 2).clamp(
-      0.0,
-      shotHeight - _frameHeight,
-    );
+    final offset = (centre - _frameHeight / 2).clamp(0.0, shotHeight - _frameHeight);
     const duration = Duration(milliseconds: 500);
     const curve = Motion.move;
     return Column(
@@ -368,13 +322,8 @@ class _EmoteTourState extends State<_EmoteTour> {
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(
-                          alpha: 0.08,
-                        ),
-                        border: Border.all(
-                          color: theme.colorScheme.primary,
-                          width: 2,
-                        ),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                        border: Border.all(color: theme.colorScheme.primary, width: 2),
                         borderRadius: BorderRadius.circular(Radii.medium),
                       ),
                     ),

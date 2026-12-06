@@ -41,9 +41,7 @@ void main() {
       log.add((await log.diff(set(['k$i']), i))!);
     }
     expect([for (final o in log.rows) o.full].where((f) => f), hasLength(2));
-    expect(log.rows.last.added, {
-      'k${SetLog.fullEvery}': 'k${SetLog.fullEvery}',
-    });
+    expect(log.rows.last.added, {'k${SetLog.fullEvery}': 'k${SetLog.fullEvery}'});
     expect(log.latest.keys, ['k${SetLog.fullEvery}']);
   });
 
@@ -77,9 +75,7 @@ void main() {
   });
 
   test('a big set hashes the same off the UI isolate', () async {
-    final keys = {
-      for (var i = 0; i < SetLog.hashIsolateAt + 17; i++) 'sevenTv:e$i:emote$i',
-    };
+    final keys = {for (var i = 0; i < SetLog.hashIsolateAt + 17; i++) 'sevenTv:e$i:emote$i'};
     expect(await SetLog.hashKeysFor(keys), SetLog.hashKeys(keys));
     final log = SetLog();
     final o = await log.diff({for (final k in keys) k: k}, 1);
@@ -89,14 +85,8 @@ void main() {
   });
 
   test('an old snapshot decodes only when replayed', () {
-    SetObservation full(int atMs, String added) => SetObservation.fromJson(
-      atMs: atMs,
-      seenMs: atMs,
-      full: true,
-      added: added,
-      removed: '[]',
-      hash: 'h',
-    );
+    SetObservation full(int atMs, String added) =>
+        SetObservation.fromJson(atMs: atMs, seenMs: atMs, full: true, added: added, removed: '[]', hash: 'h');
     // The older snapshot is not valid JSON. Loading the log must not touch
     // it; only the newest full and the deltas after it prime the state.
     final log = SetLog([full(1, 'not json'), full(2, '{"k":"v"}')]);

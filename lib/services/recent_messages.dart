@@ -13,10 +13,8 @@ import '../models/twitch_message.dart';
 import '../color_utils.dart';
 import '../util/fake_history.dart';
 import '../util/log.dart';
-import '../irc/decode/codec.dart'
-    show parseIrcBadges, parseIrcChatMessage, parseIrcEmotePositions;
-import '../irc/decode/copy.dart'
-    show buildUserNoticeText, userNoticeAccent, userNoticeLabelId;
+import '../irc/decode/codec.dart' show parseIrcBadges, parseIrcChatMessage, parseIrcEmotePositions;
+import '../irc/decode/copy.dart' show buildUserNoticeText, userNoticeAccent, userNoticeLabelId;
 import '../irc/message.dart' show IrcMessage, parseIrcMessage;
 import '../util/data_usage.dart';
 import '../util/signal.dart';
@@ -33,11 +31,7 @@ class RecentMessagesException implements Exception {
 }
 
 /// One decoded history response; [note] is the informational error text.
-typedef HistoryBatch = ({
-  List<TwitchMessage> messages,
-  bool joined,
-  String? note,
-});
+typedef HistoryBatch = ({List<TwitchMessage> messages, bool joined, String? note});
 
 typedef RecentMessagesFallback = ({String channel, String provider});
 
@@ -63,10 +57,7 @@ class RecentMessagesConfig {
   List<String> get providers {
     switch (mode) {
       case RecentMessagesMode.auto:
-        return const [
-          RecentMessagesService._baseUrl,
-          RecentMessagesService._mirrorBaseUrl,
-        ];
+        return const [RecentMessagesService._baseUrl, RecentMessagesService._mirrorBaseUrl];
       case RecentMessagesMode.robotty:
         return const [RecentMessagesService._baseUrl];
       case RecentMessagesMode.zneix:
@@ -78,14 +69,10 @@ class RecentMessagesConfig {
 
   static RecentMessagesConfig fromPrefs(Prefs prefs) {
     final modeStr = Settings.recentMessagesMode.value;
-    final mode = RecentMessagesMode.values.firstWhere(
-      (e) => e.name == modeStr,
-      orElse: () => RecentMessagesMode.auto,
-    );
+    final mode = RecentMessagesMode.values.firstWhere((e) => e.name == modeStr, orElse: () => RecentMessagesMode.auto);
     final customUrl = prefs.recentMessagesCustomUrl;
     // Custom with no URL is invalid and behaves as Auto.
-    if (mode == RecentMessagesMode.custom &&
-        (customUrl == null || customUrl.isEmpty)) {
+    if (mode == RecentMessagesMode.custom && (customUrl == null || customUrl.isEmpty)) {
       return RecentMessagesConfig();
     }
     return RecentMessagesConfig(mode: mode, customUrl: customUrl);
@@ -102,11 +89,9 @@ class RecentMessagesConfig {
 }
 
 class RecentMessagesService {
-  static const _baseUrl =
-      'https://recent-messages.robotty.de/api/v2/recent-messages';
+  static const _baseUrl = 'https://recent-messages.robotty.de/api/v2/recent-messages';
   // Mirror of robotty; fallback on 5xx/network error or stale response.
-  static const _mirrorBaseUrl =
-      'https://recent-messages.zneix.eu/api/v2/recent-messages';
+  static const _mirrorBaseUrl = 'https://recent-messages.zneix.eu/api/v2/recent-messages';
 
   /// Injectable HTTP client for tests.
   RecentMessagesService({
@@ -149,8 +134,7 @@ class RecentMessagesService {
 
   /// Launch-warmed response bodies (consumed once). Decoding waits for the
   /// consumer so ban lines use live strings and the signed-in login.
-  static final Map<String, ({Future<Uint8List> bytes, DateTime at})> _warmed =
-      {};
+  static final Map<String, ({Future<Uint8List> bytes, DateTime at})> _warmed = {};
 
   /// Warm bodies go stale, so entries expire after [_warmTtl] and only the
   /// newest [_maxWarmed] channels stay warmed.
@@ -175,11 +159,7 @@ class RecentMessagesService {
   }
 
   /// Warms history fetches at launch; duplicates ignored.
-  static void warm(
-    Iterable<String> channels, {
-    int limit = 100,
-    RecentMessagesConfig? config,
-  }) {
+  static void warm(Iterable<String> channels, {int limit = 100, RecentMessagesConfig? config}) {
     _pruneWarmed();
     final service = RecentMessagesService(config: config);
     for (final channel in channels) {
@@ -187,9 +167,7 @@ class RecentMessagesService {
       if (_warmed.containsKey(key) || FakeHistory.isFake(channel)) continue;
       // A failure before anyone awaits it must not surface as unhandled.
       _warmed[key] = (
-        bytes: service._getBytes(
-          '${service._config.providers.first}${_path(channel, limit)}',
-        )..ignore(),
+        bytes: service._getBytes('${service._config.providers.first}${_path(channel, limit)}')..ignore(),
         at: now(),
       );
     }
@@ -197,20 +175,12 @@ class RecentMessagesService {
   }
 
   /// Returns warmed result or fresh fetch on miss/failure.
-  Future<List<TwitchMessage>> fetchRecentPreferWarm(
-    String channel, {
-    int limit = 100,
-  }) async {
+  Future<List<TwitchMessage>> fetchRecentPreferWarm(String channel, {int limit = 100}) async {
     _pruneWarmed();
     final warmed = _warmed.remove(channel.toLowerCase());
     if (warmed != null) {
       try {
-        final batch = await parseBody(
-          await warmed.bytes,
-          channel,
-          strings(),
-          ownLogin(),
-        );
+        final batch = await parseBody(await warmed.bytes, channel, strings(), ownLogin());
         if (batch.joined) {
           if (debugLogEnabled) {
             JankLog.note('recent $channel ${batch.messages.length} rows');
@@ -231,11 +201,8 @@ class RecentMessagesService {
 
   /// The newest [limit] messages, only those received after [after] when
   /// set.
-  Future<List<TwitchMessage>> fetchRecent(
-    String channel, {
-    int limit = 100,
-    DateTime? after,
-  }) => _fetchRecent(channel, limit: limit, after: after, retryUnjoined: true);
+  Future<List<TwitchMessage>> fetchRecent(String channel, {int limit = 100, DateTime? after}) =>
+      _fetchRecent(channel, limit: limit, after: after, retryUnjoined: true);
 
   /// A provider that is not joined to a channel joins on demand, so an
   /// unjoined answer is transient. Give it a moment before settling.
@@ -271,8 +238,7 @@ class RecentMessagesService {
           '[RecentMessages] provider ${i + 1} (${providers[i]}) '
           'not joined (stale) - trying next',
         );
-        if (staleFallback == null ||
-            _isFresher(result.messages, staleFallback)) {
+        if (staleFallback == null || _isFresher(result.messages, staleFallback)) {
           staleFallback = result.messages;
           staleProvider = i;
         }
@@ -307,12 +273,7 @@ class RecentMessagesService {
       if (!retryUnjoined) return staleFallback;
       await Future<void>.delayed(_unjoinedRetryDelay);
       try {
-        return await _fetchRecent(
-          channel,
-          limit: limit,
-          after: after,
-          retryUnjoined: false,
-        );
+        return await _fetchRecent(channel, limit: limit, after: after, retryUnjoined: false);
       } catch (e) {
         logDebug('[RecentMessages] $channel: unjoined retry failed ($e)');
         return staleFallback;
@@ -343,10 +304,7 @@ class RecentMessagesService {
   /// True when [candidate] is newer than [current]. Non-empty beats empty,
   /// otherwise the latest timestamp wins and an equally fresh longer batch
   /// keeps more history. Both lists are timestamp-sorted.
-  static bool _isFresher(
-    List<TwitchMessage> candidate,
-    List<TwitchMessage> current,
-  ) {
+  static bool _isFresher(List<TwitchMessage> candidate, List<TwitchMessage> current) {
     if (current.isEmpty) return candidate.isNotEmpty;
     if (candidate.isEmpty) return false;
     final byTime = candidate.last.timestamp.compareTo(current.last.timestamp);
@@ -357,16 +315,8 @@ class RecentMessagesService {
     return candidate.first.timestamp.isBefore(current.first.timestamp);
   }
 
-  Future<({List<TwitchMessage> messages, bool joined})> _fetchFrom(
-    String url,
-    String channel,
-  ) async {
-    final batch = await parseBody(
-      await _getBytes(url),
-      channel,
-      strings(),
-      ownLogin(),
-    );
+  Future<({List<TwitchMessage> messages, bool joined})> _fetchFrom(String url, String channel) async {
+    final batch = await parseBody(await _getBytes(url), channel, strings(), ownLogin());
     final note = batch.note;
     if (note != null) logDebug('[RecentMessages] $channel: $note');
     if (debugLogEnabled) {
@@ -404,8 +354,7 @@ class RecentMessagesService {
           // Only the service's per-channel codes rule out the mirror. A bare
           // 400 or 403 can be a proxy or a region block, where the mirror
           // still answers.
-          definitive:
-              code == 'invalid_channel_login' || code == 'channel_ignored',
+          definitive: code == 'invalid_channel_login' || code == 'channel_ignored',
         );
       }
 
@@ -453,20 +402,13 @@ class RecentMessagesService {
 
   /// Decodes, parses, sweeps and sorts one history response.
   @visibleForTesting
-  static HistoryBatch decodeBody(
-    Uint8List bytes,
-    String channel,
-    AppLocalizations l,
-    String? ownLogin,
-  ) {
+  static HistoryBatch decodeBody(Uint8List bytes, String channel, AppLocalizations l, String? ownLogin) {
     final body = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
     // Any informational error code means this provider is not fully serving
     // the channel, so a partial batch is stale and the mirror is worth
     // asking. A clean 200 has no code at all.
     final joined = body['error_code'] == null;
-    final note = body['error_code'] is String
-        ? '${body['error']} (${body['error_code']})'
-        : null;
+    final note = body['error_code'] is String ? '${body['error']} (${body['error_code']})' : null;
     final rawMessages = body['messages'];
     if (rawMessages == null) {
       if (joined) {
@@ -500,12 +442,7 @@ class RecentMessagesService {
       if (child != null) messages.add(child);
       final subChild = parseSubChildFromMsg(msg, channel: channel);
       if (subChild != null) messages.add(subChild);
-      final parsed = parseIrcLineFromMsg(
-        msg,
-        channel: channel,
-        l: l,
-        ownLogin: ownLogin,
-      );
+      final parsed = parseIrcLineFromMsg(msg, channel: channel, l: l, ownLogin: ownLogin);
       if (parsed != null) messages.add(parsed);
     }
 
@@ -533,16 +470,11 @@ class RecentMessagesService {
 
   /// Marks CLEARMSG deletions (survive restart).
   @visibleForTesting
-  static void applyMessageDeletions(
-    List<TwitchMessage> messages,
-    Iterable<String> targetIds,
-  ) {
+  static void applyMessageDeletions(List<TwitchMessage> messages, Iterable<String> targetIds) {
     final targets = targetIds.toSet();
     if (targets.isEmpty) return;
     for (final msg in messages) {
-      if (!msg.isSystem &&
-          msg.messageId != null &&
-          targets.contains(msg.messageId)) {
+      if (!msg.isSystem && msg.messageId != null && targets.contains(msg.messageId)) {
         msg.deleted = true;
       }
     }
@@ -570,22 +502,12 @@ class RecentMessagesService {
     }
   }
 
-  static TwitchMessage? parseIrcLine(
-    String raw, {
-    String? channel,
-    AppLocalizations? l,
-    String? ownLogin,
-  }) {
+  static TwitchMessage? parseIrcLine(String raw, {String? channel, AppLocalizations? l, String? ownLogin}) {
     final msg = parseIrcMessage(raw);
     return parseIrcLineFromMsg(msg, channel: channel, l: l, ownLogin: ownLogin);
   }
 
-  static TwitchMessage? parseIrcLineFromMsg(
-    IrcMessage? msg, {
-    String? channel,
-    AppLocalizations? l,
-    String? ownLogin,
-  }) {
+  static TwitchMessage? parseIrcLineFromMsg(IrcMessage? msg, {String? channel, AppLocalizations? l, String? ownLogin}) {
     if (msg == null) return null;
     l ??= englishStrings();
     switch (msg.command) {
@@ -613,8 +535,7 @@ class RecentMessagesService {
 
   /// A CLEARCHAT/USERNOTICE line's text: the trailing param, else the second
   /// param because Robotty strips the trailing colon.
-  static String? _trailingOrParam(IrcMessage msg) =>
-      msg.trailing ?? (msg.params.length > 1 ? msg.params[1] : null);
+  static String? _trailingOrParam(IrcMessage msg) => msg.trailing ?? (msg.params.length > 1 ? msg.params[1] : null);
 
   static TwitchMessage? _parseNotice(IrcMessage msg, String? channel) {
     final text = msg.trailing;
@@ -631,12 +552,7 @@ class RecentMessagesService {
   }
 
   static TwitchMessage? _parsePrivmsg(IrcMessage msg, String? channel) {
-    final parsed = parseIrcChatMessage(
-      msg,
-      channel: channel,
-      timestamp: _receivedAt(msg),
-      isHistory: true,
-    );
+    final parsed = parseIrcChatMessage(msg, channel: channel, timestamp: _receivedAt(msg), isHistory: true);
 
     // Junk: no display name and no text.
     final rawDisplayName = msg.tags['display-name'] ?? '';
@@ -644,12 +560,7 @@ class RecentMessagesService {
     return parsed;
   }
 
-  static TwitchMessage? _parseClearChat(
-    IrcMessage msg,
-    String? channel,
-    AppLocalizations l,
-    String? ownLogin,
-  ) {
+  static TwitchMessage? _parseClearChat(IrcMessage msg, String? channel, AppLocalizations l, String? ownLogin) {
     // Robotty strips trailing colon.
     final targetUser = _trailingOrParam(msg);
     if (targetUser == null || targetUser.isEmpty) return null;
@@ -679,11 +590,7 @@ class RecentMessagesService {
     );
   }
 
-  static TwitchMessage? _parseUserNotice(
-    IrcMessage msg,
-    String? channel,
-    AppLocalizations l,
-  ) {
+  static TwitchMessage? _parseUserNotice(IrcMessage msg, String? channel, AppLocalizations l) {
     var msgId = msg.tags['msg-id'] ?? '';
     if (msgId.isEmpty) return null;
     // Drop mirrored shared-chat notices except announcements.
@@ -696,8 +603,7 @@ class RecentMessagesService {
     final isAnnouncement = msgId == 'announcement';
     final login = isAnnouncement ? (msg.tags['login'] ?? '') : '';
     final displayName = msg.tags['display-name'] ?? login;
-    final systemMsg =
-        msg.tags['system-msg'] != null && msg.tags['system-msg']!.isNotEmpty
+    final systemMsg = msg.tags['system-msg'] != null && msg.tags['system-msg']!.isNotEmpty
         ? msg.tags['system-msg']
         : null;
 
@@ -705,8 +611,7 @@ class RecentMessagesService {
     // Robotty strips trailing colon.
     final text = _trailingOrParam(msg);
     final isSubWithText =
-        (msgId == 'sub' || msgId == 'resub' || msgId == 'modiversary') &&
-        (text?.trim().isNotEmpty ?? false);
+        (msgId == 'sub' || msgId == 'resub' || msgId == 'modiversary') && (text?.trim().isNotEmpty ?? false);
 
     return TwitchMessage(
       login: login,
@@ -721,16 +626,11 @@ class RecentMessagesService {
       messageId: userNoticeLabelId(msg.tags['id']),
       // Announcements use banner accent; others default purple.
       systemAccent: isAnnouncement
-          ? userNoticeAccent(
-              'announcement',
-              announcementColorParam: msg.tags['msg-param-color'],
-            )
+          ? userNoticeAccent('announcement', announcementColorParam: msg.tags['msg-param-color'])
           : userNoticeAccent(msgId),
       channel: channel,
       // +1ms so child sorts above label.
-      timestamp: isAnnouncement || isSubWithText
-          ? ts.add(const Duration(milliseconds: 1))
-          : ts,
+      timestamp: isAnnouncement || isSubWithText ? ts.add(const Duration(milliseconds: 1)) : ts,
       isHistory: true,
     );
   }
@@ -742,10 +642,7 @@ class RecentMessagesService {
     return parseSubChildFromMsg(msg, channel: channel);
   }
 
-  static TwitchMessage? parseSubChildFromMsg(
-    IrcMessage? msg, {
-    String? channel,
-  }) {
+  static TwitchMessage? parseSubChildFromMsg(IrcMessage? msg, {String? channel}) {
     if (msg == null || msg.command != 'USERNOTICE') return null;
     final msgId = msg.tags['msg-id'];
     if (msgId != 'sub' && msgId != 'resub' && msgId != 'modiversary') {
@@ -767,15 +664,8 @@ class RecentMessagesService {
       color: msg.tags['color'],
       userId: msg.tags['user-id'],
       messageId: msg.tags['id'],
-      badges: parseIrcBadges(
-        msg.tags['badges'],
-        infoTag: msg.tags['badge-info'],
-      ),
-      emotePositions: parseIrcEmotePositions(
-        msg.tags['emotes'],
-        originalText: text,
-        strippedText: text,
-      ),
+      badges: parseIrcBadges(msg.tags['badges'], infoTag: msg.tags['badge-info']),
+      emotePositions: parseIrcEmotePositions(msg.tags['emotes'], originalText: text, strippedText: text),
       systemAccent: announcementColors['PRIMARY'],
       channel: channel,
       timestamp: ts,
@@ -790,16 +680,12 @@ class RecentMessagesService {
     return parseAnnouncementChildFromMsg(msg, channel: channel);
   }
 
-  static TwitchMessage? parseAnnouncementChildFromMsg(
-    IrcMessage? msg, {
-    String? channel,
-  }) {
+  static TwitchMessage? parseAnnouncementChildFromMsg(IrcMessage? msg, {String? channel}) {
     if (msg == null || msg.command != 'USERNOTICE') return null;
     // Mirrored shared-chat announcements: real type in source-msg-id.
     final rawMsgId = msg.tags['msg-id'];
     if (rawMsgId != 'announcement' &&
-        !(rawMsgId == 'sharedchatnotice' &&
-            msg.tags['source-msg-id'] == 'announcement')) {
+        !(rawMsgId == 'sharedchatnotice' && msg.tags['source-msg-id'] == 'announcement')) {
       return null;
     }
     // Robotty strips trailing colon.
@@ -818,18 +704,9 @@ class RecentMessagesService {
       color: msg.tags['color'],
       userId: msg.tags['user-id'],
       messageId: msg.tags['id'],
-      badges: parseIrcBadges(
-        msg.tags['badges'],
-        infoTag: msg.tags['badge-info'],
-      ),
-      emotePositions: parseIrcEmotePositions(
-        msg.tags['emotes'],
-        originalText: text,
-        strippedText: text,
-      ),
-      systemAccent:
-          announcementColorFor(msg.tags['msg-param-color']) ??
-          announcementColors['PRIMARY'],
+      badges: parseIrcBadges(msg.tags['badges'], infoTag: msg.tags['badge-info']),
+      emotePositions: parseIrcEmotePositions(msg.tags['emotes'], originalText: text, strippedText: text),
+      systemAccent: announcementColorFor(msg.tags['msg-param-color']) ?? announcementColors['PRIMARY'],
       channel: channel,
       timestamp: ts,
       isHistory: true,

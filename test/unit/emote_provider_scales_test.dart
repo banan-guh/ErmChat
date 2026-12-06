@@ -11,8 +11,7 @@ class _FakeHttpOverrides extends HttpOverrides {
   _FakeHttpOverrides(this.responses, {this.statuses = const {}});
 
   @override
-  HttpClient createHttpClient(SecurityContext? context) =>
-      _FakeHttpClient(responses, statuses);
+  HttpClient createHttpClient(SecurityContext? context) => _FakeHttpClient(responses, statuses);
 }
 
 class _FakeHttpClient implements HttpClient {
@@ -22,10 +21,7 @@ class _FakeHttpClient implements HttpClient {
 
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) async =>
-      _FakeHttpClientRequest(
-        responses[url.toString()] ?? '',
-        statuses[url.toString()] ?? 200,
-      );
+      _FakeHttpClientRequest(responses[url.toString()] ?? '', statuses[url.toString()] ?? 200);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -60,8 +56,7 @@ class _FakeHttpClientRequest implements HttpClientRequest {
   }
 
   @override
-  Future<HttpClientResponse> close() async =>
-      _FakeHttpClientResponse(body, status);
+  Future<HttpClientResponse> close() async => _FakeHttpClientResponse(body, status);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -100,12 +95,9 @@ class _FakeHttpClientResponse implements HttpClientResponse {
     Function? onError,
     void Function()? onDone,
     bool? cancelOnError,
-  }) => Stream<List<int>>.value(utf8.encode(body)).listen(
-    onData,
-    onError: onError,
-    onDone: onDone,
-    cancelOnError: cancelOnError,
-  );
+  }) => Stream<List<int>>.value(
+    utf8.encode(body),
+  ).listen(onData, onError: onError, onDone: onDone, cancelOnError: cancelOnError);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -161,12 +153,7 @@ void main() {
     }
 
     test('maps tier and emote_type to TwitchEmoteKind', () async {
-      Map<String, dynamic> item(
-        String id,
-        String name, {
-        String? tier,
-        String? emoteType,
-      }) => {
+      Map<String, dynamic> item(String id, String name, {String? tier, String? emoteType}) => {
         'id': id,
         'name': name,
         'format': ['static'],
@@ -193,8 +180,7 @@ void main() {
         ],
       );
 
-      TwitchMeta metaOf(String code) =>
-          result.firstWhere((e) => e.code == code).meta as TwitchMeta;
+      TwitchMeta metaOf(String code) => result.firstWhere((e) => e.code == code).meta as TwitchMeta;
 
       expect(metaOf('Sub').kind, TwitchEmoteKind.sub);
       expect(metaOf('Sub').subTier, 3);
@@ -211,45 +197,24 @@ void main() {
       expect(metaOf('Default').kind, TwitchEmoteKind.standard);
       expect(metaOf('TierOnly').kind, TwitchEmoteKind.sub);
       expect(metaOf('TierOnly').subTier, isNull);
-      expect(
-        metaOf('EmptyTier').kind,
-        TwitchEmoteKind.standard,
-        reason: 'a blank tier is no tier, not a lock',
-      );
+      expect(metaOf('EmptyTier').kind, TwitchEmoteKind.standard, reason: 'a blank tier is no tier, not a lock');
       expect(metaOf('BlankSub').kind, TwitchEmoteKind.sub);
       expect(metaOf('BlankBits').kind, TwitchEmoteKind.bits);
     });
 
-    test(
-      'a signed-in refusal throws instead of reading as no emotes',
-      () async {
-        const url =
-            'https://api.twitch.tv/helix/chat/emotes?broadcaster_id=123';
-        HttpOverrides.global = _FakeHttpOverrides(
-          {url: '{"error":"Unauthorized"}'},
-          statuses: {url: 401},
-        );
-        await expectLater(
-          TwitchEmoteProvider.fetchChannel(
-            '123',
-            accessToken: 'token',
-            channelName: 'test',
-          ),
-          throwsA(isA<HttpException>()),
-        );
-      },
-    );
+    test('a signed-in refusal throws instead of reading as no emotes', () async {
+      const url = 'https://api.twitch.tv/helix/chat/emotes?broadcaster_id=123';
+      HttpOverrides.global = _FakeHttpOverrides({url: '{"error":"Unauthorized"}'}, statuses: {url: 401});
+      await expectLater(
+        TwitchEmoteProvider.fetchChannel('123', accessToken: 'token', channelName: 'test'),
+        throwsA(isA<HttpException>()),
+      );
+    });
 
     test('an anonymous refusal stays an empty list', () async {
       const url = 'https://api.twitch.tv/helix/chat/emotes?broadcaster_id=123';
-      HttpOverrides.global = _FakeHttpOverrides(
-        {url: '{"error":"Unauthorized"}'},
-        statuses: {url: 401},
-      );
-      expect(
-        await TwitchEmoteProvider.fetchChannel('123', channelName: 'test'),
-        isEmpty,
-      );
+      HttpOverrides.global = _FakeHttpOverrides({url: '{"error":"Unauthorized"}'}, statuses: {url: 401});
+      expect(await TwitchEmoteProvider.fetchChannel('123', channelName: 'test'), isEmpty);
     });
   });
 
@@ -283,4 +248,3 @@ void main() {
     });
   });
 }
-

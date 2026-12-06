@@ -104,10 +104,7 @@ class MentionsPanels {
 
   /// Half-drag focus: crossings report at 50% via [_onMentionsFocus],
   /// settle syncs through [onMentionsTabChanged].
-  late final tabDragFocus = TabDragFocus(
-    tab: mentionsTab,
-    onFocusChanged: _onMentionsFocus,
-  );
+  late final tabDragFocus = TabDragFocus(tab: mentionsTab, onFocusChanged: _onMentionsFocus);
 
   void dispose() {
     tabDragFocus.dispose();
@@ -128,9 +125,7 @@ class MentionsPanels {
     mentionsMsgCount.value++;
   }
 
-  bool get isWhispersTabActive =>
-      panelManager.activePanel == OverlayPanel.mentions &&
-      tabDragFocus.effectiveIndex == 1;
+  bool get isWhispersTabActive => panelManager.activePanel == OverlayPanel.mentions && tabDragFocus.effectiveIndex == 1;
 
   /// Panel close hook: drop a stranded drag focus.
   void onMentionsClosed() => tabDragFocus.reset();
@@ -184,10 +179,7 @@ class MentionsPanels {
   }
 
   void addWhisperSystemMessage(String channel, String text) {
-    whispers.insert(
-      0,
-      TwitchMessage(login: '', text: text, isSystem: true, channel: null),
-    );
+    whispers.insert(0, TwitchMessage(login: '', text: text, isSystem: true, channel: null));
     if (whispers.length > maxMessages()) {
       whispers.removeRange(maxMessages(), whispers.length);
     }
@@ -199,15 +191,7 @@ class MentionsPanels {
     final login = session.login;
     if (login == null) return;
     whisperTarget = target;
-    whispers.insert(
-      0,
-      TwitchMessage(
-        login: login,
-        displayName: login,
-        text: message,
-        channel: null,
-      ),
-    );
+    whispers.insert(0, TwitchMessage(login: login, displayName: login, text: message, channel: null));
     if (whispers.length > maxMessages()) {
       whispers.removeRange(maxMessages(), whispers.length);
     }
@@ -248,8 +232,7 @@ class MentionsPanels {
   }
 
   /// The mentions menu's jump, absent for rows with no channel to open.
-  VoidCallback? _goTo(TwitchMessage msg) =>
-      msg.channel == null ? null : () => goToMessage(msg);
+  VoidCallback? _goTo(TwitchMessage msg) => msg.channel == null ? null : () => goToMessage(msg);
 
   /// Mentions across every channel's archive, newest at the bottom, with
   /// the mentions buffer joining live. The archive narrows by the rules'
@@ -283,9 +266,7 @@ class MentionsPanels {
         reader,
         ArchiveTerms(
           texts: terms.texts,
-          sender: terms.logins.isEmpty
-              ? null
-              : (login, _) => terms.logins.contains(login.toLowerCase()),
+          sender: terms.logins.isEmpty ? null : (login, _) => terms.logins.contains(login.toLowerCase()),
         ),
         isMention,
       ),
@@ -305,10 +286,9 @@ class MentionsPanels {
         lineSeparator: lineSeparator(),
         sharedChatMode: sharedChatMode(),
         paintService: namePaintService(),
-        onShowUserProfile: (ctx, login, userId, {displayName}) => userSheets
-            .showUserProfile(ctx, login, userId, displayName: displayName),
-        onShowMessageMenu: (ctx, msg) =>
-            menus.showPanelMessageMenu(ctx, msg, goToMessage: _goTo(msg)),
+        onShowUserProfile: (ctx, login, userId, {displayName}) =>
+            userSheets.showUserProfile(ctx, login, userId, displayName: displayName),
+        onShowMessageMenu: (ctx, msg) => menus.showPanelMessageMenu(ctx, msg, goToMessage: _goTo(msg)),
         onCopyMessage: copyMessage,
         onInsertMention: (text) {
           composer.insertTextAtCursor(text);
@@ -339,11 +319,7 @@ class MentionsPanels {
       offstage: panelManager.activePanel != OverlayPanel.mentions,
       ratio: panelManager.mentionsSheetRatio,
       header: panelHeader(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: context.l10n.back,
-          onPressed: closePanel,
-        ),
+        leading: IconButton(icon: const Icon(Icons.arrow_back), tooltip: context.l10n.back, onPressed: closePanel),
         tabs: TabBar(
           controller: mentionsTab(),
           // Offsets the leading button so the tabs center on the screen.
@@ -383,17 +359,8 @@ class MentionsPanels {
                   paintService: namePaintService(),
                   physics: const ClampingScrollPhysics(),
                   onShowUserProfile: (ctx, login, userId, {displayName}) =>
-                      userSheets.showUserProfile(
-                        ctx,
-                        login,
-                        userId,
-                        displayName: displayName,
-                      ),
-                  onShowMessageMenu: (ctx, msg) => menus.showPanelMessageMenu(
-                    ctx,
-                    msg,
-                    goToMessage: _goTo(msg),
-                  ),
+                      userSheets.showUserProfile(ctx, login, userId, displayName: displayName),
+                  onShowMessageMenu: (ctx, msg) => menus.showPanelMessageMenu(ctx, msg, goToMessage: _goTo(msg)),
                   onCopyMessage: copyMessage,
                   onInsertMention: (text) {
                     composer.insertTextAtCursor(text);
@@ -424,14 +391,8 @@ class MentionsPanels {
               paintService: namePaintService(),
               physics: const ClampingScrollPhysics(),
               onShowUserProfile: (ctx, login, userId, {displayName}) =>
-                  userSheets.showUserProfile(
-                    ctx,
-                    login,
-                    userId,
-                    displayName: displayName,
-                  ),
-              onShowMessageMenu: (ctx, msg) =>
-                  menus.showPanelMessageMenu(ctx, msg),
+                  userSheets.showUserProfile(ctx, login, userId, displayName: displayName),
+              onShowMessageMenu: (ctx, msg) => menus.showPanelMessageMenu(ctx, msg),
               onCopyMessage: copyMessage,
               onInsertMention: (text) {
                 composer.insertTextAtCursor(text);

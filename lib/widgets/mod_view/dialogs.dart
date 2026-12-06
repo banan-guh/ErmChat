@@ -5,14 +5,13 @@ import '../../services/mod_actions.dart';
 import '../app_snack.dart';
 
 /// Snackbar copy for a failed mod action.
-String modErrorText(ModResult result, AppLocalizations l) =>
-    switch (result.failure) {
-      ModFailure.unknownUser => l.modErrorUnknownUser,
-      ModFailure.selfTarget => l.modErrorSelfTarget,
-      ModFailure.broadcasterTarget => l.modErrorBroadcasterTarget,
-      ModFailure.notJoined => l.modErrorNotJoined,
-      _ => result.reason ?? l.modErrorUnknown,
-    };
+String modErrorText(ModResult result, AppLocalizations l) => switch (result.failure) {
+  ModFailure.unknownUser => l.modErrorUnknownUser,
+  ModFailure.selfTarget => l.modErrorSelfTarget,
+  ModFailure.broadcasterTarget => l.modErrorBroadcasterTarget,
+  ModFailure.notJoined => l.modErrorNotJoined,
+  _ => result.reason ?? l.modErrorUnknown,
+};
 
 void showModError(BuildContext context, ModResult result) {
   if (result.ok) return;
@@ -20,18 +19,8 @@ void showModError(BuildContext context, ModResult result) {
 }
 
 /// Timeout picker: preset chips plus custom seconds and an optional reason.
-Future<({int seconds, String? reason})?> showTimeoutDialog(
-  BuildContext context,
-  String login,
-) {
-  const presets = <(String, int)>[
-    ('10s', 10),
-    ('1m', 60),
-    ('10m', 600),
-    ('1h', 3600),
-    ('1d', 86400),
-    ('1w', 604800),
-  ];
+Future<({int seconds, String? reason})?> showTimeoutDialog(BuildContext context, String login) {
+  const presets = <(String, int)>[('10s', 10), ('1m', 60), ('10m', 600), ('1h', 3600), ('1d', 86400), ('1w', 604800)];
   // Twitch caps timeouts at 2 weeks.
   const maxSeconds = 1209600;
   var seconds = 600;
@@ -74,18 +63,11 @@ Future<({int seconds, String? reason})?> showTimeoutDialog(
                 controller: reasonCtrl,
                 decoration: InputDecoration(labelText: ctx.l10n.reasonOptional),
               ),
-              if (error.isNotEmpty)
-                Text(
-                  error,
-                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
-                ),
+              if (error.isNotEmpty) Text(error, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(ctx.l10n.cancel),
-            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l10n.cancel)),
             FilledButton(
               onPressed: () {
                 var picked = seconds;
@@ -93,18 +75,13 @@ Future<({int seconds, String? reason})?> showTimeoutDialog(
                 if (custom.isNotEmpty) {
                   final parsed = int.tryParse(custom);
                   if (parsed == null || parsed <= 0 || parsed > maxSeconds) {
-                    setLocal(
-                      () => error = ctx.l10n.enterSecondsRange(maxSeconds),
-                    );
+                    setLocal(() => error = ctx.l10n.enterSecondsRange(maxSeconds));
                     return;
                   }
                   picked = parsed;
                 }
                 final reason = reasonCtrl.text.trim();
-                Navigator.pop(ctx, (
-                  seconds: picked,
-                  reason: reason.isEmpty ? null : reason,
-                ));
+                Navigator.pop(ctx, (seconds: picked, reason: reason.isEmpty ? null : reason));
               },
               child: Text(ctx.l10n.timeout),
             ),

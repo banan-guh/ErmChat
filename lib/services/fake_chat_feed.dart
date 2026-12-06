@@ -10,12 +10,7 @@ import '../models/twitch_message.dart';
 /// read decoder from `--dart-define=ERMCHAT_FAKE_CHAT=<msgs/sec>`. The same
 /// seed and emote pool produce the same stream every run.
 class FakeChatFeed {
-  FakeChatFeed({
-    required this.decoder,
-    required this.channel,
-    required this.emotes,
-    this.seed = 1,
-  });
+  FakeChatFeed({required this.decoder, required this.channel, required this.emotes, this.seed = 1});
 
   /// Starting messages per second; 0 is off.
   static const int defaultRate = int.fromEnvironment('ERMCHAT_FAKE_CHAT');
@@ -80,8 +75,7 @@ class FakeChatFeed {
           ownsLogin(msg.login) ||
           msg.isSystem && msg.text.contains(_userPrefix));
 
-  static bool ownsLogin(String? login) =>
-      _ran && (login?.startsWith(_userPrefix) ?? false);
+  static bool ownsLogin(String? login) => _ran && (login?.startsWith(_userPrefix) ?? false);
 
   static bool ownsId(String id) => _ran && id.startsWith(_idPrefix);
 
@@ -148,9 +142,7 @@ class FakeChatFeed {
   String _line(String ch) {
     final n = _n++;
     final user = '$_userPrefix${_rng.nextInt(400)}';
-    final id = _session == 0
-        ? '$_idPrefix$seed-$n'
-        : '$_idPrefix$seed-$_session-$n';
+    final id = _session == 0 ? '$_idPrefix$seed-$n' : '$_idPrefix$seed-$_session-$n';
     _recent.add((user, id));
     if (_recent.length > 50) _recent.removeAt(0);
     final pool = emotes(ch);

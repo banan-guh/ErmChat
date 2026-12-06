@@ -4,12 +4,7 @@ import 'package:ermchat/emotes/emote.dart';
 import 'package:ermchat/models/twitch_message.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-TwitchMessage _live(String id) => TwitchMessage(
-  login: 'alice',
-  text: 'hello',
-  messageId: id,
-  channel: 'test',
-);
+TwitchMessage _live(String id) => TwitchMessage(login: 'alice', text: 'hello', messageId: id, channel: 'test');
 
 TwitchMessage _reply(String id, String rootId) => TwitchMessage(
   login: 'bob',
@@ -31,8 +26,7 @@ TwitchMessage _historyRow(String? id, int minute) => TwitchMessage(
 void main() {
   group('Messages system rows', () {
     List<String> texts(Messages m) => m.items.map((e) => e.text).toList();
-    int count(Messages m, String text) =>
-        m.items.where((e) => e.text == text).length;
+    int count(Messages m, String text) => m.items.where((e) => e.text == text).length;
 
     test('addSystemAt lands by timestamp and dedups by id', () {
       final chat = Chat();
@@ -88,10 +82,7 @@ void main() {
       expect(count(messages, 'disconnected'), 0);
       // Rows render through a tile cache keyed by id: a shared id drew the
       // older Reconnected line with the newer one's timestamp.
-      final ids = messages.items
-          .where((e) => e.text == 'reconnected')
-          .map((e) => e.messageId)
-          .toSet();
+      final ids = messages.items.where((e) => e.text == 'reconnected').map((e) => e.messageId).toSet();
       expect(ids, hasLength(2), reason: 'each Reconnected row owns its id');
 
       final other = Chat();
@@ -106,20 +97,10 @@ void main() {
       final chat = Chat();
       addTearDown(chat.dispose);
       final channel = chat.ensure('test');
+      expect(channel.messages.addSystem('Announcement', messageId: 'n1:label'), isTrue);
+      final child = TwitchMessage(login: 'mm2pl', text: 'hello', messageId: 'n1', channel: 'test');
       expect(
-        channel.messages.addSystem('Announcement', messageId: 'n1:label'),
-        isTrue,
-      );
-      final child = TwitchMessage(
-        login: 'mm2pl',
-        text: 'hello',
-        messageId: 'n1',
-        channel: 'test',
-      );
-      expect(
-        channel
-            .receive(child, maxMessages: 10, isSelected: true, ownLogin: null)
-            .inserted,
+        channel.receive(child, maxMessages: 10, isSelected: true, ownLogin: null).inserted,
         isTrue,
         reason: 'the child chat message owns the raw id and must coexist',
       );
@@ -133,22 +114,12 @@ void main() {
       addTearDown(chat.dispose);
       final channel = chat.ensure('test');
       final before = channel.messages.version.value;
-      final first = channel.receive(
-        _live('m1'),
-        maxMessages: 10,
-        isSelected: true,
-        ownLogin: null,
-      );
+      final first = channel.receive(_live('m1'), maxMessages: 10, isSelected: true, ownLogin: null);
       expect(first.inserted, isTrue);
       expect(channel.messages.items.first.messageId, 'm1');
       expect(channel.messages.version.value, before + 1);
 
-      final dup = channel.receive(
-        _live('m1'),
-        maxMessages: 10,
-        isSelected: true,
-        ownLogin: null,
-      );
+      final dup = channel.receive(_live('m1'), maxMessages: 10, isSelected: true, ownLogin: null);
       expect(dup.inserted, isFalse);
       expect(channel.messages.items, hasLength(1));
       expect(channel.messages.version.value, before + 1);
@@ -157,25 +128,9 @@ void main() {
     test('user deletes match case-insensitively, emitting affected ids', () {
       final messages = Messages(channel: 'test');
       addTearDown(messages.dispose);
-      messages.add(
-        TwitchMessage(
-          login: 'Alice',
-          text: 'hello',
-          messageId: 'm1',
-          channel: 'test',
-        ),
-        maxMessages: 100,
-      );
+      messages.add(TwitchMessage(login: 'Alice', text: 'hello', messageId: 'm1', channel: 'test'), maxMessages: 100);
       messages.add(_live('m2'), maxMessages: 100);
-      messages.add(
-        TwitchMessage(
-          login: 'bob',
-          text: 'hello',
-          messageId: 'm3',
-          channel: 'test',
-        ),
-        maxMessages: 100,
-      );
+      messages.add(TwitchMessage(login: 'bob', text: 'hello', messageId: 'm3', channel: 'test'), maxMessages: 100);
       final emitted = <String?>[];
       var allCount = 0;
       messages.mutations.addListener(emitted.add);
@@ -187,11 +142,7 @@ void main() {
         isTrue,
         reason: 'CLEARCHAT sweeps all rows from the user regardless of case',
       );
-      expect(
-        messages.byId('m1')!.deletedAt,
-        isNotNull,
-        reason: 'a VOD replay fades the row when the delete happened',
-      );
+      expect(messages.byId('m1')!.deletedAt, isNotNull, reason: 'a VOD replay fades the row when the delete happened');
 
       expect(messages.version.value, before + 1);
       expect(allCount, 0);
@@ -210,10 +161,7 @@ void main() {
       var builds = 0;
       TruncateExemptions build() {
         builds++;
-        return const TruncateExemptions(
-          savedRootIds: {'r1'},
-          pinnedMessageIds: {'c3'},
-        );
+        return const TruncateExemptions(savedRootIds: {'r1'}, pinnedMessageIds: {'c3'});
       }
 
       messages.add(_live('lone'), maxMessages: 2, buildExemptions: build);
@@ -252,8 +200,7 @@ void main() {
       var t = DateTime(2026, 1, 1);
       final messages = Messages(channel: 'test', now: () => t);
       addTearDown(messages.dispose);
-      TruncateExemptions build() =>
-          const TruncateExemptions(savedRootIds: {'r1'}, pinnedMessageIds: {});
+      TruncateExemptions build() => const TruncateExemptions(savedRootIds: {'r1'}, pinnedMessageIds: {});
       void add(TwitchMessage m) {
         t = t.add(const Duration(seconds: 1));
         messages.add(m, maxMessages: 3, buildExemptions: build);
@@ -274,44 +221,25 @@ void main() {
       expect(shown(), isNot(contains('r1')));
 
       messages.removeWhere((m) => m.messageId == 'c1');
-      expect(
-        shown(),
-        isNot(contains('r1')),
-        reason: 'a removed boundary row must not release held thread rows',
-      );
+      expect(shown(), isNot(contains('r1')), reason: 'a removed boundary row must not release held thread rows');
     });
   });
 
   group('Messages.truncate slack', () {
-    test(
-      'live trims wait for slack past the cap and chat never shows more',
-      () {
-        final m = Messages(channel: 'a');
-        addTearDown(m.dispose);
-        // Cap 8 gives slack 2: trims run once the buffer holds more than 10.
-        for (var i = 0; i < 10; i++) {
-          m.add(_live('m$i'), maxMessages: 8);
-        }
-        expect(
-          m.items.length,
-          10,
-          reason: 'within the slack, a full buffer does not trim per message',
-        );
-        expect(
-          m.chatRows.length,
-          8,
-          reason: 'rows past the cap are never visible between trims',
-        );
-        expect(m.chatRows.first.messageId, 'm9');
-        m.add(_live('m10'), maxMessages: 8);
-        expect(
-          m.items.length,
-          8,
-          reason: 'crossing the slack trims to the cap',
-        );
-        expect(m.chatRows.length, 8);
-      },
-    );
+    test('live trims wait for slack past the cap and chat never shows more', () {
+      final m = Messages(channel: 'a');
+      addTearDown(m.dispose);
+      // Cap 8 gives slack 2: trims run once the buffer holds more than 10.
+      for (var i = 0; i < 10; i++) {
+        m.add(_live('m$i'), maxMessages: 8);
+      }
+      expect(m.items.length, 10, reason: 'within the slack, a full buffer does not trim per message');
+      expect(m.chatRows.length, 8, reason: 'rows past the cap are never visible between trims');
+      expect(m.chatRows.first.messageId, 'm9');
+      m.add(_live('m10'), maxMessages: 8);
+      expect(m.items.length, 8, reason: 'crossing the slack trims to the cap');
+      expect(m.chatRows.length, 8);
+    });
   });
 
   group('Messages.truncate fast path', () {
@@ -339,12 +267,7 @@ void main() {
       addTearDown(chat.dispose);
       final channel = chat.ensure('test');
       for (final id in ['l1', 'l2', 'l3']) {
-        channel.receive(
-          _live(id),
-          maxMessages: 3,
-          isSelected: true,
-          ownLogin: null,
-        );
+        channel.receive(_live(id), maxMessages: 3, isSelected: true, ownLogin: null);
       }
       final root = TwitchMessage(
         login: 'bob',
@@ -385,32 +308,15 @@ void main() {
 
     test('a fetch reaching back past the newest held row notes no gap', () {
       int gaps(Messages m) => m.items.where((r) => r.isSystem).length;
-      for (final (name, from, gap) in [
-        ('overlap', 2, false),
-        ('after', 5, true),
-      ]) {
+      for (final (name, from, gap) in [('overlap', 2, false), ('after', 5, true)]) {
         final chat = Chat();
         addTearDown(chat.dispose);
         final channel = chat.ensure('test');
         // Archived rows older than a day carry no ids.
         final archived = [for (var i = 0; i < 4; i++) _historyRow(null, i)];
-        chat.receiveHistory(
-          'test',
-          archived,
-          rawHistory: archived,
-          maxMessages: 100,
-          ownLogin: null,
-        );
-        final fetched = [
-          for (var i = from; i < from + 4; i++) _historyRow('h$i', i),
-        ];
-        chat.receiveHistory(
-          'test',
-          fetched,
-          rawHistory: fetched,
-          maxMessages: 100,
-          ownLogin: null,
-        );
+        chat.receiveHistory('test', archived, rawHistory: archived, maxMessages: 100, ownLogin: null);
+        final fetched = [for (var i = from; i < from + 4; i++) _historyRow('h$i', i)];
+        chat.receiveHistory('test', fetched, rawHistory: fetched, maxMessages: 100, ownLogin: null);
         expect(gaps(channel.messages), gap ? 1 : 0, reason: name);
       }
     });
@@ -419,31 +325,15 @@ void main() {
       final chat = Chat(now: () => DateTime(2026, 1, 1));
       addTearDown(chat.dispose);
       final channel = chat.ensure('test');
-      channel.receive(
-        _live('m1'),
-        maxMessages: 2,
-        isSelected: true,
-        ownLogin: null,
-      );
+      channel.receive(_live('m1'), maxMessages: 2, isSelected: true, ownLogin: null);
       expect(channel.messages.markDeleted('m1'), isTrue);
       for (final id in ['m2', 'm3', 'm4']) {
-        channel.receive(
-          _live(id),
-          maxMessages: 2,
-          isSelected: true,
-          ownLogin: null,
-        );
+        channel.receive(_live(id), maxMessages: 2, isSelected: true, ownLogin: null);
       }
       // The cap trimmed the deleted row out of the buffer.
       expect(channel.messages.byId('m1'), isNull);
       final refetch = _live('m1');
-      final outcome = chat.receiveHistory(
-        'test',
-        [refetch],
-        rawHistory: [refetch],
-        maxMessages: 10,
-        ownLogin: null,
-      );
+      final outcome = chat.receiveHistory('test', [refetch], rawHistory: [refetch], maxMessages: 10, ownLogin: null);
       expect(
         outcome.inserted.map((m) => m.messageId),
         isNot(contains('m1')),
@@ -471,26 +361,14 @@ void main() {
       expect(merge('m0', 0).inserted.map((m) => m.messageId), [
         'm0',
       ], reason: 'the oldest tombstone evicts past the cap');
-      expect(
-        merge('m1', 1).inserted,
-        isEmpty,
-        reason: 'newer tombstones still suppress the backfill',
-      );
+      expect(merge('m1', 1).inserted, isEmpty, reason: 'newer tombstones still suppress the backfill');
     });
   });
 
   group('history gaps', () {
-    List<TwitchMessage> fetch(int from, int to) => [
-      for (var i = from; i < to; i++) _historyRow('r$i', i),
-    ];
+    List<TwitchMessage> fetch(int from, int to) => [for (var i = from; i < to; i++) _historyRow('r$i', i)];
     List<TwitchMessage> merge(Chat chat, List<TwitchMessage> rows) {
-      final outcome = chat.receiveHistory(
-        'test',
-        rows,
-        rawHistory: rows,
-        maxMessages: 100,
-        ownLogin: null,
-      );
+      final outcome = chat.receiveHistory('test', rows, rawHistory: rows, maxMessages: 100, ownLogin: null);
       return outcome.inserted;
     }
 
@@ -506,11 +384,7 @@ void main() {
         ('a fetch after a gap', [(0, 4), (10, 14)], 1),
         ('two separate gaps', [(0, 4), (10, 14), (20, 24)], 2),
         ('a later fetch bridging the gap', [(0, 4), (10, 14), (2, 16)], 0),
-        (
-          'a later fetch bridging one of two gaps',
-          [(0, 4), (10, 14), (20, 24), (12, 26)],
-          1,
-        ),
+        ('a later fetch bridging one of two gaps', [(0, 4), (10, 14), (20, 24), (12, 26)], 1),
       ]) {
         final chat = Chat();
         addTearDown(chat.dispose);
@@ -529,11 +403,7 @@ void main() {
       merge(chat, fetch(0, 4));
       final inserted = merge(chat, fetch(10, 14));
       final note = notes(chat).single;
-      expect(
-        inserted,
-        contains(same(note)),
-        reason: 'the archive only keeps inserted rows',
-      );
+      expect(inserted, contains(same(note)), reason: 'the archive only keeps inserted rows');
       expect(note.isSystem, isTrue);
       final at10 = DateTime.utc(2026, 1, 1, 0, 10);
       expect(
@@ -541,49 +411,25 @@ void main() {
         at10.subtract(const Duration(milliseconds: 1)),
         reason: 'the note sits just before the first fetched row',
       );
-      expect(
-        note.messageId,
-        '${Messages.historyGapIdPrefix}${note.timestamp.millisecondsSinceEpoch}',
-      );
+      expect(note.messageId, '${Messages.historyGapIdPrefix}${note.timestamp.millisecondsSinceEpoch}');
     });
 
     test('a failed fetch notes its gap once per place', () {
       DateTime t(int minute) => DateTime.utc(2026, 1, 1, 0, minute);
-      void live(Chat chat, int minute) => chat.receive(
-        'test',
-        _historyRow('c$minute', minute),
-        maxMessages: 100,
-        isSelected: true,
-        ownLogin: null,
-      );
+      void live(Chat chat, int minute) =>
+          chat.receive('test', _historyRow('c$minute', minute), maxMessages: 100, isSelected: true, ownLogin: null);
       for (final (name, script, want) in [
         ('nothing held yet', [('fail', 5)], <int>[]),
         ('chat before the failure', [('chat', 1), ('fail', 5)], [5]),
-        (
-          'failing again with no chat between',
-          [('chat', 1), ('fail', 5), ('fail', 9), ('fail', 12)],
-          [5],
-        ),
-        (
-          'chat between two failures',
-          [('chat', 1), ('fail', 5), ('chat', 7), ('fail', 9)],
-          [5, 9],
-        ),
-        (
-          'live rows already past the failure point',
-          [('chat', 1), ('chat', 6), ('fail', 5)],
-          [5],
-        ),
+        ('failing again with no chat between', [('chat', 1), ('fail', 5), ('fail', 9), ('fail', 12)], [5]),
+        ('chat between two failures', [('chat', 1), ('fail', 5), ('chat', 7), ('fail', 9)], [5, 9]),
+        ('live rows already past the failure point', [('chat', 1), ('chat', 6), ('fail', 5)], [5]),
         (
           'a fetch gap, then a failure after its rows',
           [('chat', 1), ('chat', 3), ('fetch', 20), ('fail', 30)],
           [19, 30],
         ),
-        (
-          'a failure, then a fetch that cannot reach back',
-          [('chat', 1), ('fail', 5), ('fetch', 20)],
-          [5],
-        ),
+        ('a failure, then a fetch that cannot reach back', [('chat', 1), ('fail', 5), ('fetch', 20)], [5]),
       ]) {
         final chat = Chat();
         addTearDown(chat.dispose);
@@ -599,11 +445,7 @@ void main() {
               messages.noteHistoryGap(t(minute));
           }
         }
-        expect(
-          [for (final n in notes(chat).reversed) n.timestamp.minute],
-          want,
-          reason: name,
-        );
+        expect([for (final n in notes(chat).reversed) n.timestamp.minute], want, reason: name);
       }
     });
 
@@ -652,27 +494,19 @@ void main() {
 
       // Signed in, the first connect names the account in its one row.
       var account = 'as me';
-      final named = Chat(
-        systemText: (line) => line == SystemLine.signedIn ? account : line.name,
-      );
+      final named = Chat(systemText: (line) => line == SystemLine.signedIn ? account : line.name);
       addTearDown(named.dispose);
       final rows = named.ensure('test').messages;
       rows.addConnStatus(SystemLine.connected);
       // A newer row lands above it, as history merging in does.
       rows.addSystem('history');
       expect(rows.moveConnectedToTop(), isTrue);
-      expect(rows.items.map((m) => m.text), [
-        'as me',
-        'history',
-      ], reason: 'one "connected as" row, kept newest');
+      expect(rows.items.map((m) => m.text), ['as me', 'history'], reason: 'one "connected as" row, kept newest');
 
       // Busy chat truncated the first Connected away; the next connect
       // must not name the same account again.
       for (var i = 0; i < 300; i++) {
-        rows.add(
-          TwitchMessage(login: 'a', text: 'm$i', messageId: 'id$i'),
-          maxMessages: 100,
-        );
+        rows.add(TwitchMessage(login: 'a', text: 'm$i', messageId: 'id$i'), maxMessages: 100);
       }
       expect(rows.items.where((m) => m.isSystem), isEmpty);
       rows.addConnStatus(SystemLine.connected);
@@ -705,16 +539,9 @@ void main() {
       List<EmoteToken>? tokens = const [],
       bool partial = true,
       bool history = false,
-    }) =>
-        TwitchMessage(
-            login: 'alice',
-            text: text,
-            messageId: id,
-            channel: 'test',
-            isHistory: history,
-          )
-          ..emoteTokens = tokens
-          ..emotesPartial = partial;
+    }) => TwitchMessage(login: 'alice', text: text, messageId: id, channel: 'test', isHistory: history)
+      ..emoteTokens = tokens
+      ..emotesPartial = partial;
 
     EmoteToken token(String id, String code, int start) => EmoteToken(
       emote: Emote(
@@ -728,10 +555,8 @@ void main() {
       end: start + code.length,
     );
 
-    ({List<EmoteToken>? tokens, bool complete}) parsed(
-      List<EmoteToken> tokens, {
-      bool complete = true,
-    }) => (tokens: tokens, complete: complete);
+    ({List<EmoteToken>? tokens, bool complete}) parsed(List<EmoteToken> tokens, {bool complete = true}) =>
+        (tokens: tokens, complete: complete);
 
     test('heals partial rows by adding resolved emotes', () {
       final messages = Messages(channel: 'test');
@@ -747,16 +572,9 @@ void main() {
       final guess = row('guess', 'Shared', tokens: [local]);
       // Baked against a complete catalog: frozen.
       final frozen = row('frozen', 'Alpha Beta', partial: false);
-      final system =
-          TwitchMessage(
-              login: '',
-              text: 'Alpha Beta',
-              messageId: 'sys',
-              channel: 'test',
-              isSystem: true,
-            )
-            ..emoteTokens = const []
-            ..emotesPartial = true;
+      final system = TwitchMessage(login: '', text: 'Alpha Beta', messageId: 'sys', channel: 'test', isSystem: true)
+        ..emoteTokens = const []
+        ..emotesPartial = true;
       for (final m in [live, history, guess, frozen, system]) {
         messages.add(m, maxMessages: 100);
       }
@@ -765,12 +583,7 @@ void main() {
       final before = messages.version.value;
 
       // An incomplete catalog heals nothing and keeps every row a candidate.
-      expect(
-        messages.restampPartialEmotes(
-          (m) => (tokens: m.emoteTokens, complete: false),
-        ),
-        0,
-      );
+      expect(messages.restampPartialEmotes((m) => (tokens: m.emoteTokens, complete: false)), 0);
       expect(
         [live, history, guess].every((m) => m.emotesPartial),
         isTrue,
@@ -778,23 +591,15 @@ void main() {
       );
       expect(messages.version.value, before);
 
-      final count = messages.restampPartialEmotes(
-        (m) => parsed(m.messageId == 'guess' ? [source] : [a, b]),
-      );
+      final count = messages.restampPartialEmotes((m) => parsed(m.messageId == 'guess' ? [source] : [a, b]));
 
       expect(count, 3);
       expect(live.emoteTokens, [a, b]);
       expect(history.emoteTokens, [a, b]);
-      expect(guess.emoteTokens, [
-        source,
-      ], reason: 'a local guess yields to the source emote');
+      expect(guess.emoteTokens, [source], reason: 'a local guess yields to the source emote');
       expect(frozen.emoteTokens, isEmpty);
       expect(system.emoteTokens, isEmpty);
-      expect(
-        [live, history, guess].any((m) => m.emotesPartial),
-        isFalse,
-        reason: 'a complete catalog ends candidacy',
-      );
+      expect([live, history, guess].any((m) => m.emotesPartial), isFalse, reason: 'a complete catalog ends candidacy');
       expect(messages.version.value, before + 1);
       expect(emitted, unorderedEquals(['live', 'hist', 'guess']));
     });
@@ -802,18 +607,14 @@ void main() {
     test('an id-less healed row evicts the whole channel', () {
       final messages = Messages(channel: 'test');
       addTearDown(messages.dispose);
-      final idless =
-          TwitchMessage(login: 'alice', text: 'Alpha', channel: 'test')
-            ..emoteTokens = const []
-            ..emotesPartial = true;
+      final idless = TwitchMessage(login: 'alice', text: 'Alpha', channel: 'test')
+        ..emoteTokens = const []
+        ..emotesPartial = true;
       messages.add(idless, maxMessages: 100);
       var allCount = 0;
       messages.mutations.addAllListener(() => allCount++);
 
-      expect(
-        messages.restampPartialEmotes((_) => parsed([token('a', 'Alpha', 0)])),
-        1,
-      );
+      expect(messages.restampPartialEmotes((_) => parsed([token('a', 'Alpha', 0)])), 1);
       expect(idless.emoteTokens, hasLength(1));
       expect(allCount, 1);
     });
@@ -865,25 +666,14 @@ void main() {
       final chat = Chat();
       addTearDown(chat.dispose);
       final channel = chat.ensure('test');
-      final held =
-          TwitchMessage(
-              login: 'alice',
-              text: 'held text',
-              messageId: 'm1',
-              channel: 'test',
-            )
-            ..isHeld = true
-            ..heldCategory = 'bullying';
+      final held = TwitchMessage(login: 'alice', text: 'held text', messageId: 'm1', channel: 'test')
+        ..isHeld = true
+        ..heldCategory = 'bullying';
       chat.receiveHeld('test', held);
       expect(channel.messages.items.single.isHeld, isTrue);
 
       channel.receive(
-        TwitchMessage(
-          login: 'alice',
-          text: 'held text',
-          messageId: 'm1',
-          channel: 'test',
-        ),
+        TwitchMessage(login: 'alice', text: 'held text', messageId: 'm1', channel: 'test'),
         maxMessages: 10,
         isSelected: true,
         ownLogin: null,

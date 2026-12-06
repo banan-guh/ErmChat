@@ -33,12 +33,7 @@ class _EmoteSpanData {
   /// FFZ effect bits applied to [base].
   final int effects;
 
-  const _EmoteSpanData({
-    required this.base,
-    this.overlays = const [],
-    this.modifiers = const [],
-    this.effects = 0,
-  });
+  const _EmoteSpanData({required this.base, this.overlays = const [], this.modifiers = const [], this.effects = 0});
 
   /// Attaches [mod]; hidden FFZ modifiers add only their effects.
   _EmoteSpanData attach(Emote mod, {required bool effectsOn}) {
@@ -230,11 +225,7 @@ class EmoteText {
             buffer = buffer.trimRight();
           }
           flushBase();
-          currentBase = _EmoteSpanData(
-            base: seg.emote,
-            modifiers: prefix,
-            effects: prefixEffects,
-          );
+          currentBase = _EmoteSpanData(base: seg.emote, modifiers: prefix, effects: prefixEffects);
           currentBaseEnd = seg.endIndex;
           prefix = [];
           prefixEffects = 0;
@@ -270,10 +261,7 @@ class EmoteText {
               currentBaseEnd == seg.startIndex - pendingSpace!.length) {
             // Consumed with the composite; never rendered between emotes.
             if (buffer.endsWith(pendingSpace!)) {
-              buffer = buffer.substring(
-                0,
-                buffer.length - pendingSpace!.length,
-              );
+              buffer = buffer.substring(0, buffer.length - pendingSpace!.length);
             }
             pendingSpace = null;
             currentBase = currentBase!.attach(seg.emote, effectsOn: ffzEffects);
@@ -297,23 +285,12 @@ class EmoteText {
     return spans;
   }
 
-  static List<_Segment> _buildSegments(
-    String text,
-    List<EmotePosition>? twitchPositions,
-    Map<String, Emote> byCode,
-  ) {
-    return EmoteStore.tokenize(
-      text: text,
-      positions: twitchPositions,
-      byCode: byCode,
-    ).map(_segmentForToken).toList();
+  static List<_Segment> _buildSegments(String text, List<EmotePosition>? twitchPositions, Map<String, Emote> byCode) {
+    return EmoteStore.tokenize(text: text, positions: twitchPositions, byCode: byCode).map(_segmentForToken).toList();
   }
 
   /// Rebuilds segments from frozen tokens plus the text between them.
-  static List<_Segment> _segmentsFromTokens(
-    String text,
-    List<EmoteToken> tokens,
-  ) {
+  static List<_Segment> _segmentsFromTokens(String text, List<EmoteToken> tokens) {
     final segments = <_Segment>[];
     var cursor = 0;
     for (final token in tokens) {
@@ -323,9 +300,7 @@ class EmoteText {
         segments.add(TextSegment(text: text.substring(cursor, start)));
       }
       if (token.isEmote && end > start) {
-        segments.add(
-          EmoteSegment(emote: token.emote!, startIndex: start, endIndex: end),
-        );
+        segments.add(EmoteSegment(emote: token.emote!, startIndex: start, endIndex: end));
       }
       cursor = end;
     }
@@ -336,11 +311,7 @@ class EmoteText {
   }
 
   static _Segment _segmentForToken(EmoteToken token) => token.isEmote
-      ? EmoteSegment(
-          emote: token.emote!,
-          startIndex: token.start,
-          endIndex: token.end,
-        )
+      ? EmoteSegment(emote: token.emote!, startIndex: token.start, endIndex: token.end)
       : TextSegment(text: token.text);
 
   static Size _emoteSize(Emote emote, double scale) {
@@ -387,9 +358,7 @@ class EmoteText {
     final s = scale * emoteScale;
     final rawSize = _emoteSize(data.base, s);
     final fx = data.effects;
-    final baseSize = fx == 0
-        ? rawSize
-        : emoteEffectSize(fx, rawSize, rawSize.height);
+    final baseSize = fx == 0 ? rawSize : emoteEffectSize(fx, rawSize, rawSize.height);
     var maxW = baseSize.width;
     var maxH = baseSize.height;
     for (final overlay in data.overlays) {
@@ -415,11 +384,7 @@ class EmoteText {
         height: baseSize.height,
         child: FittedBox(
           fit: BoxFit.fill,
-          child: SizedBox(
-            width: imageSize.width,
-            height: imageSize.height,
-            child: image,
-          ),
+          child: SizedBox(width: imageSize.width, height: imageSize.height, child: image),
         ),
       );
     }
@@ -446,11 +411,7 @@ class EmoteText {
     }
 
     final children = <Widget>[
-      Positioned(
-        left: (maxW - baseSize.width) / 2,
-        top: (maxH - baseSize.height) / 2,
-        child: effected ?? baseImage(),
-      ),
+      Positioned(left: (maxW - baseSize.width) / 2, top: (maxH - baseSize.height) / 2, child: effected ?? baseImage()),
     ];
     for (final overlay in data.overlays) {
       final o = _emoteSize(overlay, s);
@@ -460,14 +421,7 @@ class EmoteText {
           top: (maxH - o.height) / 2,
           width: o.width,
           height: o.height,
-          child: _emoteImage(
-            overlay,
-            o.width,
-            o.height,
-            animateGifs: animateGifs,
-            emoteImages: emoteImages,
-            scale: s,
-          ),
+          child: _emoteImage(overlay, o.width, o.height, animateGifs: animateGifs, emoteImages: emoteImages, scale: s),
         ),
       );
     }
@@ -484,17 +438,11 @@ class EmoteText {
       );
     }
     if (onEmoteTap != null) {
-      emoteWidget = GestureDetector(
-        onTap: () => onEmoteTap([data.base, ...data.modifiers]),
-        child: emoteWidget,
-      );
+      emoteWidget = GestureDetector(onTap: () => onEmoteTap([data.base, ...data.modifiers]), child: emoteWidget);
     }
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: emoteWidget,
-      ),
+      child: Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: emoteWidget),
     );
   }
 }
@@ -512,26 +460,15 @@ class EmoteSegment implements _Segment {
   final int startIndex;
   final int endIndex;
 
-  const EmoteSegment({
-    required this.emote,
-    required this.startIndex,
-    required this.endIndex,
-  });
+  const EmoteSegment({required this.emote, required this.startIndex, required this.endIndex});
 }
 
 /// Same linkifier stack as [parseTextWithLinks].
-List<LinkifyElement> _linkifyChat(
-  String collapsed,
-  List<String>? linkWhitelist,
-) {
+List<LinkifyElement> _linkifyChat(String collapsed, List<String>? linkWhitelist) {
   return linkify(
     collapsed,
     // looseUrl handles bare domains; originText keeps the scheme visible.
-    options: const LinkifyOptions(
-      humanize: true,
-      looseUrl: true,
-      defaultToHttps: true,
-    ),
+    options: const LinkifyOptions(humanize: true, looseUrl: true, defaultToHttps: true),
     linkifiers: [
       // Email first: UrlLinkifier would eat the host half.
       const SafeEmailLinkifier(),
@@ -558,10 +495,7 @@ List<LinkifyElement> _linkifyChat(
 bool _looksLikeLink(String text, List<String>? whitelist) {
   for (var i = 0; i < text.length; i++) {
     final unit = text.codeUnitAt(i);
-    if (unit == 0x3A &&
-        i + 2 < text.length &&
-        text.codeUnitAt(i + 1) == 0x2F &&
-        text.codeUnitAt(i + 2) == 0x2F) {
+    if (unit == 0x3A && i + 2 < text.length && text.codeUnitAt(i + 1) == 0x2F && text.codeUnitAt(i + 2) == 0x2F) {
       return true;
     }
     if (unit != 0x2E) continue;
@@ -583,9 +517,7 @@ bool _looksLikeLink(String text, List<String>? whitelist) {
     }
     final spacedAfter = start != i + 1;
     var end = start;
-    while (end < text.length &&
-        end - start <= 24 &&
-        _isLowerUnit(text.codeUnitAt(end))) {
+    while (end < text.length && end - start <= 24 && _isLowerUnit(text.codeUnitAt(end))) {
       end++;
     }
     if (end - start < 2) continue;
@@ -601,13 +533,7 @@ bool _looksLikeLink(String text, List<String>? whitelist) {
 }
 
 /// Whether a spaced host is one the linkifier would actually join.
-bool _fracturedHostLinks(
-  String text,
-  int labelEnd,
-  int tldStart,
-  int tldEnd,
-  List<String>? whitelist,
-) {
+bool _fracturedHostLinks(String text, int labelEnd, int tldStart, int tldEnd, List<String>? whitelist) {
   final state = LinkWhitelist.instance;
   if (!state.enabled) return false;
   final tld = text.substring(tldStart, tldEnd).toLowerCase();
@@ -631,18 +557,11 @@ bool _fracturedHostLinks(
 bool _isLowerUnit(int unit) => unit >= 0x61 && unit <= 0x7A;
 
 bool _isLabelUnit(int unit) =>
-    _isLowerUnit(unit) ||
-    (unit >= 0x41 && unit <= 0x5A) ||
-    (unit >= 0x30 && unit <= 0x39) ||
-    unit == 0x2D;
+    _isLowerUnit(unit) || (unit >= 0x41 && unit <= 0x5A) || (unit >= 0x30 && unit <= 0x39) || unit == 0x2D;
 
 /// Raw image URLs in [text], deduped and capped. Pass the span path's
 /// whitelist entries or fractured links disagree.
-List<String> collectImageEmbedUrls(
-  String text, {
-  List<String>? linkWhitelist,
-  List<String>? imageHosts,
-}) {
+List<String> collectImageEmbedUrls(String text, {List<String>? linkWhitelist, List<String>? imageHosts}) {
   if (!_looksLikeLink(text, linkWhitelist)) return const [];
   try {
     final collapsed = cleanChatText(text);
@@ -651,8 +570,7 @@ List<String> collectImageEmbedUrls(
     final urls = <String>[];
     for (final element in _linkifyChat(collapsed, linkWhitelist)) {
       if (urls.length >= kMaxImageEmbedsPerMessage) break;
-      if (element is UrlElement &&
-          isImageEmbedCandidate(element.url, hosts: hosts)) {
+      if (element is UrlElement && isImageEmbedCandidate(element.url, hosts: hosts)) {
         final url = imageEmbedFetchUrl(element.url);
         if (!urls.contains(url)) urls.add(url);
       }
@@ -690,8 +608,7 @@ List<InlineSpan> parseTextWithLinks(
           TextSpan(
             text: element.originText,
             style: const TextStyle(color: Colors.blue),
-            recognizer: TapGestureRecognizer()
-              ..onTap = () => launchUrl(Uri.parse(element.url)),
+            recognizer: TapGestureRecognizer()..onTap = () => launchUrl(Uri.parse(element.url)),
           ),
         );
         if (showImages &&

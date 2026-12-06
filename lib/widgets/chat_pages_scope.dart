@@ -2,11 +2,7 @@ import 'package:flutter/material.dart';
 
 /// The chat page stack a spam button anchors under, following tabs and stream, not the app bar.
 class ChatPagesScope extends InheritedWidget {
-  const ChatPagesScope({
-    super.key,
-    required this.pagesKey,
-    required super.child,
-  });
+  const ChatPagesScope({super.key, required this.pagesKey, required super.child});
 
   final GlobalKey? pagesKey;
 
@@ -14,6 +10,5 @@ class ChatPagesScope extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<ChatPagesScope>()?.pagesKey;
 
   @override
-  bool updateShouldNotify(ChatPagesScope oldWidget) =>
-      pagesKey != oldWidget.pagesKey;
+  bool updateShouldNotify(ChatPagesScope oldWidget) => pagesKey != oldWidget.pagesKey;
 }

@@ -11,10 +11,7 @@ class ModSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: ModSectionHeaderText(title),
-    );
+    return Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: ModSectionHeaderText(title));
   }
 }
 
@@ -49,13 +46,7 @@ class ModHint extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: padding,
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
+      child: Text(text, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
     );
   }
 }
@@ -68,23 +59,13 @@ class ModSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: const CircularProgressIndicator(strokeWidth: 2),
-    );
+    return SizedBox(width: size, height: size, child: const CircularProgressIndicator(strokeWidth: 2));
   }
 }
 
 /// Centered empty state: large icon plus bold title and grey subtitle.
 class ModEmpty extends StatelessWidget {
-  const ModEmpty({
-    super.key,
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.action,
-  });
+  const ModEmpty({super.key, required this.icon, required this.title, this.subtitle, this.action});
 
   final IconData icon;
   final String title;
@@ -217,11 +198,7 @@ class ModChoiceChips<T> extends StatelessWidget {
         spacing: 8,
         children: [
           for (final (label, value) in options)
-            ChoiceChip(
-              label: Text(label),
-              selected: value == selected,
-              onSelected: (_) => onSelected(value),
-            ),
+            ChoiceChip(label: Text(label), selected: value == selected, onSelected: (_) => onSelected(value)),
         ],
       ),
     );
@@ -268,18 +245,11 @@ class ModTile extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (busy)
-                  const ModSpinner(size: 28)
-                else
-                  Icon(icon, size: 28, color: fg),
+                if (busy) const ModSpinner(size: 28) else Icon(icon, size: 28, color: fg),
                 const SizedBox(height: 8),
                 Text(
                   label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
-                  ),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -305,12 +275,7 @@ class ModTile extends StatelessWidget {
 
 /// A 3-column tile grid that sizes to its content inside a list.
 class ModTileGrid extends StatelessWidget {
-  const ModTileGrid({
-    super.key,
-    required this.tiles,
-    this.aspectRatio = 0.9,
-    this.padding = EdgeInsets.zero,
-  });
+  const ModTileGrid({super.key, required this.tiles, this.aspectRatio = 0.9, this.padding = EdgeInsets.zero});
 
   final List<Widget> tiles;
   final double aspectRatio;

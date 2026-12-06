@@ -62,10 +62,7 @@ abstract class IrcConnection {
   bool get _joinBudgetIsPrivate => _injectedJoinBudget == null;
 
   JoinRateLimiter get _joinBudget =>
-      _injectedJoinBudget ??
-      (_joinBudgetInstance ??= JoinRateLimiter(
-        pumpInterval: _joinPumpInterval,
-      ));
+      _injectedJoinBudget ?? (_joinBudgetInstance ??= JoinRateLimiter(pumpInterval: _joinPumpInterval));
 
   WebSocketChannel? channel;
   String? username;
@@ -113,9 +110,7 @@ abstract class IrcConnection {
   // Completes when the serving socket dies; _attempt awaits the attempt end.
   Completer<_DeathReason>? _socketDeath;
 
-  final _statusController = StreamController<IrcConnectionStatus>.broadcast(
-    sync: true,
-  );
+  final _statusController = StreamController<IrcConnectionStatus>.broadcast(sync: true);
 
   Stream<IrcConnectionStatus> get onStatus => _statusController.stream;
   bool get isConnected => channel != null;
@@ -129,23 +124,17 @@ abstract class IrcConnection {
   /// The login was rejected and no retry can help until credentials change.
   bool get hasFatalAuth => _fatalAuth;
 
-  final _joinFailedController = StreamController<IrcJoinFailureEvent>.broadcast(
-    sync: true,
-  );
+  final _joinFailedController = StreamController<IrcJoinFailureEvent>.broadcast(sync: true);
 
   /// JOIN permanently failed: suspended notice or no ROOMSTATE after the sweep.
   Stream<IrcJoinFailureEvent> get onJoinFailed => _joinFailedController.stream;
 
-  final _joinTimedOutController = StreamController<String>.broadcast(
-    sync: true,
-  );
+  final _joinTimedOutController = StreamController<String>.broadcast(sync: true);
 
   /// First JOIN went unconfirmed for [_joinTimeout]; retries continue.
   Stream<String> get onJoinTimedOut => _joinTimedOutController.stream;
 
-  final _ircMessageController = StreamController<IrcMessage>.broadcast(
-    sync: true,
-  );
+  final _ircMessageController = StreamController<IrcMessage>.broadcast(sync: true);
 
   /// Raw frames the transport skips; the decode layer lifts typed events.
   Stream<IrcMessage> get onIrcMessage => _ircMessageController.stream;
@@ -174,16 +163,10 @@ abstract class IrcConnection {
   }
 
   /// Starts the loop; completes once the first attempt settles, then retries in backoff.
-  Future<void> connect({
-    required String username,
-    required String accessToken,
-    bool useProxy = true,
-  }) {
+  Future<void> connect({required String username, required String accessToken, bool useProxy = true}) {
     if (_disposed) return Future.value();
     final nextUsername = username.toLowerCase();
-    final credentialsChanged =
-        this.username != null &&
-        (this.username != nextUsername || token != accessToken);
+    final credentialsChanged = this.username != null && (this.username != nextUsername || token != accessToken);
     if (isConnected) {
       if (!credentialsChanged) return Future.value();
       // Drop the stale live socket first, or bookkeeping would claim the new
@@ -309,8 +292,7 @@ abstract class IrcConnection {
 
   /// Opens the socket; overridable in tests.
   @visibleForTesting
-  Future<WebSocketChannel> openChannel() async =>
-      WebSocketChannel.connect(socketUri);
+  Future<WebSocketChannel> openChannel() async => WebSocketChannel.connect(socketUri);
 
   @visibleForTesting
   Uri get socketUri => Uri.parse(_viaProxy ? wsUrlOverride! : _wsUrl);
@@ -392,9 +374,7 @@ abstract class IrcConnection {
     // Socket down: a manual reconnect still starts a connection; keep the stored route.
     final name = username;
     if (name == null) return;
-    unawaited(
-      connect(username: name, accessToken: token ?? '', useProxy: _proxyWanted),
-    );
+    unawaited(connect(username: name, accessToken: token ?? '', useProxy: _proxyWanted));
   }
 
   void sendLine(String message) {
@@ -416,10 +396,7 @@ abstract class IrcConnection {
     _pingAwaiters[token] = completer;
     try {
       sendLine('PING :$token');
-      final alive = await completer.future.timeout(
-        timeout,
-        onTimeout: () => false,
-      );
+      final alive = await completer.future.timeout(timeout, onTimeout: () => false);
       // The probe only speaks for its own socket; reconnects may replace it.
       return alive || !identical(channel, probe);
     } finally {
@@ -493,9 +470,7 @@ abstract class IrcConnection {
       // Suspended channels answer NOTICE and never ROOMSTATE; stop re-JOINing them.
       // Dead logins stop the loop instead of retrying a rejected token.
       if (cmd == 'NOTICE') {
-        if (msg.tags['msg-id'] == 'msg_channel_suspended' &&
-            msg.params.isNotEmpty &&
-            msg.params[0].startsWith('#')) {
+        if (msg.tags['msg-id'] == 'msg_channel_suspended' && msg.params.isNotEmpty && msg.params[0].startsWith('#')) {
           final channel = msg.params[0].substring(1);
           if (_channels.contains(channel) && !_joinFailed.contains(channel)) {
             _joinFailed.add(channel);
@@ -504,8 +479,7 @@ abstract class IrcConnection {
             _emitJoinFailed(channel, JoinFailureReason.suspended);
           }
         }
-        if (msg.trailing != null &&
-            msg.trailing!.contains('Login authentication failed')) {
+        if (msg.trailing != null && msg.trailing!.contains('Login authentication failed')) {
           if (!_disposed) _authFailedController.add(null);
           signalFatalAuthFailure();
           // No serving socket; keep the batch going.
@@ -549,12 +523,10 @@ abstract class IrcConnection {
   /// Queued JOINs, next first.
   List<String> get queuedJoins => _joinBudget.queued(role);
 
-  bool joinSent(String channel) =>
-      _joinPending.contains(channel) || _joinConfirmed.contains(channel);
+  bool joinSent(String channel) => _joinPending.contains(channel) || _joinConfirmed.contains(channel);
 
   void part(String channel) {
-    final joined =
-        _joinConfirmed.contains(channel) || _joinPending.contains(channel);
+    final joined = _joinConfirmed.contains(channel) || _joinPending.contains(channel);
     _channels.remove(channel);
     _joinConfirmed.remove(channel);
     _joinPending.remove(channel);
@@ -626,9 +598,7 @@ abstract class IrcConnection {
 
   void _runJoinSweep() {
     _joinSweepRound++;
-    final unconfirmed = _channels
-        .where((c) => !_joinConfirmed.contains(c) && !_joinFailed.contains(c))
-        .toList();
+    final unconfirmed = _channels.where((c) => !_joinConfirmed.contains(c) && !_joinFailed.contains(c)).toList();
     if (_joinSweepRound > _joinSweepMaxRounds) {
       // Sweep gave up; surface the never-confirmed channels for slow retry.
       _stopJoinSweep();
@@ -655,12 +625,7 @@ abstract class IrcConnection {
     _joinRetryAttempt = 0;
     _joinRetryTimer?.cancel();
     _joinRetryTimer = Timer.periodic(_joinRetryInterval, (_) {
-      pending.removeWhere(
-        (c) =>
-            _joinConfirmed.contains(c) ||
-            _joinFailed.contains(c) ||
-            !_channels.contains(c),
-      );
+      pending.removeWhere((c) => _joinConfirmed.contains(c) || _joinFailed.contains(c) || !_channels.contains(c));
       if (pending.isEmpty) {
         _stopJoinRetry();
         return;
@@ -690,9 +655,7 @@ abstract class IrcConnection {
 
   void _emitJoinFailed(String channel, JoinFailureReason reason) {
     if (_disposed) return;
-    _joinFailedController.add(
-      IrcJoinFailureEvent(channel: channel, reason: reason),
-    );
+    _joinFailedController.add(IrcJoinFailureEvent(channel: channel, reason: reason));
   }
 
   void _stopJoinSweep() {

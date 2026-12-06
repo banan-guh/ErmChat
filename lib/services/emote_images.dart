@@ -32,8 +32,7 @@ class EmoteImages {
     _cache.policy = policy;
     // Trims delete files behind the memo's back; forget those answers.
     _cache.onEvict ??= _probe.forget;
-    _removeCachedFile =
-        removeCachedFile ?? ((String url) => _cache.removeFile(url));
+    _removeCachedFile = removeCachedFile ?? ((String url) => _cache.removeFile(url));
   }
 
   final EmoteCacheManager _cache;
@@ -75,10 +74,7 @@ class EmoteImages {
   /// treated as not cached so a render degrades instead of throwing.
   Future<bool> isCached(String url) async {
     try {
-      return await _probe.probe(
-        url,
-        (u) async => (await _cache.getFileFromCache(u)) != null,
-      );
+      return await _probe.probe(url, (u) async => (await _cache.getFileFromCache(u)) != null);
     } catch (_) {
       // A failed lookup reads as not cached.
       return false;
@@ -89,40 +85,23 @@ class EmoteImages {
   /// scale first. A hit there decides the render alone, so a warm emote costs
   /// one disk probe instead of one per scale; only a miss probes the rest,
   /// together.
-  Future<({String url, String? placeholder})?> resolve(
-    Emote emote,
-    EmoteSurface surface,
-  ) async {
+  Future<({String url, String? placeholder})?> resolve(Emote emote, EmoteSurface surface) async {
     final pref = EmotePicker.preferences[surface]!;
     final firstUrl = _scaleUrl(emote, pref.first);
     if (firstUrl != null && await isCached(firstUrl)) {
       return (url: firstUrl, placeholder: null);
     }
-    final rest = <String>[
-      for (final scale in pref.skip(1)) ?_scaleUrl(emote, scale),
-    ];
+    final rest = <String>[for (final scale in pref.skip(1)) ?_scaleUrl(emote, scale)];
     final hits = await Future.wait([for (final url in rest) isCached(url)]);
-    final available = <String, bool>{
-      ?firstUrl: false,
-      for (var i = 0; i < rest.length; i++) rest[i]: hits[i],
-    };
-    return EmotePicker.resolve(
-      emote,
-      surface,
-      _tier,
-      (u) => available[u] ?? false,
-    );
+    final available = <String, bool>{?firstUrl: false, for (var i = 0; i < rest.length; i++) rest[i]: hits[i]};
+    return EmotePicker.resolve(emote, surface, _tier, (u) => available[u] ?? false);
   }
 
-  static String? _scaleUrl(Emote emote, EmoteScale scale) =>
-      emote.urlFor(scale);
+  static String? _scaleUrl(Emote emote, EmoteScale scale) => emote.urlFor(scale);
 
   /// Synchronous [resolve] when enough scales are memoized, so a warm emote
   /// paints on the first frame. Null defers to [resolve].
-  ({String url, String? placeholder})? resolveSync(
-    Emote emote,
-    EmoteSurface surface,
-  ) {
+  ({String url, String? placeholder})? resolveSync(Emote emote, EmoteSurface surface) {
     final pref = EmotePicker.preferences[surface]!;
     final firstUrl = _scaleUrl(emote, pref.first);
     if (firstUrl != null) {
@@ -220,10 +199,7 @@ class EmoteImages {
             if (response.source == FileSource.Online) {
               _noteDownload(url);
             } else if (!_downloaded.contains(url)) {
-              DataUsageStats.I.recordEmoteImage(
-                fromDisk: true,
-                bytes: bytes.length,
-              );
+              DataUsageStats.I.recordEmoteImage(fromDisk: true, bytes: bytes.length);
             }
             return bytes;
           }

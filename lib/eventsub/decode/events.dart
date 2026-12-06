@@ -150,11 +150,7 @@ class ShieldModeEvent {
   final bool active;
   final String moderatorName;
 
-  ShieldModeEvent({
-    required this.channel,
-    required this.active,
-    required this.moderatorName,
-  });
+  ShieldModeEvent({required this.channel, required this.active, required this.moderatorName});
 }
 
 /// A shoutout. [kind] is create (this channel shouted someone out) or
@@ -290,12 +286,7 @@ class PointRewardEvent {
   final String rawKind;
   final PointReward reward;
 
-  PointRewardEvent({
-    required this.channel,
-    required this.kind,
-    required this.rawKind,
-    required this.reward,
-  });
+  PointRewardEvent({required this.channel, required this.kind, required this.rawKind, required this.reward});
 }
 
 /// A custom-reward redemption. [kind] is add or update.
@@ -307,12 +298,7 @@ class PointRedemptionEvent {
   final String rawKind;
   final PointRedemption redemption;
 
-  PointRedemptionEvent({
-    required this.channel,
-    required this.kind,
-    required this.rawKind,
-    required this.redemption,
-  });
+  PointRedemptionEvent({required this.channel, required this.kind, required this.rawKind, required this.redemption});
 }
 
 /// A hype train event. [kind] is begin, progress, or end.
@@ -351,11 +337,7 @@ class HypeTrainContribution {
   final String type;
   final int total;
 
-  HypeTrainContribution({
-    required this.userName,
-    required this.type,
-    required this.total,
-  });
+  HypeTrainContribution({required this.userName, required this.type, required this.total});
 }
 
 /// A pinned chat message (PubSub `pinned-chat-updates-v1`, or Helix
@@ -400,10 +382,7 @@ class PinnedMessageEvent {
 
   /// The Helix pin [json] for [channel]. Helix has no pin id, so the
   /// message id stands in for it.
-  factory PinnedMessageEvent.fromHelix(
-    String channel,
-    Map<String, dynamic> json,
-  ) {
+  factory PinnedMessageEvent.fromHelix(String channel, Map<String, dynamic> json) {
     final message = json['message'];
     final text = message is Map ? message['text'] as String? ?? '' : '';
     final emotes = <EmotePosition>[];
@@ -415,14 +394,7 @@ class PinnedMessageEvent {
       final emote = f['emote'];
       final id = emote is Map ? emote['id'] as String? : null;
       if (f['type'] == 'emote' && id != null && part.isNotEmpty) {
-        emotes.add(
-          EmotePosition(
-            emoteId: id,
-            startIndex: at,
-            endIndex: at + part.length,
-            emoteCode: part,
-          ),
-        );
+        emotes.add(EmotePosition(emoteId: id, startIndex: at, endIndex: at + part.length, emoteCode: part));
       }
       at += part.length;
     }
@@ -432,20 +404,12 @@ class PinnedMessageEvent {
       channel: channel,
       id: messageId,
       messageId: messageId,
-      senderName:
-          json['sender_user_name'] as String? ??
-          json['sender_user_login'] as String? ??
-          '',
+      senderName: json['sender_user_name'] as String? ?? json['sender_user_login'] as String? ?? '',
       senderId: json['sender_user_id'] as String? ?? '',
       text: text,
       emotes: at == text.length ? emotes : const [],
-      pinnedBy:
-          json['pinned_by_user_name'] as String? ??
-          json['pinned_by_user_login'] as String? ??
-          '',
-      endsAt: endsAt == null || endsAt.isEmpty
-          ? null
-          : DateTime.tryParse(endsAt),
+      pinnedBy: json['pinned_by_user_name'] as String? ?? json['pinned_by_user_login'] as String? ?? '',
+      endsAt: endsAt == null || endsAt.isEmpty ? null : DateTime.tryParse(endsAt),
     );
   }
 
@@ -518,9 +482,5 @@ class PredictionOutcome {
   final int users;
   final int channelPoints;
 
-  PredictionOutcome({
-    required this.title,
-    required this.users,
-    required this.channelPoints,
-  });
+  PredictionOutcome({required this.title, required this.users, required this.channelPoints});
 }

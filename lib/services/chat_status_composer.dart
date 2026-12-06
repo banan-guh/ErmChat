@@ -37,14 +37,7 @@ class ChatStatusComposer {
   final int Function() getMaxMessages;
 
   /// Every poll that sees [channel] live, for the history archive.
-  final void Function(
-    String channel,
-    String id,
-    DateTime startedAt,
-    String? title,
-    String? game,
-  )?
-  onStreamSeen;
+  final void Function(String channel, String id, DateTime startedAt, String? title, String? game)? onStreamSeen;
 
   /// A broadcast's end, at the last poll that saw it live.
   final void Function(String id, DateTime endedAt)? onStreamEnded;
@@ -75,12 +68,10 @@ class ChatStatusComposer {
   /// keeps the radio cold between polls. Joins fetch immediately.
   static const _chatStatusInterval = Duration(minutes: 5);
 
-  bool _isCurrent(String channel, int generation) =>
-      !_disposed && _statusGenerations[channel] == generation;
+  bool _isCurrent(String channel, int generation) => !_disposed && _statusGenerations[channel] == generation;
 
   bool _isLatest(String channel, int generation, int request) =>
-      _isCurrent(channel, generation) &&
-      _requestGenerations[channel] == request;
+      _isCurrent(channel, generation) && _requestGenerations[channel] == request;
 
   void dispose() {
     _disposed = true;
@@ -151,13 +142,11 @@ class ChatStatusComposer {
 
   /// Seconds of the channel's current slow mode from the merged ROOMSTATE
   /// tags; 0 when off (missing/empty/0 all mean off).
-  int slowModeSeconds(String channel) =>
-      int.tryParse(_roomStateTags[channel]?['slow'] ?? '') ?? 0;
+  int slowModeSeconds(String channel) => int.tryParse(_roomStateTags[channel]?['slow'] ?? '') ?? 0;
 
   /// Copy of the merged ROOMSTATE tags for a channel (slow, followers-only,
   /// emote-only, subs-only, r9k). Powers the Mod View mode toggles.
-  Map<String, String> roomStateTags(String channel) =>
-      Map.of(_roomStateTags[channel] ?? const {});
+  Map<String, String> roomStateTags(String channel) => Map.of(_roomStateTags[channel] ?? const {});
 
   Future<void> fetchAllChatStatus() async {
     if (_disposed) return;
@@ -187,15 +176,13 @@ class ChatStatusComposer {
       return;
     }
     if (_disposed) return;
-    for (final MapEntry(key: channel, value: generation)
-        in generations.entries) {
+    for (final MapEntry(key: channel, value: generation) in generations.entries) {
       if (!_isLatest(channel, generation, requests[channel]!)) continue;
       final userId = chat.channelFor(channel)?.info.broadcasterId;
       _applyStreamStatus(channel, userId != null ? streams[userId] : null);
     }
     final polls = <String, (String, int, int, Map<String, dynamic>?)>{};
-    for (final MapEntry(key: channel, value: generation)
-        in generations.entries) {
+    for (final MapEntry(key: channel, value: generation) in generations.entries) {
       if (!_isLatest(channel, generation, requests[channel]!)) continue;
       final id = chat.channelFor(channel)?.info.broadcasterId;
       if (id != null) {
@@ -224,9 +211,7 @@ class ChatStatusComposer {
   /// ended id seen live again takes its end back. A start sits at its
   /// `started_at` position even when that is older than the buffer;
   /// truncation drops it with the other old rows.
-  Future<void> _applyStreamMarkers(
-    Map<String, (String, int, int, Map<String, dynamic>?)> polls,
-  ) async {
+  Future<void> _applyStreamMarkers(Map<String, (String, int, int, Map<String, dynamic>?)> polls) async {
     final SharedPreferences prefs;
     try {
       prefs = await SharedPreferences.getInstance();
@@ -236,11 +221,7 @@ class ChatStatusComposer {
     }
     if (_disposed) return;
     final now = _now();
-    for (final MapEntry(
-          key: userId,
-          value: (channel, generation, request, stream),
-        )
-        in polls.entries) {
+    for (final MapEntry(key: userId, value: (channel, generation, request, stream)) in polls.entries) {
       if (!_isLatest(channel, generation, request)) continue;
       final target = chat.channelFor(channel);
       if (target == null) continue;
@@ -286,9 +267,7 @@ class ChatStatusComposer {
         _scheduleEndRefine(channel, userId, saved.id, generation);
       }
       target.messages.removeSystem('sys_stream:$id:end');
-      final startedAt = DateTime.tryParse(
-        stream['started_at'] as String? ?? '',
-      );
+      final startedAt = DateTime.tryParse(stream['started_at'] as String? ?? '');
       onStreamSeen?.call(
         channel,
         id,
@@ -299,14 +278,11 @@ class ChatStatusComposer {
       if (saved?.id != id) {
         final details = [
           for (final k in const ['title', 'game_name'])
-            if ((stream[k] as String?)?.trim() case final v? when v.isNotEmpty)
-              v,
+            if ((stream[k] as String?)?.trim() case final v? when v.isNotEmpty) v,
         ];
         chat.addSystemMessageAt(
           channel,
-          details.isEmpty
-              ? strings().streamStarted
-              : strings().streamStartedWith(details.join(' - ')),
+          details.isEmpty ? strings().streamStarted : strings().streamStartedWith(details.join(' - ')),
           messageId: 'sys_stream:$id:start',
           at: startedAt?.toLocal() ?? now,
           accent: streamAccent,
@@ -317,19 +293,12 @@ class ChatStatusComposer {
       // last poll that saw the stream live.
       await prefs.setString(
         _markerKey(userId),
-        jsonEncode({
-          'id': id,
-          'startedAt': startedAt?.toIso8601String(),
-          'seenAt': now.toIso8601String(),
-        }),
+        jsonEncode({'id': id, 'startedAt': startedAt?.toIso8601String(), 'seenAt': now.toIso8601String()}),
       );
     }
   }
 
-  ({String id, DateTime? startedAt, DateTime seenAt, bool ended})? _readMarker(
-    SharedPreferences prefs,
-    String userId,
-  ) {
+  ({String id, DateTime? startedAt, DateTime seenAt, bool ended})? _readMarker(SharedPreferences prefs, String userId) {
     final raw = prefs.getString(_markerKey(userId));
     if (raw == null) return null;
     try {
@@ -351,17 +320,11 @@ class ChatStatusComposer {
 
   // The end sits at the last poll that saw the stream live; the duration is
   // omitted when the start time is unknown.
-  void _writeEnded(
-    Channel target,
-    ({String id, DateTime? startedAt, DateTime seenAt, bool ended}) marker,
-  ) {
+  void _writeEnded(Channel target, ({String id, DateTime? startedAt, DateTime seenAt, bool ended}) marker) {
     onStreamEnded?.call(marker.id, marker.seenAt);
     chat.addSystemMessageAt(
       target.name,
-      [
-        strings().streamEnded,
-        ?_durationText(marker.startedAt, marker.seenAt),
-      ].join(' - '),
+      [strings().streamEnded, ?_durationText(marker.startedAt, marker.seenAt)].join(' - '),
       messageId: 'sys_stream:${marker.id}:end',
       at: marker.seenAt,
       accent: streamAccent,
@@ -369,12 +332,7 @@ class ChatStatusComposer {
     );
   }
 
-  void _scheduleEndRefine(
-    String channel,
-    String userId,
-    String streamId,
-    int generation,
-  ) {
+  void _scheduleEndRefine(String channel, String userId, String streamId, int generation) {
     _endRefineAfter[userId] = _now().add(_endRefineRetry);
     unawaited(_refineEnd(channel, userId, streamId, generation));
   }
@@ -382,17 +340,11 @@ class ChatStatusComposer {
   /// Moves [streamId]'s end to the archive video's real end when Twitch
   /// publishes it. Failures, missing videos and reopened ids keep the
   /// current row.
-  Future<void> _refineEnd(
-    String channel,
-    String userId,
-    String streamId,
-    int generation,
-  ) async {
+  Future<void> _refineEnd(String channel, String userId, String streamId, int generation) async {
     if (!_isCurrent(channel, generation)) return;
     final auth = twitchAuth;
     if (!auth.isConfigured) return;
-    ({String vodId, String streamId, DateTime startedAt, DateTime endedAt})?
-    video;
+    ({String vodId, String streamId, DateTime startedAt, DateTime endedAt})? video;
     try {
       video = await twitchApi.getLatestArchiveVideo(auth, userId);
     } catch (e) {
@@ -411,10 +363,7 @@ class ChatStatusComposer {
     target.messages.removeSystem('sys_stream:$streamId:end');
     chat.addSystemMessageAt(
       channel,
-      [
-        strings().streamEnded,
-        ?_durationText(video.startedAt, video.endedAt),
-      ].join(' - '),
+      [strings().streamEnded, ?_durationText(video.startedAt, video.endedAt)].join(' - '),
       messageId: 'sys_stream:$streamId:end',
       at: video.endedAt.toLocal(),
       accent: streamAccent,
@@ -461,27 +410,17 @@ class ChatStatusComposer {
       if (slow > 0) parts.add(strings().roomSlow(slow));
       final followers = tags['followers-only'];
       if (followers != null && followers != '-1') {
-        parts.add(
-          followers == '0'
-              ? strings().roomFollowersOnly
-              : strings().roomFollowersOnlyMinutes(followers),
-        );
+        parts.add(followers == '0' ? strings().roomFollowersOnly : strings().roomFollowersOnlyMinutes(followers));
       }
       if (tags['emote-only'] == '1') parts.add(strings().roomEmoteOnly);
       if (tags['subs-only'] == '1') parts.add(strings().roomSubscribersOnly);
       if (tags['r9k'] == '1') parts.add(strings().roomUniqueChat);
     }
     final stream = _streamStatusParts[channel] ?? const [];
-    chat
-        .channelFor(channel)
-        ?.info
-        .setStatus(stream.join(' · '), live: stream.isNotEmpty, modes: parts);
+    chat.channelFor(channel)?.info.setStatus(stream.join(' · '), live: stream.isNotEmpty, modes: parts);
   }
 
   void _startChatStatusTimer() {
-    _chatStatusTimer ??= Timer.periodic(
-      _chatStatusInterval,
-      (_) => fetchAllChatStatus(),
-    );
+    _chatStatusTimer ??= Timer.periodic(_chatStatusInterval, (_) => fetchAllChatStatus());
   }
 }

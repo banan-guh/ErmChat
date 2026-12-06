@@ -138,22 +138,16 @@ class CommandHandler {
     };
   }
 
-  String _failed(String action, String reason) =>
-      strings().modFailed(_actionLabel(action), reason);
+  String _failed(String action, String reason) => strings().modFailed(_actionLabel(action), reason);
 
   // Shares the ModActions cache so /w and /block reuse mod-path lookups.
-  Future<String?> _resolveUserId(TwitchAuth auth, String login) =>
-      modActions.resolveUserId(auth, login);
+  Future<String?> _resolveUserId(TwitchAuth auth, String login) => modActions.resolveUserId(auth, login);
 
   /// Runs a Helix moderation call. Returns true on success; on failure
   /// reports a clean notice. IRC slash commands were deprecated by Twitch
   /// (Feb 2023), so there is no IRC fallback - Helix is the only way to
   /// send moderation actions.
-  Future<bool> _moderate(
-    String action,
-    String channel,
-    Future<bool> Function() helixCall,
-  ) async {
+  Future<bool> _moderate(String action, String channel, Future<bool> Function() helixCall) async {
     bool ok;
     try {
       ok = await helixCall();
@@ -162,11 +156,7 @@ class CommandHandler {
       ok = false;
     }
     if (ok) return true;
-    _moderationMessage(
-      action,
-      channel,
-      _failed(action, modActions.failureReason()),
-    );
+    _moderationMessage(action, channel, _failed(action, modActions.failureReason()));
     return false;
   }
 
@@ -191,20 +181,13 @@ class CommandHandler {
 
   /// Maps a ModActions failure to the command's chat copy. [verb] renders the
   /// self/broadcaster guards ("You cannot ban yourself").
-  String _modCopy(String action, String verb, ModResult result) =>
-      switch (result.failure) {
-        ModFailure.unknownUser => strings().modErrorUnknownUser,
-        ModFailure.selfTarget => strings().modCannotTargetSelf(
-          _actionLabel(action),
-          _verbLabel(verb),
-        ),
-        ModFailure.broadcasterTarget => strings().modCannotTargetBroadcaster(
-          _actionLabel(action),
-          _verbLabel(verb),
-        ),
-        ModFailure.notJoined => strings().modErrorNotJoined,
-        _ => _failed(action, result.reason ?? strings().modErrorUnknown),
-      };
+  String _modCopy(String action, String verb, ModResult result) => switch (result.failure) {
+    ModFailure.unknownUser => strings().modErrorUnknownUser,
+    ModFailure.selfTarget => strings().modCannotTargetSelf(_actionLabel(action), _verbLabel(verb)),
+    ModFailure.broadcasterTarget => strings().modCannotTargetBroadcaster(_actionLabel(action), _verbLabel(verb)),
+    ModFailure.notJoined => strings().modErrorNotJoined,
+    _ => _failed(action, result.reason ?? strings().modErrorUnknown),
+  };
 
   String _verbLabel(String verb) => switch (verb) {
     'ban' => strings().verbBan,
@@ -215,12 +198,7 @@ class CommandHandler {
 
   /// /w is account-scoped (whispers are not bound to a channel) and is
   /// handled before the broadcaster-channel gate below.
-  Future<void> _handleWhisper(
-    String text,
-    String channel,
-    TwitchAuth auth,
-    String currentUserId,
-  ) async {
+  Future<void> _handleWhisper(String text, String channel, TwitchAuth auth, String currentUserId) async {
     final parts = text.split(_whitespaceRe);
     final args = parts.length > 1 ? parts.sublist(1) : [];
     if (args.length < 2) {
@@ -239,15 +217,8 @@ class CommandHandler {
     // (no verified phone, the recipient's settings, the daily limit), and
     // its 401 is not a missing scope.
     final failure = await twitchApi.isolateErrors(() async {
-      final sent = await twitchApi.sendWhisper(
-        auth,
-        fromUserId: currentUserId,
-        toUserId: targetId,
-        message: message,
-      );
-      return sent
-          ? null
-          : twitchApi.lastHelixMessage ?? modActions.failureReason();
+      final sent = await twitchApi.sendWhisper(auth, fromUserId: currentUserId, toUserId: targetId, message: message);
+      return sent ? null : twitchApi.lastHelixMessage ?? modActions.failureReason();
     });
     if (failure != null) {
       _whisperMessage(channel, _failed('send whisper', failure));
@@ -296,8 +267,10 @@ class CommandHandler {
   /// leading duration token ("60", "2m", "1h30m") is consumed only when it
   /// parses as a duration and more tokens remain. Returns null when the line
   /// has no title or fewer than two options.
-  static ({int duration, String title, List<String> options})?
-  _parsePipeCommand(String joined, {required int defaultDuration}) {
+  static ({int duration, String title, List<String> options})? _parsePipeCommand(
+    String joined, {
+    required int defaultDuration,
+  }) {
     final segments = joined.split('|').map((s) => s.trim()).toList();
     if (segments.length < 3 || segments.any((s) => s.isEmpty)) return null;
 
@@ -347,10 +320,7 @@ class CommandHandler {
         await _handleWhisper(text, channel, auth, currentUserId);
       } catch (e) {
         logDebug('[CommandHandler] $cmd failed: $e');
-        addSystemMessage(
-          channel,
-          strings().commandFailed(modActions.failureReason()),
-        );
+        addSystemMessage(channel, strings().commandFailed(modActions.failureReason()));
       }
       return;
     }
@@ -367,18 +337,11 @@ class CommandHandler {
             return;
           }
           final color = args.join(' ');
-          final ok = await twitchApi.updateUserChatColor(
-            auth,
-            userId: currentUserId,
-            color: color,
-          );
+          final ok = await twitchApi.updateUserChatColor(auth, userId: currentUserId, color: color);
           if (ok) {
             addSystemMessage(channel, strings().colorChanged(color));
           } else {
-            addSystemMessage(
-              channel,
-              strings().colorChangeFailed(color, modActions.failureReason()),
-            );
+            addSystemMessage(channel, strings().colorChangeFailed(color, modActions.failureReason()));
           }
 
         case '/ban':
@@ -388,12 +351,7 @@ class CommandHandler {
           }
           final targetLogin = args[0];
           final reason = args.length > 1 ? args.sublist(1).join(' ') : null;
-          final banResult = await modActions.banUser(
-            auth,
-            channel,
-            login: targetLogin,
-            reason: reason,
-          );
+          final banResult = await modActions.banUser(auth, channel, login: targetLogin, reason: reason);
           if (banResult.ok) {
             addSystemMessage(channel, strings().userBanned(targetLogin));
           } else {
@@ -406,17 +364,11 @@ class CommandHandler {
             addSystemMessage(channel, strings().usageUser(cmd));
             return;
           }
-          final unbanResult = await modActions.unbanUser(
-            auth,
-            channel,
-            login: args[0],
-          );
+          final unbanResult = await modActions.unbanUser(auth, channel, login: args[0]);
           if (unbanResult.ok) {
             addSystemMessage(
               channel,
-              cmd == '/untimeout'
-                  ? strings().userUntimedOut('${args[0]}')
-                  : strings().userUnbanned('${args[0]}'),
+              cmd == '/untimeout' ? strings().userUntimedOut('${args[0]}') : strings().userUnbanned('${args[0]}'),
             );
           } else {
             addSystemMessage(channel, _modCopy('unban user', '', unbanResult));
@@ -429,19 +381,11 @@ class CommandHandler {
           }
           final targetLogin = args[0];
           final warnReason = args.length > 1 ? args.sublist(1).join(' ') : null;
-          final warnResult = await modActions.warnUser(
-            auth,
-            channel,
-            login: targetLogin,
-            reason: warnReason,
-          );
+          final warnResult = await modActions.warnUser(auth, channel, login: targetLogin, reason: warnReason);
           if (warnResult.ok) {
             addSystemMessage(channel, strings().userWarned(targetLogin));
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('warn user', 'warn', warnResult),
-            );
+            addSystemMessage(channel, _modCopy('warn user', 'warn', warnResult));
           }
 
         case '/timeout':
@@ -469,15 +413,9 @@ class CommandHandler {
             reason: reason,
           );
           if (timeoutResult.ok) {
-            addSystemMessage(
-              channel,
-              strings().userTimedOut(targetLogin, formatSeconds(duration)),
-            );
+            addSystemMessage(channel, strings().userTimedOut(targetLogin, formatSeconds(duration)));
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('timeout user', 'timeout', timeoutResult),
-            );
+            addSystemMessage(channel, _modCopy('timeout user', 'timeout', timeoutResult));
           }
 
         case '/delete':
@@ -485,18 +423,11 @@ class CommandHandler {
             addSystemMessage(channel, strings().usageDelete);
             return;
           }
-          final deleteResult = await modActions.deleteMessage(
-            auth,
-            channel,
-            args[0],
-          );
+          final deleteResult = await modActions.deleteMessage(auth, channel, args[0]);
           if (deleteResult.ok) {
             addSystemMessage(channel, strings().messageDeleted);
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('delete chat messages', '', deleteResult),
-            );
+            addSystemMessage(channel, _modCopy('delete chat messages', '', deleteResult));
           }
 
         case '/clear':
@@ -504,10 +435,7 @@ class CommandHandler {
           if (clearResult.ok) {
             addSystemMessage(channel, strings().chatClearedByYou);
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('delete chat messages', '', clearResult),
-            );
+            addSystemMessage(channel, _modCopy('delete chat messages', '', clearResult));
           }
 
         case '/announce':
@@ -528,13 +456,7 @@ class CommandHandler {
           };
           var message = args.join(' ');
           if (cmd == '/announce' &&
-              const {
-                'primary',
-                'blue',
-                'green',
-                'orange',
-                'purple',
-              }.contains(args[0].toLowerCase())) {
+              const {'primary', 'blue', 'green', 'orange', 'purple'}.contains(args[0].toLowerCase())) {
             color = args[0].toLowerCase();
             message = args.sublist(1).join(' ');
             if (message.isEmpty) {
@@ -542,17 +464,9 @@ class CommandHandler {
               return;
             }
           }
-          final announceResult = await modActions.sendAnnouncement(
-            auth,
-            channel,
-            message: message,
-            color: color,
-          );
+          final announceResult = await modActions.sendAnnouncement(auth, channel, message: message, color: color);
           if (!announceResult.ok) {
-            addSystemMessage(
-              channel,
-              _modCopy('send announcement', '', announceResult),
-            );
+            addSystemMessage(channel, _modCopy('send announcement', '', announceResult));
           }
 
         case '/shoutout':
@@ -560,18 +474,11 @@ class CommandHandler {
             addSystemMessage(channel, strings().usageShoutout);
             return;
           }
-          final shoutoutResult = await modActions.sendShoutout(
-            auth,
-            channel,
-            login: args[0],
-          );
+          final shoutoutResult = await modActions.sendShoutout(auth, channel, login: args[0]);
           if (shoutoutResult.ok) {
             addSystemMessage(channel, strings().cmdShoutoutSent('${args[0]}'));
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('send shoutout', '', shoutoutResult),
-            );
+            addSystemMessage(channel, _modCopy('send shoutout', '', shoutoutResult));
           }
 
         case '/mod':
@@ -581,44 +488,27 @@ class CommandHandler {
             return;
           }
           final isMod = cmd == '/mod';
-          final modResult = await modActions.setModerator(
-            auth,
-            channel,
-            login: args[0],
-            add: isMod,
-          );
+          final modResult = await modActions.setModerator(auth, channel, login: args[0], add: isMod);
           if (modResult.ok) {
             addSystemMessage(
               channel,
-              isMod
-                  ? strings().moderatorAdded('${args[0]}')
-                  : strings().moderatorRemoved('${args[0]}'),
+              isMod ? strings().moderatorAdded('${args[0]}') : strings().moderatorRemoved('${args[0]}'),
             );
           } else {
             addSystemMessage(
               channel,
-              _modCopy(
-                isMod ? 'add channel moderator' : 'remove channel moderator',
-                '',
-                modResult,
-              ),
+              _modCopy(isMod ? 'add channel moderator' : 'remove channel moderator', '', modResult),
             );
           }
 
         case '/mods':
           final list = await modActions.getModerators(auth, channel);
           if (list == null || twitchApi.lastErrorStatus != null) {
-            addSystemMessage(
-              channel,
-              _failed('list moderators', modActions.failureReason()),
-            );
+            addSystemMessage(channel, _failed('list moderators', modActions.failureReason()));
           } else if (list.isEmpty) {
             addSystemMessage(channel, strings().noModerators);
           } else {
-            addSystemMessage(
-              channel,
-              strings().moderatorsList(list.join(', ')),
-            );
+            addSystemMessage(channel, strings().moderatorsList(list.join(', ')));
           }
 
         case '/vip':
@@ -628,33 +518,17 @@ class CommandHandler {
             return;
           }
           final isVip = cmd == '/vip';
-          final vipResult = await modActions.setVip(
-            auth,
-            channel,
-            login: args[0],
-            add: isVip,
-          );
+          final vipResult = await modActions.setVip(auth, channel, login: args[0], add: isVip);
           if (vipResult.ok) {
-            addSystemMessage(
-              channel,
-              isVip
-                  ? strings().vipAdded('${args[0]}')
-                  : strings().vipRemoved('${args[0]}'),
-            );
+            addSystemMessage(channel, isVip ? strings().vipAdded('${args[0]}') : strings().vipRemoved('${args[0]}'));
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy(isVip ? 'add VIP' : 'remove VIP', '', vipResult),
-            );
+            addSystemMessage(channel, _modCopy(isVip ? 'add VIP' : 'remove VIP', '', vipResult));
           }
 
         case '/vips':
           final list = await modActions.getVips(auth, channel);
           if (list == null || twitchApi.lastErrorStatus != null) {
-            addSystemMessage(
-              channel,
-              _failed('list VIPs', modActions.failureReason()),
-            );
+            addSystemMessage(channel, _failed('list VIPs', modActions.failureReason()));
           } else if (list.isEmpty) {
             addSystemMessage(channel, strings().noVips);
           } else {
@@ -664,58 +538,34 @@ class CommandHandler {
         case '/slow':
         case '/slowoff':
           if (cmd == '/slowoff') {
-            final slowOffResult = await modActions.setSlowMode(
-              auth,
-              channel,
-              enabled: false,
-            );
+            final slowOffResult = await modActions.setSlowMode(auth, channel, enabled: false);
             if (slowOffResult.ok) {
               addSystemMessage(channel, strings().slowDisabled);
             } else {
-              addSystemMessage(
-                channel,
-                _modCopy('update chat settings', '', slowOffResult),
-              );
+              addSystemMessage(channel, _modCopy('update chat settings', '', slowOffResult));
             }
             return;
           }
-          final slowSeconds = args.isEmpty
-              ? 30
-              : _parseDurationSeconds(args.join(' '));
+          final slowSeconds = args.isEmpty ? 30 : _parseDurationSeconds(args.join(' '));
           if (slowSeconds == null || slowSeconds <= 0 || slowSeconds > 120) {
             addSystemMessage(channel, strings().usageSlow);
             return;
           }
-          final slowResult = await modActions.setSlowMode(
-            auth,
-            channel,
-            enabled: true,
-            seconds: slowSeconds,
-          );
+          final slowResult = await modActions.setSlowMode(auth, channel, enabled: true, seconds: slowSeconds);
           if (slowResult.ok) {
             addSystemMessage(channel, strings().slowEnabled(slowSeconds));
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('update chat settings', '', slowResult),
-            );
+            addSystemMessage(channel, _modCopy('update chat settings', '', slowResult));
           }
 
         case '/followers':
         case '/followersoff':
           if (cmd == '/followersoff') {
-            final followersOffResult = await modActions.setFollowersMode(
-              auth,
-              channel,
-              enabled: false,
-            );
+            final followersOffResult = await modActions.setFollowersMode(auth, channel, enabled: false);
             if (followersOffResult.ok) {
               addSystemMessage(channel, strings().followersDisabled);
             } else {
-              addSystemMessage(
-                channel,
-                _modCopy('update chat settings', '', followersOffResult),
-              );
+              addSystemMessage(channel, _modCopy('update chat settings', '', followersOffResult));
             }
             return;
           }
@@ -737,50 +587,27 @@ class CommandHandler {
           if (followersResult.ok) {
             addSystemMessage(channel, strings().followersEnabled);
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('update chat settings', '', followersResult),
-            );
+            addSystemMessage(channel, _modCopy('update chat settings', '', followersResult));
           }
 
         case '/emoteonly':
         case '/emoteonlyoff':
           final enable = cmd == '/emoteonly';
-          final emoteOnlyResult = await modActions.setEmoteOnly(
-            auth,
-            channel,
-            enabled: enable,
-          );
+          final emoteOnlyResult = await modActions.setEmoteOnly(auth, channel, enabled: enable);
           if (emoteOnlyResult.ok) {
-            addSystemMessage(
-              channel,
-              enable ? strings().emoteOnlyEnabled : strings().emoteOnlyDisabled,
-            );
+            addSystemMessage(channel, enable ? strings().emoteOnlyEnabled : strings().emoteOnlyDisabled);
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('update chat settings', '', emoteOnlyResult),
-            );
+            addSystemMessage(channel, _modCopy('update chat settings', '', emoteOnlyResult));
           }
 
         case '/subscribers':
         case '/subscribersoff':
           final subsOnly = cmd == '/subscribers';
-          final subsResult = await modActions.setSubscribersOnly(
-            auth,
-            channel,
-            enabled: subsOnly,
-          );
+          final subsResult = await modActions.setSubscribersOnly(auth, channel, enabled: subsOnly);
           if (subsResult.ok) {
-            addSystemMessage(
-              channel,
-              subsOnly ? strings().subsOnlyEnabled : strings().subsOnlyDisabled,
-            );
+            addSystemMessage(channel, subsOnly ? strings().subsOnlyEnabled : strings().subsOnlyDisabled);
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('update chat settings', '', subsResult),
-            );
+            addSystemMessage(channel, _modCopy('update chat settings', '', subsResult));
           }
 
         case '/r9kbeta':
@@ -788,23 +615,11 @@ class CommandHandler {
         case '/uniquechat':
         case '/uniquechatoff':
           final unique = cmd == '/r9kbeta' || cmd == '/uniquechat';
-          final uniqueResult = await modActions.setUniqueChat(
-            auth,
-            channel,
-            enabled: unique,
-          );
+          final uniqueResult = await modActions.setUniqueChat(auth, channel, enabled: unique);
           if (uniqueResult.ok) {
-            addSystemMessage(
-              channel,
-              unique
-                  ? strings().uniqueChatEnabled
-                  : strings().uniqueChatDisabled,
-            );
+            addSystemMessage(channel, unique ? strings().uniqueChatEnabled : strings().uniqueChatDisabled);
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('update chat settings', '', uniqueResult),
-            );
+            addSystemMessage(channel, _modCopy('update chat settings', '', uniqueResult));
           }
 
         case '/commercial':
@@ -813,23 +628,15 @@ class CommandHandler {
             return;
           }
           final length = int.tryParse(args[0]);
-          if (length == null ||
-              !const {30, 60, 90, 120, 150, 180}.contains(length)) {
+          if (length == null || !const {30, 60, 90, 120, 150, 180}.contains(length)) {
             addSystemMessage(channel, strings().usageCommercial);
             return;
           }
-          final commercialResult = await modActions.startCommercial(
-            auth,
-            channel,
-            length: length,
-          );
+          final commercialResult = await modActions.startCommercial(auth, channel, length: length);
           if (commercialResult.ok) {
             addSystemMessage(channel, strings().commercialStarted(length));
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('start commercial', '', commercialResult),
-            );
+            addSystemMessage(channel, _modCopy('start commercial', '', commercialResult));
           }
 
         case '/raid':
@@ -837,11 +644,7 @@ class CommandHandler {
             addSystemMessage(channel, strings().usageRaid);
             return;
           }
-          final raidResult = await modActions.startRaid(
-            auth,
-            channel,
-            login: args[0],
-          );
+          final raidResult = await modActions.startRaid(auth, channel, login: args[0]);
           if (raidResult.ok) {
             addSystemMessage(channel, strings().cmdRaidStarted('${args[0]}'));
           } else {
@@ -853,45 +656,25 @@ class CommandHandler {
           if (unraidResult.ok) {
             addSystemMessage(channel, strings().cmdRaidCancelled);
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('cancel the raid', '', unraidResult),
-            );
+            addSystemMessage(channel, _modCopy('cancel the raid', '', unraidResult));
           }
 
         case '/shield':
         case '/shieldoff':
           final active = cmd == '/shield';
-          final shieldResult = await modActions.setShieldMode(
-            auth,
-            channel,
-            active: active,
-          );
+          final shieldResult = await modActions.setShieldMode(auth, channel, active: active);
           if (shieldResult.ok) {
-            addSystemMessage(
-              channel,
-              active ? strings().shieldActivated : strings().shieldDeactivated,
-            );
+            addSystemMessage(channel, active ? strings().shieldActivated : strings().shieldDeactivated);
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('update shield mode', '', shieldResult),
-            );
+            addSystemMessage(channel, _modCopy('update shield mode', '', shieldResult));
           }
 
         case '/marker':
-          final markerResult = await modActions.createMarker(
-            auth,
-            channel,
-            description: args.join(' '),
-          );
+          final markerResult = await modActions.createMarker(auth, channel, description: args.join(' '));
           if (markerResult.ok) {
             addSystemMessage(channel, strings().cmdMarkerAdded);
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('create stream marker', '', markerResult),
-            );
+            addSystemMessage(channel, _modCopy('create stream marker', '', markerResult));
           }
 
         case '/poll':
@@ -900,10 +683,7 @@ class CommandHandler {
             addSystemMessage(channel, pollUsage);
             return;
           }
-          final parsedPoll = _parsePipeCommand(
-            args.join(' '),
-            defaultDuration: 60,
-          );
+          final parsedPoll = _parsePipeCommand(args.join(' '), defaultDuration: 60);
           if (parsedPoll == null ||
               parsedPoll.duration < 15 ||
               parsedPoll.duration > 1800 ||
@@ -920,10 +700,7 @@ class CommandHandler {
             durationSeconds: parsedPoll.duration,
           );
           if (pollResult.ok) {
-            addSystemMessage(
-              channel,
-              strings().cmdPollStarted(parsedPoll.duration),
-            );
+            addSystemMessage(channel, strings().cmdPollStarted(parsedPoll.duration));
           } else {
             addSystemMessage(channel, _modCopy('create poll', '', pollResult));
           }
@@ -933,10 +710,7 @@ class CommandHandler {
           final archivePoll = cmd == '/cancelpoll';
           final polls = await modActions.getPolls(auth, channel);
           if (twitchApi.lastErrorStatus != null) {
-            addSystemMessage(
-              channel,
-              _failed('fetch polls', modActions.failureReason()),
-            );
+            addSystemMessage(channel, _failed('fetch polls', modActions.failureReason()));
             return;
           }
           final activePoll = polls.where((p) => p.isActive).firstOrNull;
@@ -945,17 +719,9 @@ class CommandHandler {
             return;
           }
           final pollAction = archivePoll ? 'cancel the poll' : 'end the poll';
-          final endPollResult = await modActions.endPoll(
-            auth,
-            channel,
-            pollId: activePoll.id,
-            archive: archivePoll,
-          );
+          final endPollResult = await modActions.endPoll(auth, channel, pollId: activePoll.id, archive: archivePoll);
           if (endPollResult.ok) {
-            addSystemMessage(
-              channel,
-              archivePoll ? strings().cmdPollCancelled : strings().cmdPollEnded,
-            );
+            addSystemMessage(channel, archivePoll ? strings().cmdPollCancelled : strings().cmdPollEnded);
           } else {
             addSystemMessage(channel, _modCopy(pollAction, '', endPollResult));
           }
@@ -966,10 +732,7 @@ class CommandHandler {
             addSystemMessage(channel, predictionUsage);
             return;
           }
-          final parsedPrediction = _parsePipeCommand(
-            args.join(' '),
-            defaultDuration: 60,
-          );
+          final parsedPrediction = _parsePipeCommand(args.join(' '), defaultDuration: 60);
           if (parsedPrediction == null ||
               parsedPrediction.duration < 30 ||
               parsedPrediction.duration > 1800 ||
@@ -990,10 +753,7 @@ class CommandHandler {
             ),
           );
           if (ok) {
-            addSystemMessage(
-              channel,
-              strings().predictionStarted(parsedPrediction.duration),
-            );
+            addSystemMessage(channel, strings().predictionStarted(parsedPrediction.duration));
           }
 
         case '/lockprediction':
@@ -1001,16 +761,11 @@ class CommandHandler {
         case '/resolveprediction':
           final predictions = await modActions.getPredictions(auth, channel);
           if (twitchApi.lastErrorStatus != null) {
-            addSystemMessage(
-              channel,
-              _failed('fetch predictions', modActions.failureReason()),
-            );
+            addSystemMessage(channel, _failed('fetch predictions', modActions.failureReason()));
             return;
           }
           final wantLocked = cmd == '/lockprediction';
-          final open = predictions
-              .where((p) => wantLocked ? p.isActive : p.isOpen)
-              .firstOrNull;
+          final open = predictions.where((p) => wantLocked ? p.isActive : p.isOpen).firstOrNull;
           if (open == null) {
             addSystemMessage(channel, strings().noActivePrediction);
             return;
@@ -1051,10 +806,7 @@ class CommandHandler {
           if (endPredictionResult.ok) {
             addSystemMessage(channel, successMsg);
           } else {
-            addSystemMessage(
-              channel,
-              _modCopy('end the prediction', '', endPredictionResult),
-            );
+            addSystemMessage(channel, _modCopy('end the prediction', '', endPredictionResult));
           }
 
         case '/block':
@@ -1072,9 +824,7 @@ class CommandHandler {
           final ok = await _moderate(
             isBlock ? 'block user' : 'unblock user',
             channel,
-            () => isBlock
-                ? twitchApi.blockUser(auth, targetId)
-                : twitchApi.unblockUser(auth, targetId),
+            () => isBlock ? twitchApi.blockUser(auth, targetId) : twitchApi.unblockUser(auth, targetId),
           );
           if (ok) {
             final login = args[0].toLowerCase();
@@ -1092,10 +842,7 @@ class CommandHandler {
       }
     } catch (e) {
       logDebug('[CommandHandler] $cmd failed: $e');
-      addSystemMessage(
-        channel,
-        strings().commandFailed(modActions.failureReason()),
-      );
+      addSystemMessage(channel, strings().commandFailed(modActions.failureReason()));
     }
   }
 

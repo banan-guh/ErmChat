@@ -8,8 +8,7 @@ import 'tabbed_layout.dart';
 const double chatWidgetInset = TabbedLayout.cardInset;
 const double chatWidgetControlSize = kChromeMenuSize;
 const double chatWidgetControlRight = chatWidgetInset;
-const double chatWidgetControlsWidth =
-    chatWidgetControlRight + chatWidgetControlSize;
+const double chatWidgetControlsWidth = chatWidgetControlRight + chatWidgetControlSize;
 
 final chatWidgetControlStyle = IconButton.styleFrom(
   fixedSize: const Size.square(chatWidgetControlSize),

@@ -31,11 +31,7 @@ class SevenTvAddedEmote {
   final String name;
   final Map<String, dynamic> raw;
 
-  const SevenTvAddedEmote({
-    required this.id,
-    required this.name,
-    required this.raw,
-  });
+  const SevenTvAddedEmote({required this.id, required this.name, required this.raw});
 }
 
 class SevenTvRemovedEmote {
@@ -53,12 +49,7 @@ class SevenTvRenamedEmote {
   /// Original name when [newName] is an alias, null when they match.
   final String? baseName;
 
-  const SevenTvRenamedEmote({
-    required this.id,
-    required this.oldName,
-    required this.newName,
-    this.baseName,
-  });
+  const SevenTvRenamedEmote({required this.id, required this.oldName, required this.newName, this.baseName});
 }
 
 class SevenTvUserUpdate {
@@ -124,14 +115,11 @@ enum SevenTvEmoteSetOwnerKind { channel, viewer, foreign }
 class SevenTvEmoteSetOwner {
   const SevenTvEmoteSetOwner._(this.kind, this.id);
 
-  const SevenTvEmoteSetOwner.channel(String id)
-    : this._(SevenTvEmoteSetOwnerKind.channel, id);
+  const SevenTvEmoteSetOwner.channel(String id) : this._(SevenTvEmoteSetOwnerKind.channel, id);
 
-  const SevenTvEmoteSetOwner.viewer(String id)
-    : this._(SevenTvEmoteSetOwnerKind.viewer, id);
+  const SevenTvEmoteSetOwner.viewer(String id) : this._(SevenTvEmoteSetOwnerKind.viewer, id);
 
-  const SevenTvEmoteSetOwner.foreign(String id)
-    : this._(SevenTvEmoteSetOwnerKind.foreign, id);
+  const SevenTvEmoteSetOwner.foreign(String id) : this._(SevenTvEmoteSetOwnerKind.foreign, id);
 
   final SevenTvEmoteSetOwnerKind kind;
   final String id;
@@ -213,29 +201,17 @@ class SevenTvEventClient {
   DateTime? _lastDispatch;
   final DateTime Function() _now;
 
-  final _emoteSetUpdateCtrl =
-      StreamController<SevenTvEmoteUpdateEvent>.broadcast(sync: true);
-  final _userUpdateCtrl = StreamController<SevenTvUserUpdate>.broadcast(
-    sync: true,
-  );
-  final _cosmeticCreateCtrl =
-      StreamController<SevenTvCosmeticCreateEvent>.broadcast(sync: true);
-  final _entitlementCtrl = StreamController<SevenTvEntitlementEvent>.broadcast(
-    sync: true,
-  );
-  final _personalSetCtrl = StreamController<SevenTvPersonalSetEvent>.broadcast(
-    sync: true,
-  );
-  final _statusCtrl = StreamController<SevenTvEventStatus>.broadcast(
-    sync: true,
-  );
+  final _emoteSetUpdateCtrl = StreamController<SevenTvEmoteUpdateEvent>.broadcast(sync: true);
+  final _userUpdateCtrl = StreamController<SevenTvUserUpdate>.broadcast(sync: true);
+  final _cosmeticCreateCtrl = StreamController<SevenTvCosmeticCreateEvent>.broadcast(sync: true);
+  final _entitlementCtrl = StreamController<SevenTvEntitlementEvent>.broadcast(sync: true);
+  final _personalSetCtrl = StreamController<SevenTvPersonalSetEvent>.broadcast(sync: true);
+  final _statusCtrl = StreamController<SevenTvEventStatus>.broadcast(sync: true);
   final _gapCtrl = StreamController<void>.broadcast(sync: true);
 
-  Stream<SevenTvEmoteUpdateEvent> get onEmoteSetUpdate =>
-      _emoteSetUpdateCtrl.stream;
+  Stream<SevenTvEmoteUpdateEvent> get onEmoteSetUpdate => _emoteSetUpdateCtrl.stream;
   Stream<SevenTvUserUpdate> get onUserUpdate => _userUpdateCtrl.stream;
-  Stream<SevenTvCosmeticCreateEvent> get onCosmeticCreate =>
-      _cosmeticCreateCtrl.stream;
+  Stream<SevenTvCosmeticCreateEvent> get onCosmeticCreate => _cosmeticCreateCtrl.stream;
   Stream<SevenTvEntitlementEvent> get onEntitlement => _entitlementCtrl.stream;
   Stream<SevenTvPersonalSetEvent> get onPersonalSet => _personalSetCtrl.stream;
   Stream<SevenTvEventStatus> get onStatus => _statusCtrl.stream;
@@ -250,11 +226,9 @@ class SevenTvEventClient {
     return gap;
   }
 
-  SevenTvEventClient({
-    ConnectivityService? connectivityService,
-    DateTime Function()? now,
-  }) : _now = now ?? DateTime.now,
-       _lastHeartbeat = now?.call() ?? DateTime.now() {
+  SevenTvEventClient({ConnectivityService? connectivityService, DateTime Function()? now})
+    : _now = now ?? DateTime.now,
+      _lastHeartbeat = now?.call() ?? DateTime.now() {
     _loop = SocketLoop(
       name: '7TV',
       attempt: _attempt,
@@ -262,9 +236,7 @@ class SevenTvEventClient {
       // jitter.
       backoff: (failures) => failures == 1
           ? _reconnectMinDelay
-          : applyReconnectJitter(
-              Duration(seconds: min(pow(2, failures - 2).toInt(), 30)),
-            ),
+          : applyReconnectJitter(Duration(seconds: min(pow(2, failures - 2).toInt(), 30))),
       connectivity: connectivityService,
       connectTimeout: _connectTimeout,
     );
@@ -293,15 +265,12 @@ class SevenTvEventClient {
   int get subscriptionAckCount => _ackedSubscriptions.length;
 
   /// Subscriptions sent but not yet acknowledged on the current connection.
-  int get pendingSubscriptionAcks =>
-      _sentSubscriptions.difference(_ackedSubscriptions).length;
+  int get pendingSubscriptionAcks => _sentSubscriptions.difference(_ackedSubscriptions).length;
 
   /// Subscriptions the pending sets want on the current connection, including
   /// ones the server limit or a dead socket kept from being sent.
   int get intendedSubscriptionCount =>
-      _pendingEmoteSets.length +
-      _pendingUsers.length +
-      _pendingChannels.length * _channelFeedTypes.length;
+      _pendingEmoteSets.length + _pendingUsers.length + _pendingChannels.length * _channelFeedTypes.length;
 
   /// Intended subscriptions this connection never sent. Zero once every
   /// pending identity is on the wire.
@@ -311,15 +280,13 @@ class SevenTvEventClient {
   }
 
   /// Whether the pending subscription set already holds this emote set.
-  bool hasEmoteSetSubscription(String emoteSetId) =>
-      _pendingEmoteSets.contains(emoteSetId);
+  bool hasEmoteSetSubscription(String emoteSetId) => _pendingEmoteSets.contains(emoteSetId);
 
   /// Whether the pending subscription set already holds this 7TV user.
   bool hasUserSubscription(String userId) => _pendingUsers.contains(userId);
 
   /// Whether the pending subscription set already holds this channel feed.
-  bool hasTwitchChannelSubscription(String channelId) =>
-      _pendingChannels.contains(channelId);
+  bool hasTwitchChannelSubscription(String channelId) => _pendingChannels.contains(channelId);
 
   /// Server cap on active subscriptions from the last hello, null when the
   /// server sent none (or zero, meaning no cap).
@@ -374,8 +341,7 @@ class SevenTvEventClient {
 
   /// Opens a new socket; overridable in tests.
   @visibleForTesting
-  Future<WebSocketChannel> openChannel() async =>
-      WebSocketChannel.connect(Uri.parse(_wsUrl));
+  Future<WebSocketChannel> openChannel() async => WebSocketChannel.connect(Uri.parse(_wsUrl));
 
   /// One socket: dials, serves it until it ends, and says how the loop goes
   /// on.
@@ -433,14 +399,10 @@ class SevenTvEventClient {
           _endSocket(SocketEnd.fatal);
           if (!_rateLimited) _scheduleRateLimitRetry();
         } else if (_fatalCloseCode != null) {
-          logDebug(
-            '7TV: fatal end-of-stream code $_fatalCloseCode - not reconnecting',
-          );
+          logDebug('7TV: fatal end-of-stream code $_fatalCloseCode - not reconnecting');
           _endSocket(SocketEnd.fatal);
         } else if (code != null && _noReconnectCloseCodes.contains(code)) {
-          logDebug(
-            '7TV: close code $code indicates client bug - not reconnecting',
-          );
+          logDebug('7TV: close code $code indicates client bug - not reconnecting');
           _endSocket(SocketEnd.fatal);
         } else {
           _endSocket(SocketEnd.dropped);
@@ -468,9 +430,7 @@ class SevenTvEventClient {
   }
 
   bool _isRateLimited(int? code, String reason) =>
-      _rateLimitHit ||
-      code == _rateLimitCloseCode ||
-      reason.toLowerCase().contains('rate limit');
+      _rateLimitHit || code == _rateLimitCloseCode || reason.toLowerCase().contains('rate limit');
 
   /// Stops the socket loop and retries after a growing wait, so a rate limit
   /// cannot turn into a connect loop that keeps the limit alive.
@@ -490,10 +450,7 @@ class SevenTvEventClient {
 
   Duration _nextRateLimitDelay() {
     final step = min(_rateLimitFailures - 1, 5);
-    final seconds = min(
-      _rateLimitMinSeconds * pow(2, step).toInt(),
-      _rateLimitMaxSeconds,
-    );
+    final seconds = min(_rateLimitMinSeconds * pow(2, step).toInt(), _rateLimitMaxSeconds);
     return applyReconnectJitter(Duration(seconds: seconds));
   }
 
@@ -564,11 +521,7 @@ class SevenTvEventClient {
     _forgetEmoteSet(emoteSetId, unsubscribe: true);
   }
 
-  void _forgetEmoteSet(
-    String emoteSetId, {
-    required bool unsubscribe,
-    bool interrupted = false,
-  }) {
+  void _forgetEmoteSet(String emoteSetId, {required bool unsubscribe, bool interrupted = false}) {
     _emoteSetOwners.remove(emoteSetId);
     if (!_pendingEmoteSets.remove(emoteSetId)) return;
     if (interrupted) _interruptedEmoteSets.add(emoteSetId);
@@ -598,22 +551,15 @@ class SevenTvEventClient {
     }
   }
 
-  void subscribeUser(String userId) =>
-      _setSubscribed(_pendingUsers, 'user.update', userId, subscribe: true);
+  void subscribeUser(String userId) => _setSubscribed(_pendingUsers, 'user.update', userId, subscribe: true);
 
-  void unsubscribeUser(String userId) =>
-      _setSubscribed(_pendingUsers, 'user.update', userId, subscribe: false);
+  void unsubscribeUser(String userId) => _setSubscribed(_pendingUsers, 'user.update', userId, subscribe: false);
 
   // Subscribers wait for the handshake; unsubscribes send only for what this
   // socket subscribed, since 7TV closes with 4010 (fatal) on an unknown one.
   // Repeat subscribes are no-ops: the pending set already holds the id and
   // the handshake flush covers the pre-handshake case.
-  void _setSubscribed(
-    Set<String> pending,
-    String type,
-    String objectId, {
-    required bool subscribe,
-  }) {
+  void _setSubscribed(Set<String> pending, String type, String objectId, {required bool subscribe}) {
     if (subscribe) {
       if (!pending.add(objectId)) return;
       if (_handshakeComplete) {
@@ -639,11 +585,7 @@ class SevenTvEventClient {
     }
   }
 
-  _SubscriptionSend _sendSubscription(
-    String type,
-    String objectId, {
-    required bool subscribe,
-  }) {
+  _SubscriptionSend _sendSubscription(String type, String objectId, {required bool subscribe}) {
     if (objectId.isEmpty) {
       logDebug(
         '7TV: refusing to send $type '
@@ -656,14 +598,8 @@ class SevenTvEventClient {
     if (type == 'emote_set.update' && subscribe) {
       _emoteSetSubscriptionKeys[key] = objectId;
     }
-    final result = _sendSubscriptionFrame(
-      type,
-      condition,
-      subscribe: subscribe,
-    );
-    if (type == 'emote_set.update' &&
-        subscribe &&
-        result == _SubscriptionSend.failed) {
+    final result = _sendSubscriptionFrame(type, condition, subscribe: subscribe);
+    if (type == 'emote_set.update' && subscribe && result == _SubscriptionSend.failed) {
       _interruptedEmoteSets.add(objectId);
     }
     return result;
@@ -672,19 +608,11 @@ class SevenTvEventClient {
   void _sendChannelSubscription(String channelId, {required bool subscribe}) {
     if (channelId.isEmpty) return;
     for (final type in _channelFeedTypes) {
-      _sendSubscriptionFrame(type, {
-        'ctx': 'channel',
-        'platform': 'TWITCH',
-        'id': channelId,
-      }, subscribe: subscribe);
+      _sendSubscriptionFrame(type, {'ctx': 'channel', 'platform': 'TWITCH', 'id': channelId}, subscribe: subscribe);
     }
   }
 
-  _SubscriptionSend _sendSubscriptionFrame(
-    String type,
-    Map<String, dynamic> condition, {
-    required bool subscribe,
-  }) {
+  _SubscriptionSend _sendSubscriptionFrame(String type, Map<String, dynamic> condition, {required bool subscribe}) {
     final key = _subscriptionKey(type, condition);
     if (subscribe) {
       if (!_hasSubscriptionRoom(key)) {
@@ -715,9 +643,7 @@ class SevenTvEventClient {
 
   bool _hasSubscriptionRoom(String key) {
     final limit = _subscriptionLimit;
-    if (limit == null ||
-        _sentSubscriptions.contains(key) ||
-        _sentSubscriptions.length < limit) {
+    if (limit == null || _sentSubscriptions.contains(key) || _sentSubscriptions.length < limit) {
       return true;
     }
     logDebug('7TV: subscription limit $limit reached, skipping $key');
@@ -790,9 +716,7 @@ class SevenTvEventClient {
             _rateLimitHit = true;
           } else if (code != null && _noReconnectCloseCodes.contains(code)) {
             _fatalCloseCode = code;
-            logDebug(
-              '7TV: end-of-stream code $code is fatal - will not reconnect',
-            );
+            logDebug('7TV: end-of-stream code $code is fatal - will not reconnect');
           }
           break;
       }
@@ -830,15 +754,12 @@ class SevenTvEventClient {
     final socket = _channel;
     _healthyTimer?.cancel();
     _healthyTimer = Timer(_healthyWindow, () {
-      if (identical(_run, run) &&
-          identical(_channel, socket) &&
-          _handshakeComplete) {
+      if (identical(_run, run) && identical(_channel, socket) && _handshakeComplete) {
         run?.opened();
       }
     });
     final ended = _sessionEndedAt;
-    if (_hadEstablishedSession &&
-        (ended == null || _now().difference(ended) >= _gapWindow)) {
+    if (_hadEstablishedSession && (ended == null || _now().difference(ended) >= _gapWindow)) {
       _gapEvidence = true;
     }
     _sessionEndedAt = null;
@@ -896,8 +817,7 @@ class SevenTvEventClient {
                 ?.whereType<Map<String, dynamic>>()
                 .map((e) {
                   final value = e['value'] as Map<String, dynamic>? ?? {};
-                  final oldValue =
-                      e['old_value'] as Map<String, dynamic>? ?? {};
+                  final oldValue = e['old_value'] as Map<String, dynamic>? ?? {};
                   final newName = value['name'] as String? ?? '';
                   final data = value['data'] as Map<String, dynamic>?;
                   final base = data?['name'] as String?;
@@ -935,15 +855,13 @@ class SevenTvEventClient {
         // Each updated connection nests the new active set id.
         final emitted = <String>{};
         for (final change in body['updated'] as List<dynamic>? ?? const []) {
-          if (change is! Map<String, dynamic> ||
-              change['key'] != 'connections') {
+          if (change is! Map<String, dynamic> || change['key'] != 'connections') {
             continue;
           }
           final nested = change['value'];
           if (nested is! List<dynamic>) continue;
           for (final field in nested) {
-            if (field is! Map<String, dynamic> ||
-                field['key'] != 'emote_set_id') {
+            if (field is! Map<String, dynamic> || field['key'] != 'emote_set_id') {
               continue;
             }
             final newId = field['value'] as String? ?? '';
@@ -991,12 +909,7 @@ class SevenTvEventClient {
         }
         if (imageUrl.isNotEmpty) {
           _cosmeticCreateCtrl.add(
-            SevenTvCosmeticCreateEvent(
-              cosmeticId: cosmeticId,
-              name: name,
-              imageUrl: imageUrl,
-              tooltip: tooltip,
-            ),
+            SevenTvCosmeticCreateEvent(cosmeticId: cosmeticId, name: name, imageUrl: imageUrl, tooltip: tooltip),
           );
         }
 
@@ -1005,10 +918,7 @@ class SevenTvEventClient {
         final obj = body['object'] as Map<String, dynamic>? ?? {};
         final cosmeticId = obj['ref_id'] as String? ?? '';
         final cosmeticKind = obj['kind'] as String? ?? '';
-        if (cosmeticId.isEmpty ||
-            (cosmeticKind != 'BADGE' &&
-                cosmeticKind != 'PAINT' &&
-                cosmeticKind != 'EMOTE_SET')) {
+        if (cosmeticId.isEmpty || (cosmeticKind != 'BADGE' && cosmeticKind != 'PAINT' && cosmeticKind != 'EMOTE_SET')) {
           break;
         }
         final userObj = obj['user'] as Map<String, dynamic>? ?? {};
@@ -1050,9 +960,7 @@ class SevenTvEventClient {
       if (!identical(_run, run) || !identical(_channel, socket)) return;
       final interval = _heartbeatInterval;
       if (interval == null || !_handshakeComplete) return;
-      final remaining =
-          Duration(milliseconds: 3 * interval) -
-          _now().difference(_lastHeartbeat);
+      final remaining = Duration(milliseconds: 3 * interval) - _now().difference(_lastHeartbeat);
       if (remaining <= Duration.zero) {
         logDebug('7TV heartbeat timeout - reconnecting');
         _endSocket(SocketEnd.dropped);
@@ -1120,8 +1028,7 @@ class SevenTvEventClient {
   }
 
   @visibleForTesting
-  void handleRawMessage(Map<String, dynamic> msg) =>
-      _handleMessage(jsonEncode(msg));
+  void handleRawMessage(Map<String, dynamic> msg) => _handleMessage(jsonEncode(msg));
 
   @visibleForTesting
   void emitDisconnected() {

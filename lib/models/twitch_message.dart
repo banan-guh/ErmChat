@@ -38,19 +38,9 @@ class GifAttachment {
   final int startIndex;
   final int endIndex;
 
-  const GifAttachment({
-    required this.gifId,
-    required this.url,
-    required this.startIndex,
-    required this.endIndex,
-  });
+  const GifAttachment({required this.gifId, required this.url, required this.startIndex, required this.endIndex});
 
-  Map<String, dynamic> toJson() => {
-    'gifId': gifId,
-    'url': url,
-    'startIndex': startIndex,
-    'endIndex': endIndex,
-  };
+  Map<String, dynamic> toJson() => {'gifId': gifId, 'url': url, 'startIndex': startIndex, 'endIndex': endIndex};
 
   factory GifAttachment.fromJson(Map<String, dynamic> json) => GifAttachment(
     gifId: json['gifId'] as String? ?? '',
@@ -151,8 +141,7 @@ class TwitchMessage {
 
   /// The text, Twitch emote positions and gifs as sent, when keyword rules
   /// rewrote them. The archive keeps these, so a rule never edits history.
-  ({String text, List<EmotePosition>? positions, List<GifAttachment>? gifs})?
-  sent;
+  ({String text, List<EmotePosition>? positions, List<GifAttachment>? gifs})? sent;
   final List<MessageBadge>? badges;
   final String? sourceBroadcasterId;
 
@@ -180,19 +169,12 @@ class TwitchMessage {
       }
       if (i == login.length) return displayName;
     }
-    return login.toLowerCase() == displayName.toLowerCase()
-        ? displayName
-        : '$login($displayName)';
+    return login.toLowerCase() == displayName.toLowerCase() ? displayName : '$login($displayName)';
   }
 
-  static ({String login, String displayName}) resolveUser({
-    required String login,
-    String? displayName,
-  }) {
+  static ({String login, String displayName}) resolveUser({required String login, String? displayName}) {
     final lowerLogin = login.toLowerCase();
-    final display = (displayName != null && displayName.isNotEmpty)
-        ? displayName
-        : lowerLogin;
+    final display = (displayName != null && displayName.isNotEmpty) ? displayName : lowerLogin;
     return (login: lowerLogin, displayName: display);
   }
 
@@ -291,9 +273,7 @@ class TwitchMessage {
     color: json['color'] as String?,
     timestamp: DateTime.tryParse(json['timestamp'] as String? ?? '')?.toLocal(),
     isSystem: json['isSystem'] as bool? ?? false,
-    systemAccent: (json['systemAccent'] as num?) != null
-        ? Color((json['systemAccent'] as num).toInt())
-        : null,
+    systemAccent: (json['systemAccent'] as num?) != null ? Color((json['systemAccent'] as num).toInt()) : null,
     isAction: json['isAction'] as bool? ?? false,
     isBanNotice: json['isBanNotice'] as bool? ?? false,
     messageId: json['messageId'] as String?,
@@ -330,11 +310,7 @@ class TwitchMessage {
             setId: e['setId'] as String? ?? '',
             versionId: e['versionId'] as String? ?? '',
             months: (e['months'] as num?)?.toInt(),
-            drawn: e['drawn'] is Map
-                ? BadgeVersion.fromJson(
-                    Map<String, dynamic>.from(e['drawn'] as Map),
-                  )
-                : null,
+            drawn: e['drawn'] is Map ? BadgeVersion.fromJson(Map<String, dynamic>.from(e['drawn'] as Map)) : null,
           ),
         )
         .toList(),

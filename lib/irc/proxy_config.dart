@@ -32,10 +32,7 @@ class ProxyConfig {
     if (host.contains(':')) {
       // IPv6: loopback, unique local (fc00::/7) and link local (fe80::/10).
       final h = host.toLowerCase();
-      return h == '::1' ||
-          h.startsWith('fc') ||
-          h.startsWith('fd') ||
-          RegExp(r'^fe[89ab]').hasMatch(h);
+      return h == '::1' || h.startsWith('fc') || h.startsWith('fd') || RegExp(r'^fe[89ab]').hasMatch(h);
     }
     final o = host.split('.').map(int.tryParse).toList();
     if (o.length != 4 || o.any((n) => n == null)) return false;
@@ -49,10 +46,7 @@ class ProxyConfig {
   }
 
   static ProxyConfig fromPrefs(Prefs prefs) {
-    return ProxyConfig(
-      enabled: Settings.proxyEnabled.value,
-      url: Settings.proxyUrl.value,
-    );
+    return ProxyConfig(enabled: Settings.proxyEnabled.value, url: Settings.proxyUrl.value);
   }
 
   Future<void> toPrefs(Prefs prefs) async {
@@ -61,8 +55,7 @@ class ProxyConfig {
   }
 
   @override
-  bool operator ==(Object other) =>
-      other is ProxyConfig && other.enabled == enabled && other.url == url;
+  bool operator ==(Object other) => other is ProxyConfig && other.enabled == enabled && other.url == url;
 
   @override
   int get hashCode => Object.hash(enabled, url);

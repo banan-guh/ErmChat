@@ -33,29 +33,17 @@ void main() {
     withClock(Clock(() => t), () {
       backoff.record('flaky', permanent: false);
       t = t.add(BadgeLoadBackoff.transientBase);
-      expect(
-        backoff.isBlocked('flaky'),
-        isFalse,
-        reason: 'the first transient failure waits only the base delay',
-      );
+      expect(backoff.isBlocked('flaky'), isFalse, reason: 'the first transient failure waits only the base delay');
 
       backoff.record('flaky', permanent: false);
       t = t.add(BadgeLoadBackoff.transientBase);
-      expect(
-        backoff.isBlocked('flaky'),
-        isTrue,
-        reason: 'the second consecutive failure doubles the delay',
-      );
+      expect(backoff.isBlocked('flaky'), isTrue, reason: 'the second consecutive failure doubles the delay');
 
       for (var i = 0; i < 10; i++) {
         backoff.record('flaky', permanent: false);
       }
       t = t.add(BadgeLoadBackoff.transientCap);
-      expect(
-        backoff.isBlocked('flaky'),
-        isFalse,
-        reason: 'the transient delay never exceeds the cap',
-      );
+      expect(backoff.isBlocked('flaky'), isFalse, reason: 'the transient delay never exceeds the cap');
     });
   });
 
@@ -67,11 +55,7 @@ void main() {
 
       backoff.record('url', permanent: false);
       t = t.add(BadgeLoadBackoff.transientBase);
-      expect(
-        backoff.isBlocked('url'),
-        isFalse,
-        reason: 'the strike count starts over after a good load',
-      );
+      expect(backoff.isBlocked('url'), isFalse, reason: 'the strike count starts over after a good load');
     });
   });
 
@@ -80,42 +64,20 @@ void main() {
       for (var i = 0; i < BadgeLoadBackoff.maxEntries + 5; i++) {
         backoff.record('u$i', permanent: true);
       }
-      expect(
-        backoff.isBlocked('u0'),
-        isFalse,
-        reason: 'the oldest records drop once the map is full',
-      );
+      expect(backoff.isBlocked('u0'), isFalse, reason: 'the oldest records drop once the map is full');
       expect(backoff.isBlocked('u${BadgeLoadBackoff.maxEntries + 4}'), isTrue);
     });
   });
 
   test('gone URLs and undecodable bytes are permanent', () {
-    expect(
-      BadgeLoadBackoff.isPermanent(const HttpExceptionWithStatus(404, '')),
-      isTrue,
-    );
-    expect(
-      BadgeLoadBackoff.isPermanent(const HttpExceptionWithStatus(410, '')),
-      isTrue,
-    );
-    expect(
-      BadgeLoadBackoff.isPermanent(const HttpExceptionWithStatus(403, '')),
-      isTrue,
-    );
-    expect(
-      BadgeLoadBackoff.isPermanent(Exception('Invalid image data')),
-      isTrue,
-    );
-    expect(
-      BadgeLoadBackoff.isPermanent(const HttpExceptionWithStatus(503, '')),
-      isFalse,
-    );
+    expect(BadgeLoadBackoff.isPermanent(const HttpExceptionWithStatus(404, '')), isTrue);
+    expect(BadgeLoadBackoff.isPermanent(const HttpExceptionWithStatus(410, '')), isTrue);
+    expect(BadgeLoadBackoff.isPermanent(const HttpExceptionWithStatus(403, '')), isTrue);
+    expect(BadgeLoadBackoff.isPermanent(Exception('Invalid image data')), isTrue);
+    expect(BadgeLoadBackoff.isPermanent(const HttpExceptionWithStatus(503, '')), isFalse);
     expect(BadgeLoadBackoff.isPermanent(TimeoutException('slow')), isFalse);
     expect(BadgeLoadBackoff.isPermanent(ClientException('offline')), isFalse);
     expect(BadgeLoadBackoff.isPermanent(SocketException('offline')), isFalse);
-    expect(
-      BadgeLoadBackoff.isPermanent(const HandshakeException('bad tls')),
-      isFalse,
-    );
+    expect(BadgeLoadBackoff.isPermanent(const HandshakeException('bad tls')), isFalse);
   });
 }

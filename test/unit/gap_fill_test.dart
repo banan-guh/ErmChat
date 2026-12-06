@@ -15,21 +15,9 @@ void main() {
     // (case, live since, expected messages): 4/s live, 0.01/s usual.
     final cases = [
       ('offline the whole gap', null, 0.01 * 12 * 3600),
-      (
-        'live for the last hour',
-        now.subtract(const Duration(hours: 1)),
-        4 * 3600 + 0.01 * 11 * 3600,
-      ),
-      (
-        'live for the last two minutes',
-        now.subtract(const Duration(minutes: 2)),
-        4 * 120 + 0.01 * (12 * 3600 - 120),
-      ),
-      (
-        'live since before the gap',
-        lastSeen.subtract(const Duration(hours: 1)),
-        4 * 12 * 3600,
-      ),
+      ('live for the last hour', now.subtract(const Duration(hours: 1)), 4 * 3600 + 0.01 * 11 * 3600),
+      ('live for the last two minutes', now.subtract(const Duration(minutes: 2)), 4 * 120 + 0.01 * (12 * 3600 - 120)),
+      ('live since before the gap', lastSeen.subtract(const Duration(hours: 1)), 4 * 12 * 3600),
     ];
     for (final (name, liveSince, expected) in cases) {
       expect(
@@ -45,11 +33,7 @@ void main() {
       );
     }
     expect(
-      expectedGapMessages(
-        lastSeen: lastSeen,
-        oldestFetched: now,
-        recentRate: 4,
-      ),
+      expectedGapMessages(lastSeen: lastSeen, oldestFetched: now, recentRate: 4),
       4 * 12 * 3600,
       reason: 'no archive rate falls back to the measured one',
     );
@@ -59,11 +43,7 @@ void main() {
     // (fetched, expected missing, fetch?)
     final cases = [(100, 300.0, true), (100, 500.0, true), (100, 700.0, false)];
     for (final (fetched, missing, fetch) in cases) {
-      expect(
-        shouldFetchGap(fetched, missing),
-        fetch,
-        reason: '$missing missing',
-      );
+      expect(shouldFetchGap(fetched, missing), fetch, reason: '$missing missing');
     }
   });
 
@@ -77,16 +57,10 @@ void main() {
     final rng = Random(7);
     double swing() => pow(2, rng.nextDouble() * 2 - 1).toDouble();
     // (profile, usual offline messages a second, live messages a second)
-    const profiles = [
-      ('tiny', 0.001, 0.2),
-      ('small', 0.01, 1.0),
-      ('mid', 0.05, 5.0),
-      ('big', 0.3, 30.0),
-    ];
+    const profiles = [('tiny', 0.001, 0.2), ('small', 0.01, 1.0), ('mid', 0.05, 5.0), ('big', 0.3, 30.0)];
     const gaps = [120, 600, 1800, 3600, 3 * 3600, 8 * 3600, 24 * 3600];
     final base = DateTime.utc(2026, 10, 19);
-    DateTime at(double s) =>
-        base.add(Duration(milliseconds: (s * 1000).round()));
+    DateTime at(double s) => base.add(Duration(milliseconds: (s * 1000).round()));
 
     const strategies = ['manual 100', 'manual 800', 'dynamic'];
     final tallies = {for (final m in strategies) m: _Tally()};
@@ -112,10 +86,7 @@ void main() {
             final missing = rows(0, gap.toDouble()).round();
             total++;
             if (missing <= robottyBuffer) fillable++;
-            for (final (name, count) in [
-              ('manual 100', 100),
-              ('manual 800', 800),
-            ]) {
+            for (final (name, count) in [('manual 100', 100), ('manual 800', 800)]) {
               final t = tallies[name]!..rows += count;
               if (missing <= count) t.filled++;
             }
@@ -125,16 +96,13 @@ void main() {
               continue;
             }
             // Where the newest page starts.
-            final liveRows = liveStart == null
-                ? 0.0
-                : rows(max(0, liveStart), gap.toDouble());
+            final liveRows = liveStart == null ? 0.0 : rows(max(0, liveStart), gap.toDouble());
             final oldest = liveStart == null
                 ? gap - page / off
                 : liveRows >= page
                 ? gap - page / on
                 : max(0, liveStart) - (page - liveRows) / off;
-            final measured =
-                page / (gap - oldest) * pow(2, rng.nextDouble() - 0.5);
+            final measured = page / (gap - oldest) * pow(2, rng.nextDouble() - 0.5);
             final expected = expectedGapMessages(
               lastSeen: base,
               oldestFetched: at(oldest),
@@ -153,8 +121,7 @@ void main() {
       }
     }
 
-    String pct(int n, int of) =>
-        '${(100 * n / max(1, of)).toStringAsFixed(1)}%'.padLeft(6);
+    String pct(int n, int of) => '${(100 * n / max(1, of)).toStringAsFixed(1)}%'.padLeft(6);
     // ignore: avoid_print
     print(
       [
@@ -176,10 +143,6 @@ void main() {
       reason: 'dynamic fills most of what loading 800 every time would',
     );
     expect(dynamic.rows, lessThan(big.rows / 3), reason: 'at a fraction of it');
-    expect(
-      dynamic.short / dynamic.fetches,
-      lessThan(0.05),
-      reason: 'gap fetches rarely come back short',
-    );
+    expect(dynamic.short / dynamic.fetches, lessThan(0.05), reason: 'gap fetches rarely come back short');
   });
 }

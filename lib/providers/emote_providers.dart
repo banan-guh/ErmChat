@@ -48,9 +48,7 @@ class EmoteStoreNotifier extends Notifier<EmoteState> {
   }
 }
 
-final emoteStateProvider = NotifierProvider<EmoteStoreNotifier, EmoteState>(
-  EmoteStoreNotifier.new,
-);
+final emoteStateProvider = NotifierProvider<EmoteStoreNotifier, EmoteState>(EmoteStoreNotifier.new);
 
 /// App-scope emote owners and config. Each is constructed once at app scope;
 /// [EmoteManager] receives the same instances through injection instead of
@@ -75,10 +73,7 @@ class EmoteFetchTierNotifier extends Notifier<EmoteFetchTier> {
   }
 }
 
-final emoteFetchTierProvider =
-    NotifierProvider<EmoteFetchTierNotifier, EmoteFetchTier>(
-      EmoteFetchTierNotifier.new,
-    );
+final emoteFetchTierProvider = NotifierProvider<EmoteFetchTierNotifier, EmoteFetchTier>(EmoteFetchTierNotifier.new);
 
 /// Disk-cache cap for emote images in MB. Written by the settings path,
 /// read by the image owner; the usage registry tracks it in entry units.
@@ -93,16 +88,13 @@ class EmoteCacheCapNotifier extends Notifier<int> {
   }
 }
 
-final emoteCacheCapProvider = NotifierProvider<EmoteCacheCapNotifier, int>(
-  EmoteCacheCapNotifier.new,
-);
+final emoteCacheCapProvider = NotifierProvider<EmoteCacheCapNotifier, int>(EmoteCacheCapNotifier.new);
 
 /// Emote network fetching and fetch policy.
 final emoteFetcherProvider = Provider<EmoteFetcher>((ref) {
   final fetcher = EmoteFetcher(
     tier: () => ref.read(emoteFetchTierProvider),
-    isProviderEnabled: (type) =>
-        ref.read(emoteVisibilityProvider).isProviderEnabled(type),
+    isProviderEnabled: (type) => ref.read(emoteVisibilityProvider).isProviderEnabled(type),
     accessToken: () => ref.read(twitchAuthProvider).accessToken,
     isMobile: () => ref.read(connectivityServiceProvider).isMobile,
     resolveOwnerLogins: ref.read(twitchApiProvider).getUserLoginsByIds,
@@ -112,32 +104,24 @@ final emoteFetcherProvider = Provider<EmoteFetcher>((ref) {
 });
 
 /// Usage history plus recents; also the image eviction policy.
-final Provider<EmoteUsageRegistry> emoteUsageRegistryProvider =
-    Provider<EmoteUsageRegistry>((ref) {
-      final usage = EmoteUsageRegistry(
-        // Registry bound tracks the disk cap in entry units, extrapolated from
-        // live image stats instead of a static per-emote guess.
-        capacity: () => ref
-            .read(emoteImagesProvider)
-            .estimatedEntriesForCap(
-              ref.read(emoteCacheCapProvider) * bytesPerMb,
-            ),
-      );
-      ref.onDispose(usage.dispose);
-      return usage;
-    });
+final Provider<EmoteUsageRegistry> emoteUsageRegistryProvider = Provider<EmoteUsageRegistry>((ref) {
+  final usage = EmoteUsageRegistry(
+    // Registry bound tracks the disk cap in entry units, extrapolated from
+    // live image stats instead of a static per-emote guess.
+    capacity: () => ref.read(emoteImagesProvider).estimatedEntriesForCap(ref.read(emoteCacheCapProvider) * bytesPerMb),
+  );
+  ref.onDispose(usage.dispose);
+  return usage;
+});
 
 /// Viewer and foreign 7TV personal sets.
-final Provider<SevenTvPersonalSets> sevenTvPersonalSetsProvider = Provider((
-  ref,
-) {
+final Provider<SevenTvPersonalSets> sevenTvPersonalSetsProvider = Provider((ref) {
   final store = ref.watch(emoteStoreProvider);
   final sets = SevenTvPersonalSets(
     fetcher: ref.watch(emoteFetcherProvider),
     metaStore: EmoteMetaStore.I,
     tier: () => ref.read(emoteFetchTierProvider),
-    isProviderEnabled: (type) =>
-        ref.read(emoteVisibilityProvider).isProviderEnabled(type),
+    isProviderEnabled: (type) => ref.read(emoteVisibilityProvider).isProviderEnabled(type),
     notifyChanged: () => store.notifyCatalogChanged(),
     viewerTwitchIdSource: () => ref.read(sessionProvider).userId,
   );
@@ -160,8 +144,7 @@ final emotePersistenceProvider = Provider<EmotePersistence>((ref) {
   final twitchSets = ref.watch(twitchEmoteSetsProvider);
   return EmotePersistence(
     tier: () => ref.read(emoteFetchTierProvider),
-    isAccountUnlock: (id) =>
-        twitchSets.isAccountUnlocked(id) || twitchSets.isCatalogUnlocked(id),
+    isAccountUnlock: (id) => twitchSets.isAccountUnlocked(id) || twitchSets.isCatalogUnlocked(id),
     metaStore: EmoteMetaStore.I,
   );
 });
@@ -172,14 +155,8 @@ final Provider<EmoteImages> emoteImagesProvider = Provider<EmoteImages>((ref) {
   final images = EmoteImages(policy: ref.watch(emoteUsageRegistryProvider));
   images.cacheCapMb = ref.read(emoteCacheCapProvider);
   images.setTier(ref.read(emoteFetchTierProvider));
-  final capSub = ref.listen(
-    emoteCacheCapProvider,
-    (_, next) => images.cacheCapMb = next,
-  );
-  final tierSub = ref.listen(
-    emoteFetchTierProvider,
-    (_, next) => images.setTier(next),
-  );
+  final capSub = ref.listen(emoteCacheCapProvider, (_, next) => images.cacheCapMb = next);
+  final tierSub = ref.listen(emoteFetchTierProvider, (_, next) => images.setTier(next));
   ref.onDispose(capSub.close);
   ref.onDispose(tierSub.close);
   ref.onDispose(images.dispose);

@@ -51,10 +51,7 @@ String _runKey(TwitchMessage msg) {
 /// join a run while each lands within [chatCompactSeconds] of the previous
 /// one and the run spans fewer than [chatCompactRows] rows. A run's summary
 /// is its first row. Excluded rows stay visible, uncounted.
-ChatCompaction compactChat(
-  List<TwitchMessage> rows, {
-  bool Function(TwitchMessage)? skip,
-}) {
+ChatCompaction compactChat(List<TwitchMessage> rows, {bool Function(TwitchMessage)? skip}) {
   final counts = <int, int>{};
   final hidden = <int, int>{};
   if (rows.isEmpty) return const ChatCompaction(counts: {}, hidden: {});
@@ -78,9 +75,7 @@ ChatCompaction compactChat(
     final run = runs[key];
     if (run != null) {
       final gap = msg.timestamp.difference(run.last).inMilliseconds;
-      if (gap >= 0 &&
-          gap < chatCompactSeconds * Duration.millisecondsPerSecond &&
-          i - run.start < chatCompactRows) {
+      if (gap >= 0 && gap < chatCompactSeconds * Duration.millisecondsPerSecond && i - run.start < chatCompactRows) {
         run.members.add(i);
         run.last = msg.timestamp;
         continue;

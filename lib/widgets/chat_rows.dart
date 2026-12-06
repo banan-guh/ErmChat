@@ -61,13 +61,7 @@ class ChatRows {
   final MessageBuilder messageBuilder;
 
   /// Opens the user profile sheet from the row's live context, so a cached tile never taps through a disposed page.
-  final void Function(
-    BuildContext context,
-    String login,
-    String? userId, {
-    String? displayName,
-  })
-  onShowUserProfile;
+  final void Function(BuildContext context, String login, String? userId, {String? displayName}) onShowUserProfile;
 
   /// Null disables the long-press message menu. Context as above.
   final void Function(BuildContext context, TwitchMessage)? onShowMessageMenu;
@@ -130,9 +124,7 @@ class ChatRows {
       return HeldMessageRow(
         message: msg,
         onDecide: (allow) => decide(msg, allow),
-        timestamp: showTimestamp
-            ? formatTimestamp(msg.timestamp, timestampFormat)
-            : null,
+        timestamp: showTimestamp ? formatTimestamp(msg.timestamp, timestampFormat) : null,
       );
     }
     if (!skipHides && (hides?.call(msg) ?? false)) {
@@ -144,14 +136,11 @@ class ChatRows {
     // System rows take no taps, reply line, paint, or embeds; the tile reads their body from systemBodyBuilder.
     final chatRow = !msg.isSystem;
     final summaryRow = summary && chatRow;
-    final nameCopy = chatRow && !summaryRow
-        ? messageBuilder.nameCopyGesture
-        : NameCopyGesture.off;
+    final nameCopy = chatRow && !summaryRow ? messageBuilder.nameCopyGesture : NameCopyGesture.off;
     final showsMenu = chatRow && !summaryRow && onShowMessageMenu != null;
     final takesTap = chatRow && onTapMessage != null;
     final takesCopy = chatRow && !summaryRow && onCopyMessage != null;
-    final copyOnLongPress =
-        Settings.messageTapBehavior.value == MessageTapBehavior.longPress;
+    final copyOnLongPress = Settings.messageTapBehavior.value == MessageTapBehavior.longPress;
     final showsImages = chatRow && messageBuilder.showImages;
     final showsReply =
         chatRow &&
@@ -171,35 +160,19 @@ class ChatRows {
       buildBadgeSpans: messageBuilder.buildBadgeSpans,
       buildMessageSpans: messageBuilder.buildMessageSpans,
       bodyIsCached: messageBuilder.bodyIsCached,
-      systemBodyBuilder: (msg, scale) => parseTextWithLinks(
-        msg.text,
-        linkWhitelist: linkWhitelist?.entries,
-        onEmailTap: messageBuilder.onEmailTap,
-      ),
+      systemBodyBuilder: (msg, scale) =>
+          parseTextWithLinks(msg.text, linkWhitelist: linkWhitelist?.entries, onEmailTap: messageBuilder.onEmailTap),
       onTapUser: chatRow && !summaryRow
-          ? (tileContext, login, userId) => onShowUserProfile(
-              tileContext,
-              login,
-              userId,
-              displayName: msg.displayName,
-            )
+          ? (tileContext, login, userId) => onShowUserProfile(tileContext, login, userId, displayName: msg.displayName)
           : null,
-      onDoubleTapUser: nameCopy == NameCopyGesture.doubleTap
-          ? (tileContext) => _copyUsername(tileContext, msg)
-          : null,
-      onLongPressUser: nameCopy == NameCopyGesture.longPress
-          ? (tileContext) => _copyUsername(tileContext, msg)
-          : null,
+      onDoubleTapUser: nameCopy == NameCopyGesture.doubleTap ? (tileContext) => _copyUsername(tileContext, msg) : null,
+      onLongPressUser: nameCopy == NameCopyGesture.longPress ? (tileContext) => _copyUsername(tileContext, msg) : null,
       onLongPress: copyOnLongPress && takesCopy
           ? (_) => onCopyMessage!(msg)
-          : (showsMenu
-                ? (tileContext) => onShowMessageMenu!(tileContext, msg)
-                : null),
+          : (showsMenu ? (tileContext) => onShowMessageMenu!(tileContext, msg) : null),
       onTap: onTapRow ?? (takesTap ? () => onTapMessage!(msg) : null),
       onDoubleTap: copyOnLongPress
-          ? (showsMenu
-                ? (tileContext) => onShowMessageMenu!(tileContext, msg)
-                : null)
+          ? (showsMenu ? (tileContext) => onShowMessageMenu!(tileContext, msg) : null)
           : (takesCopy ? (_) => onCopyMessage!(msg) : null),
       replyIndicator: showsReply ? _replyIndicator(context, msg, scale) : null,
       checkeredMessages: checkeredMessages,
@@ -212,18 +185,13 @@ class ChatRows {
       paintService: chatRow && !summaryRow ? paintService : null,
       showImages: showsImages,
       imageHeight: messageBuilder.imageHeight,
-      linkWhitelist:
-          linkWhitelist?.entries ?? messageBuilder.linkWhitelist.entries,
+      linkWhitelist: linkWhitelist?.entries ?? messageBuilder.linkWhitelist.entries,
       imageHosts: messageBuilder.imageHosts.resolvedEntries,
       repeatCount: repeatCount,
       isSummary: summaryRow,
     );
     final row = chatRow && flashRequest != null
-        ? _FlashHighlight(
-            request: flashRequest!,
-            time: msg.timestamp,
-            child: body,
-          )
+        ? _FlashHighlight(request: flashRequest!, time: msg.timestamp, child: body)
         : body;
     return RepaintBoundary(child: row);
   }
@@ -239,22 +207,11 @@ class ChatRows {
     }
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
-    final notice = ProviderScope.containerOf(
-      context,
-      listen: false,
-    ).read(chatNoticeProvider);
-    notice.show(
-      context.l10n.copiedValue(text.trimRight()),
-      actionLabel: context.l10n.paste,
-      onAction: notice.paste,
-    );
+    final notice = ProviderScope.containerOf(context, listen: false).read(chatNoticeProvider);
+    notice.show(context.l10n.copiedValue(text.trimRight()), actionLabel: context.l10n.paste, onAction: notice.paste);
   }
 
-  Widget _replyIndicator(
-    BuildContext context,
-    TwitchMessage msg,
-    double scale,
-  ) {
+  Widget _replyIndicator(BuildContext context, TwitchMessage msg, double scale) {
     final preview = formatReplyPreview(msg.replyToText ?? '');
     final variant = Theme.of(context).colorScheme.onSurfaceVariant;
     return Padding(
@@ -271,10 +228,7 @@ class ChatRows {
             SizedBox(width: 4 * scale),
             Flexible(
               child: Text(
-                context.l10n.replyingToUser(
-                  msg.replyToUser ?? context.l10n.unknownUser,
-                  preview,
-                ),
+                context.l10n.replyingToUser(msg.replyToUser ?? context.l10n.unknownUser, preview),
                 style: TextStyle(fontSize: 12 * scale, color: variant),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -288,12 +242,7 @@ class ChatRows {
 
 /// Switches a channel page between VOD replay chat and live chat; [live] means it shows live chat now.
 class VodChatButton extends StatelessWidget {
-  const VodChatButton({
-    super.key,
-    required this.live,
-    required this.heroTag,
-    required this.onPressed,
-  });
+  const VodChatButton({super.key, required this.live, required this.heroTag, required this.onPressed});
 
   final bool live;
   final Object heroTag;
@@ -306,22 +255,13 @@ class VodChatButton extends StatelessWidget {
     final tooltip = live ? l.vodChat : l.liveChat;
     return Tooltip(
       message: tooltip,
-      child: FloatingActionButton.small(
-        heroTag: heroTag,
-        onPressed: onPressed,
-        child: icon,
-      ),
+      child: FloatingActionButton.small(heroTag: heroTag, onPressed: onPressed, child: icon),
     );
   }
 }
 
 class ScrollDownButton extends StatelessWidget {
-  const ScrollDownButton({
-    super.key,
-    required this.atBottom,
-    required this.heroTag,
-    required this.onPressed,
-  });
+  const ScrollDownButton({super.key, required this.atBottom, required this.heroTag, required this.onPressed});
 
   final bool atBottom;
   final Object heroTag;
@@ -331,8 +271,7 @@ class ScrollDownButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
       duration: Motion.fast,
-      transitionBuilder: (child, animation) =>
-          FadeTransition(opacity: animation, child: child),
+      transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
       child: atBottom
           ? const SizedBox.shrink()
           : FloatingActionButton(
@@ -347,11 +286,7 @@ class ScrollDownButton extends StatelessWidget {
 
 /// Two soft pulses on the row a jump landed on, like a settings search jump; the controller stops at 1.
 class _FlashHighlight extends StatefulWidget {
-  const _FlashHighlight({
-    required this.request,
-    required this.time,
-    required this.child,
-  });
+  const _FlashHighlight({required this.request, required this.time, required this.child});
 
   final ValueListenable<FlashRequest?> request;
   final DateTime time;
@@ -361,8 +296,7 @@ class _FlashHighlight extends StatefulWidget {
   State<_FlashHighlight> createState() => _FlashHighlightState();
 }
 
-class _FlashHighlightState extends State<_FlashHighlight>
-    with SingleTickerProviderStateMixin {
+class _FlashHighlightState extends State<_FlashHighlight> with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1600),
@@ -394,8 +328,7 @@ class _FlashHighlightState extends State<_FlashHighlight>
   void _maybeFlash() {
     final request = widget.request.value;
     if (request == null || request.token == _handled) return;
-    if (request.time.millisecondsSinceEpoch !=
-        widget.time.millisecondsSinceEpoch) {
+    if (request.time.millisecondsSinceEpoch != widget.time.millisecondsSinceEpoch) {
       return;
     }
     _handled = request.token;
@@ -417,14 +350,10 @@ class _FlashHighlightState extends State<_FlashHighlight>
       child: widget.child,
       builder: (context, child) {
         final t = _pulse.value;
-        final strength = t == 0 || t == 1
-            ? 0.0
-            : math.sin(t * 2 * math.pi).abs();
+        final strength = t == 0 || t == 1 ? 0.0 : math.sin(t * 2 * math.pi).abs();
         return DecoratedBox(
           position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.16 * strength),
-          ),
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.16 * strength)),
           child: child,
         );
       },

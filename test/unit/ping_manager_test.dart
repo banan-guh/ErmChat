@@ -41,15 +41,12 @@ TwitchMessage msg(
   );
 }
 
-MessageBadge badge(String setId, [String version = '1']) =>
-    MessageBadge(setId: setId, versionId: version);
+MessageBadge badge(String setId, [String version = '1']) => MessageBadge(setId: setId, versionId: version);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<PingManager> makeManager([
-    Map<String, Object> initialPrefs = const {},
-  ]) async {
+  Future<PingManager> makeManager([Map<String, Object> initialPrefs = const {}]) async {
     SharedPreferences.setMockInitialValues(initialPrefs);
     final manager = PingManager();
     await manager.load();
@@ -93,10 +90,7 @@ void main() {
     test('matches whole word, @ prefix, case insensitive, not self', () async {
       final m = await makeManager();
       m.setAccount('forsen');
-      expect(
-        m.evaluate(msg('hey @forsen'))?.types,
-        contains(HighlightType.username),
-      );
+      expect(m.evaluate(msg('hey @forsen'))?.types, contains(HighlightType.username));
       expect(m.evaluate(msg('hello Forsen'))?.hasMention, isTrue);
       expect(m.evaluate(msg('forsenator')), isNull);
       // Self and system messages never ping.
@@ -108,18 +102,13 @@ void main() {
       final m = await makeManager();
       m.setAccount('xseb');
       m.setOwnDisplayName('Sebastian');
-      final state = m.evaluate(
-        msg('go Sebastian!', login: 'otheruser', displayName: 'Otheruser'),
-      );
+      final state = m.evaluate(msg('go Sebastian!', login: 'otheruser', displayName: 'Otheruser'));
       expect(state?.hasMention, isTrue);
       expect(m.evaluate(msg('go seb!', login: 'otheruser')), isNull);
       // A display name that only differs in casing from the login adds
       // nothing new and must not double-match.
       m.setOwnDisplayName('Xseb');
-      expect(
-        m.evaluate(msg('hey xseb', login: 'otheruser'))?.primary,
-        HighlightType.username,
-      );
+      expect(m.evaluate(msg('hey xseb', login: 'otheruser'))?.primary, HighlightType.username);
     });
 
     test('tint-only builtins stay out of @mentions', () async {
@@ -136,46 +125,26 @@ void main() {
   });
 
   group('custom keyword rules', () {
-    PingRule custom(String pattern, {bool enabled = true, bool word = false}) =>
-        PingRule(
-          id: 'c',
-          kind: PingRuleKind.message,
-          type: 'custom',
-          pattern: pattern,
-          enabled: enabled,
-          wordBoundary: word,
-        );
+    PingRule custom(String pattern, {bool enabled = true, bool word = false}) => PingRule(
+      id: 'c',
+      kind: PingRuleKind.message,
+      type: 'custom',
+      pattern: pattern,
+      enabled: enabled,
+      wordBoundary: word,
+    );
 
     for (final (name, rule, hits, misses) in [
-      (
-        'regex syntax is plain text',
-        custom('what?', word: true),
-        ['wait what?'],
-        ['wha', 'what'],
-      ),
-      (
-        'whole word anchors literals',
-        custom('cat', word: true),
-        ['petting the CAT'],
-        ['concatenate category'],
-      ),
-      (
-        'whole word anchors punctuation',
-        custom(':)', word: true),
-        ['nice :)'],
-        ['nice:)'],
-      ),
+      ('regex syntax is plain text', custom('what?', word: true), ['wait what?'], ['wha', 'what']),
+      ('whole word anchors literals', custom('cat', word: true), ['petting the CAT'], ['concatenate category']),
+      ('whole word anchors punctuation', custom(':)', word: true), ['nice :)'], ['nice:)']),
     ]) {
       test(name, () async {
         final m = await makeManager();
         m.setAccount('me');
         m.upsertRule(rule);
         for (final text in hits) {
-          expect(
-            m.evaluate(msg(text))?.types,
-            contains(HighlightType.custom),
-            reason: text,
-          );
+          expect(m.evaluate(msg(text))?.types, contains(HighlightType.custom), reason: text);
         }
         for (final text in misses) {
           expect(m.evaluate(msg(text)), isNull, reason: text);
@@ -210,14 +179,7 @@ void main() {
       expect(state?.tinted, isFalse);
 
       // A tinting rule on the same line colors it with its own color.
-      m.upsertRule(
-        const PingRule(
-          id: 'pog',
-          kind: PingRuleKind.message,
-          pattern: 'pog',
-          colorArgb: 0xFF64B5F6,
-        ),
-      );
+      m.upsertRule(const PingRule(id: 'pog', kind: PingRuleKind.message, pattern: 'pog', colorArgb: 0xFF64B5F6));
       final both = m.evaluate(msg('KEKW pog'));
       expect(both?.tinted, isTrue);
       expect(both?.customColor, const Color(0xFF64B5F6));
@@ -242,56 +204,25 @@ void main() {
       expect(m.evaluate(msg('buy stuff', login: 'other')), isNull);
       final hit = msg('hey', badges: [badge('vip')]);
       expect(m.evaluate(hit)?.types, contains(HighlightType.badge));
-      expect(
-        m.evaluate(hit)?.hasMention,
-        isFalse,
-        reason: 'badges tint only, never fill @mentions',
-      );
+      expect(m.evaluate(hit)?.hasMention, isFalse, reason: 'badges tint only, never fill @mentions');
       expect(m.evaluate(msg('hey', badges: [badge('moderator')])), isNull);
 
-      m.upsertRule(
-        const PingRule(
-          id: 'bl1',
-          kind: PingRuleKind.blacklist,
-          pattern: 'spammy',
-        ),
-      );
+      m.upsertRule(const PingRule(id: 'bl1', kind: PingRuleKind.blacklist, pattern: 'spammy'));
       expect(m.evaluate(msg('buy stuff', login: 'Spammy')), isNull);
     });
 
     test('redemption, elevated, first message builtins', () async {
       final m = await managerWith([]);
-      expect(
-        m.evaluate(msg('for the reward', customRewardId: 'rew-1'))?.primary,
-        HighlightType.redemption,
-      );
+      expect(m.evaluate(msg('for the reward', customRewardId: 'rew-1'))?.primary, HighlightType.redemption);
       // Twitch flags its own paid redemptions via msg-id on the wire.
-      for (final id in [
-        'highlighted-message',
-        'gigantified-emote-message',
-        'animated-message',
-      ]) {
-        expect(
-          m.evaluate(msg('reward!', msgId: id))?.primary,
-          HighlightType.redemption,
-          reason: id,
-        );
+      for (final id in ['highlighted-message', 'gigantified-emote-message', 'animated-message']) {
+        expect(m.evaluate(msg('reward!', msgId: id))?.primary, HighlightType.redemption, reason: id);
       }
-      expect(
-        m.evaluate(msg('big money', pinnedPaidAmount: '500'))?.primary,
-        HighlightType.elevated,
-      );
-      expect(
-        m.evaluate(msg('first!!!', isFirstMessage: true))?.primary,
-        HighlightType.firstMsg,
-      );
+      expect(m.evaluate(msg('big money', pinnedPaidAmount: '500'))?.primary, HighlightType.elevated);
+      expect(m.evaluate(msg('first!!!', isFirstMessage: true))?.primary, HighlightType.firstMsg);
       final approved = m.evaluate(msg('SCHIZO', automodApproved: true));
       expect(approved?.primary, HighlightType.automod);
-      expect(
-        approved?.hasMention,
-        isFalse,
-        reason: 'the approval tint never fills @mentions',
-      );
+      expect(approved?.hasMention, isFalse, reason: 'the approval tint never fills @mentions');
     });
   });
 
@@ -299,30 +230,15 @@ void main() {
     test('direct replies and replies onto own messages ping', () async {
       final m = await makeManager();
       m.setAccount('forsen');
-      expect(
-        m.evaluate(msg('a reply', replyToUser: 'Forsen'))?.primary,
-        HighlightType.reply,
-      );
+      expect(m.evaluate(msg('a reply', replyToUser: 'Forsen'))?.primary, HighlightType.reply);
       m.registerOwnMessage('forsen', 'own-1', threadRootId: 'root-1');
-      expect(
-        m.evaluate(msg('chained', replyToParentId: 'own-1'))?.primary,
-        HighlightType.reply,
-      );
-      expect(
-        m.evaluate(msg('threaded', replyThreadRootId: 'root-1'))?.primary,
-        HighlightType.reply,
-      );
+      expect(m.evaluate(msg('chained', replyToParentId: 'own-1'))?.primary, HighlightType.reply);
+      expect(m.evaluate(msg('threaded', replyThreadRootId: 'root-1'))?.primary, HighlightType.reply);
       // A thread rooted at our own message counts as one we are in.
       m.registerOwnMessage('forsen', 'own-2');
-      expect(
-        m.evaluate(msg('in my thread', replyThreadRootId: 'own-2'))?.primary,
-        HighlightType.reply,
-      );
+      expect(m.evaluate(msg('in my thread', replyThreadRootId: 'own-2'))?.primary, HighlightType.reply);
       // Participation is per channel.
-      expect(
-        m.evaluate(msg('chained', channel: 'chan2', replyToParentId: 'own-1')),
-        isNull,
-      );
+      expect(m.evaluate(msg('chained', channel: 'chan2', replyToParentId: 'own-1')), isNull);
     });
 
     test('replies and threads toggle separately', () async {
@@ -331,29 +247,22 @@ void main() {
       m.registerOwnMessage('forsen', 'own-1', threadRootId: 'root-1');
       final thread = m.rules.firstWhere((r) => r.id == 'builtin_thread');
       m.upsertRule(thread.copyWith(enabled: false));
-      expect(
-        m.evaluate(msg('threaded', replyThreadRootId: 'root-1')),
-        isNull,
-        reason: 'thread rule off',
-      );
+      expect(m.evaluate(msg('threaded', replyThreadRootId: 'root-1')), isNull, reason: 'thread rule off');
       expect(m.evaluate(msg('direct', replyToParentId: 'own-1')), isNotNull);
     });
 
-    test(
-      'rules saved before the thread split inherit the reply rule',
-      () async {
-        final m = await makeManager({
-          'ping_rules_v1':
-              '[{"id":"builtin_reply","kind":"message","type":"reply",'
-              '"enabled":true,"notify":false,"color":4293212469}]',
-        });
-        final ids = m.rules.map((r) => r.id).toList();
-        expect(ids, ['builtin_reply', 'builtin_thread', 'builtin_automod']);
-        final thread = m.rules.firstWhere((r) => r.id == 'builtin_thread');
-        expect(thread.notify, isFalse);
-        expect(thread.colorArgb, 4293212469);
-      },
-    );
+    test('rules saved before the thread split inherit the reply rule', () async {
+      final m = await makeManager({
+        'ping_rules_v1':
+            '[{"id":"builtin_reply","kind":"message","type":"reply",'
+            '"enabled":true,"notify":false,"color":4293212469}]',
+      });
+      final ids = m.rules.map((r) => r.id).toList();
+      expect(ids, ['builtin_reply', 'builtin_thread', 'builtin_automod']);
+      final thread = m.rules.firstWhere((r) => r.id == 'builtin_thread');
+      expect(thread.notify, isFalse);
+      expect(thread.colorArgb, 4293212469);
+    });
 
     test('rules saved before the automod event gain it enabled', () async {
       final m = await makeManager({
@@ -363,32 +272,23 @@ void main() {
       });
       final automod = m.rules.firstWhere((r) => r.id == 'builtin_automod');
       expect(automod.enabled, isTrue);
-      expect(
-        m.evaluate(msg('approved', automodApproved: true))?.primary,
-        HighlightType.automod,
-      );
+      expect(m.evaluate(msg('approved', automodApproved: true))?.primary, HighlightType.automod);
     });
 
-    test(
-      'switching accounts drops the departed account learned state',
-      () async {
-        final m = await makeManager();
-        m.setAccount('forsen');
-        m.setOwnDisplayName('ForsenFan');
-        m.registerOwnMessage('forsen', 'own-1', threadRootId: 'root-1');
+    test('switching accounts drops the departed account learned state', () async {
+      final m = await makeManager();
+      m.setAccount('forsen');
+      m.setOwnDisplayName('ForsenFan');
+      m.registerOwnMessage('forsen', 'own-1', threadRootId: 'root-1');
 
-        m.setAccount('xseb');
+      m.setAccount('xseb');
 
-        // The old display name no longer pings...
-        expect(m.evaluate(msg('hi ForsenFan')), isNull);
-        // ...and the old reply-participation registries are gone too.
-        expect(m.evaluate(msg('chained', replyToParentId: 'own-1')), isNull);
-        expect(
-          m.evaluate(msg('threaded', replyThreadRootId: 'root-1')),
-          isNull,
-        );
-      },
-    );
+      // The old display name no longer pings...
+      expect(m.evaluate(msg('hi ForsenFan')), isNull);
+      // ...and the old reply-participation registries are gone too.
+      expect(m.evaluate(msg('chained', replyToParentId: 'own-1')), isNull);
+      expect(m.evaluate(msg('threaded', replyThreadRootId: 'root-1')), isNull);
+    });
   });
 
   test('mention terms cover every mention evaluate finds', () async {
@@ -397,21 +297,14 @@ void main() {
     m.setOwnDisplayName('Mé');
     for (final r in const [
       PingRule(id: 'c1', kind: PingRuleKind.message, pattern: 'ermchat'),
-      PingRule(
-        id: 'c2',
-        kind: PingRuleKind.message,
-        pattern: 'tint only',
-        mention: false,
-      ),
+      PingRule(id: 'c2', kind: PingRuleKind.message, pattern: 'tint only', mention: false),
       PingRule(id: 'u1', kind: PingRuleKind.user, pattern: 'Friend'),
     ]) {
       m.upsertRule(r);
     }
     final terms = m.mentionTerms();
     bool covered(TwitchMessage x) =>
-        terms.texts.any(
-          (t) => x.text.toLowerCase().contains(t.toLowerCase()),
-        ) ||
+        terms.texts.any((t) => x.text.toLowerCase().contains(t.toLowerCase())) ||
         terms.logins.contains(x.login.toLowerCase());
     final rows = [
       msg('hi me'),
@@ -427,31 +320,16 @@ void main() {
         expect(covered(x), isTrue, reason: 'archive lookup misses "${x.text}"');
       }
     }
-    expect(
-      covered(msg('a tint only text')),
-      isFalse,
-      reason: 'non-mention rules do not widen the lookup',
-    );
+    expect(covered(msg('a tint only text')), isFalse, reason: 'non-mention rules do not widen the lookup');
   });
 
   test('notify aggregates and mention tier wins priority', () async {
     final m = await makeManager();
     m.setAccount('forsen');
-    m.upsertRule(
-      const PingRule(
-        id: 'n1',
-        kind: PingRuleKind.message,
-        type: 'custom',
-        pattern: 'alert',
-        notify: true,
-      ),
-    );
+    m.upsertRule(const PingRule(id: 'n1', kind: PingRuleKind.message, type: 'custom', pattern: 'alert', notify: true));
     // Redemption alone never notifies; with a notifying keyword it must.
     expect(m.evaluate(msg('alert x', customRewardId: 'r'))?.notify, isTrue);
-    expect(
-      m.evaluate(msg('no keywords', customRewardId: 'r'))?.notify,
-      isFalse,
-    );
+    expect(m.evaluate(msg('no keywords', customRewardId: 'r'))?.notify, isFalse);
     final both = m.evaluate(msg('forsen', customRewardId: 'r'));
     expect(both?.primary, HighlightType.username);
     expect(both?.hasMention, isTrue);
@@ -459,22 +337,13 @@ void main() {
 
   test('moving a rule up makes its color win within the type', () async {
     final m = await makeManager();
-    PingRule kw(String id, int argb) => PingRule(
-      id: id,
-      kind: PingRuleKind.message,
-      pattern: 'pog',
-      colorArgb: argb,
-    );
+    PingRule kw(String id, int argb) => PingRule(id: id, kind: PingRuleKind.message, pattern: 'pog', colorArgb: argb);
     m.upsertRule(kw('a', 0xFF111111));
     m.upsertRule(kw('b', 0xFF222222));
     expect(m.evaluate(msg('pog'))?.customColor, const Color(0xFF111111));
     final before = m.rules.map((r) => r.id).toList();
     m.reorderRules(['b', 'a']);
-    expect(
-      m.evaluate(msg('pog'))?.customColor,
-      const Color(0xFF222222),
-      reason: 'the rule moved above wins the color',
-    );
+    expect(m.evaluate(msg('pog'))?.customColor, const Color(0xFF222222), reason: 'the rule moved above wins the color');
     expect(m.rules.map((r) => r.id).toList(), [
       ...before.sublist(0, before.length - 2),
       'b',
@@ -485,20 +354,8 @@ void main() {
     // by which was stored first.
     final t = await makeManager();
     for (final rule in const [
-      PingRule(
-        id: 'u',
-        kind: PingRuleKind.user,
-        pattern: 'otheruser',
-        colorArgb: 0xFF333333,
-        mention: false,
-      ),
-      PingRule(
-        id: 'k',
-        kind: PingRuleKind.message,
-        pattern: 'pog',
-        colorArgb: 0xFF444444,
-        mention: false,
-      ),
+      PingRule(id: 'u', kind: PingRuleKind.user, pattern: 'otheruser', colorArgb: 0xFF333333, mention: false),
+      PingRule(id: 'k', kind: PingRuleKind.message, pattern: 'pog', colorArgb: 0xFF444444, mention: false),
     ]) {
       t.upsertRule(rule);
     }
@@ -512,19 +369,8 @@ void main() {
   test('system highlights outrank colored user rules', () async {
     final m = await makeManager();
     m.setAccount('forsen');
-    m.upsertRule(
-      const PingRule(
-        id: 'k',
-        kind: PingRuleKind.message,
-        pattern: 'pog',
-        colorArgb: 0xFF64B5F6,
-      ),
-    );
-    expect(
-      m.evaluate(msg('pog'))?.customColor,
-      const Color(0xFF64B5F6),
-      reason: 'keyword alone keeps its color',
-    );
+    m.upsertRule(const PingRule(id: 'k', kind: PingRuleKind.message, pattern: 'pog', colorArgb: 0xFF64B5F6));
+    expect(m.evaluate(msg('pog'))?.customColor, const Color(0xFF64B5F6), reason: 'keyword alone keeps its color');
     for (final hit in [msg('pog forsen'), msg('pog', isFirstMessage: true)]) {
       final state = m.evaluate(hit);
       expect(state?.primary, isNot(HighlightType.custom), reason: hit.text);

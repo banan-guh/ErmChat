@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 // channel pager: side effects fire when a drag crosses the 50% point
 // instead of waiting for the settle animation.
 class TabDragFocus {
-  TabDragFocus({required this.tab, required this.onFocusChanged})
-    : _lastReported = tab().index;
+  TabDragFocus({required this.tab, required this.onFocusChanged}) : _lastReported = tab().index;
 
   final TabController Function() tab;
   final ValueChanged<int> onFocusChanged;
@@ -34,13 +33,11 @@ class TabDragFocus {
     final metrics = notification.metrics;
     if (metrics is! PageMetrics || metrics.page == null) return false;
     final count = tab().length;
-    if (notification is ScrollStartNotification &&
-        notification.dragDetails != null) {
+    if (notification is ScrollStartNotification && notification.dragDetails != null) {
       _dragging = true;
       _warpTarget = null;
     }
-    if (notification is ScrollUpdateNotification &&
-        (notification.dragDetails != null || !tab().indexIsChanging)) {
+    if (notification is ScrollUpdateNotification && (notification.dragDetails != null || !tab().indexIsChanging)) {
       final nearest = metrics.page!.round().clamp(0, count - 1);
       if (_dragging || _inFlight) {
         dragFocus.value = nearest;
@@ -65,11 +62,8 @@ class TabDragFocus {
         // don't latch _inFlight or settle syncs strand forever.
         _dragging = false;
         final page = metrics.page!;
-        final velocity = notification.dragDetails!.velocity.pixelsPerSecond.dx
-            .abs();
-        _inFlight =
-            dragFocus.value != null &&
-            (page != page.roundToDouble() || velocity > 0);
+        final velocity = notification.dragDetails!.velocity.pixelsPerSecond.dx.abs();
+        _inFlight = dragFocus.value != null && (page != page.roundToDouble() || velocity > 0);
       } else {
         // Ballistic rest: resolve a pending flight to the honest position.
         _dragging = false;

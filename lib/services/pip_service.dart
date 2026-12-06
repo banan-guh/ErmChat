@@ -34,8 +34,7 @@ class PipService {
     }
   }
 
-  PipService({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel('ermchat/pip');
+  PipService({MethodChannel? channel}) : _channel = channel ?? const MethodChannel('ermchat/pip');
 
   Future<void> _onMethodCall(MethodCall call) async {
     switch (call.method) {

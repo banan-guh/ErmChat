@@ -11,8 +11,7 @@ import 'archive_io.dart';
 final _split = RegExp(r'[^\p{L}\p{N}_]+', unicode: true);
 
 /// Lowercased words of [text]: runs of letters, digits and underscores.
-Iterable<String> searchWords(String text) =>
-    text.toLowerCase().split(_split).where((w) => w.isNotEmpty);
+Iterable<String> searchWords(String text) => text.toLowerCase().split(_split).where((w) => w.isNotEmpty);
 
 const int _listRaw = 0;
 const int _listDeflated = 1;
@@ -71,9 +70,8 @@ List<int> decodeWordList(Uint8List data) {
 }
 
 /// Packs a run of new vocabulary words.
-Uint8List encodeVocabChunk(List<String> words) => Uint8List.fromList(
-  ZLibCodec(level: 6, raw: true).encode(utf8.encode(words.join('\n'))),
-);
+Uint8List encodeVocabChunk(List<String> words) =>
+    Uint8List.fromList(ZLibCodec(level: 6, raw: true).encode(utf8.encode(words.join('\n'))));
 
 List<String> decodeVocabChunk(Uint8List data) {
   try {

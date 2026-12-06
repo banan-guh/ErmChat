@@ -10,10 +10,7 @@ import 'events.dart';
 /// instance per transport: it subscribes to the transport's [onNotification]
 /// stream and routes each frame by `subscription_type`.
 class EventSubDecoder {
-  EventSubDecoder(
-    Stream<Map<String, dynamic>> source, {
-    this._now = DateTime.now,
-  }) {
+  EventSubDecoder(Stream<Map<String, dynamic>> source, {this._now = DateTime.now}) {
     _subscription = source.listen(_onNotification);
   }
 
@@ -39,46 +36,21 @@ class EventSubDecoder {
     return false;
   }
 
-  final _moderationController = StreamController<ModerationEvent>.broadcast(
-    sync: true,
-  );
-  final _automodHeldController = StreamController<AutomodHeldEvent>.broadcast(
-    sync: true,
-  );
-  final _hypeTrainController = StreamController<HypeTrainEvent>.broadcast(
-    sync: true,
-  );
+  final _moderationController = StreamController<ModerationEvent>.broadcast(sync: true);
+  final _automodHeldController = StreamController<AutomodHeldEvent>.broadcast(sync: true);
+  final _hypeTrainController = StreamController<HypeTrainEvent>.broadcast(sync: true);
   final _pollController = StreamController<PollEvent>.broadcast(sync: true);
-  final _predictionController = StreamController<PredictionEvent>.broadcast(
-    sync: true,
-  );
-  final _shieldModeController = StreamController<ShieldModeEvent>.broadcast(
-    sync: true,
-  );
-  final _shoutoutController = StreamController<ShoutoutEvent>.broadcast(
-    sync: true,
-  );
-  final _warningController = StreamController<WarningEvent>.broadcast(
-    sync: true,
-  );
-  final _unbanRequestController = StreamController<UnbanRequestEvent>.broadcast(
-    sync: true,
-  );
-  final _automodTermsController = StreamController<AutomodTermsEvent>.broadcast(
-    sync: true,
-  );
-  final _automodSettingsController =
-      StreamController<AutomodSettingsEvent>.broadcast(sync: true);
-  final _suspiciousUserController =
-      StreamController<SuspiciousUserEvent>.broadcast(sync: true);
-  final _pointRewardController = StreamController<PointRewardEvent>.broadcast(
-    sync: true,
-  );
-  final _pointRedemptionController =
-      StreamController<PointRedemptionEvent>.broadcast(sync: true);
-  final _whisperController = StreamController<WhisperEvent>.broadcast(
-    sync: true,
-  );
+  final _predictionController = StreamController<PredictionEvent>.broadcast(sync: true);
+  final _shieldModeController = StreamController<ShieldModeEvent>.broadcast(sync: true);
+  final _shoutoutController = StreamController<ShoutoutEvent>.broadcast(sync: true);
+  final _warningController = StreamController<WarningEvent>.broadcast(sync: true);
+  final _unbanRequestController = StreamController<UnbanRequestEvent>.broadcast(sync: true);
+  final _automodTermsController = StreamController<AutomodTermsEvent>.broadcast(sync: true);
+  final _automodSettingsController = StreamController<AutomodSettingsEvent>.broadcast(sync: true);
+  final _suspiciousUserController = StreamController<SuspiciousUserEvent>.broadcast(sync: true);
+  final _pointRewardController = StreamController<PointRewardEvent>.broadcast(sync: true);
+  final _pointRedemptionController = StreamController<PointRedemptionEvent>.broadcast(sync: true);
+  final _whisperController = StreamController<WhisperEvent>.broadcast(sync: true);
 
   Stream<ModerationEvent> get onModeration => _moderationController.stream;
   Stream<AutomodHeldEvent> get onAutomodHeld => _automodHeldController.stream;
@@ -88,17 +60,12 @@ class EventSubDecoder {
   Stream<ShieldModeEvent> get onShieldMode => _shieldModeController.stream;
   Stream<ShoutoutEvent> get onShoutout => _shoutoutController.stream;
   Stream<WarningEvent> get onWarning => _warningController.stream;
-  Stream<UnbanRequestEvent> get onUnbanRequest =>
-      _unbanRequestController.stream;
-  Stream<AutomodTermsEvent> get onAutomodTerms =>
-      _automodTermsController.stream;
-  Stream<AutomodSettingsEvent> get onAutomodSettings =>
-      _automodSettingsController.stream;
-  Stream<SuspiciousUserEvent> get onSuspiciousUser =>
-      _suspiciousUserController.stream;
+  Stream<UnbanRequestEvent> get onUnbanRequest => _unbanRequestController.stream;
+  Stream<AutomodTermsEvent> get onAutomodTerms => _automodTermsController.stream;
+  Stream<AutomodSettingsEvent> get onAutomodSettings => _automodSettingsController.stream;
+  Stream<SuspiciousUserEvent> get onSuspiciousUser => _suspiciousUserController.stream;
   Stream<PointRewardEvent> get onPointReward => _pointRewardController.stream;
-  Stream<PointRedemptionEvent> get onPointRedemption =>
-      _pointRedemptionController.stream;
+  Stream<PointRedemptionEvent> get onPointRedemption => _pointRedemptionController.stream;
   Stream<WhisperEvent> get onWhisper => _whisperController.stream;
 
   void setChannelMapping(String broadcasterUserId, String channelName) {
@@ -107,8 +74,7 @@ class EventSubDecoder {
 
   /// Drops the broadcaster mapping of a left channel; late frames for it
   /// resolve to no channel.
-  void forgetChannel(String channelName) =>
-      _channelUserIds.removeWhere((_, name) => name == channelName);
+  void forgetChannel(String channelName) => _channelUserIds.removeWhere((_, name) => name == channelName);
 
   String? _channelFromPayload(Map<String, dynamic> msg) {
     final payload = msg['payload'] as Map<String, dynamic>?;
@@ -160,9 +126,7 @@ class EventSubDecoder {
 
   AutomodTermsAction _automodTermsAction(String wire) => switch (wire) {
     'add' || 'add_blocked' || 'add_permitted' => AutomodTermsAction.add,
-    'remove' ||
-    'remove_blocked' ||
-    'remove_permitted' => AutomodTermsAction.remove,
+    'remove' || 'remove_blocked' || 'remove_permitted' => AutomodTermsAction.remove,
     _ => AutomodTermsAction.unknown,
   };
 
@@ -208,37 +172,25 @@ class EventSubDecoder {
 
     if (type.startsWith('channel.hype_train.')) {
       if (channel == null) return;
-      _emitHypeTrain(
-        channel,
-        event,
-        type.substring('channel.hype_train.'.length),
-      );
+      _emitHypeTrain(channel, event, type.substring('channel.hype_train.'.length));
     } else if (type.startsWith('channel.poll.')) {
       if (channel == null) return;
       _emitPoll(channel, event, type.substring('channel.poll.'.length));
     } else if (type.startsWith('channel.prediction.')) {
       if (channel == null) return;
-      _emitPrediction(
-        channel,
-        event,
-        type.substring('channel.prediction.'.length),
-      );
+      _emitPrediction(channel, event, type.substring('channel.prediction.'.length));
     } else if (type == 'channel.moderate') {
       _emitModeration(channel, event);
-    } else if (type == 'channel.shield_mode.begin' ||
-        type == 'channel.shield_mode.end') {
+    } else if (type == 'channel.shield_mode.begin' || type == 'channel.shield_mode.end') {
       if (channel == null) return;
       _emitShieldMode(channel, event, type.endsWith('.begin'));
-    } else if (type == 'channel.shoutout.create' ||
-        type == 'channel.shoutout.receive') {
+    } else if (type == 'channel.shoutout.create' || type == 'channel.shoutout.receive') {
       if (channel == null) return;
       _emitShoutout(channel, event, type.endsWith('.create'));
-    } else if (type == 'channel.warning.send' ||
-        type == 'channel.warning.acknowledge') {
+    } else if (type == 'channel.warning.send' || type == 'channel.warning.acknowledge') {
       if (channel == null) return;
       _emitWarning(channel, event, type.endsWith('.send'));
-    } else if (type == 'channel.unban_request.create' ||
-        type == 'channel.unban_request.resolve') {
+    } else if (type == 'channel.unban_request.create' || type == 'channel.unban_request.resolve') {
       if (channel == null) return;
       _emitUnbanRequest(channel, event, type.endsWith('.create'));
     } else if (type == 'automod.terms.update') {
@@ -247,8 +199,7 @@ class EventSubDecoder {
     } else if (type == 'automod.settings.update') {
       if (channel == null) return;
       _emitAutomodSettings(channel, event);
-    } else if (type == 'channel.suspicious_user.message' ||
-        type == 'channel.suspicious_user.update') {
+    } else if (type == 'channel.suspicious_user.message' || type == 'channel.suspicious_user.update') {
       if (channel == null) return;
       _emitSuspiciousUser(channel, event, type.endsWith('.message'));
     } else if (type == 'channel.channel_points_custom_reward.add' ||
@@ -289,18 +240,12 @@ class EventSubDecoder {
     );
   }
 
-  void _emitAutomodHeld(
-    String channel,
-    Map<String, dynamic> event,
-    String status,
-  ) {
+  void _emitAutomodHeld(String channel, Map<String, dynamic> event, String status) {
     final messageId = event['message_id'] as String?;
     if (messageId == null || messageId.isEmpty) return;
     // v1 sends message as a bare string; v2 nests it in a message object.
     final message = event['message'];
-    final text = message is String
-        ? message
-        : (message as Map?)?['text'] as String? ?? '';
+    final text = message is String ? message : (message as Map?)?['text'] as String? ?? '';
     // v2 nests the category in the automod object; blocked-term holds have
     // no category, so the reason ('blocked_term') stands in.
     final automod = event['automod'] as Map?;
@@ -312,10 +257,7 @@ class EventSubDecoder {
         userLogin: event['user_login'] as String? ?? '',
         text: text,
         category:
-            automod?['category'] as String? ??
-            event['category'] as String? ??
-            event['reason'] as String? ??
-            'automod',
+            automod?['category'] as String? ?? event['category'] as String? ?? event['reason'] as String? ?? 'automod',
         status: status,
         heldAt: heldAt?.toUtc(),
       ),
@@ -361,12 +303,7 @@ class EventSubDecoder {
     for (final c in (event['choices'] as List? ?? const [])) {
       if (c is! Map<String, dynamic>) continue;
       final m = c;
-      choices.add(
-        PollChoice(
-          title: m['title'] as String? ?? '',
-          votes: m['votes'] as int? ?? 0,
-        ),
-      );
+      choices.add(PollChoice(title: m['title'] as String? ?? '', votes: m['votes'] as int? ?? 0));
     }
     _pollController.add(
       PollEvent(
@@ -380,11 +317,7 @@ class EventSubDecoder {
     );
   }
 
-  void _emitPrediction(
-    String channel,
-    Map<String, dynamic> event,
-    String kind,
-  ) {
+  void _emitPrediction(String channel, Map<String, dynamic> event, String kind) {
     final outcomes = <PredictionOutcome>[];
     for (final o in (event['outcomes'] as List? ?? const [])) {
       if (o is! Map<String, dynamic>) continue;
@@ -409,11 +342,7 @@ class EventSubDecoder {
     );
   }
 
-  void _emitShieldMode(
-    String channel,
-    Map<String, dynamic> event,
-    bool active,
-  ) {
+  void _emitShieldMode(String channel, Map<String, dynamic> event, bool active) {
     _shieldModeController.add(
       ShieldModeEvent(
         channel: channel,
@@ -426,14 +355,8 @@ class EventSubDecoder {
   void _emitShoutout(String channel, Map<String, dynamic> event, bool created) {
     // Create fires on the sender's channel (broadcaster -> to_broadcaster);
     // receive fires on the target's channel (from_broadcaster -> broadcaster).
-    final from =
-        event['from_broadcaster_user_login'] as String? ??
-        event['broadcaster_user_login'] as String? ??
-        '';
-    final to =
-        event['to_broadcaster_user_login'] as String? ??
-        event['broadcaster_user_login'] as String? ??
-        '';
+    final from = event['from_broadcaster_user_login'] as String? ?? event['broadcaster_user_login'] as String? ?? '';
+    final to = event['to_broadcaster_user_login'] as String? ?? event['broadcaster_user_login'] as String? ?? '';
     _shoutoutController.add(
       ShoutoutEvent(
         channel: channel,
@@ -459,11 +382,7 @@ class EventSubDecoder {
     );
   }
 
-  void _emitUnbanRequest(
-    String channel,
-    Map<String, dynamic> event,
-    bool created,
-  ) {
+  void _emitUnbanRequest(String channel, Map<String, dynamic> event, bool created) {
     _unbanRequestController.add(
       UnbanRequestEvent(
         channel: channel,
@@ -480,18 +399,14 @@ class EventSubDecoder {
     final rawTerms = event['terms'];
     final action = event['action'] as String? ?? 'add';
     // The wire names the list inside the action and may omit the list field.
-    final list =
-        event['list'] as String? ??
-        (action.endsWith('_permitted') ? 'permitted' : 'blocked');
+    final list = event['list'] as String? ?? (action.endsWith('_permitted') ? 'permitted' : 'blocked');
     _automodTermsController.add(
       AutomodTermsEvent(
         channel: channel,
         action: _automodTermsAction(action),
         rawAction: action,
         list: list,
-        terms: rawTerms is List
-            ? rawTerms.whereType<String>().toList()
-            : const [],
+        terms: rawTerms is List ? rawTerms.whereType<String>().toList() : const [],
         moderatorName: event['moderator_user_name'] as String? ?? 'A moderator',
       ),
     );
@@ -499,18 +414,11 @@ class EventSubDecoder {
 
   void _emitAutomodSettings(String channel, Map<String, dynamic> event) {
     _automodSettingsController.add(
-      AutomodSettingsEvent(
-        channel: channel,
-        moderatorName: event['moderator_user_name'] as String? ?? 'A moderator',
-      ),
+      AutomodSettingsEvent(channel: channel, moderatorName: event['moderator_user_name'] as String? ?? 'A moderator'),
     );
   }
 
-  void _emitSuspiciousUser(
-    String channel,
-    Map<String, dynamic> event,
-    bool messaged,
-  ) {
+  void _emitSuspiciousUser(String channel, Map<String, dynamic> event, bool messaged) {
     final rawTypes = event['types'];
     final rawShared = event['shared_ban_channel_ids'];
     _suspiciousUserController.add(
@@ -519,27 +427,16 @@ class EventSubDecoder {
         kind: messaged ? SuspiciousUserKind.message : SuspiciousUserKind.update,
         rawKind: messaged ? 'message' : 'update',
         userLogin: event['user_login'] as String? ?? '',
-        status:
-            ((event['low_trust_status'] ?? event['status']) as String?)
-                ?.toLowerCase() ??
-            '',
-        types: rawTypes is List
-            ? rawTypes.whereType<String>().toList()
-            : const [],
+        status: ((event['low_trust_status'] ?? event['status']) as String?)?.toLowerCase() ?? '',
+        types: rawTypes is List ? rawTypes.whereType<String>().toList() : const [],
         banEvasion: event['ban_evasion_evaluation'] as String?,
-        sharedBanChannelIds: rawShared is List
-            ? rawShared.whereType<String>().toList()
-            : const [],
+        sharedBanChannelIds: rawShared is List ? rawShared.whereType<String>().toList() : const [],
         moderatorName: event['moderator_user_name'] as String? ?? 'A moderator',
       ),
     );
   }
 
-  void _emitPointReward(
-    String channel,
-    Map<String, dynamic> event,
-    String kind,
-  ) {
+  void _emitPointReward(String channel, Map<String, dynamic> event, String kind) {
     // add/update/remove carry the reward object, sometimes nested.
     final rewardObj = event['reward'] as Map<String, dynamic>? ?? event;
     _pointRewardController.add(
@@ -552,11 +449,7 @@ class EventSubDecoder {
     );
   }
 
-  void _emitPointRedemption(
-    String channel,
-    Map<String, dynamic> event,
-    bool added,
-  ) {
+  void _emitPointRedemption(String channel, Map<String, dynamic> event, bool added) {
     _pointRedemptionController.add(
       PointRedemptionEvent(
         channel: channel,
@@ -572,8 +465,7 @@ class EventSubDecoder {
 
     final action = event['action'] as String? ?? '';
     if (action.isEmpty) return;
-    final moderatorName =
-        event['moderator_user_name'] as String? ?? 'A moderator';
+    final moderatorName = event['moderator_user_name'] as String? ?? 'A moderator';
 
     // Map shared_chat_* actions to their base action.
     var baseAction = action;
@@ -618,10 +510,7 @@ class EventSubDecoder {
         if (expiresAt != null) {
           final parsed = DateTime.tryParse(expiresAt);
           if (parsed != null) {
-            durationSeconds = parsed
-                .difference(_now().toUtc())
-                .inSeconds
-                .clamp(0, 1 << 30);
+            durationSeconds = parsed.difference(_now().toUtc()).inSeconds.clamp(0, 1 << 30);
           }
         }
         break;
@@ -642,8 +531,7 @@ class EventSubDecoder {
         break;
       case ModerationAction.approveUnbanRequest:
       case ModerationAction.denyUnbanRequest:
-        final requestObj =
-            event['unban_request'] as Map<String, dynamic>? ?? metaObj;
+        final requestObj = event['unban_request'] as Map<String, dynamic>? ?? metaObj;
         targetLogin = requestObj?['user_login'] as String?;
         targetName = requestObj?['user_name'] as String?;
         reason = requestObj?['moderator_message'] as String?;

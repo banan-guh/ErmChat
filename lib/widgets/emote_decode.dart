@@ -85,11 +85,7 @@ bool webpIsAnimated(Uint8List bytes) {
   int pos = 12;
   while (pos + 8 <= bytes.length) {
     final fourcc = String.fromCharCodes(bytes.sublist(pos, pos + 4));
-    final chunkSize =
-        bytes[pos + 4] |
-        (bytes[pos + 5] << 8) |
-        (bytes[pos + 6] << 16) |
-        (bytes[pos + 7] << 24);
+    final chunkSize = bytes[pos + 4] | (bytes[pos + 5] << 8) | (bytes[pos + 6] << 16) | (bytes[pos + 7] << 24);
     if (fourcc == 'ANMF') return true;
     if (chunkSize >= bytes.length) return false;
     pos += 8 + chunkSize + (chunkSize & 1);

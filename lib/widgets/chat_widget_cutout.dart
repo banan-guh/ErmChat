@@ -43,9 +43,7 @@ class ChatWidgetCutout extends StatefulWidget {
 }
 
 class _ChatWidgetCutoutState extends State<ChatWidgetCutout> {
-  double get _cap => (widget.room - _bottomGap)
-      .clamp(0.0, ChatWidgetCutout.maxHeight)
-      .toDouble();
+  double get _cap => (widget.room - _bottomGap).clamp(0.0, ChatWidgetCutout.maxHeight).toDouble();
 
   double? _heightAt(int index) {
     final ids = widget.ids;
@@ -102,10 +100,7 @@ class _ChatWidgetCutoutState extends State<ChatWidgetCutout> {
             child: _fadeIfClipped(
               (_heightAt(0) ?? 0) > _cap,
               SingleChildScrollView(
-                child: _MeasureSize(
-                  onSize: (size) => _report(0, size.height),
-                  child: pages.single,
-                ),
+                child: _MeasureSize(onSize: (size) => _report(0, size.height), child: pages.single),
               ),
             ),
           ),
@@ -131,10 +126,7 @@ class _ChatWidgetCutoutState extends State<ChatWidgetCutout> {
             itemBuilder: (context, index) => _fadeIfClipped(
               (_heightAt(index) ?? 0) > _cap,
               SingleChildScrollView(
-                child: _MeasureSize(
-                  onSize: (size) => _report(index, size.height),
-                  child: pages[index],
-                ),
+                child: _MeasureSize(onSize: (size) => _report(index, size.height), child: pages[index]),
               ),
             ),
           ),
@@ -157,9 +149,7 @@ class _ChatWidgetCutoutState extends State<ChatWidgetCutout> {
                         height: 6,
                         margin: const EdgeInsets.symmetric(horizontal: 2),
                         decoration: BoxDecoration(
-                          color: i == current
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.outlineVariant,
+                          color: i == current ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
                           borderRadius: BorderRadius.circular(Radii.small),
                         ),
                       ),
@@ -196,12 +186,10 @@ class _MeasureSize extends SingleChildRenderObjectWidget {
   final ValueChanged<Size> onSize;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderMeasureSize(onSize);
+  RenderObject createRenderObject(BuildContext context) => _RenderMeasureSize(onSize);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderMeasureSize render) =>
-      render.onSize = onSize;
+  void updateRenderObject(BuildContext context, _RenderMeasureSize render) => render.onSize = onSize;
 }
 
 class _RenderMeasureSize extends RenderProxyBox {
@@ -218,18 +206,12 @@ class _RenderMeasureSize extends RenderProxyBox {
 
 /// The cards' opaque rounded backing in the chrome's tone, without the island's outline;
 /// one InkWell owns the whole press.
-Widget _cardSurface(
-  BuildContext context, {
-  required VoidCallback onTap,
-  required Widget child,
-}) {
+Widget _cardSurface(BuildContext context, {required VoidCallback onTap, required Widget child}) {
   final theme = Theme.of(context);
   return Material(
     // The top bar's color, so the cards read as part of the chrome.
     color: theme.colorScheme.surfaceContainer,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(Radii.medium),
-    ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.medium)),
     clipBehavior: Clip.antiAlias,
     child: InkWell(onTap: onTap, child: child),
   );
@@ -275,8 +257,7 @@ class ChatWidgetMinimizedBar extends StatelessWidget {
   final SevenTvPaintService? paints;
 
   /// The trigger plus its inset above and below, so it sits centered.
-  static const double height =
-      chatWidgetInset + chatWidgetControlSize + chatWidgetInset;
+  static const double height = chatWidgetInset + chatWidgetControlSize + chatWidgetInset;
 
   final String Function(AppLocalizations) label;
   final IconData icon;
@@ -295,9 +276,7 @@ class ChatWidgetMinimizedBar extends StatelessWidget {
           Icon(
             pin == null ? icon : Icons.push_pin_outlined,
             size: 16,
-            color: pin == null
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurfaceVariant,
+            color: pin == null ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 8),
           Expanded(

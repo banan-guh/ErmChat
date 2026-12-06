@@ -42,8 +42,7 @@ class ModContext {
 
   /// Strings in the app language, readable where no context is (loader
   /// failures built in initState). English without one.
-  AppLocalizations get l10n =>
-      _l10n ?? lookupAppLocalizations(const Locale('en'));
+  AppLocalizations get l10n => _l10n ?? lookupAppLocalizations(const Locale('en'));
   final AppLocalizations? _l10n;
 
   Moderation? get moderation => chat.channelFor(channel)?.moderation;
@@ -66,12 +65,7 @@ class ModContext {
 /// failures are read from this request alone, and a failed refresh of data
 /// already on screen becomes a notice instead of an error state.
 class ModLoader<T extends Object> extends ChangeNotifier {
-  ModLoader(
-    this.mod,
-    this._request, {
-    required this.failure,
-    this.statusFailure,
-  });
+  ModLoader(this.mod, this._request, {required this.failure, this.statusFailure});
 
   /// Swapped by the owning tab when the context changes.
   ModContext mod;
@@ -117,10 +111,7 @@ class ModLoader<T extends Object> extends ChangeNotifier {
         final value = await _request(mod);
         final status = api.lastErrorStatus;
         if (status != null) {
-          return (
-            null,
-            statusFailure?.call(status) ?? mod.actions.failureReason(),
-          );
+          return (null, statusFailure?.call(status) ?? mod.actions.failureReason());
         }
         return value == null ? (null, failure) : (value, null);
       } catch (_) {
@@ -175,12 +166,7 @@ mixin ModTabState<W extends ModTabWidget> on State<W> {
     required String failure,
     String? Function(int status)? statusFailure,
   }) {
-    final loader = ModLoader<T>(
-      mod,
-      request,
-      failure: failure,
-      statusFailure: statusFailure,
-    );
+    final loader = ModLoader<T>(mod, request, failure: failure, statusFailure: statusFailure);
     _loaders.add(loader);
     loader.load();
     return loader;
@@ -188,10 +174,7 @@ mixin ModTabState<W extends ModTabWidget> on State<W> {
 
   /// Calls [onChange] whenever the listenable [select] picks for the
   /// current channel fires.
-  void watch(
-    Listenable? Function(ModContext mod) select,
-    VoidCallback onChange,
-  ) {
+  void watch(Listenable? Function(ModContext mod) select, VoidCallback onChange) {
     _watches.add((select, onChange));
     final target = select(mod);
     if (target == null) return;

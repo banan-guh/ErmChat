@@ -25,9 +25,7 @@ class ChatHideRule {
       isBlocked(msg.login) ||
       ignoreManager?.isIgnored(msg.login) == true ||
       ignoreManager?.isBlockedPhrase(msg.text) == true ||
-      sharedChatMode() == 'hide' &&
-          !msg.isHighlighted &&
-          msg.sourceBroadcasterId != null;
+      sharedChatMode() == 'hide' && !msg.isHighlighted && msg.sourceBroadcasterId != null;
 }
 
 /// Per-message ingest policy shared by the live and history paths: keyword
@@ -73,10 +71,7 @@ class ChatMessagePolicy {
 
   /// Learns the sender's preferred display name for autocomplete.
   void learnUser(String channel, TwitchMessage msg) {
-    final preferredName =
-        msg.displayName.toLowerCase() == msg.login.toLowerCase()
-        ? msg.displayName
-        : msg.login;
+    final preferredName = msg.displayName.toLowerCase() == msg.login.toLowerCase() ? msg.displayName : msg.login;
     userStore.addUser(channel, preferredName);
   }
 }

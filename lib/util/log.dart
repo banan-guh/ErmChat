@@ -9,8 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 /// Whether debug logging is enabled. Tests set this to false.
 /// `--dart-define=ERMCHAT_RELEASE_LOG=true` keeps it on in release.
-bool debugLogEnabled =
-    !kReleaseMode || const bool.fromEnvironment('ERMCHAT_RELEASE_LOG');
+bool debugLogEnabled = !kReleaseMode || const bool.fromEnvironment('ERMCHAT_RELEASE_LOG');
 
 /// App logging hook. Use instead of [debugPrint] so tests can silence noise.
 /// Lines also join [AppLog] unless [persist] is false, for console-only
@@ -60,8 +59,7 @@ class JankLog {
   }) {
     final all = [
       for (final (at, event) in _notes)
-        if (at >= startUs - _windowUs && at <= endUs)
-          '${((at - startUs) / 1000).round()}ms $event',
+        if (at >= startUs - _windowUs && at <= endUs) '${((at - startUs) / 1000).round()}ms $event',
     ];
     final recent = all.length > _shown ? all.sublist(all.length - _shown) : all;
     logDebug(
@@ -226,10 +224,7 @@ class AppLog {
 
   /// [newestFirst] entries joined until [limit] characters, newest first,
   /// and how many fit.
-  static (String, int) copyText(
-    List<String> newestFirst, {
-    int limit = copyLimit,
-  }) {
+  static (String, int) copyText(List<String> newestFirst, {int limit = copyLimit}) {
     final out = StringBuffer();
     var count = 0;
     for (final entry in newestFirst) {

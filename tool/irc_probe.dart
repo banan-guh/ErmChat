@@ -12,9 +12,7 @@ import 'dart:async';
 import 'dart:io';
 
 Future<void> main(List<String> args) async {
-  final channel = (args.isNotEmpty ? args[0] : 'xqc')
-      .replaceFirst('#', '')
-      .toLowerCase();
+  final channel = (args.isNotEmpty ? args[0] : 'xqc').replaceFirst('#', '').toLowerCase();
   final seconds = args.length > 1 ? int.parse(args[1]) : 60;
   final oauth = args.length > 2 ? args[2] : null;
 
@@ -63,19 +61,15 @@ Future<void> main(List<String> args) async {
   await ws.close();
 
   stdout.writeln('\n=== SUMMARY ($seconds s, $total lines) ===');
-  final sorted = counts.entries.toList()
-    ..sort((a, b) => b.value.compareTo(a.value));
+  final sorted = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
   for (final e in sorted) {
     stdout.writeln('${e.value.toString().padLeft(6)} ${e.key}');
   }
   if (msgIds.isNotEmpty) {
     stdout.writeln('\n=== msg-id distribution ===');
-    final idSorted = msgIds.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    final idSorted = msgIds.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     for (final e in idSorted) {
-      stdout.writeln(
-        '${e.value.toString().padLeft(6)} ${e.key}${counts.containsKey('USERNOTICE') ? '' : ''}',
-      );
+      stdout.writeln('${e.value.toString().padLeft(6)} ${e.key}${counts.containsKey('USERNOTICE') ? '' : ''}');
     }
   }
   stdout.writeln('\n=== one raw sample per (command, msg-id) ===');

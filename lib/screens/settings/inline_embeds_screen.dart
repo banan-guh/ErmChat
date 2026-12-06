@@ -33,9 +33,9 @@ class InlineEmbedsScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Text(
               context.l10n.giphyAnimationNote,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ),
           SettingsSectionHeader(context.l10n.sectionImages),
@@ -53,12 +53,7 @@ class InlineEmbedsScreen extends StatelessWidget {
             SettingsRow.imageHosts,
             icon: Icons.dns_outlined,
             subtitle: context.l10n.imageHostHint,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const ImageHostSettingsScreen(),
-              ),
-            ),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImageHostSettingsScreen())),
           ),
         ],
       ),

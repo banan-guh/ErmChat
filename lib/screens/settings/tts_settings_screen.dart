@@ -104,11 +104,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
       value: _queueMode,
       options: [
         (TtsQueueMode.queue, context.l10n.ttsQueue, context.l10n.ttsQueueHint),
-        (
-          TtsQueueMode.newest,
-          context.l10n.ttsNewest,
-          context.l10n.ttsNewestHint,
-        ),
+        (TtsQueueMode.newest, context.l10n.ttsNewest, context.l10n.ttsNewestHint),
       ],
     );
     if (chosen == null || chosen == _queueMode) return;
@@ -123,16 +119,8 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
       title: context.l10n.ttsFormatTitle,
       value: _formatMode,
       options: [
-        (
-          TtsFormatMode.messageOnly,
-          context.l10n.ttsMessageOnly,
-          context.l10n.ttsMessageOnlyHint,
-        ),
-        (
-          TtsFormatMode.userAndMessage,
-          context.l10n.ttsUserAndMessage,
-          context.l10n.ttsUserAndMessageHint,
-        ),
+        (TtsFormatMode.messageOnly, context.l10n.ttsMessageOnly, context.l10n.ttsMessageOnlyHint),
+        (TtsFormatMode.userAndMessage, context.l10n.ttsUserAndMessage, context.l10n.ttsUserAndMessageHint),
       ],
     );
     if (chosen == null || chosen == _formatMode) return;
@@ -192,9 +180,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
             SettingsRow.ttsEngine,
             icon: Icons.audio_file,
             subtitle:
-                (_selectedOption?.label.isEmpty ?? true
-                    ? null
-                    : _selectedOption!.label) ??
+                (_selectedOption?.label.isEmpty ?? true ? null : _selectedOption!.label) ??
                 (widget.ttsController?.canOpenSystemSettings == true
                     ? context.l10n.ttsChangeInSystem
                     : context.l10n.ttsDeviceDefault),
@@ -204,9 +190,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
           SettingNavTile(
             Settings.ttsQueueMode,
             icon: Icons.queue,
-            subtitle: _queueMode == TtsQueueMode.queue
-                ? context.l10n.ttsQueue
-                : context.l10n.ttsNewest,
+            subtitle: _queueMode == TtsQueueMode.queue ? context.l10n.ttsQueue : context.l10n.ttsNewest,
             enabled: _enabled,
             onTap: _pickQueueMode,
           ),
@@ -249,18 +233,12 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
           SettingNavTile(
             Settings.ttsUserIgnoreList,
             icon: Icons.person_off,
-            subtitle: context.l10n.userCount(
-              widget.ttsController?.userIgnoreList.length ?? 0,
-            ),
+            subtitle: context.l10n.userCount(widget.ttsController?.userIgnoreList.length ?? 0),
             enabled: _enabled,
             // The list screen edits the controller directly; recount on return.
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (_) => TtsUserIgnoreListScreen(
-                  ttsController: widget.ttsController,
-                ),
-              ),
+              MaterialPageRoute(builder: (_) => TtsUserIgnoreListScreen(ttsController: widget.ttsController)),
             ).then((_) => mounted ? setState(() {}) : null),
           ),
         ],

@@ -11,13 +11,7 @@ void main() {
   final directives = _scanLib();
 
   test('transport and decode leaves import nothing upward', () {
-    const importers = [
-      'irc/transport/',
-      'irc/decode/',
-      'eventsub/transport/',
-      'eventsub/decode/',
-      'archive/',
-    ];
+    const importers = ['irc/transport/', 'irc/decode/', 'eventsub/transport/', 'eventsub/decode/', 'archive/'];
     const forbidden = [
       'services/',
       'chat/',
@@ -31,9 +25,7 @@ void main() {
     ];
     _expectClean(
       rule: 'transport and decode leaves import nothing upward',
-      violations: directives.where(
-        (d) => _isUnder(d.importer, importers) && _isUnder(d.target, forbidden),
-      ),
+      violations: directives.where((d) => _isUnder(d.importer, importers) && _isUnder(d.target, forbidden)),
     );
   });
 
@@ -55,8 +47,7 @@ void main() {
       violations: directives.where(
         (d) =>
             _isUnder(d.importer, const ['chat/']) &&
-            (_isUnder(d.target, forbidden) ||
-                d.raw.startsWith('package:flutter_riverpod')),
+            (_isUnder(d.target, forbidden) || d.raw.startsWith('package:flutter_riverpod')),
       ),
     );
   });
@@ -65,11 +56,9 @@ void main() {
     // `dart:ui` stays for the Color value type; widgets and rendering do not.
     _expectRawClean(
       rule: 'the kernel imports no Flutter beyond foundation',
-      violations: _scanRawDirectivesUnder(const ['chat/']).where(
-        (d) =>
-            d.raw.startsWith('package:flutter/') &&
-            d.raw != 'package:flutter/foundation.dart',
-      ),
+      violations: _scanRawDirectivesUnder(const [
+        'chat/',
+      ]).where((d) => d.raw.startsWith('package:flutter/') && d.raw != 'package:flutter/foundation.dart'),
     );
   });
 
@@ -92,13 +81,9 @@ void main() {
     ];
     final violations = _scanRawDirectivesUnder(const ['emotes/']).where((d) {
       final target = _resolve(d.importer, d.raw);
-      return d.raw.startsWith('package:flutter') ||
-          (target != null && _isUnder(target, forbidden));
+      return d.raw.startsWith('package:flutter') || (target != null && _isUnder(target, forbidden));
     });
-    _expectRawClean(
-      rule: 'the emote domain imports nothing upward',
-      violations: violations,
-    );
+    _expectRawClean(rule: 'the emote domain imports nothing upward', violations: violations);
   });
 
   test('shared models import nothing upward', () {
@@ -121,30 +106,15 @@ void main() {
     ];
     _expectClean(
       rule: 'shared models import nothing upward',
-      violations: directives.where(
-        (d) =>
-            _isUnder(d.importer, const ['models/']) &&
-            _isUnder(d.target, forbidden),
-      ),
+      violations: directives.where((d) => _isUnder(d.importer, const ['models/']) && _isUnder(d.target, forbidden)),
     );
   });
 
   test('the pipeline does not depend on UI', () {
-    const forbidden = [
-      'widgets/',
-      'screens/',
-      'panels/',
-      'composer/',
-      'chrome/',
-      'sheets/',
-    ];
+    const forbidden = ['widgets/', 'screens/', 'panels/', 'composer/', 'chrome/', 'sheets/'];
     _expectClean(
       rule: 'the pipeline does not depend on UI',
-      violations: directives.where(
-        (d) =>
-            _isUnder(d.importer, const ['services/']) &&
-            _isUnder(d.target, forbidden),
-      ),
+      violations: directives.where((d) => _isUnder(d.importer, const ['services/']) && _isUnder(d.target, forbidden)),
     );
   });
 
@@ -161,28 +131,16 @@ void main() {
     };
     _expectRawClean(
       rule: 'the pipeline does not import rendering',
-      violations: _scanRawDirectivesUnder(const [
-        'services/',
-      ]).where((d) => rendering.contains(d.raw)),
+      violations: _scanRawDirectivesUnder(const ['services/']).where((d) => rendering.contains(d.raw)),
     );
   });
 
   test('UI does not import transports', () {
-    const importers = [
-      'widgets/',
-      'screens/',
-      'panels/',
-      'composer/',
-      'chrome/',
-      'sheets/',
-    ];
+    const importers = ['widgets/', 'screens/', 'panels/', 'composer/', 'chrome/', 'sheets/'];
     const transports = ['irc/transport/', 'eventsub/transport/'];
     _expectClean(
       rule: 'UI does not import transports',
-      violations: directives.where(
-        (d) =>
-            _isUnder(d.importer, importers) && _isUnder(d.target, transports),
-      ),
+      violations: directives.where((d) => _isUnder(d.importer, importers) && _isUnder(d.target, transports)),
     );
   });
 
@@ -190,9 +148,7 @@ void main() {
     _expectClean(
       rule: 'the pipeline layer does not import providers',
       violations: directives.where(
-        (d) =>
-            _isUnder(d.importer, const ['services/']) &&
-            _isUnder(d.target, const ['providers/']),
+        (d) => _isUnder(d.importer, const ['services/']) && _isUnder(d.target, const ['providers/']),
       ),
     );
   });
@@ -206,9 +162,7 @@ void main() {
         )
         .toList();
     if (lines.isNotEmpty) {
-      fail(
-        'the UI does not construct app objects failed:\n${lines.join('\n')}',
-      );
+      fail('the UI does not construct app objects failed:\n${lines.join('\n')}');
     }
   });
 }
@@ -325,13 +279,9 @@ String _normalize(List<String> segments) {
 }
 
 /// True when [path] is inside any of the lib-relative directory [prefixes].
-bool _isUnder(String path, List<String> prefixes) =>
-    prefixes.any((prefix) => path.startsWith(prefix));
+bool _isUnder(String path, List<String> prefixes) => prefixes.any((prefix) => path.startsWith(prefix));
 
-void _expectClean({
-  required String rule,
-  required Iterable<_Directive> violations,
-}) {
+void _expectClean({required String rule, required Iterable<_Directive> violations}) {
   final lines = violations
       .map(
         (v) =>
@@ -344,13 +294,8 @@ void _expectClean({
   }
 }
 
-void _expectRawClean({
-  required String rule,
-  required Iterable<_RawDirective> violations,
-}) {
-  final lines = violations
-      .map((v) => "  $rule: lib/${v.importer}:${v.line} imports '${v.raw}'")
-      .toList();
+void _expectRawClean({required String rule, required Iterable<_RawDirective> violations}) {
+  final lines = violations.map((v) => "  $rule: lib/${v.importer}:${v.line} imports '${v.raw}'").toList();
   if (lines.isNotEmpty) {
     fail('$rule failed:\n${lines.join('\n')}');
   }
@@ -412,14 +357,7 @@ class _Construction {
 
 /// Scans every UI directory for constructor calls of provider-owned types.
 List<_Construction> _scanUiConstructions() {
-  const dirs = [
-    'screens/',
-    'widgets/',
-    'panels/',
-    'composer/',
-    'chrome/',
-    'sheets/',
-  ];
+  const dirs = ['screens/', 'widgets/', 'panels/', 'composer/', 'chrome/', 'sheets/'];
   final result = <_Construction>[];
   for (final entity in Directory('lib').listSync(recursive: true)) {
     if (entity is! File || !entity.path.endsWith('.dart')) {
@@ -429,9 +367,7 @@ List<_Construction> _scanUiConstructions() {
     if (!_isUnder(importer, dirs)) {
       continue;
     }
-    final lines = _stripCommentsAndStrings(
-      entity.readAsStringSync(),
-    ).split('\n');
+    final lines = _stripCommentsAndStrings(entity.readAsStringSync()).split('\n');
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
       for (final type in _providerOwnedTypes) {
@@ -467,8 +403,7 @@ String _stripCommentsAndStrings(String source) {
     if (c == '/' && i + 1 < n && source[i + 1] == '*') {
       out.write('  ');
       i += 2;
-      while (i < n &&
-          !(source[i] == '*' && i + 1 < n && source[i + 1] == '/')) {
+      while (i < n && !(source[i] == '*' && i + 1 < n && source[i + 1] == '/')) {
         out.write(source[i] == '\n' ? '\n' : ' ');
         i++;
       }
@@ -484,10 +419,7 @@ String _stripCommentsAndStrings(String source) {
         out.write('   ');
         i += 3;
         while (i < n) {
-          if (source[i] == c &&
-              i + 2 < n &&
-              source[i + 1] == c &&
-              source[i + 2] == c) {
+          if (source[i] == c && i + 2 < n && source[i + 1] == c && source[i + 2] == c) {
             out.write('   ');
             i += 3;
             break;

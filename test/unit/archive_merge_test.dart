@@ -15,17 +15,8 @@ TwitchMessage _msg(String id, int seconds) => TwitchMessage(
   timestamp: _now.add(Duration(seconds: seconds)),
 );
 
-ThreadSummary _summary(
-  String rootId,
-  Duration ago,
-  int replies, {
-  TwitchMessage? root,
-}) => ThreadSummary(
-  rootId: rootId,
-  root: root,
-  lastActivity: _now.subtract(ago),
-  replyCount: replies,
-);
+ThreadSummary _summary(String rootId, Duration ago, int replies, {TwitchMessage? root}) =>
+    ThreadSummary(rootId: rootId, root: root, lastActivity: _now.subtract(ago), replyCount: replies);
 
 void main() {
   group('mergeActiveThreads', () {
@@ -38,20 +29,8 @@ void main() {
           author: 'alice',
           preview: 'eight',
         ),
-        (
-          rootId: 'b',
-          lastActivity: _now.subtract(const Duration(hours: 1)),
-          replyCount: 3,
-          author: '',
-          preview: '',
-        ),
-        (
-          rootId: 'c',
-          lastActivity: _now.subtract(const Duration(minutes: 30)),
-          replyCount: 3,
-          author: '',
-          preview: '',
-        ),
+        (rootId: 'b', lastActivity: _now.subtract(const Duration(hours: 1)), replyCount: 3, author: '', preview: ''),
+        (rootId: 'c', lastActivity: _now.subtract(const Duration(minutes: 30)), replyCount: 3, author: '', preview: ''),
         (
           rootId: 'old',
           lastActivity: _now.subtract(const Duration(hours: 25)),
@@ -60,22 +39,14 @@ void main() {
           preview: '',
         ),
       ];
-      final live = [
-        _summary('a', const Duration(minutes: 10), 2),
-        _summary('d', const Duration(hours: 3), 2),
-      ];
+      final live = [_summary('a', const Duration(minutes: 10), 2), _summary('d', const Duration(hours: 3), 2)];
       final merged = mergeActiveThreads(live, archived, _now);
       expect(
         [for (final t in merged) t.rootId],
         ['a', 'c', 'b', 'd'],
-        reason:
-            'a 24 hour window, longest thread, newest tie, archive plus live',
+        reason: 'a 24 hour window, longest thread, newest tie, archive plus live',
       );
-      expect(
-        merged.first.replyCount,
-        8,
-        reason: 'archive count beats a short live buffer',
-      );
+      expect(merged.first.replyCount, 8, reason: 'archive count beats a short live buffer');
       expect(
         (merged.first.previewAuthor, merged.first.previewText),
         ('alice', 'eight'),
@@ -86,47 +57,25 @@ void main() {
         _now.subtract(const Duration(minutes: 10)),
         reason: 'live activity is newer than the sealed reply',
       );
-      expect(
-        [for (final t in merged) t.rootId],
-        isNot(contains('old')),
-        reason: 'a root past the window left',
-      );
+      expect([for (final t in merged) t.rootId], isNot(contains('old')), reason: 'a root past the window left');
     });
 
     test('caps the list at fifty rows', () {
       final archived = [
-        for (var i = 0; i < 60; i++)
-          (
-            rootId: 'r$i',
-            lastActivity: _now,
-            replyCount: i,
-            author: '',
-            preview: '',
-          ),
+        for (var i = 0; i < 60; i++) (rootId: 'r$i', lastActivity: _now, replyCount: i, author: '', preview: ''),
       ];
       expect(mergeActiveThreads(const [], archived, _now), hasLength(50));
     });
 
     test('drops a live thread whose root left the reply window', () {
       final live = [
-        _summary(
-          'dead',
-          const Duration(hours: 1),
-          4,
-          root: _msg('dead', -25 * 3600),
-        ),
-        _summary(
-          'open',
-          const Duration(hours: 1),
-          4,
-          root: _msg('open', -23 * 3600),
-        ),
+        _summary('dead', const Duration(hours: 1), 4, root: _msg('dead', -25 * 3600)),
+        _summary('open', const Duration(hours: 1), 4, root: _msg('open', -23 * 3600)),
       ];
       expect(
         [for (final t in mergeActiveThreads(live, const [], _now)) t.rootId],
         ['open'],
-        reason:
-            'Twitch closes replies 24 hours after the root, not the newest one',
+        reason: 'Twitch closes replies 24 hours after the root, not the newest one',
       );
     });
 
@@ -140,21 +89,13 @@ void main() {
           preview: 'six',
         ),
       ];
-      final live = [
-        _summary(
-          'dead',
-          const Duration(hours: 1),
-          6,
-          root: _msg('dead', -30 * 3600),
-        ),
-      ];
+      final live = [_summary('dead', const Duration(hours: 1), 6, root: _msg('dead', -30 * 3600))];
       expect(
         mergeActiveThreads(live, archived, _now),
         isEmpty,
         reason: 'the held live root supplies the age the archive row lacks',
       );
     });
-
   });
 
   group('mergeThreadMessages', () {
@@ -171,12 +112,7 @@ void main() {
           timestamp: _now.add(const Duration(seconds: 3)),
         ),
       ];
-      final merged = mergeThreadMessages(
-        live: live,
-        saved: saved,
-        archived: archived,
-        root: root,
-      );
+      final merged = mergeThreadMessages(live: live, saved: saved, archived: archived, root: root);
       expect(
         [for (final m in merged) m.messageId],
         ['live', 'r3', 'r2', 'r1', 'root'],

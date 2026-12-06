@@ -24,14 +24,7 @@ void main() {
     final many = [for (var i = 0; i < 2000; i += 3) i];
     expect(decodeWordList(encodeWordList(many)), many, reason: 'deflated');
     expect(decodeWordList(encodeWordList(const [])), isEmpty);
-    expect(
-      () => decodeWordList(Uint8List.fromList([9, 1, 2])),
-      throwsA(isA<ArchiveFormatException>()),
-    );
-    expect(decodeVocabChunk(encodeVocabChunk(['a', 'é', 'catjam'])), [
-      'a',
-      'é',
-      'catjam',
-    ]);
+    expect(() => decodeWordList(Uint8List.fromList([9, 1, 2])), throwsA(isA<ArchiveFormatException>()));
+    expect(decodeVocabChunk(encodeVocabChunk(['a', 'é', 'catjam'])), ['a', 'é', 'catjam']);
   });
 }

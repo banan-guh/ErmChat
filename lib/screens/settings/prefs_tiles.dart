@@ -103,8 +103,7 @@ class PrefsSwitchTile extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         title,
-                        if (subtitle != null)
-                          Text(subtitle, style: _subtitleStyle(context)),
+                        if (subtitle != null) Text(subtitle, style: _subtitleStyle(context)),
                       ],
                     ),
                   ),
@@ -124,9 +123,7 @@ class PrefsSwitchTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return theme.textTheme.bodyMedium?.copyWith(
-      color: enabled
-          ? scheme.onSurfaceVariant
-          : scheme.onSurface.withValues(alpha: 0.38),
+      color: enabled ? scheme.onSurfaceVariant : scheme.onSurface.withValues(alpha: 0.38),
     );
   }
 }
@@ -258,11 +255,9 @@ class _PrefsSliderTileState extends State<PrefsSliderTile> {
           child: TextWithTrailing(
             widget.label(value),
             trailing: widget.labelTrailing,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: enabled
-                  ? tint
-                  : Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: enabled ? tint : Theme.of(context).colorScheme.onSurfaceVariant),
           ),
         ),
         Slider(
@@ -271,9 +266,7 @@ class _PrefsSliderTileState extends State<PrefsSliderTile> {
           max: widget.max,
           divisions: widget.divisions,
           activeColor: tint,
-          label: widget.showSliderLabel
-              ? (widget.sliderLabel ?? widget.label)(value)
-              : null,
+          label: widget.showSliderLabel ? (widget.sliderLabel ?? widget.label)(value) : null,
           onChanged: enabled
               ? (v) {
                   setState(() => _value = v);

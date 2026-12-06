@@ -40,15 +40,14 @@ import 'package:ermchat/services/emote_images.dart';
 
 final _testImages = EmoteImages();
 
-CacheObject _obj(String url, DateTime touched, {int? id, int? length}) =>
-    CacheObject(
-      url,
-      id: id,
-      relativePath: 'file_${url.hashCode}.png',
-      validTill: DateTime(2030),
-      touched: touched,
-      length: length,
-    );
+CacheObject _obj(String url, DateTime touched, {int? id, int? length}) => CacheObject(
+  url,
+  id: id,
+  relativePath: 'file_${url.hashCode}.png',
+  validTill: DateTime(2030),
+  touched: touched,
+  length: length,
+);
 
 /// Toggles a second [EmoteImage] into its own subtree on demand, so it mounts
 /// during a narrow rebuild of that subtree only (other widgets in the tree are
@@ -73,12 +72,7 @@ class _RevealWidgetState extends State<_RevealWidget> {
         ? SizedBox(
             width: 28,
             height: 28,
-            child: EmoteImage(
-              url: widget.url,
-              emoteImages: _testImages,
-              width: 28,
-              height: 28,
-            ),
+            child: EmoteImage(url: widget.url, emoteImages: _testImages, width: 28, height: 28),
           )
         : const SizedBox.shrink();
   }
@@ -97,13 +91,8 @@ class _FakePathProvider extends PathProviderPlatform {
 
 /// A cache manager with a no-op repo and an in-memory file system, so unit
 /// tests exercise the cap/priority wiring without touching path_provider.
-EmoteCacheManager testCacheManager() => EmoteCacheManager.forTesting(
-  Config(
-    'test',
-    repo: NonStoringObjectProvider(),
-    fileSystem: MemoryCacheSystem(),
-  ),
-);
+EmoteCacheManager testCacheManager() =>
+    EmoteCacheManager.forTesting(Config('test', repo: NonStoringObjectProvider(), fileSystem: MemoryCacheSystem()));
 
 EmoteLookup _makeEmotes(Map<String, Emote> byCode) {
   return EmoteLookup(byCode: byCode, suggestions: byCode.values.toList());
@@ -112,10 +101,7 @@ EmoteLookup _makeEmotes(Map<String, Emote> byCode) {
 /// Groups emotes into the persisted catalog's per-list JSON shape. [scope]
 /// forces a target scope so a helper-built emote lands in the cache's own
 /// list even when its own scope field differs.
-Map<String, List<dynamic>> _catalogJson(
-  Iterable<Emote> emotes, {
-  EmoteScope? scope,
-}) {
+Map<String, List<dynamic>> _catalogJson(Iterable<Emote> emotes, {EmoteScope? scope}) {
   final map = <String, List<dynamic>>{};
   for (final e in emotes) {
     final key = switch ((scope ?? e.scope, e.type)) {
@@ -178,28 +164,19 @@ void main() {
 
   setUp(() {
     repo = FakeCacheRepo();
-    manager = EmoteCacheManager.forTesting(
-      Config('test', repo: repo, fileSystem: MemoryCacheSystem()),
-    );
+    manager = EmoteCacheManager.forTesting(Config('test', repo: repo, fileSystem: MemoryCacheSystem()));
   });
 
   test('registry priority overrides the file touched time', () async {
     final t = DateTime(2026, 1, 1, 12);
     repo.seed([
       // a: recently touched on disk, but long-unused per the registry.
-      _obj(
-        'https://example.com/a.png',
-        t.add(const Duration(hours: 5)),
-        id: 1,
-        length: 1000,
-      ),
+      _obj('https://example.com/a.png', t.add(const Duration(hours: 5)), id: 1, length: 1000),
       // b: long untouched on disk, but recently used per the registry.
       _obj('https://example.com/b.png', t, id: 2, length: 1000),
     ]);
     manager.maxBytes = 1000;
-    manager.policy = _FixedPolicy(
-      scoreOf: (url) => url.contains('b.png') ? 1.0 : 0.0,
-    );
+    manager.policy = _FixedPolicy(scoreOf: (url) => url.contains('b.png') ? 1.0 : 0.0);
 
     await manager.enforceNow();
 
@@ -218,12 +195,7 @@ void main() {
     test('keeps grace rows when other rows cover the budget', () async {
       final now = DateTime.now();
       repo.seed([
-        _obj(
-          'https://example.com/old.png',
-          now.subtract(const Duration(hours: 2)),
-          id: 1,
-          length: 2000,
-        ),
+        _obj('https://example.com/old.png', now.subtract(const Duration(hours: 2)), id: 1, length: 2000),
         _obj('https://example.com/a.png', now, id: 2, length: 2000),
         _obj('https://example.com/b.png', now, id: 3, length: 2000),
       ]);
@@ -233,35 +205,25 @@ void main() {
       budget = EmoteCacheBudget(maxBytes: 4000);
       budgetRepo = EmoteCacheRepository(repo, budget);
       final victims = await budgetRepo.getObjectsOverCapacity(20000);
-      expect(victims.map((o) => o.key).toList(), [
-        'https://example.com/old.png',
-      ]);
+      expect(victims.map((o) => o.key).toList(), ['https://example.com/old.png']);
     });
 
-    test(
-      'trims grace rows only when the rest cannot cover the budget',
-      () async {
-        final now = DateTime.now();
-        repo.seed([
-          _obj(
-            'https://example.com/old.png',
-            now.subtract(const Duration(hours: 2)),
-            id: 1,
-            length: 2000,
-          ),
-          _obj('https://example.com/a.png', now, id: 2, length: 2000),
-          _obj('https://example.com/b.png', now, id: 3, length: 2000),
-        ]);
+    test('trims grace rows only when the rest cannot cover the budget', () async {
+      final now = DateTime.now();
+      repo.seed([
+        _obj('https://example.com/old.png', now.subtract(const Duration(hours: 2)), id: 1, length: 2000),
+        _obj('https://example.com/a.png', now, id: 2, length: 2000),
+        _obj('https://example.com/b.png', now, id: 3, length: 2000),
+      ]);
 
-        // 6000 over a 3000 budget: the old row goes first, then the lowest
-        // grace row, instead of leaving the cache over budget until grace ages
-        // out.
-        final victims = await budgetRepo.getObjectsOverCapacity(20000);
-        final urls = victims.map((o) => o.key).toSet();
-        expect(urls, contains('https://example.com/old.png'));
-        expect(victims, hasLength(2));
-      },
-    );
+      // 6000 over a 3000 budget: the old row goes first, then the lowest
+      // grace row, instead of leaving the cache over budget until grace ages
+      // out.
+      final victims = await budgetRepo.getObjectsOverCapacity(20000);
+      final urls = victims.map((o) => o.key).toSet();
+      expect(urls, contains('https://example.com/old.png'));
+      expect(victims, hasLength(2));
+    });
   });
 
   group('emote cache orphan sweep', () {
@@ -280,10 +242,7 @@ void main() {
       PathProviderPlatform.instance = _FakePathProvider(temp.path);
       sweepRepo = FakeCacheRepo();
       now = DateTime(2026, 1, 1, 12);
-      sweepManager = EmoteCacheManager.forTesting(
-        Config('test', repo: sweepRepo),
-        now: () => now,
-      );
+      sweepManager = EmoteCacheManager.forTesting(Config('test', repo: sweepRepo), now: () => now);
     });
 
     tearDown(() async {
@@ -304,21 +263,13 @@ void main() {
       final wal = file('test.db-wal', old);
       final shm = file('test.db-shm', old);
       sweepRepo.seed([
-        CacheObject(
-          'https://example.com/tracked.png',
-          relativePath: 'tracked.png',
-          validTill: DateTime(2030),
-        ),
+        CacheObject('https://example.com/tracked.png', relativePath: 'tracked.png', validTill: DateTime(2030)),
       ]);
 
       expect(await sweepManager.sweepOrphans(), 1);
       expect(tracked.existsSync(), isTrue, reason: 'indexed files stay');
       expect(orphan.existsSync(), isFalse);
-      expect(
-        fresh.existsSync(),
-        isTrue,
-        reason: 'a download may not have its row yet',
-      );
+      expect(fresh.existsSync(), isTrue, reason: 'a download may not have its row yet');
       expect(db.existsSync(), isTrue, reason: 'never touch the database');
       expect(wal.existsSync(), isTrue, reason: 'never touch the WAL');
       expect(shm.existsSync(), isTrue, reason: 'never touch the WAL index');
@@ -349,15 +300,11 @@ void main() {
     test('ANMF frame offsets are the doubled spec coordinates', () {
       // The container stores each offset halved; the compositor must draw at
       // 2 * value or partial frames land toward the top-left.
-      final kiss = parseWebpAnim(
-        File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync(),
-      );
+      final kiss = parseWebpAnim(File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync());
       expect(kiss.frames[0].x, 6); // stored 3
       expect(kiss.frames[0].y, 0);
 
-      final boink = parseWebpAnim(
-        File('test/fixtures/7tv_boink_2x.webp').readAsBytesSync(),
-      );
+      final boink = parseWebpAnim(File('test/fixtures/7tv_boink_2x.webp').readAsBytesSync());
       expect(boink.frames[32].x, 0);
       expect(boink.frames[32].y, 6); // stored 3
     });
@@ -382,9 +329,7 @@ void main() {
       final outputs = <ui.Image>[];
       for (var i = 0; i < meta.frames.length && i < 5; i++) {
         final f = meta.frames[i];
-        final codec = await ui.instantiateImageCodec(
-          buildStandaloneFrameWebp(f),
-        );
+        final codec = await ui.instantiateImageCodec(buildStandaloneFrameWebp(f));
         final hi = await codec.getNextFrame();
         final prev = i > 0 ? meta.frames[i - 1] : null;
         outputs.add(await compositor.composite(prev, f, hi.image));
@@ -400,49 +345,40 @@ void main() {
       }
     });
 
-    test(
-      'lazy compositor source advances and keeps frames clone-able',
-      () async {
-        for (final name in ['7tv_kiss_2x.webp', '7tv_boink_2x.webp']) {
-          final bytes = File('test/fixtures/$name').readAsBytesSync();
-          final meta = parseWebpAnim(bytes);
-          expect(meta.frames, isNotEmpty, reason: name);
-          // Scheduling uses the ANMF durations.
-          expect(
-            meta.frames.every((f) => f.durationMs >= 0),
-            isTrue,
-            reason: name,
-          );
+    test('lazy compositor source advances and keeps frames clone-able', () async {
+      for (final name in ['7tv_kiss_2x.webp', '7tv_boink_2x.webp']) {
+        final bytes = File('test/fixtures/$name').readAsBytesSync();
+        final meta = parseWebpAnim(bytes);
+        expect(meta.frames, isNotEmpty, reason: name);
+        // Scheduling uses the ANMF durations.
+        expect(meta.frames.every((f) => f.durationMs >= 0), isTrue, reason: name);
 
-          final compositor = WebpEngineCompositor(meta.canvasW, meta.canvasH);
-          final emitted = <ui.Image>[];
-          for (var i = 0; i < 8; i++) {
-            final f = meta.frames[i];
-            final codec = await ui.instantiateImageCodec(
-              buildStandaloneFrameWebp(f),
-            );
-            final hi = await codec.getNextFrame();
-            final prev = i > 0 ? meta.frames[i - 1] : null;
-            final out = await compositor.compositeStream(prev, f, hi.image);
-            hi.image.dispose();
-            codec.dispose();
-            expect(out.width, meta.canvasW, reason: name);
-            expect(out.height, meta.canvasH, reason: name);
-            // Retain a clone: the compositor frees its canvas on the next tick.
-            emitted.add(out.clone());
-          }
-          // Every emitted frame stays clone-able (disposed-canvas regression).
-          for (final img in emitted) {
-            final clone = img.clone();
-            clone.dispose();
-          }
-          for (final img in emitted) {
-            img.dispose();
-          }
-          compositor.resetStream();
+        final compositor = WebpEngineCompositor(meta.canvasW, meta.canvasH);
+        final emitted = <ui.Image>[];
+        for (var i = 0; i < 8; i++) {
+          final f = meta.frames[i];
+          final codec = await ui.instantiateImageCodec(buildStandaloneFrameWebp(f));
+          final hi = await codec.getNextFrame();
+          final prev = i > 0 ? meta.frames[i - 1] : null;
+          final out = await compositor.compositeStream(prev, f, hi.image);
+          hi.image.dispose();
+          codec.dispose();
+          expect(out.width, meta.canvasW, reason: name);
+          expect(out.height, meta.canvasH, reason: name);
+          // Retain a clone: the compositor frees its canvas on the next tick.
+          emitted.add(out.clone());
         }
-      },
-    );
+        // Every emitted frame stays clone-able (disposed-canvas regression).
+        for (final img in emitted) {
+          final clone = img.clone();
+          clone.dispose();
+        }
+        for (final img in emitted) {
+          img.dispose();
+        }
+        compositor.resetStream();
+      }
+    });
   });
 
   group('EmoteImage widget', () {
@@ -472,9 +408,7 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('engine WebP failure swaps to the lazy compositor', (
-      tester,
-    ) async {
+    testWidgets('engine WebP failure swaps to the lazy compositor', (tester) async {
       final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
       EmoteUrlProvider.debugFetchOverride = (url) async => webp;
       // Force the engine stream to fail after three good frames, so the swap
@@ -482,29 +416,20 @@ void main() {
       EmoteUrlProvider.debugWebpEngineFailAfter = 3;
 
       await pumpEmote(tester, url: 'https://example.com/fallback.webp');
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 250)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
       await tester.pump();
 
       // Keep pumping: only the lazy compositor can advance past the forced
       // engine stop point.
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 160));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 30)),
-        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
       }
-      expect(
-        EmoteUrlProvider.currentFrame('https://example.com/fallback.webp'),
-        greaterThan(3),
-      );
+      expect(EmoteUrlProvider.currentFrame('https://example.com/fallback.webp'), greaterThan(3));
       expect(find.byType(RawImage), findsOneWidget);
     });
 
-    testWidgets('engine-path images survive unmount/remount and eviction', (
-      tester,
-    ) async {
+    testWidgets('engine-path images survive unmount/remount and eviction', (tester) async {
       final gif = File('test/fixtures/7tv_kiss_2x.gif').readAsBytesSync();
       var fetches = 0;
       EmoteUrlProvider.debugFetchOverride = (url) async {
@@ -516,21 +441,14 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
-              body: EmoteImage(
-                url: 'https://example.com/engine.gif',
-                emoteImages: _testImages,
-                width: 28,
-                height: 28,
-              ),
+              body: EmoteImage(url: 'https://example.com/engine.gif', emoteImages: _testImages, width: 28, height: 28),
             ),
           ),
         );
         await tester.pump();
         // The engine codec decodes on the real event loop; let it deliver
         // its first frame (real async engine work cannot run in fake async).
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 200)),
-        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
         await tester.pump();
       }
 
@@ -563,9 +481,7 @@ void main() {
       expect(find.byType(RawImage), findsOneWidget);
     });
 
-    testWidgets('over-cap inserts evict and dispose the oldest completer', (
-      tester,
-    ) async {
+    testWidgets('over-cap inserts evict and dispose the oldest completer', (tester) async {
       final cache = PaintingBinding.instance.imageCache;
       final oldSize = cache.maximumSize;
       final oldBytes = cache.maximumSizeBytes;
@@ -582,9 +498,7 @@ void main() {
 
       const firstUrl = 'https://example.com/evict-first.gif';
       await pumpEmote(tester, url: firstUrl);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
       await tester.pump();
       expect(EmoteUrlProvider.hasFrames(firstUrl), isTrue);
 
@@ -594,26 +508,20 @@ void main() {
       await tester.pump();
       const secondUrl = 'https://example.com/evict-second.gif';
       await pumpEmote(tester, url: secondUrl);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
       await tester.pump();
       await tester.pump();
       expect(EmoteUrlProvider.hasFrames(firstUrl), isFalse);
       expect(cache.currentSizeBytes, lessThanOrEqualTo(cache.maximumSizeBytes));
     });
 
-    testWidgets('a background gap does not replay missed frames at speed', (
-      tester,
-    ) async {
+    testWidgets('a background gap does not replay missed frames at speed', (tester) async {
       final gif = File('test/fixtures/7tv_kiss_2x.gif').readAsBytesSync();
       EmoteUrlProvider.debugFetchOverride = (url) async => gif;
 
       const url = 'https://example.com/bg-gap.gif';
       await pumpEmote(tester, url: url);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await tester.pump();
       expect(EmoteUrlProvider.hasFrames(url), isTrue);
 
@@ -622,27 +530,20 @@ void main() {
       // sparse instead of replaying every missed frame back-to-back.
       var delivered = 0;
       final counter = ImageStreamListener((_, _) => delivered++);
-      final stream = EmoteUrlProvider(
-        url,
-        images: _testImages,
-      ).resolve(ImageConfiguration.empty);
+      final stream = EmoteUrlProvider(url, images: _testImages).resolve(ImageConfiguration.empty);
       stream.addListener(counter);
       await tester.pump();
 
       // Simulate backgrounding: wall clock advances with no frames delivered,
       // leaving the schedule grid far behind (the kiss GIF has 47 frames, so
       // a 2s gap is ~20 frames of backlog).
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(seconds: 2)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
 
       // Resume and pump steadily for ~400ms: only a few frames may be
       // delivered; the backlog is dropped, not replayed.
       delivered = 0;
       for (var i = 0; i < 40; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)),
-        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
         await tester.pump(const Duration(milliseconds: 10));
       }
       stream.removeListener(counter);
@@ -666,9 +567,7 @@ void main() {
       // freeze window measures frozenness, not startup latency.
       var warmed = false;
       for (var i = 0; i < 12 && !warmed; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
         await tester.pump(const Duration(milliseconds: 100));
         warmed = EmoteUrlProvider.currentFrame(url) != 0;
       }
@@ -679,9 +578,7 @@ void main() {
       EmoteUrlProvider.applyGifsEnabled(false);
       final frozen = <int>{};
       for (var i = 0; i < 6; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
         await tester.pump(const Duration(milliseconds: 100));
         frozen.add(EmoteUrlProvider.currentFrame(url));
       }
@@ -690,9 +587,7 @@ void main() {
       // Re-enabling resumes the same loop.
       EmoteUrlProvider.applyGifsEnabled(true);
       for (var i = 0; i < 6; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
         await tester.pump(const Duration(milliseconds: 100));
         frozen.add(EmoteUrlProvider.currentFrame(url));
       }
@@ -702,9 +597,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('animations off freezes animated GIFs and resumes on toggle', (
-      tester,
-    ) async {
+    testWidgets('animations off freezes animated GIFs and resumes on toggle', (tester) async {
       addTearDown(() => EmoteUrlProvider.applyGifsEnabled(true));
       final gif = File('test/fixtures/7tv_kiss_2x.gif').readAsBytesSync();
       var fetches = 0;
@@ -716,23 +609,17 @@ void main() {
 
       const url = 'https://example.com/frozen.gif';
       await pumpEmote(tester, url: url);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 500)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
       await tester.pump();
       expect(EmoteUrlProvider.hasFrames(url), isTrue);
       expect(EmoteUrlProvider.currentFrame(url), 0);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 500)),
-      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
       await tester.pump();
       expect(EmoteUrlProvider.currentFrame(url), 0);
 
       EmoteUrlProvider.applyGifsEnabled(true);
       for (var i = 0; i < 6; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 100)),
-        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(EmoteUrlProvider.currentFrame(url), isNot(0));
@@ -748,10 +635,7 @@ void main() {
       EmoteUrlProvider.debugFetchOverride = (url) async => gif;
 
       final revealKey = GlobalKey<_RevealWidgetState>();
-      final reveal = _RevealWidget(
-        key: revealKey,
-        url: 'https://example.com/shared.gif',
-      );
+      final reveal = _RevealWidget(key: revealKey, url: 'https://example.com/shared.gif');
 
       Future<void> pumpAll() async {
         await tester.pumpWidget(
@@ -777,9 +661,7 @@ void main() {
         );
         await tester.pump();
         // The engine codec decodes on the real event loop; let it deliver.
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 200)),
-        );
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
         await tester.pump();
       }
 
@@ -797,9 +679,7 @@ void main() {
       expect(find.byType(RawImage), findsNWidgets(2));
     });
 
-    testWidgets('a failed fetch backs off until the emotes reload', (
-      tester,
-    ) async {
+    testWidgets('a failed fetch backs off until the emotes reload', (tester) async {
       final gif = File('test/fixtures/7tv_kiss_2x.gif').readAsBytesSync();
       var fetches = 0;
       EmoteUrlProvider.debugFetchOverride = (url) async {
@@ -885,11 +765,7 @@ void main() {
       manager.updateSevenTvEmotes('ch', added: [sevenTv('a', 'Alpha')]);
       manager.updateSevenTvEmotes('ch', removedIds: ['a']);
       await pumpEventQueue();
-      expect(
-        manager.store.deadIds,
-        isEmpty,
-        reason: 'a set removal leaves the emote file alive',
-      );
+      expect(manager.store.deadIds, isEmpty, reason: 'a set removal leaves the emote file alive');
 
       exists = false;
       manager.updateSevenTvEmotes('ch', added: [sevenTv('b', 'Bravo')]);
@@ -898,74 +774,51 @@ void main() {
       expect(manager.store.deadIds, contains('b'));
     });
 
-    test(
-      'parsed tokens freeze: delta and bump never change the baked row',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          removeCachedFile: (url) async {},
-          // The removal probe stays offline and keeps the file alive.
-          sevenTvEmoteExists: (id) async => true,
-        );
-        manager.updateSevenTvEmotes('ch', added: [sevenTv('a', 'Alpha')]);
+    test('parsed tokens freeze: delta and bump never change the baked row', () async {
+      SharedPreferences.setMockInitialValues({});
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        removeCachedFile: (url) async {},
+        // The removal probe stays offline and keeps the file alive.
+        sevenTvEmoteExists: (id) async => true,
+      );
+      manager.updateSevenTvEmotes('ch', added: [sevenTv('a', 'Alpha')]);
 
-        final msg = TwitchMessage(login: 'x', text: 'Alpha', channel: 'ch');
-        msg.emoteTokens = manager.parseMessageEmotes(msg, lookupChannel: 'ch');
-        expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
-        // Baked tokens hold the pooled instance typing and picker share.
-        expect(
-          identical(
-            msg.emoteTokens!.single.emote,
-            manager.byCode('ch')!.byCode['Alpha'],
-          ),
-          isTrue,
-        );
+      final msg = TwitchMessage(login: 'x', text: 'Alpha', channel: 'ch');
+      msg.emoteTokens = manager.parseMessageEmotes(msg, lookupChannel: 'ch');
+      expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
+      // Baked tokens hold the pooled instance typing and picker share.
+      expect(identical(msg.emoteTokens!.single.emote, manager.byCode('ch')!.byCode['Alpha']), isTrue);
 
-        // A live delta (rename) leaves the baked row untouched.
-        manager.updateSevenTvEmotes(
-          'ch',
-          renamed: {'a': (newName: 'Beta', oldName: 'Alpha')},
-        );
-        expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
+      // A live delta (rename) leaves the baked row untouched.
+      manager.updateSevenTvEmotes('ch', renamed: {'a': (newName: 'Beta', oldName: 'Alpha')});
+      expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
 
-        // A set removal does too, and rows sent after it parse plain text.
-        manager.updateSevenTvEmotes('ch', removedIds: ['a']);
-        await pumpEventQueue();
-        expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
-        final later = TwitchMessage(login: 'y', text: 'Beta', channel: 'ch');
-        expect(
-          manager.parseMessageEmotes(later, lookupChannel: 'ch'),
-          isEmpty,
-          reason: 'the removed code renders as text from here on',
-        );
+      // A set removal does too, and rows sent after it parse plain text.
+      manager.updateSevenTvEmotes('ch', removedIds: ['a']);
+      await pumpEventQueue();
+      expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
+      final later = TwitchMessage(login: 'y', text: 'Beta', channel: 'ch');
+      expect(
+        manager.parseMessageEmotes(later, lookupChannel: 'ch'),
+        isEmpty,
+        reason: 'the removed code renders as text from here on',
+      );
 
-        // A version bump does not recompute either: frozen means frozen.
-        manager.store.notifyCatalogChanged();
-        expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
+      // A version bump does not recompute either: frozen means frozen.
+      manager.store.notifyCatalogChanged();
+      expect(msg.emoteTokens!.map((t) => t.emote!.code).toList(), ['Alpha']);
 
-        // System rows never parse; the renderer falls back.
-        final system = TwitchMessage(
-          login: '',
-          text: 'Alpha',
-          isSystem: true,
-          channel: 'ch',
-        );
-        expect(manager.parseMessageEmotes(system, lookupChannel: 'ch'), isNull);
-      },
-    );
+      // System rows never parse; the renderer falls back.
+      final system = TwitchMessage(login: '', text: 'Alpha', isSystem: true, channel: 'ch');
+      expect(manager.parseMessageEmotes(system, lookupChannel: 'ch'), isNull);
+    });
 
     test('removed emotes are evicted only when unused elsewhere', () async {
       SharedPreferences.setMockInitialValues({});
       final removed = <String>[];
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        removeCachedFile: (url) async => removed.add(url),
-      );
-      manager.updateSevenTvEmotes(
-        'ch',
-        added: [sevenTv('a', 'Alpha'), sevenTv('b', 'Bravo')],
-      );
+      final manager = EmoteManager(fetchStagger: Duration.zero, removeCachedFile: (url) async => removed.add(url));
+      manager.updateSevenTvEmotes('ch', added: [sevenTv('a', 'Alpha'), sevenTv('b', 'Bravo')]);
 
       manager.updateSevenTvEmotes('ch', removedIds: ['a']);
       await pumpEventQueue();
@@ -993,10 +846,7 @@ void main() {
           ], scope: EmoteScope.channel),
         }),
       });
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        removeCachedFile: (url) async {},
-      );
+      final manager = EmoteManager(fetchStagger: Duration.zero, removeCachedFile: (url) async {});
       await manager.resolveEmotes('ch', 'b1');
 
       // Live deltas: remove the persisted 7TV emote, add a new one.
@@ -1008,11 +858,7 @@ void main() {
       // live state.
       await manager.resolveEmotes('ch', 'b1');
 
-      final codes = manager
-          .byCode('ch')!
-          .suggestions
-          .map((e) => e.code)
-          .toList();
+      final codes = manager.byCode('ch')!.suggestions.map((e) => e.code).toList();
       expect(codes, contains('LiveEmote'));
       expect(codes, isNot(contains('Old7tv')));
       expect(codes, contains('NonTwitch'));
@@ -1022,47 +868,37 @@ void main() {
 
     // Live edits only changed memory, so a restart seeded the stale disk
     // cache until the TTL ran out.
-    test(
-      'live 7TV edits survive a restart without extending the TTL',
-      () async {
-        final ts = DateTime.now()
-            .subtract(const Duration(hours: 1))
-            .toIso8601String();
-        SharedPreferences.setMockInitialValues({
-          'emotes5_ch': jsonEncode({
-            'ts': ts,
-            'tier': EmoteFetchTier.low.index,
-            'emotes': _catalogJson([
-              sevenTv('old', 'Old7tv'),
-            ], scope: EmoteScope.channel),
-          }),
-        });
-        EmoteManager boot() => EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.low,
-          sevenTvSaveDelay: Duration.zero,
-          removeCachedFile: (url) async {},
-        );
-        final manager = boot();
-        await manager.resolveEmotes('ch', 'b1');
-        manager.updateSevenTvEmotes('ch', removedIds: ['old']);
-        manager.updateSevenTvEmotes(
-          'ch',
-          added: [sevenTv('live', 'LiveEmote')],
-        );
-        await pumpEventQueue();
-        // The save encodes off-isolate, so its write lands after the timer.
-        await manager.persistence.flushed;
+    test('live 7TV edits survive a restart without extending the TTL', () async {
+      final ts = DateTime.now().subtract(const Duration(hours: 1)).toIso8601String();
+      SharedPreferences.setMockInitialValues({
+        'emotes5_ch': jsonEncode({
+          'ts': ts,
+          'tier': EmoteFetchTier.low.index,
+          'emotes': _catalogJson([sevenTv('old', 'Old7tv')], scope: EmoteScope.channel),
+        }),
+      });
+      EmoteManager boot() => EmoteManager(
+        fetchStagger: Duration.zero,
+        tier: EmoteFetchTier.low,
+        sevenTvSaveDelay: Duration.zero,
+        removeCachedFile: (url) async {},
+      );
+      final manager = boot();
+      await manager.resolveEmotes('ch', 'b1');
+      manager.updateSevenTvEmotes('ch', removedIds: ['old']);
+      manager.updateSevenTvEmotes('ch', added: [sevenTv('live', 'LiveEmote')]);
+      await pumpEventQueue();
+      // The save encodes off-isolate, so its write lands after the timer.
+      await manager.persistence.flushed;
 
-        final restarted = boot();
-        await restarted.resolveEmotes('ch', 'b1');
-        final codes = restarted.byCode('ch')!.suggestions.map((e) => e.code);
-        expect(codes, contains('LiveEmote'));
-        expect(codes, isNot(contains('Old7tv')));
-        final stored = jsonDecode((await EmoteMetaStore.I.read('emotes5_ch'))!);
-        expect((stored as Map)['ts'], ts, reason: 'TTL clock must not reset');
-      },
-    );
+      final restarted = boot();
+      await restarted.resolveEmotes('ch', 'b1');
+      final codes = restarted.byCode('ch')!.suggestions.map((e) => e.code);
+      expect(codes, contains('LiveEmote'));
+      expect(codes, isNot(contains('Old7tv')));
+      final stored = jsonDecode((await EmoteMetaStore.I.read('emotes5_ch'))!);
+      expect((stored as Map)['ts'], ts, reason: 'TTL clock must not reset');
+    });
   });
 
   group('7TV startup reconcile', () {
@@ -1076,9 +912,7 @@ void main() {
 
     Map<String, Object> cache(List<Emote> emotes) => {
       'emotes5_ch': jsonEncode({
-        'ts': DateTime.now()
-            .subtract(const Duration(hours: 1))
-            .toIso8601String(),
+        'ts': DateTime.now().subtract(const Duration(hours: 1)).toIso8601String(),
         'emotes': _catalogJson(emotes, scope: EmoteScope.channel),
       }),
     };
@@ -1111,58 +945,47 @@ void main() {
       expect(manager.getSevenTvEmoteSetId('ch'), 'setB');
     });
 
-    test(
-      'a reconcile snapshot keeps deltas that land while it is in flight',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final pending = Completer<SevenTvChannelResponse>();
-        var calls = 0;
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.medium,
-          removeCachedFile: (url) async {},
-          sevenTvChannelFetcher: (id) async {
-            calls++;
-            if (calls == 1) {
-              return SevenTvChannelResponse(
-                emotes: [sevenTv('a', 'Alpha')],
-                emoteSetId: 'setA',
-                userId: 'u1',
-              );
-            }
-            return pending.future;
-          },
-        );
-        addTearDown(manager.dispose);
-        await manager.resolveEmotes('ch', 'b1');
-        await pumpEventQueue();
-        manager.updateSevenTvEmotes('ch', added: [sevenTv('l', 'Live')]);
-        await pumpEventQueue();
+    test('a reconcile snapshot keeps deltas that land while it is in flight', () async {
+      SharedPreferences.setMockInitialValues({});
+      final pending = Completer<SevenTvChannelResponse>();
+      var calls = 0;
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        tier: EmoteFetchTier.medium,
+        removeCachedFile: (url) async {},
+        sevenTvChannelFetcher: (id) async {
+          calls++;
+          if (calls == 1) {
+            return SevenTvChannelResponse(emotes: [sevenTv('a', 'Alpha')], emoteSetId: 'setA', userId: 'u1');
+          }
+          return pending.future;
+        },
+      );
+      addTearDown(manager.dispose);
+      await manager.resolveEmotes('ch', 'b1');
+      await pumpEventQueue();
+      manager.updateSevenTvEmotes('ch', added: [sevenTv('l', 'Live')]);
+      await pumpEventQueue();
 
-        final healing = manager.reconcileSevenTvChannel('ch');
-        await pumpEventQueue();
-        // The socket is still live; the REST snapshot predates this edit.
-        manager.updateSevenTvEmotes('ch', added: [sevenTv('n', 'New')]);
-        pending.complete(
-          SevenTvChannelResponse(
-            emotes: [
-              sevenTv('a', 'Alpha'),
-              sevenTv('m', 'Missed'),
-              sevenTv('l', 'Live'),
-            ],
-            emoteSetId: 'setA',
-            userId: 'u1',
-          ),
-        );
-        await healing;
+      final healing = manager.reconcileSevenTvChannel('ch');
+      await pumpEventQueue();
+      // The socket is still live; the REST snapshot predates this edit.
+      manager.updateSevenTvEmotes('ch', added: [sevenTv('n', 'New')]);
+      pending.complete(
+        SevenTvChannelResponse(
+          emotes: [sevenTv('a', 'Alpha'), sevenTv('m', 'Missed'), sevenTv('l', 'Live')],
+          emoteSetId: 'setA',
+          userId: 'u1',
+        ),
+      );
+      await healing;
 
-        expect(
-          manager.byCode('ch')!.suggestions.map((e) => e.code),
-          containsAll(['Alpha', 'Missed', 'Live', 'New']),
-          reason: 'the snapshot heals the gap without dropping newer deltas',
-        );
-      },
-    );
+      expect(
+        manager.byCode('ch')!.suggestions.map((e) => e.code),
+        containsAll(['Alpha', 'Missed', 'Live', 'New']),
+        reason: 'the snapshot heals the gap without dropping newer deltas',
+      );
+    });
 
     // The live stash re-applied over the forced fetch, so an emote added
     // while the socket was down never showed after a manual reload.
@@ -1173,11 +996,8 @@ void main() {
         fetchStagger: Duration.zero,
         tier: EmoteFetchTier.medium,
         removeCachedFile: (url) async {},
-        sevenTvChannelFetcher: (id) async => SevenTvChannelResponse(
-          emotes: serverSet,
-          emoteSetId: 'setA',
-          userId: 'u1',
-        ),
+        sevenTvChannelFetcher: (id) async =>
+            SevenTvChannelResponse(emotes: serverSet, emoteSetId: 'setA', userId: 'u1'),
       );
       await manager.resolveEmotes('ch', 'b1', force: true);
       manager.updateSevenTvEmotes('ch', added: [sevenTv('l', 'Live')]);
@@ -1188,10 +1008,7 @@ void main() {
       await manager.resolveEmotes('ch', 'b1', force: true);
       await pumpEventQueue();
 
-      expect(
-        manager.byCode('ch')!.suggestions.map((e) => e.code),
-        unorderedEquals(['Live', 'New']),
-      );
+      expect(manager.byCode('ch')!.suggestions.map((e) => e.code), unorderedEquals(['Live', 'New']));
     });
 
     test('reconcile early returns keep the cache untouched', () async {
@@ -1222,14 +1039,12 @@ void main() {
       await checkKept(
         tier: EmoteFetchTier.low,
         broadcasterId: 'b1',
-        fetcher: (id) async =>
-            SevenTvChannelResponse(emotes: [sevenTv('b', 'Bravo')]),
+        fetcher: (id) async => SevenTvChannelResponse(emotes: [sevenTv('b', 'Bravo')]),
       );
       await checkKept(
         tier: EmoteFetchTier.medium,
         broadcasterId: null,
-        fetcher: (id) async =>
-            SevenTvChannelResponse(emotes: [sevenTv('b', 'Bravo')]),
+        fetcher: (id) async => SevenTvChannelResponse(emotes: [sevenTv('b', 'Bravo')]),
       );
 
       SharedPreferences.setMockInitialValues(cache([sevenTv('a', 'Alpha')]));
@@ -1316,35 +1131,28 @@ void main() {
       }),
     };
 
-    test(
-      'force global preload with a failing 7tv fetch retains globals',
-      () async {
-        SharedPreferences.setMockInitialValues(
-          globalCache([sevenTv('g', 'GAlpha')]),
-        );
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.medium,
-          removeCachedFile: (url) async {},
-          sevenTvGlobalFetcher: () async => throw Exception('HTTP 429'),
-        );
+    test('force global preload with a failing 7tv fetch retains globals', () async {
+      SharedPreferences.setMockInitialValues(globalCache([sevenTv('g', 'GAlpha')]));
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        tier: EmoteFetchTier.medium,
+        removeCachedFile: (url) async {},
+        sevenTvGlobalFetcher: () async => throw Exception('HTTP 429'),
+      );
 
-        await manager.preloadGlobalEmotes();
-        expect(manager.byCode('ch')?.suggestions.map((e) => e.code), [
-          'GAlpha',
-        ]);
+      await manager.preloadGlobalEmotes();
+      expect(manager.byCode('ch')?.suggestions.map((e) => e.code), ['GAlpha']);
 
-        manager.evictGlobal();
-        await manager.preloadGlobalEmotes(force: true);
-        expect(
-          manager.byCode('ch')?.suggestions.map((e) => e.code),
-          ['GAlpha'],
-          reason:
-              'a failed 7tv global fetch during reload must not wipe '
-              'the global 7tv emotes',
-        );
-      },
-    );
+      manager.evictGlobal();
+      await manager.preloadGlobalEmotes(force: true);
+      expect(
+        manager.byCode('ch')?.suggestions.map((e) => e.code),
+        ['GAlpha'],
+        reason:
+            'a failed 7tv global fetch during reload must not wipe '
+            'the global 7tv emotes',
+      );
+    });
 
     test('retained stash entries survive failed and empty reloads', () async {
       SharedPreferences.setMockInitialValues({});
@@ -1381,16 +1189,12 @@ void main() {
         fetchStagger: Duration.zero,
         tier: EmoteFetchTier.medium,
         removeCachedFile: (url) async {},
-        sevenTvChannelFetcher: (id) async =>
-            SevenTvChannelResponse(emotes: [sevenTv('a', 'Alpha')]),
+        sevenTvChannelFetcher: (id) async => SevenTvChannelResponse(emotes: [sevenTv('a', 'Alpha')]),
       );
 
       await healing.resolveEmotes('ch', 'b1', force: true);
       await pumpEventQueue();
-      expect(
-        healing.byCode('ch')!.suggestions.map((e) => e.code),
-        containsAll(['Alpha', 'BttvThing']),
-      );
+      expect(healing.byCode('ch')!.suggestions.map((e) => e.code), containsAll(['Alpha', 'BttvThing']));
 
       final fresh = EmoteManager(
         fetchStagger: Duration.zero,
@@ -1400,10 +1204,7 @@ void main() {
       );
       await fresh.resolveEmotes('ch', 'b1');
       await pumpEventQueue();
-      expect(
-        fresh.byCode('ch')!.suggestions.map((e) => e.code),
-        containsAll(['Alpha', 'BttvThing']),
-      );
+      expect(fresh.byCode('ch')!.suggestions.map((e) => e.code), containsAll(['Alpha', 'BttvThing']));
     });
 
     test('a pre-resolve delta does not override the full fetch', () async {
@@ -1412,9 +1213,8 @@ void main() {
         fetchStagger: Duration.zero,
         tier: EmoteFetchTier.medium,
         removeCachedFile: (url) async {},
-        sevenTvChannelFetcher: (id) async => SevenTvChannelResponse(
-          emotes: [sevenTv('a', 'Alpha'), sevenTv('b', 'Bravo')],
-        ),
+        sevenTvChannelFetcher: (id) async =>
+            SevenTvChannelResponse(emotes: [sevenTv('a', 'Alpha'), sevenTv('b', 'Bravo')]),
       );
 
       // WS delta lands before the channel resolves (e.g. right after JOIN):
@@ -1426,10 +1226,7 @@ void main() {
       // re-applied over it via the live list.
       await manager.resolveEmotes('ch', 'b1');
       await pumpEventQueue();
-      expect(manager.byCode('ch')!.suggestions.map((e) => e.code), [
-        'Alpha',
-        'Bravo',
-      ]);
+      expect(manager.byCode('ch')!.suggestions.map((e) => e.code), ['Alpha', 'Bravo']);
     });
 
     test('a failed fetch keeps the cache but not the TTL', () async {
@@ -1439,9 +1236,7 @@ void main() {
         'emotes5_ch': jsonEncode({
           'ts': old.toIso8601String(),
           'tier': EmoteFetchTier.medium.index,
-          'emotes': _catalogJson([
-            sevenTv('a', 'Alpha'),
-          ], scope: EmoteScope.channel),
+          'emotes': _catalogJson([sevenTv('a', 'Alpha')], scope: EmoteScope.channel),
         }),
       });
       var calls = 0;
@@ -1465,11 +1260,7 @@ void main() {
 
       await manager.resolveEmotes('ch', 'b1');
       await pumpEventQueue();
-      expect(
-        calls,
-        2,
-        reason: 'a failed refresh must not make the retained cache fresh',
-      );
+      expect(calls, 2, reason: 'a failed refresh must not make the retained cache fresh');
     });
   });
 
@@ -1482,37 +1273,28 @@ void main() {
       scope: EmoteScope.channel,
     );
 
-    test(
-      'a stale channel fetch does not resurrect an evicted channel',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final gate = Completer<SevenTvChannelResponse>();
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.medium,
-          removeCachedFile: (url) async {},
-          sevenTvChannelFetcher: (id) => gate.future,
-        );
+    test('a stale channel fetch does not resurrect an evicted channel', () async {
+      SharedPreferences.setMockInitialValues({});
+      final gate = Completer<SevenTvChannelResponse>();
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        tier: EmoteFetchTier.medium,
+        removeCachedFile: (url) async {},
+        sevenTvChannelFetcher: (id) => gate.future,
+      );
 
-        final resolving = manager.resolveEmotes('ch', 'b1', force: true);
-        await pumpEventQueue();
-        manager.evictChannel('ch');
-        gate.complete(
-          SevenTvChannelResponse(
-            emotes: [sevenTv('a', 'Alpha')],
-            emoteSetId: 'setA',
-            userId: 'u1',
-          ),
-        );
-        await resolving;
-        await pumpEventQueue();
+      final resolving = manager.resolveEmotes('ch', 'b1', force: true);
+      await pumpEventQueue();
+      manager.evictChannel('ch');
+      gate.complete(SevenTvChannelResponse(emotes: [sevenTv('a', 'Alpha')], emoteSetId: 'setA', userId: 'u1'));
+      await resolving;
+      await pumpEventQueue();
 
-        expect(manager.hasChannelCache('ch'), isFalse);
-        expect(manager.getSevenTvEmoteSetId('ch'), isNull);
-        expect(manager.getSevenTvUserId('ch'), isNull);
-        expect(manager.byCode('ch'), isNull);
-      },
-    );
+      expect(manager.hasChannelCache('ch'), isFalse);
+      expect(manager.getSevenTvEmoteSetId('ch'), isNull);
+      expect(manager.getSevenTvUserId('ch'), isNull);
+      expect(manager.byCode('ch'), isNull);
+    });
 
     test('an account reset drops an in-flight channel resolve', () async {
       SharedPreferences.setMockInitialValues({});
@@ -1531,13 +1313,7 @@ void main() {
       final resolving = manager.resolveEmotes('ch', 'b1');
       await firstFetch.future;
       manager.resetUserEmoteState();
-      gate.complete(
-        SevenTvChannelResponse(
-          emotes: [sevenTv('a', 'Alpha')],
-          emoteSetId: 'setA',
-          userId: 'u1',
-        ),
-      );
+      gate.complete(SevenTvChannelResponse(emotes: [sevenTv('a', 'Alpha')], emoteSetId: 'setA', userId: 'u1'));
       await resolving;
       await pumpEventQueue();
 
@@ -1560,9 +1336,7 @@ void main() {
             firstFetch.complete();
             return firstGate!.future;
           }
-          return Future.value(
-            SevenTvChannelResponse(emotes: [sevenTv('b', 'Bravo')]),
-          );
+          return Future.value(SevenTvChannelResponse(emotes: [sevenTv('b', 'Bravo')]));
         },
       );
 
@@ -1574,17 +1348,13 @@ void main() {
 
       expect(manager.byCode('ch')!.suggestions.map((e) => e.code), ['Bravo']);
 
-      firstGate!.complete(
-        SevenTvChannelResponse(emotes: [sevenTv('a', 'Alpha')]),
-      );
+      firstGate!.complete(SevenTvChannelResponse(emotes: [sevenTv('a', 'Alpha')]));
       await older;
       await pumpEventQueue();
 
-      expect(
-        manager.byCode('ch')!.suggestions.map((e) => e.code),
-        ['Bravo'],
-        reason: 'the older in-flight resolve must not overwrite the forced one',
-      );
+      expect(manager.byCode('ch')!.suggestions.map((e) => e.code), [
+        'Bravo',
+      ], reason: 'the older in-flight resolve must not overwrite the forced one');
     });
   });
 
@@ -1603,11 +1373,8 @@ void main() {
         fetchStagger: Duration.zero,
         tier: EmoteFetchTier.medium,
         removeCachedFile: (url) async {},
-        sevenTvChannelFetcher: (id) async => SevenTvChannelResponse(
-          emotes: [
-            id == 'b1' ? sevenTv('e1', 'Alpha') : sevenTv('e2', 'Bravo'),
-          ],
-        ),
+        sevenTvChannelFetcher: (id) async =>
+            SevenTvChannelResponse(emotes: [id == 'b1' ? sevenTv('e1', 'Alpha') : sevenTv('e2', 'Bravo')]),
       );
     }
 
@@ -1661,17 +1428,13 @@ void main() {
     // would count as stale on both counts and trigger a refetch.
     Map<String, Object> frozenCache(List<Emote> emotes) => {
       'emotes5_ch': jsonEncode({
-        'ts': DateTime.now()
-            .subtract(const Duration(days: 400))
-            .toIso8601String(),
+        'ts': DateTime.now().subtract(const Duration(days: 400)).toIso8601String(),
         'tier': EmoteFetchTier.high.index,
         'emotes': _catalogJson(emotes, scope: EmoteScope.channel),
       }),
     };
 
-    EmoteManager lowManager(
-      Future<SevenTvChannelResponse> Function(String channelId)? onChannelFetch,
-    ) => EmoteManager(
+    EmoteManager lowManager(Future<SevenTvChannelResponse> Function(String channelId)? onChannelFetch) => EmoteManager(
       fetchStagger: Duration.zero,
       tier: EmoteFetchTier.low,
       removeCachedFile: (url) async {},
@@ -1679,9 +1442,7 @@ void main() {
     );
 
     test('a persisted cache freezes at low without refetching', () async {
-      SharedPreferences.setMockInitialValues(
-        frozenCache([sevenTv('a', 'Alpha')]),
-      );
+      SharedPreferences.setMockInitialValues(frozenCache([sevenTv('a', 'Alpha')]));
       var fetches = 0;
       final manager = lowManager((id) async {
         fetches++;
@@ -1702,9 +1463,7 @@ void main() {
 
       SharedPreferences.setMockInitialValues({
         'emotes5_global': jsonEncode({
-          'ts': DateTime.now()
-              .subtract(const Duration(days: 400))
-              .toIso8601String(),
+          'ts': DateTime.now().subtract(const Duration(days: 400)).toIso8601String(),
           'tier': EmoteFetchTier.high.index,
           'emotes': _catalogJson([
             makeTestEmote(id: 'g1', code: 'OldGlobal', type: EmoteType.sevenTv),
@@ -1726,10 +1485,7 @@ void main() {
       await pumpEventQueue();
 
       expect(globalFetches, 0);
-      expect(
-        globalManager.globalEmotesByProvider()['SevenTV']!.map((e) => e.code),
-        ['OldGlobal'],
-      );
+      expect(globalManager.globalEmotesByProvider()['SevenTV']!.map((e) => e.code), ['OldGlobal']);
 
       SharedPreferences.setMockInitialValues({});
       var stashFetches = 0;
@@ -1783,10 +1539,7 @@ void main() {
       expect(prefs.getString('unrelated'), 'stays');
       // Idempotent: a second pass must not resurrect or fail.
       await store.migrateFromPrefs(prefs);
-      expect(
-        await store.read('emotes4_ch'),
-        '{"ts":"2026-01-01T00:00:00.000","tier":1,"emotes":[]}',
-      );
+      expect(await store.read('emotes4_ch'), '{"ts":"2026-01-01T00:00:00.000","tier":1,"emotes":[]}');
     });
 
     test('manager saves registries to files, never back to prefs', () async {
@@ -1828,45 +1581,40 @@ void main() {
       expect(reloaded.byCode('ch')!.suggestions.map((e) => e.code), ['Alpha']);
     });
 
-    test(
-      'repeat channel resolves never duplicate the provider stash',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        await EmoteMetaStore.I.write(
-          'emotes5_ch',
-          jsonEncode({
-            'ts': DateTime.now().toIso8601String(),
-            'tier': EmoteFetchTier.low.index,
-            'emotes': _catalogJson([
-              sevenTvOf('a', 'Alpha'),
-            ], scope: EmoteScope.channel),
-          }),
-        );
-        var fetches = 0;
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.low,
-          removeCachedFile: (url) async {},
-          sevenTvChannelFetcher: (id) async {
-            fetches++;
-            return SevenTvChannelResponse(emotes: [sevenTvOf('a', 'Alpha')]);
-          },
-        );
+    test('repeat channel resolves never duplicate the provider stash', () async {
+      SharedPreferences.setMockInitialValues({});
+      await EmoteMetaStore.I.write(
+        'emotes5_ch',
+        jsonEncode({
+          'ts': DateTime.now().toIso8601String(),
+          'tier': EmoteFetchTier.low.index,
+          'emotes': _catalogJson([sevenTvOf('a', 'Alpha')], scope: EmoteScope.channel),
+        }),
+      );
+      var fetches = 0;
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        tier: EmoteFetchTier.low,
+        removeCachedFile: (url) async {},
+        sevenTvChannelFetcher: (id) async {
+          fetches++;
+          return SevenTvChannelResponse(emotes: [sevenTvOf('a', 'Alpha')]);
+        },
+      );
 
-        await manager.resolveEmotes('ch', 'b1');
-        await pumpEventQueue();
-        await manager.resolveEmotes('ch', 'b1');
-        await pumpEventQueue();
+      await manager.resolveEmotes('ch', 'b1');
+      await pumpEventQueue();
+      await manager.resolveEmotes('ch', 'b1');
+      await pumpEventQueue();
 
-        expect(fetches, 0, reason: 'low tier resolves from disk cache');
-        expect(
-          manager.stashSizeForTesting(channel: 'ch', type: EmoteType.sevenTv),
-          1,
-          reason: 'second resolve must not append the catalogue again',
-        );
-        expect(manager.byCode('ch')!.suggestions.map((e) => e.code), ['Alpha']);
-      },
-    );
+      expect(fetches, 0, reason: 'low tier resolves from disk cache');
+      expect(
+        manager.stashSizeForTesting(channel: 'ch', type: EmoteType.sevenTv),
+        1,
+        reason: 'second resolve must not append the catalogue again',
+      );
+      expect(manager.byCode('ch')!.suggestions.map((e) => e.code), ['Alpha']);
+    });
 
     test('pruneStaleChannels drops dead channels and keeps global', () async {
       SharedPreferences.setMockInitialValues({});
@@ -1875,10 +1623,7 @@ void main() {
       await store.write('emotes5_kept', '{}');
       await store.write('emotes5_dead', '{}');
 
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        removeCachedFile: (url) async {},
-      );
+      final manager = EmoteManager(fetchStagger: Duration.zero, removeCachedFile: (url) async {});
       await manager.pruneStaleChannels({'kept'});
 
       expect(await store.keys(), containsAll(['emotes5_global']));
@@ -1897,95 +1642,66 @@ void main() {
       }),
     };
 
-    test(
-      'prefs-restored caches toggle a provider offline via hydration',
-      () async {
-        SharedPreferences.setMockInitialValues(
-          globalCacheJson([
-            makeTestEmote(id: 'a', code: 'Hydra', type: EmoteType.sevenTv),
-          ]),
-        );
-        var fetches = 0;
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.medium,
-          removeCachedFile: (url) async {},
-          sevenTvGlobalFetcher: () async {
-            fetches++;
-            return [
-              makeTestEmote(id: 'b', code: 'Fresh', type: EmoteType.sevenTv),
-            ];
-          },
-        );
+    test('prefs-restored caches toggle a provider offline via hydration', () async {
+      SharedPreferences.setMockInitialValues(
+        globalCacheJson([makeTestEmote(id: 'a', code: 'Hydra', type: EmoteType.sevenTv)]),
+      );
+      var fetches = 0;
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        tier: EmoteFetchTier.medium,
+        removeCachedFile: (url) async {},
+        sevenTvGlobalFetcher: () async {
+          fetches++;
+          return [makeTestEmote(id: 'b', code: 'Fresh', type: EmoteType.sevenTv)];
+        },
+      );
 
-        await manager.preloadGlobalEmotes();
-        expect(
-          manager.globalEmotesByProvider()['SevenTV']!.map((e) => e.code),
-          ['Hydra'],
-        );
+      await manager.preloadGlobalEmotes();
+      expect(manager.globalEmotesByProvider()['SevenTV']!.map((e) => e.code), ['Hydra']);
 
-        await manager.setProviderEnabled(EmoteType.sevenTv, false);
-        expect(manager.globalEmotesByProvider()['SevenTV'], isNull);
+      await manager.setProviderEnabled(EmoteType.sevenTv, false);
+      expect(manager.globalEmotesByProvider()['SevenTV'], isNull);
 
-        await manager.setProviderEnabled(EmoteType.sevenTv, true);
-        expect(
-          manager.globalEmotesByProvider()['SevenTV']!.map((e) => e.code),
-          ['Hydra'],
-        );
-        expect(fetches, 0, reason: 'restored stashes must rebuild offline');
-      },
-    );
+      await manager.setProviderEnabled(EmoteType.sevenTv, true);
+      expect(manager.globalEmotesByProvider()['SevenTV']!.map((e) => e.code), ['Hydra']);
+      expect(fetches, 0, reason: 'restored stashes must rebuild offline');
+    });
 
-    test(
-      'ensureStashed refetches only providers with no retained data',
-      () async {
-        SharedPreferences.setMockInitialValues({
-          ...globalCacheJson([
-            makeTestEmote(id: 't1', code: 'KeptTwitch', type: EmoteType.twitch),
-          ]),
-          'emote_providers_disabled': ['sevenTv'],
-        });
-        var fetches = 0;
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.medium,
-          removeCachedFile: (url) async {},
-          sevenTvGlobalFetcher: () async {
-            fetches++;
-            return [
-              makeTestEmote(
-                id: 'g2',
-                code: 'Fresh7tv',
-                type: EmoteType.sevenTv,
-              ),
-            ];
-          },
-        );
+    test('ensureStashed refetches only providers with no retained data', () async {
+      SharedPreferences.setMockInitialValues({
+        ...globalCacheJson([makeTestEmote(id: 't1', code: 'KeptTwitch', type: EmoteType.twitch)]),
+        'emote_providers_disabled': ['sevenTv'],
+      });
+      var fetches = 0;
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        tier: EmoteFetchTier.medium,
+        removeCachedFile: (url) async {},
+        sevenTvGlobalFetcher: () async {
+          fetches++;
+          return [makeTestEmote(id: 'g2', code: 'Fresh7tv', type: EmoteType.sevenTv)];
+        },
+      );
 
-        await manager.preloadGlobalEmotes();
-        // Enabling 7TV has nothing to restore from: the persisted cache was
-        // stripped of it, so the rebuild keeps only the twitch emote.
-        await manager.setProviderEnabled(EmoteType.sevenTv, true);
-        expect(manager.globalEmotesByProvider()['SevenTV'], isNull);
-        expect(manager.globalEmotesByProvider()['Twitch']!.map((e) => e.code), [
-          'KeptTwitch',
-        ]);
+      await manager.preloadGlobalEmotes();
+      // Enabling 7TV has nothing to restore from: the persisted cache was
+      // stripped of it, so the rebuild keeps only the twitch emote.
+      await manager.setProviderEnabled(EmoteType.sevenTv, true);
+      expect(manager.globalEmotesByProvider()['SevenTV'], isNull);
+      expect(manager.globalEmotesByProvider()['Twitch']!.map((e) => e.code), ['KeptTwitch']);
 
-        await manager.ensureStashed({EmoteType.sevenTv});
-        expect(fetches, 1);
-        expect(
-          manager.globalEmotesByProvider()['SevenTV']!.map((e) => e.code),
-          ['Fresh7tv'],
-        );
-        expect(manager.globalEmotesByProvider()['Twitch']!.map((e) => e.code), [
-          'KeptTwitch',
-        ], reason: 'targeted refetch must not wipe other providers');
+      await manager.ensureStashed({EmoteType.sevenTv});
+      expect(fetches, 1);
+      expect(manager.globalEmotesByProvider()['SevenTV']!.map((e) => e.code), ['Fresh7tv']);
+      expect(manager.globalEmotesByProvider()['Twitch']!.map((e) => e.code), [
+        'KeptTwitch',
+      ], reason: 'targeted refetch must not wipe other providers');
 
-        // A second pass no-ops: the stash now covers 7TV.
-        await manager.ensureStashed({EmoteType.sevenTv});
-        expect(fetches, 1);
-      },
-    );
+      // A second pass no-ops: the stash now covers 7TV.
+      await manager.ensureStashed({EmoteType.sevenTv});
+      expect(fetches, 1);
+    });
   });
 
   group('EmoteManager refresh policy', () {
@@ -2001,10 +1717,7 @@ void main() {
 
       expect(order, [1, 2, 3]);
 
-      await expectLater(
-        manager.enqueueFetchForTesting(() async => throw Exception('boom')),
-        throwsException,
-      );
+      await expectLater(manager.enqueueFetchForTesting(() async => throw Exception('boom')), throwsException);
       await manager.enqueueFetchForTesting(() async => order.add(4));
 
       expect(order, [1, 2, 3, 4]);
@@ -2024,69 +1737,57 @@ void main() {
     Map<String, Object> persistedCache({required bool fresh}) {
       return {
         'emotes5_ch': jsonEncode({
-          'ts': DateTime.now()
-              .subtract(
-                fresh ? const Duration(hours: 1) : const Duration(days: 2),
-              )
-              .toIso8601String(),
-          'emotes': _catalogJson([
-            makeTestEmote(id: 'n1', code: 'NonTwitch'),
-          ], scope: EmoteScope.channel),
+          'ts': DateTime.now().subtract(fresh ? const Duration(hours: 1) : const Duration(days: 2)).toIso8601String(),
+          'emotes': _catalogJson([makeTestEmote(id: 'n1', code: 'NonTwitch')], scope: EmoteScope.channel),
         }),
       };
     }
 
-    test(
-      'persisted caches keep stored sub emotes whether fresh or stale',
-      () async {
-        for (final fresh in [true, false]) {
-          SharedPreferences.setMockInitialValues(persistedCache(fresh: fresh));
-          final manager = EmoteManager(fetchStagger: Duration.zero);
-          await manager.storeUserTwitchEmotes({
-            'ch': [subEmote()],
-          });
-
-          await manager.resolveEmotes('ch', 'b1');
-
-          final codes = manager.byCode('ch')!.suggestions.map((e) => e.code);
-          expect(codes, contains('SubEmote'));
-          if (fresh) {
-            expect(codes, contains('NonTwitch'));
-          }
-        }
-      },
-    );
-
-    test(
-      'regression: distinct ownerId (unknown owner) keeps groups separate',
-      () async {
-        // The reported bug: when ownerChannel is unresolved, every sub emote
-        // collapsed into the alphabetically-first storage channel. With ownerId
-        // carried on the emote, each real owner must stay its own group.
-        SharedPreferences.setMockInitialValues({});
+    test('persisted caches keep stored sub emotes whether fresh or stale', () async {
+      for (final fresh in [true, false]) {
+        SharedPreferences.setMockInitialValues(persistedCache(fresh: fresh));
         final manager = EmoteManager(fetchStagger: Duration.zero);
-        Emote sub(String id, String code, String ownerId) => makeTestEmote(
-          id: id,
-          code: code,
-          type: EmoteType.twitch,
-          scope: EmoteScope.channel,
-          tier: '1',
-          emoteType: 'subscriptions',
-          ownerId: ownerId,
-        );
-
-        // Account-wide union fanned into two open channels.
         await manager.storeUserTwitchEmotes({
-          'a': [sub('x', 'X', 'ownerA'), sub('y', 'Y', 'ownerB')],
-          'b': [sub('x', 'X', 'ownerA'), sub('y', 'Y', 'ownerB')],
+          'ch': [subEmote()],
         });
 
-        final byChannel = manager.subscriberEmotesByChannel();
-        expect(byChannel.keys, unorderedEquals(['ownerA', 'ownerB']));
-        expect(byChannel['ownerA']!.map((e) => e.code), ['X']);
-        expect(byChannel['ownerB']!.map((e) => e.code), ['Y']);
-      },
-    );
+        await manager.resolveEmotes('ch', 'b1');
+
+        final codes = manager.byCode('ch')!.suggestions.map((e) => e.code);
+        expect(codes, contains('SubEmote'));
+        if (fresh) {
+          expect(codes, contains('NonTwitch'));
+        }
+      }
+    });
+
+    test('regression: distinct ownerId (unknown owner) keeps groups separate', () async {
+      // The reported bug: when ownerChannel is unresolved, every sub emote
+      // collapsed into the alphabetically-first storage channel. With ownerId
+      // carried on the emote, each real owner must stay its own group.
+      SharedPreferences.setMockInitialValues({});
+      final manager = EmoteManager(fetchStagger: Duration.zero);
+      Emote sub(String id, String code, String ownerId) => makeTestEmote(
+        id: id,
+        code: code,
+        type: EmoteType.twitch,
+        scope: EmoteScope.channel,
+        tier: '1',
+        emoteType: 'subscriptions',
+        ownerId: ownerId,
+      );
+
+      // Account-wide union fanned into two open channels.
+      await manager.storeUserTwitchEmotes({
+        'a': [sub('x', 'X', 'ownerA'), sub('y', 'Y', 'ownerB')],
+        'b': [sub('x', 'X', 'ownerA'), sub('y', 'Y', 'ownerB')],
+      });
+
+      final byChannel = manager.subscriberEmotesByChannel();
+      expect(byChannel.keys, unorderedEquals(['ownerA', 'ownerB']));
+      expect(byChannel['ownerA']!.map((e) => e.code), ['X']);
+      expect(byChannel['ownerB']!.map((e) => e.code), ['Y']);
+    });
 
     Emote unlockedEmote() => makeTestEmote(
       id: 'u1',
@@ -2137,95 +1838,59 @@ void main() {
         resolveOwnerLogins: (a, ids) async => {'toma-id': 'toma'},
       );
 
-      await manager.loadUserEmotes(auth, {
-        'toma': 'toma-id',
-        'ermugo2': 'ermugo2-id',
-      });
+      await manager.loadUserEmotes(auth, {'toma': 'toma-id', 'ermugo2': 'ermugo2-id'});
 
-      final tomaCodes =
-          manager
-              .byCodeForSender('toma', 'viewer')
-              ?.suggestions
-              .map((e) => e.code) ??
-          const <String>[];
+      final tomaCodes = manager.byCodeForSender('toma', 'viewer')?.suggestions.map((e) => e.code) ?? const <String>[];
       final otherCodes =
-          manager
-              .byCodeForSender('ermugo2', 'viewer')
-              ?.suggestions
-              .map((e) => e.code) ??
-          const <String>[];
+          manager.byCodeForSender('ermugo2', 'viewer')?.suggestions.map((e) => e.code) ?? const <String>[];
 
       expect(tomaCodes, contains('toemaSus'));
       expect(tomaCodes, contains('TomaSub'));
       expect(tomaCodes, isNot(contains('OrphanFollow')));
       expect(otherCodes, isNot(contains('toemaSus')));
       expect(otherCodes, isNot(contains('OrphanFollow')));
+      expect(otherCodes, contains('TomaSub'), reason: 'owned subs remain usable in every channel');
       expect(
-        otherCodes,
-        contains('TomaSub'),
-        reason: 'owned subs remain usable in every channel',
-      );
-      expect(
-        manager.globalEmotesByProvider()['Twitch']?.map((e) => e.code) ??
-            const <String>[],
+        manager.globalEmotesByProvider()['Twitch']?.map((e) => e.code) ?? const <String>[],
         isNot(contains('toemaSus')),
       );
     });
 
-    test(
-      'loadUserEmoteSets routes owned standard grants to global unlocks',
-      () async {
-        final auth = TwitchAuth()
-          ..accessToken = 'tok'
-          ..userId = 'me';
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          fetchUserEmotes: (userId, {accessToken}) async => {
-            'ownerE': [
-              makeTestEmote(
-                id: 'ev1',
-                code: 'BlackCatLuck',
-                type: EmoteType.twitch,
-                scope: EmoteScope.channel,
-                ownerId: 'ownerE',
-              ),
-            ],
-          },
-          resolveOwnerLogins: (a, ids) async => {},
-        );
+    test('loadUserEmoteSets routes owned standard grants to global unlocks', () async {
+      final auth = TwitchAuth()
+        ..accessToken = 'tok'
+        ..userId = 'me';
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        fetchUserEmotes: (userId, {accessToken}) async => {
+          'ownerE': [
+            makeTestEmote(
+              id: 'ev1',
+              code: 'BlackCatLuck',
+              type: EmoteType.twitch,
+              scope: EmoteScope.channel,
+              ownerId: 'ownerE',
+            ),
+          ],
+        },
+        resolveOwnerLogins: (a, ids) async => {},
+      );
 
-        await manager.loadUserEmotes(auth, {'chanA': 'idA', 'chanB': 'idB'});
+      await manager.loadUserEmotes(auth, {'chanA': 'idA', 'chanB': 'idB'});
 
-        // Account-wide grant lives in Global, in no channel tab or sub group.
-        expect(
-          manager.globalEmotesByProvider()['Twitch']!.map((e) => e.code),
-          contains('BlackCatLuck'),
-        );
-        expect(
-          manager.channelTabEmotes('chanA').map((e) => e.code),
-          isNot(contains('BlackCatLuck')),
-        );
-        expect(
-          manager.channelTabEmotes('chanB').map((e) => e.code),
-          isNot(contains('BlackCatLuck')),
-        );
-        expect(
-          manager
-              .subscriberEmotesByChannel()
-              .values
-              .expand((e) => e)
-              .map((e) => e.code),
-          isNot(contains('BlackCatLuck')),
-        );
-        // Still renders everywhere through the unlock overlay.
-        expect(manager.byCode('chanA')?.byCode['BlackCatLuck']?.id, 'ev1');
-        expect(manager.byCode('chanB')?.byCode['BlackCatLuck']?.id, 'ev1');
-        expect(
-          manager.byCode('chanA')?.byCode['BlackCatLuck']?.scope,
-          EmoteScope.global,
-        );
-      },
-    );
+      // Account-wide grant lives in Global, in no channel tab or sub group.
+      expect(manager.globalEmotesByProvider()['Twitch']!.map((e) => e.code), contains('BlackCatLuck'));
+      expect(manager.channelTabEmotes('chanA').map((e) => e.code), isNot(contains('BlackCatLuck')));
+      expect(manager.channelTabEmotes('chanB').map((e) => e.code), isNot(contains('BlackCatLuck')));
+      expect(
+        manager.subscriberEmotesByChannel().values.expand((e) => e).map((e) => e.code),
+        isNot(contains('BlackCatLuck')),
+      );
+      // Still renders everywhere through the unlock overlay.
+      expect(manager.byCode('chanA')?.byCode['BlackCatLuck']?.id, 'ev1');
+      expect(manager.byCode('chanB')?.byCode['BlackCatLuck']?.id, 'ev1');
+      expect(manager.byCode('chanA')?.byCode['BlackCatLuck']?.scope, EmoteScope.global);
+    });
 
     test('unlockable-only sets are marked fetched', () async {
       var fetchCalls = 0;
@@ -2390,95 +2055,70 @@ void main() {
       expect(manager.subscriberEmotesByChannel(), isEmpty);
 
       // Reconnect: channels now open (ownerA seeded, ownerB resolved via API).
-      await manager.loadUserEmotes(auth, {
-        'chanA': 'ownerA',
-        'chanB': 'ownerB',
-      });
+      await manager.loadUserEmotes(auth, {'chanA': 'ownerA', 'chanB': 'ownerB'});
       final byChannel = manager.subscriberEmotesByChannel();
       expect(byChannel.keys, unorderedEquals(['chanA', 'chanB']));
       expect(byChannel['chanA']!.single.code, 'X');
       expect(byChannel['chanB']!.single.code, 'Y');
     });
 
-    test(
-      'subs fetched before a channel id resolves attach once it does',
-      () async {
-        final auth = TwitchAuth()
-          ..accessToken = 'tok'
-          ..userId = 'me';
-        var channels = <String, String>{};
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          fetchUserEmotes: (userId, {accessToken}) async {
-            // The channel joins and its id resolves while the fetch is in flight.
-            channels = {'chanA': 'ownerA'};
-            return {
-              'ownerA': [
-                makeTestEmote(
-                  id: 'x',
-                  code: 'X',
-                  type: EmoteType.twitch,
-                  scope: EmoteScope.channel,
-                  tier: '1',
-                  emoteType: 'subscriptions',
-                  ownerId: 'ownerA',
-                ),
-              ],
-            };
-          },
-          resolveOwnerLogins: (a, ids) async => {},
-          getChannelUserIds: () => channels,
-        );
+    test('subs fetched before a channel id resolves attach once it does', () async {
+      final auth = TwitchAuth()
+        ..accessToken = 'tok'
+        ..userId = 'me';
+      var channels = <String, String>{};
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        fetchUserEmotes: (userId, {accessToken}) async {
+          // The channel joins and its id resolves while the fetch is in flight.
+          channels = {'chanA': 'ownerA'};
+          return {
+            'ownerA': [
+              makeTestEmote(
+                id: 'x',
+                code: 'X',
+                type: EmoteType.twitch,
+                scope: EmoteScope.channel,
+                tier: '1',
+                emoteType: 'subscriptions',
+                ownerId: 'ownerA',
+              ),
+            ],
+          };
+        },
+        resolveOwnerLogins: (a, ids) async => {},
+        getChannelUserIds: () => channels,
+      );
 
-        // USERSTATE arrives with no channel id yet; the live read at store time
-        // still finds chanA.
-        await manager.loadUserEmotes(auth, {});
-        final byChannel = manager.subscriberEmotesByChannel();
-        expect(byChannel.keys, ['chanA']);
-        expect(byChannel['chanA']!.single.code, 'X');
-      },
-    );
+      // USERSTATE arrives with no channel id yet; the live read at store time
+      // still finds chanA.
+      await manager.loadUserEmotes(auth, {});
+      final byChannel = manager.subscriberEmotesByChannel();
+      expect(byChannel.keys, ['chanA']);
+      expect(byChannel['chanA']!.single.code, 'X');
+    });
 
-    test(
-      'fresh persisted cache does not leak old user subs after reset',
-      () async {
-        SharedPreferences.setMockInitialValues({
-          'emotes5_ch': jsonEncode({
-            'ts': DateTime.now()
-                .subtract(const Duration(hours: 1))
-                .toIso8601String(),
-            'emotes': _catalogJson([
-              subEmote(),
-              makeTestEmote(id: 'n1', code: 'NonTwitch'),
-            ], scope: EmoteScope.channel),
-          }),
-        });
-        final manager = EmoteManager(fetchStagger: Duration.zero);
-        // First resolve: subs in the persisted cache are filtered out because
-        // _channelTwitchEmotes is empty (subs come from USERSTATE, not disk).
-        await manager.resolveEmotes('ch', 'b1');
-        expect(
-          manager.byCode('ch')!.suggestions.map((e) => e.code),
-          contains('NonTwitch'),
-        );
+    test('fresh persisted cache does not leak old user subs after reset', () async {
+      SharedPreferences.setMockInitialValues({
+        'emotes5_ch': jsonEncode({
+          'ts': DateTime.now().subtract(const Duration(hours: 1)).toIso8601String(),
+          'emotes': _catalogJson([subEmote(), makeTestEmote(id: 'n1', code: 'NonTwitch')], scope: EmoteScope.channel),
+        }),
+      });
+      final manager = EmoteManager(fetchStagger: Duration.zero);
+      // First resolve: subs in the persisted cache are filtered out because
+      // _channelTwitchEmotes is empty (subs come from USERSTATE, not disk).
+      await manager.resolveEmotes('ch', 'b1');
+      expect(manager.byCode('ch')!.suggestions.map((e) => e.code), contains('NonTwitch'));
 
-        // Simulate account switch.
-        manager.resetUserEmoteState();
-        await manager.resolveEmotes('ch', 'b1');
+      // Simulate account switch.
+      manager.resetUserEmoteState();
+      await manager.resolveEmotes('ch', 'b1');
 
-        final codes = manager
-            .byCode('ch')!
-            .suggestions
-            .map((e) => e.code)
-            .toList();
-        expect(
-          codes,
-          isNot(contains('SubEmote')),
-          reason: 'old user subs must not leak from persisted cache',
-        );
-        expect(codes, contains('NonTwitch'));
-      },
-    );
+      final codes = manager.byCode('ch')!.suggestions.map((e) => e.code).toList();
+      expect(codes, isNot(contains('SubEmote')), reason: 'old user subs must not leak from persisted cache');
+      expect(codes, contains('NonTwitch'));
+    });
   });
 
   group('cache cap + usage registry', () {
@@ -2493,8 +2133,7 @@ void main() {
     });
 
     // Persisted usage urls, space separated; empty before the first flush.
-    Future<String> storedUsage() async =>
-        (await CacheDb.I.usage()).map((r) => r.url).join(' ');
+    Future<String> storedUsage() async => (await CacheDb.I.usage()).map((r) => r.url).join(' ');
 
     Future<EmoteManager> makeManager({
       required DateTime Function() clock,
@@ -2502,9 +2141,7 @@ void main() {
       EmoteFetchTier tier = EmoteFetchTier.high,
       EmoteCacheManager? cache,
     }) async {
-      PathProviderPlatform.instance = _FakePathProvider(
-        Directory.systemTemp.path,
-      );
+      PathProviderPlatform.instance = _FakePathProvider(Directory.systemTemp.path);
       final manager = EmoteManager(
         fetchStagger: Duration.zero,
         now: clock,
@@ -2528,29 +2165,24 @@ void main() {
         ),
     ];
 
-    test(
-      'usage registry records views and persists across instances',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final clock = DateTime(2026, 1, 1, 12);
-        final manager = await makeManager(clock: () => clock);
-        manager.markEmoteViewed(makeEmotes(1)[0]);
-        await manager.flushUsageForTesting();
+    test('usage registry records views and persists across instances', () async {
+      SharedPreferences.setMockInitialValues({});
+      final clock = DateTime(2026, 1, 1, 12);
+      final manager = await makeManager(clock: () => clock);
+      manager.markEmoteViewed(makeEmotes(1)[0]);
+      await manager.flushUsageForTesting();
 
-        expect(await storedUsage(), contains('https://example.com/e0.png'));
+      expect(await storedUsage(), contains('https://example.com/e0.png'));
 
-        final cache = testCacheManager();
-        await makeManager(clock: () => clock, cache: cache);
-        final lastUsed = cache.policy?.lastUsedAt('https://example.com/e0.png');
-        expect(lastUsed, clock);
-      },
-    );
+      final cache = testCacheManager();
+      await makeManager(clock: () => clock, cache: cache);
+      final lastUsed = cache.policy?.lastUsedAt('https://example.com/e0.png');
+      expect(lastUsed, clock);
+    });
 
     test('markEmoteViewed flushes are debounced', () async {
       SharedPreferences.setMockInitialValues({});
-      PathProviderPlatform.instance = _FakePathProvider(
-        Directory.systemTemp.path,
-      );
+      PathProviderPlatform.instance = _FakePathProvider(Directory.systemTemp.path);
       final manager = EmoteManager(
         fetchStagger: Duration.zero,
         usageFlushDelay: const Duration(milliseconds: 20),
@@ -2576,40 +2208,28 @@ void main() {
       expect(persisted, contains('https://example.com/e2.png'));
     });
 
-    test(
-      'a touch during the usage load wins over the persisted record',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        const url = 'https://example.com/e0.png';
-        final old = DateTime(2026, 1, 1, 12);
-        final first = EmoteUsageRegistry(capacity: () => 300, now: () => old);
-        first.touch(url);
-        await first.flushForTesting();
-        first.dispose();
+    test('a touch during the usage load wins over the persisted record', () async {
+      SharedPreferences.setMockInitialValues({});
+      const url = 'https://example.com/e0.png';
+      final old = DateTime(2026, 1, 1, 12);
+      final first = EmoteUsageRegistry(capacity: () => 300, now: () => old);
+      first.touch(url);
+      await first.flushForTesting();
+      first.dispose();
 
-        final later = old.add(const Duration(days: 2));
-        final second = EmoteUsageRegistry(
-          capacity: () => 300,
-          now: () => later,
-        );
-        final loading = second.ensureLoaded();
-        second.touchAll([url]);
-        await loading;
+      final later = old.add(const Duration(days: 2));
+      final second = EmoteUsageRegistry(capacity: () => 300, now: () => later);
+      final loading = second.ensureLoaded();
+      second.touchAll([url]);
+      await loading;
 
-        expect(
-          second.lastUsedAt(url),
-          later,
-          reason: 'the persisted read overwrote a touch made while it loaded',
-        );
-        second.dispose();
-      },
-    );
+      expect(second.lastUsedAt(url), later, reason: 'the persisted read overwrote a touch made while it loaded');
+      second.dispose();
+    });
 
     test('usage flush lands while touches keep arriving', () async {
       SharedPreferences.setMockInitialValues({});
-      PathProviderPlatform.instance = _FakePathProvider(
-        Directory.systemTemp.path,
-      );
+      PathProviderPlatform.instance = _FakePathProvider(Directory.systemTemp.path);
       final manager = EmoteManager(
         fetchStagger: Duration.zero,
         usageFlushDelay: const Duration(milliseconds: 60),
@@ -2635,10 +2255,7 @@ void main() {
     test('a low-tier view scores the file that tier downloads', () async {
       SharedPreferences.setMockInitialValues({});
       final clock = DateTime(2026, 1, 1, 12);
-      final manager = await makeManager(
-        clock: () => clock,
-        tier: EmoteFetchTier.low,
-      );
+      final manager = await makeManager(clock: () => clock, tier: EmoteFetchTier.low);
       final emote = Emote(
         id: 'low',
         code: 'LOW',
@@ -2660,41 +2277,34 @@ void main() {
       );
     });
 
-    test(
-      'a warm first scale keeps resolveSync warm past the memo ttl',
-      () async {
-        var now = DateTime(2026, 1, 1, 12);
-        final images = EmoteImages(now: () => now);
-        addTearDown(images.dispose);
-        const medium = 'https://example.com/medium.png';
-        const large = 'https://example.com/large.png';
-        const small = 'https://example.com/small.png';
-        final emote = Emote(
-          id: 'sync',
-          code: 'SYNC',
-          scales: {
-            EmoteScale.small: small,
-            EmoteScale.medium: medium,
-            EmoteScale.large: large,
-          },
-          meta: const BttvMeta(),
-        );
-        for (final url in [medium, large, small]) {
-          await images.probe.probe(url, (_) async => url == medium);
-        }
-        expect(images.resolveSync(emote, EmoteSurface.chat)?.url, medium);
+    test('a warm first scale keeps resolveSync warm past the memo ttl', () async {
+      var now = DateTime(2026, 1, 1, 12);
+      final images = EmoteImages(now: () => now);
+      addTearDown(images.dispose);
+      const medium = 'https://example.com/medium.png';
+      const large = 'https://example.com/large.png';
+      const small = 'https://example.com/small.png';
+      final emote = Emote(
+        id: 'sync',
+        code: 'SYNC',
+        scales: {EmoteScale.small: small, EmoteScale.medium: medium, EmoteScale.large: large},
+        meta: const BttvMeta(),
+      );
+      for (final url in [medium, large, small]) {
+        await images.probe.probe(url, (_) async => url == medium);
+      }
+      expect(images.resolveSync(emote, EmoteSurface.chat)?.url, medium);
 
-        // The fast path refreshes only the preferred scale; the rest expire.
-        now = now.add(const Duration(minutes: 31));
-        await images.probe.probe(medium, (_) async => true);
+      // The fast path refreshes only the preferred scale; the rest expire.
+      now = now.add(const Duration(minutes: 31));
+      await images.probe.probe(medium, (_) async => true);
 
-        expect(
-          images.resolveSync(emote, EmoteSurface.chat)?.url,
-          medium,
-          reason: 'a warm preferred scale answers without the other probes',
-        );
-      },
-    );
+      expect(
+        images.resolveSync(emote, EmoteSurface.chat)?.url,
+        medium,
+        reason: 'a warm preferred scale answers without the other probes',
+      );
+    });
   });
 
   group('nothing fetch tier guards', () {
@@ -2707,72 +2317,53 @@ void main() {
       scope: EmoteScope.channel,
     );
 
-    test(
-      'nothing tier loads persisted caches without fetching and groups providers',
-      () async {
-        final persisted = jsonEncode({
-          'ts': DateTime.now()
-              .subtract(const Duration(days: 1))
-              .toIso8601String(),
+    test('nothing tier loads persisted caches without fetching and groups providers', () async {
+      final persisted = jsonEncode({
+        'ts': DateTime.now().subtract(const Duration(days: 1)).toIso8601String(),
+        'tier': EmoteFetchTier.nothing.index,
+        'emotes': _catalogJson([makeTestEmote(id: 'g1', code: 'GlobalE')], scope: EmoteScope.global),
+      });
+      SharedPreferences.setMockInitialValues({'emotes5_global': persisted});
+      final manager = EmoteManager(fetchStagger: Duration.zero, tier: EmoteFetchTier.nothing);
+
+      await manager.preloadGlobalEmotes();
+
+      expect(manager.byCode('any')!.byCode, contains('GlobalE'));
+      expect(
+        manager.globalEmotesByProvider().values.expand((e) => e),
+        contains(predicate((Emote e) => e.code == 'GlobalE')),
+      );
+      var prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('emotes5_global'), persisted);
+
+      SharedPreferences.setMockInitialValues({
+        'emotes5_ch': jsonEncode({
+          'ts': DateTime.now().toIso8601String(),
           'tier': EmoteFetchTier.nothing.index,
           'emotes': _catalogJson([
-            makeTestEmote(id: 'g1', code: 'GlobalE'),
-          ], scope: EmoteScope.global),
-        });
-        SharedPreferences.setMockInitialValues({'emotes5_global': persisted});
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.nothing,
-        );
+            makeTestEmote(id: 'c1', code: 'ChanE', scope: EmoteScope.channel),
+          ], scope: EmoteScope.channel),
+        }),
+      });
+      final channelManager = EmoteManager(fetchStagger: Duration.zero, tier: EmoteFetchTier.nothing);
 
-        await manager.preloadGlobalEmotes();
+      await channelManager.resolveEmotes('ch', 'b1');
 
-        expect(manager.byCode('any')!.byCode, contains('GlobalE'));
-        expect(
-          manager.globalEmotesByProvider().values.expand((e) => e),
-          contains(predicate((Emote e) => e.code == 'GlobalE')),
-        );
-        var prefs = await SharedPreferences.getInstance();
-        expect(prefs.getString('emotes5_global'), persisted);
+      expect(channelManager.byCode('ch')!.byCode, contains('ChanE'));
 
-        SharedPreferences.setMockInitialValues({
-          'emotes5_ch': jsonEncode({
-            'ts': DateTime.now().toIso8601String(),
-            'tier': EmoteFetchTier.nothing.index,
-            'emotes': _catalogJson([
-              makeTestEmote(id: 'c1', code: 'ChanE', scope: EmoteScope.channel),
-            ], scope: EmoteScope.channel),
-          }),
-        });
-        final channelManager = EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.nothing,
-        );
+      SharedPreferences.setMockInitialValues({});
+      final emptyManager = EmoteManager(fetchStagger: Duration.zero, tier: EmoteFetchTier.nothing);
 
-        await channelManager.resolveEmotes('ch', 'b1');
+      await emptyManager.resolveEmotes('ch', 'b1');
 
-        expect(channelManager.byCode('ch')!.byCode, contains('ChanE'));
-
-        SharedPreferences.setMockInitialValues({});
-        final emptyManager = EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.nothing,
-        );
-
-        await emptyManager.resolveEmotes('ch', 'b1');
-
-        expect(emptyManager.byCode('ch'), isNull);
-        prefs = await SharedPreferences.getInstance();
-        expect(prefs.getString('emotes5_ch'), isNull);
-      },
-    );
+      expect(emptyManager.byCode('ch'), isNull);
+      prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('emotes5_ch'), isNull);
+    });
 
     test('nothing tier skips stores and usage tracking', () async {
       SharedPreferences.setMockInitialValues({});
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        tier: EmoteFetchTier.nothing,
-      );
+      final manager = EmoteManager(fetchStagger: Duration.zero, tier: EmoteFetchTier.nothing);
 
       await manager.storeUserTwitchEmotes({
         'ch': [subEmote()],
@@ -2800,9 +2391,7 @@ void main() {
   group('tier tag in persisted cache', () {
     Map<String, Object> channelCache({required int tier, int ageHours = 1}) => {
       'emotes5_ch': jsonEncode({
-        'ts': DateTime.now()
-            .subtract(Duration(hours: ageHours))
-            .toIso8601String(),
+        'ts': DateTime.now().subtract(Duration(hours: ageHours)).toIso8601String(),
         'tier': tier,
         'emotes': _catalogJson([
           makeTestEmote(id: 'c1', code: 'ChanE', scope: EmoteScope.channel),
@@ -2810,51 +2399,29 @@ void main() {
       }),
     };
 
-    test(
-      'mismatched tier tags refetch while matching tags stay fresh',
-      () async {
-        SharedPreferences.setMockInitialValues(
-          channelCache(tier: EmoteFetchTier.low.index),
-        );
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.medium,
-        );
+    test('mismatched tier tags refetch while matching tags stay fresh', () async {
+      SharedPreferences.setMockInitialValues(channelCache(tier: EmoteFetchTier.low.index));
+      final manager = EmoteManager(fetchStagger: Duration.zero, tier: EmoteFetchTier.medium);
 
-        await manager.resolveEmotes('ch', 'b1');
+      await manager.resolveEmotes('ch', 'b1');
 
-        expect(manager.byCode('ch')!.byCode, contains('ChanE'));
-        var data =
-            jsonDecode((await EmoteMetaStore.I.read('emotes5_ch'))!)
-                as Map<String, dynamic>;
-        expect(data['tier'], EmoteFetchTier.medium.index);
+      expect(manager.byCode('ch')!.byCode, contains('ChanE'));
+      var data = jsonDecode((await EmoteMetaStore.I.read('emotes5_ch'))!) as Map<String, dynamic>;
+      expect(data['tier'], EmoteFetchTier.medium.index);
 
-        SharedPreferences.setMockInitialValues(
-          channelCache(tier: EmoteFetchTier.medium.index),
-        );
-        final freshManager = EmoteManager(
-          fetchStagger: Duration.zero,
-          tier: EmoteFetchTier.medium,
-        );
+      SharedPreferences.setMockInitialValues(channelCache(tier: EmoteFetchTier.medium.index));
+      final freshManager = EmoteManager(fetchStagger: Duration.zero, tier: EmoteFetchTier.medium);
 
-        await freshManager.resolveEmotes('ch', 'b1');
+      await freshManager.resolveEmotes('ch', 'b1');
 
-        expect(freshManager.byCode('ch')!.byCode, contains('ChanE'));
-        data =
-            jsonDecode((await EmoteMetaStore.I.read('emotes5_ch'))!)
-                as Map<String, dynamic>;
-        expect(data['tier'], EmoteFetchTier.medium.index);
-      },
-    );
+      expect(freshManager.byCode('ch')!.byCode, contains('ChanE'));
+      data = jsonDecode((await EmoteMetaStore.I.read('emotes5_ch'))!) as Map<String, dynamic>;
+      expect(data['tier'], EmoteFetchTier.medium.index);
+    });
 
     test('nothing and missing tier tags load without fetching', () async {
-      SharedPreferences.setMockInitialValues(
-        channelCache(tier: EmoteFetchTier.high.index),
-      );
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        tier: EmoteFetchTier.nothing,
-      );
+      SharedPreferences.setMockInitialValues(channelCache(tier: EmoteFetchTier.high.index));
+      final manager = EmoteManager(fetchStagger: Duration.zero, tier: EmoteFetchTier.nothing);
 
       await manager.resolveEmotes('ch', 'b1');
 
@@ -2862,16 +2429,12 @@ void main() {
       // nothing tier never fetches, so the emotes must come from disk.
       expect(manager.byCode('ch')!.byCode, contains('ChanE'));
       // No refetch: the persisted tier tag stays at 3.
-      final data =
-          jsonDecode((await EmoteMetaStore.I.read('emotes5_ch'))!)
-              as Map<String, dynamic>;
+      final data = jsonDecode((await EmoteMetaStore.I.read('emotes5_ch'))!) as Map<String, dynamic>;
       expect(data['tier'], EmoteFetchTier.high.index);
 
       SharedPreferences.setMockInitialValues({
         'emotes5_ch': jsonEncode({
-          'ts': DateTime.now()
-              .subtract(const Duration(minutes: 30))
-              .toIso8601String(),
+          'ts': DateTime.now().subtract(const Duration(minutes: 30)).toIso8601String(),
           'emotes': _catalogJson([
             makeTestEmote(id: 'c1', code: 'ChanE', scope: EmoteScope.channel),
           ], scope: EmoteScope.channel),
@@ -2882,9 +2445,7 @@ void main() {
       await legacyManager.resolveEmotes('ch', 'b1');
 
       expect(legacyManager.byCode('ch')!.byCode, contains('ChanE'));
-      final legacyData =
-          jsonDecode((await EmoteMetaStore.I.read('emotes5_ch'))!)
-              as Map<String, dynamic>;
+      final legacyData = jsonDecode((await EmoteMetaStore.I.read('emotes5_ch'))!) as Map<String, dynamic>;
       expect(legacyData.containsKey('tier'), isFalse);
     });
   });
@@ -2908,29 +2469,15 @@ void main() {
         now: () => now,
       );
       EmoteCatalog catalog(String code) => EmoteCatalog(
-        sevenTvGlobal: [
-          makeTestEmote(id: code, code: code, type: EmoteType.sevenTv),
-        ],
+        sevenTvGlobal: [makeTestEmote(id: code, code: code, type: EmoteType.sevenTv)],
       );
       const ttl = Duration(hours: 12);
 
-      final first = persistence.save(
-        'emotes5_global',
-        catalog('First'),
-        ttl,
-        savedAt: now,
-      );
-      final second = persistence.save(
-        'emotes5_global',
-        catalog('Second'),
-        ttl,
-        savedAt: now,
-      );
+      final first = persistence.save('emotes5_global', catalog('First'), ttl, savedAt: now);
+      final second = persistence.save('emotes5_global', catalog('Second'), ttl, savedAt: now);
       await Future.wait([first, second]);
 
-      final data =
-          jsonDecode((await EmoteMetaStore.I.read('emotes5_global'))!)
-              as Map<String, dynamic>;
+      final data = jsonDecode((await EmoteMetaStore.I.read('emotes5_global'))!) as Map<String, dynamic>;
       expect(data['ts'], now.toIso8601String());
       expect(data['tier'], EmoteFetchTier.high.index);
       expect(data['v'], 2);
@@ -2960,17 +2507,13 @@ void main() {
         'emotes5_global',
         EmoteCatalog(
           twitchGlobal: [follower],
-          sevenTvGlobal: [
-            makeTestEmote(id: 'g1', code: 'KeepMe', type: EmoteType.sevenTv),
-          ],
+          sevenTvGlobal: [makeTestEmote(id: 'g1', code: 'KeepMe', type: EmoteType.sevenTv)],
         ),
         const Duration(hours: 12),
       );
       final written = await EmoteMetaStore.I.read('emotes5_global');
       expect(written, isNotNull);
-      final saved = EmoteCatalog.fromJsonMap(
-        (jsonDecode(written!) as Map<String, dynamic>)['emotes'],
-      );
+      final saved = EmoteCatalog.fromJsonMap((jsonDecode(written!) as Map<String, dynamic>)['emotes']);
       expect(saved.twitchGlobal.map((e) => e.code), isEmpty);
       expect(saved.sevenTvGlobal.map((e) => e.code), ['KeepMe']);
 
@@ -2986,15 +2529,11 @@ void main() {
           },
         }),
       );
-      final loaded = await persistence.load(
-        'emotes5_global',
-        const Duration(hours: 12),
-      );
+      final loaded = await persistence.load('emotes5_global', const Duration(hours: 12));
       expect(
         loaded.catalog?.twitchGlobal.map((e) => e.code),
         isEmpty,
-        reason:
-            'a stale global follower would reach every picker and autocomplete',
+        reason: 'a stale global follower would reach every picker and autocomplete',
       );
     });
   });
@@ -3004,15 +2543,8 @@ void main() {
     final hour = DateTime(2026, 1, 1, 12).millisecondsSinceEpoch ~/ 3600000;
     final now = DateTime(2026, 1, 1, 12);
 
-    EmoteUsageRecord record({
-      required DateTime lastUsedAt,
-      List<int>? buckets,
-      int? base,
-    }) => EmoteUsageRecord(
-      lastUsedAt: lastUsedAt,
-      bucketBase: base ?? hour,
-      buckets: buckets ?? List.filled(24, 0),
-    );
+    EmoteUsageRecord record({required DateTime lastUsedAt, List<int>? buckets, int? base}) =>
+        EmoteUsageRecord(lastUsedAt: lastUsedAt, bucketBase: base ?? hour, buckets: buckets ?? List.filled(24, 0));
 
     test('steady and uniform use outrank burst and clustered use', () {
       // Steady: 40 uses spread evenly over the day, last use 3h ago.
@@ -3036,10 +2568,7 @@ void main() {
       expect(burstScore, lessThan(burstRecency + 0.2));
       expect(steadyScore, greaterThan(steadyRecency + 0.3));
 
-      final uniform = record(
-        lastUsedAt: now.subtract(const Duration(hours: 1)),
-        buckets: List.filled(24, 4),
-      );
+      final uniform = record(lastUsedAt: now.subtract(const Duration(hours: 1)), buckets: List.filled(24, 4));
       final clustered = record(
         lastUsedAt: now.subtract(const Duration(hours: 1)),
         buckets: List.filled(24, 0)
@@ -3052,16 +2581,8 @@ void main() {
     test('bumping keeps the 24h ring and ages out stale buckets', () {
       var r = record(lastUsedAt: now);
       r = EmoteUsageRecord.bumped(r, hour, now: now);
-      r = EmoteUsageRecord.bumped(
-        r,
-        hour + 1,
-        now: now.add(const Duration(hours: 1)),
-      );
-      r = EmoteUsageRecord.bumped(
-        r,
-        hour + 1,
-        now: now.add(const Duration(hours: 1)),
-      );
+      r = EmoteUsageRecord.bumped(r, hour + 1, now: now.add(const Duration(hours: 1)));
+      r = EmoteUsageRecord.bumped(r, hour + 1, now: now.add(const Duration(hours: 1)));
       // Each hour keeps its own slot, so the histogram spans the window.
       expect(r.buckets[hour % 24], 1);
       expect(r.buckets[(hour + 1) % 24], 2);
@@ -3085,9 +2606,7 @@ void main() {
         text: 'hi Kappa there',
         twitchPositions: null,
         channelEmotes: null,
-        resolvedTokens: [
-          EmoteToken(emote: emote, text: 'Kappa', start: 3, end: 8),
-        ],
+        resolvedTokens: [EmoteToken(emote: emote, text: 'Kappa', start: 3, end: 8)],
       );
       expect(spans.any((s) => s is WidgetSpan), isTrue);
       final text = spans.whereType<TextSpan>().map((s) => s.text).join();
@@ -3121,10 +2640,7 @@ void main() {
         scales: const {EmoteScale.small: 'https://cdn.frankerfacez.com/9/1'},
         isZeroWidth: true,
       );
-      final emotes = _makeEmotes({
-        'Kappa': makeTestEmote(id: '1', code: 'Kappa'),
-        'ffzX': ffzX,
-      });
+      final emotes = _makeEmotes({'Kappa': makeTestEmote(id: '1', code: 'Kappa'), 'ffzX': ffzX});
       Widget emoteOf(bool effectsOn) {
         final spans = EmoteText.build(
           emoteImages: _testImages,
@@ -3139,60 +2655,47 @@ void main() {
 
       final box = (emoteOf(true) as SizedBox).child! as EmoteEffectBox;
       expect(box.effects, FfzEffect.flipX);
-      expect(
-        emoteOf(false),
-        isNot(isA<SizedBox>()),
-        reason: 'effects off: plain Kappa, modifier still hidden',
-      );
+      expect(emoteOf(false), isNot(isA<SizedBox>()), reason: 'effects off: plain Kappa, modifier still hidden');
     });
 
-    test(
-      'BTTV prefix modifiers apply to the next emote, else draw as emotes',
-      () {
-        Emote bttv(String id, String code) => makeTestEmote(id: id, code: code);
-        final emotes = _makeEmotes({
-          'KEKW': bttv('1', 'KEKW'),
-          'w!': bttv('2', 'w!'),
-          'h!': bttv('3', 'h!'),
-          'z!': bttv('4', 'z!'),
-        });
-        List<InlineSpan> build(String text, {bool on = true}) =>
-            EmoteText.build(
-              emoteImages: _testImages,
-              text: text,
-              twitchPositions: null,
-              channelEmotes: emotes,
-              bttvModifiers: on,
-            );
-        String textOf(List<InlineSpan> spans) =>
-            spans.whereType<TextSpan>().map((s) => s.toPlainText()).join();
-        EmoteEffectBox boxOf(InlineSpan span) {
-          final child = ((span as WidgetSpan).child as Padding).child!;
-          return (child as SizedBox).child! as EmoteEffectBox;
-        }
+    test('BTTV prefix modifiers apply to the next emote, else draw as emotes', () {
+      Emote bttv(String id, String code) => makeTestEmote(id: id, code: code);
+      final emotes = _makeEmotes({
+        'KEKW': bttv('1', 'KEKW'),
+        'w!': bttv('2', 'w!'),
+        'h!': bttv('3', 'h!'),
+        'z!': bttv('4', 'z!'),
+      });
+      List<InlineSpan> build(String text, {bool on = true}) => EmoteText.build(
+        emoteImages: _testImages,
+        text: text,
+        twitchPositions: null,
+        channelEmotes: emotes,
+        bttvModifiers: on,
+      );
+      String textOf(List<InlineSpan> spans) => spans.whereType<TextSpan>().map((s) => s.toPlainText()).join();
+      EmoteEffectBox boxOf(InlineSpan span) {
+        final child = ((span as WidgetSpan).child as Padding).child!;
+        return (child as SizedBox).child! as EmoteEffectBox;
+      }
 
-        var spans = build('w! h! KEKW');
-        expect(spans, hasLength(1), reason: 'modifiers fold into KEKW');
-        expect(boxOf(spans.single).effects, BttvEffect.wide | BttvEffect.flipX);
+      var spans = build('w! h! KEKW');
+      expect(spans, hasLength(1), reason: 'modifiers fold into KEKW');
+      expect(boxOf(spans.single).effects, BttvEffect.wide | BttvEffect.flipX);
 
-        spans = build('KEKW z! KEKW');
-        expect(spans.whereType<WidgetSpan>(), hasLength(2));
-        expect(textOf(spans), isEmpty, reason: 'z! removes the gap');
+      spans = build('KEKW z! KEKW');
+      expect(spans.whereType<WidgetSpan>(), hasLength(2));
+      expect(textOf(spans), isEmpty, reason: 'z! removes the gap');
 
-        spans = build('w! hello');
-        expect(textOf(spans), ' hello', reason: 'unattached: w! draws');
-        expect(spans.whereType<WidgetSpan>(), hasLength(1));
-        spans = build('KEKW h!');
-        expect(
-          spans.whereType<WidgetSpan>(),
-          hasLength(2),
-          reason: 'trailing h! has nothing to apply to, so it draws',
-        );
-        spans = build('h! KEKW', on: false);
-        expect(textOf(spans), ' ', reason: 'off: h! draws as an emote');
-        expect(spans.whereType<WidgetSpan>(), hasLength(2));
-      },
-    );
+      spans = build('w! hello');
+      expect(textOf(spans), ' hello', reason: 'unattached: w! draws');
+      expect(spans.whereType<WidgetSpan>(), hasLength(1));
+      spans = build('KEKW h!');
+      expect(spans.whereType<WidgetSpan>(), hasLength(2), reason: 'trailing h! has nothing to apply to, so it draws');
+      spans = build('h! KEKW', on: false);
+      expect(textOf(spans), ' ', reason: 'off: h! draws as an emote');
+      expect(spans.whereType<WidgetSpan>(), hasLength(2));
+    });
 
     test('zero-width overlays stack onto the preceding base emote', () {
       var emotes = _makeEmotes({
@@ -3243,14 +2746,7 @@ void main() {
       final spans = EmoteText.build(
         emoteImages: _testImages,
         text: 'forsenPls',
-        twitchPositions: [
-          EmotePosition(
-            emoteId: '12345',
-            startIndex: 0,
-            endIndex: 9,
-            emoteCode: 'forsenPls',
-          ),
-        ],
+        twitchPositions: [EmotePosition(emoteId: '12345', startIndex: 0, endIndex: 9, emoteCode: 'forsenPls')],
         channelEmotes: emotes,
       );
       expect(spans, hasLength(1));
@@ -3277,8 +2773,7 @@ void main() {
         emoteType: 'follower',
       );
 
-      String textOf(List<InlineSpan> spans) =>
-          spans.whereType<TextSpan>().map((s) => s.text ?? '').join();
+      String textOf(List<InlineSpan> spans) => spans.whereType<TextSpan>().map((s) => s.text ?? '').join();
 
       test('locked sub codes need an IRC tag while follower codes do too', () {
         var spans = EmoteText.build(
@@ -3294,12 +2789,7 @@ void main() {
           emoteImages: _testImages,
           text: 'mySubEmote',
           twitchPositions: const [
-            EmotePosition(
-              emoteId: 'sub-mySubEmote',
-              startIndex: 0,
-              endIndex: 10,
-              emoteCode: 'mySubEmote',
-            ),
+            EmotePosition(emoteId: 'sub-mySubEmote', startIndex: 0, endIndex: 10, emoteCode: 'mySubEmote'),
           ],
           channelEmotes: _makeEmotes({'mySubEmote': lockedSub('mySubEmote')}),
         );
@@ -3318,12 +2808,7 @@ void main() {
           emoteImages: _testImages,
           text: 'folEmote',
           twitchPositions: const [
-            EmotePosition(
-              emoteId: 'fol-folEmote',
-              startIndex: 0,
-              endIndex: 8,
-              emoteCode: 'folEmote',
-            ),
+            EmotePosition(emoteId: 'fol-folEmote', startIndex: 0, endIndex: 8, emoteCode: 'folEmote'),
           ],
           channelEmotes: _makeEmotes({'folEmote': follower('folEmote')}),
         );
@@ -3404,12 +2889,7 @@ void main() {
       final unlisted = SevenTvEmoteProvider.parseSingleEmote({
         'id': 'emote-8',
         'name': 'Secret',
-        'data': {
-          'name': 'Secret',
-          'flags': 1 | (1 << 8),
-          'listed': false,
-          'host': _host('2x.webp'),
-        },
+        'data': {'name': 'Secret', 'flags': 1 | (1 << 8), 'listed': false, 'host': _host('2x.webp')},
       });
       expect(unlisted, isNotNull);
       expect((unlisted!.meta as SevenTvMeta).unlisted, isTrue);
@@ -3419,12 +2899,7 @@ void main() {
       final privateListed = SevenTvEmoteProvider.parseSingleEmote({
         'id': 'emote-9',
         'name': '!fish',
-        'data': {
-          'name': '!fish',
-          'flags': 1 | (1 << 8),
-          'listed': true,
-          'host': _host('2x.webp'),
-        },
+        'data': {'name': '!fish', 'flags': 1 | (1 << 8), 'listed': true, 'host': _host('2x.webp')},
       });
       expect(privateListed, isNotNull);
       expect((privateListed!.meta as SevenTvMeta).unlisted, isFalse);
@@ -3451,42 +2926,22 @@ void main() {
       expect(meta(['LISTED', 'PERSONAL'])!.personalUse, isTrue);
       expect(meta(['NO_PERSONAL'])!.personalUse, isFalse);
       expect(meta(const [])!.personalUse, isFalse);
-      expect(
-        meta(null)!.personalUse,
-        isTrue,
-        reason: 'older payloads have no state',
-      );
+      expect(meta(null)!.personalUse, isTrue, reason: 'older payloads have no state');
     });
 
     test('isAnimated follows the payload flag, not the file format', () {
       Map<String, dynamic> item({required bool animated}) => {
         'id': 'anim-1',
         'name': 'Anim',
-        'data': {
-          'name': 'Anim',
-          'animated': animated,
-          'host': _host('2x.webp'),
-        },
+        'data': {'name': 'Anim', 'animated': animated, 'host': _host('2x.webp')},
       };
-      expect(
-        SevenTvEmoteProvider.parseSingleEmote(
-          item(animated: false),
-        )!.isAnimated,
-        isFalse,
-      );
-      expect(
-        SevenTvEmoteProvider.parseSingleEmote(item(animated: true))!.isAnimated,
-        isTrue,
-      );
+      expect(SevenTvEmoteProvider.parseSingleEmote(item(animated: false))!.isAnimated, isFalse);
+      expect(SevenTvEmoteProvider.parseSingleEmote(item(animated: true))!.isAnimated, isTrue);
     });
   });
 
   group('BttvEmoteProvider.parseEmotes', () {
-    Map<String, dynamic> item(String code) => {
-      'id': 'bttv-$code',
-      'code': code,
-      'imageType': 'png',
-    };
+    Map<String, dynamic> item(String code) => {'id': 'bttv-$code', 'code': code, 'imageType': 'png'};
 
     test('overlay and regular emotes parse with zero-width flags', () {
       for (final code in [
@@ -3505,10 +2960,7 @@ void main() {
         expect(emotes.single.isZeroWidth, isTrue, reason: code);
       }
 
-      final regular = BttvEmoteProvider.parseEmotes([
-        item('Kappa'),
-        item('gachiBASS'),
-      ]);
+      final regular = BttvEmoteProvider.parseEmotes([item('Kappa'), item('gachiBASS')]);
       expect(regular, hasLength(2));
       expect(regular.every((e) => !e.isZeroWidth), isTrue);
 
@@ -3537,9 +2989,7 @@ void main() {
       // ffzX from the live global set: hidden plus flip.
       emote = FfzEmoteProvider.parseEmote(ffzItem(modifier: true, flags: 3));
       expect(ffzEffects(emote!), FfzEffect.hidden | FfzEffect.flipX);
-      final restored = Emote.fromJson(
-        jsonDecode(jsonEncode(emote.toJson())) as Map<String, dynamic>,
-      );
+      final restored = Emote.fromJson(jsonDecode(jsonEncode(emote.toJson())) as Map<String, dynamic>);
       expect(ffzEffects(restored), 3, reason: 'flags survive the disk cache');
 
       emote = FfzEmoteProvider.parseEmote(ffzItem());
@@ -3556,10 +3006,7 @@ void main() {
     test('twitch toggle hides subscriber emotes too', () async {
       SharedPreferences.setMockInitialValues({});
       // Low (not nothing): nothing skips storeUserTwitchEmotes entirely.
-      final manager = EmoteManager(
-        fetchStagger: Duration.zero,
-        tier: EmoteFetchTier.low,
-      );
+      final manager = EmoteManager(fetchStagger: Duration.zero, tier: EmoteFetchTier.low);
       await manager.storeUserTwitchEmotes({
         'ch': [
           makeTestEmote(
@@ -3585,23 +3032,13 @@ void main() {
       });
       final manager = EmoteManager(tier: EmoteFetchTier.nothing);
       addTearDown(manager.dispose);
-      expect(
-        await manager.enabledProviders(),
-        isNot(contains(EmoteType.twitch)),
-      );
+      expect(await manager.enabledProviders(), isNot(contains(EmoteType.twitch)));
 
       final msg = TwitchMessage(
         login: 'a',
         text: 'Kappa hi',
         channel: 'ch',
-        emotePositions: const [
-          EmotePosition(
-            emoteId: '25',
-            startIndex: 0,
-            endIndex: 5,
-            emoteCode: 'Kappa',
-          ),
-        ],
+        emotePositions: const [EmotePosition(emoteId: '25', startIndex: 0, endIndex: 5, emoteCode: 'Kappa')],
       );
       expect(
         manager.parseMessageEmotes(msg, lookupChannel: 'ch'),
@@ -3611,49 +3048,30 @@ void main() {
     });
 
     test('unlisted 7TV emotes stay hidden until allowed and persist', () async {
-      SharedPreferences.setMockInitialValues({
-        'emote_7tv_allow_unlisted': false,
-      });
+      SharedPreferences.setMockInitialValues({'emote_7tv_allow_unlisted': false});
       final manager = EmoteManager(fetchStagger: Duration.zero);
       await manager.enabledProviders();
       manager.updateSevenTvEmotes(
         'ch',
         added: [
           makeTestEmote(id: 'v1', code: 'Visible', type: EmoteType.sevenTv),
-          makeTestEmote(
-            id: 'u1',
-            code: 'Secret',
-            type: EmoteType.sevenTv,
-            isUnlisted: true,
-          ),
+          makeTestEmote(id: 'u1', code: 'Secret', type: EmoteType.sevenTv, isUnlisted: true),
         ],
       );
       expect(manager.byCode('ch')!.byCode.keys, ['Visible']);
 
       await manager.setAllowUnlisted7tv(true);
-      expect(
-        manager.byCode('ch')!.byCode.keys,
-        containsAll(['Visible', 'Secret']),
-      );
+      expect(manager.byCode('ch')!.byCode.keys, containsAll(['Visible', 'Secret']));
       expect(manager.allowUnlisted7tv, isTrue);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('emote_7tv_allow_unlisted'), isTrue);
 
-      SharedPreferences.setMockInitialValues({
-        'emote_7tv_allow_unlisted': true,
-      });
+      SharedPreferences.setMockInitialValues({'emote_7tv_allow_unlisted': true});
       final next = EmoteManager(fetchStagger: Duration.zero);
       await next.enabledProviders();
       next.updateSevenTvEmotes(
         'ch',
-        added: [
-          makeTestEmote(
-            id: 'u1',
-            code: 'Secret',
-            type: EmoteType.sevenTv,
-            isUnlisted: true,
-          ),
-        ],
+        added: [makeTestEmote(id: 'u1', code: 'Secret', type: EmoteType.sevenTv, isUnlisted: true)],
       );
 
       expect(next.byCode('ch')!.byCode.keys, ['Secret']);
@@ -3667,10 +3085,7 @@ void main() {
   });
 
   group('7TV set switch routing', () {
-    Map<String, dynamic> switchFrame({
-      required int index,
-      required String setId,
-    }) => {
+    Map<String, dynamic> switchFrame({required int index, required String setId}) => {
       'op': 0,
       'd': {
         'type': 'user.update',
@@ -3698,11 +3113,7 @@ void main() {
       manager.setSevenTvConnectionIndex('ch', 0);
 
       final client = SevenTvEventClient();
-      final consumer = SevenTvConsumer(
-        emoteManager: manager,
-        sevenTvClient: client,
-        onSystemMessage: (_, _) {},
-      );
+      final consumer = SevenTvConsumer(emoteManager: manager, sevenTvClient: client, onSystemMessage: (_, _) {});
       consumer.attach();
       addTearDown(() {
         consumer.dispose();
@@ -3723,77 +3134,50 @@ void main() {
   });
 
   group('personal 7TV emotes', () {
-    Emote personal(String id, String code) => makeTestEmote(
-      id: id,
-      code: code,
-      type: EmoteType.sevenTv,
-      scope: EmoteScope.global,
-    );
+    Emote personal(String id, String code) =>
+        makeTestEmote(id: id, code: code, type: EmoteType.sevenTv, scope: EmoteScope.global);
 
-    EmoteManager managerWith({
-      List<String> ownedSetIds = const [],
-      Map<String, List<Emote>> sets = const {},
-    }) => EmoteManager(
-      fetchStagger: Duration.zero,
-      sevenTvOwnedSetIdsFetcher: (_) async => ownedSetIds,
-      sevenTvEmoteSetFetcher: (setId) async => sets[setId] ?? [],
-    );
+    EmoteManager managerWith({List<String> ownedSetIds = const [], Map<String, List<Emote>> sets = const {}}) =>
+        EmoteManager(
+          fetchStagger: Duration.zero,
+          sevenTvOwnedSetIdsFetcher: (_) async => ownedSetIds,
+          sevenTvEmoteSetFetcher: (setId) async => sets[setId] ?? [],
+        );
 
     SevenTvEntitlementEvent grant(
       String setId, {
       String kind = 'entitlement.create',
       List<String> twitchUserIds = const ['viewer-1'],
-    }) => SevenTvEntitlementEvent(
-      cosmeticId: setId,
-      kind: kind,
-      cosmeticKind: 'EMOTE_SET',
-      twitchUserIds: twitchUserIds,
-    );
+    }) =>
+        SevenTvEntitlementEvent(cosmeticId: setId, kind: kind, cosmeticKind: 'EMOTE_SET', twitchUserIds: twitchUserIds);
 
-    test(
-      'personal sets bootstrap merge live grants and surface globally',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        var manager = managerWith(
-          ownedSetIds: ['set-1'],
-          sets: {
-            'set-1': [personal('p1', 'MyPersonal')],
-          },
-        );
-        manager.viewerTwitchId = 'viewer-1';
-        await manager.loadViewerPersonalSevenTvSets();
+    test('personal sets bootstrap merge live grants and surface globally', () async {
+      SharedPreferences.setMockInitialValues({});
+      var manager = managerWith(
+        ownedSetIds: ['set-1'],
+        sets: {
+          'set-1': [personal('p1', 'MyPersonal')],
+        },
+      );
+      manager.viewerTwitchId = 'viewer-1';
+      await manager.loadViewerPersonalSevenTvSets();
 
-        expect(
-          manager.byCode('anychannel')!.byCode.keys,
-          contains('MyPersonal'),
-        );
-        expect(
-          manager.sendableEmotes('anychannel').map((e) => e.code),
-          contains('MyPersonal'),
-        );
-        expect(
-          manager.globalEmotesByProvider()['SevenTV']?.map((e) => e.code) ?? [],
-          contains('MyPersonal'),
-        );
+      expect(manager.byCode('anychannel')!.byCode.keys, contains('MyPersonal'));
+      expect(manager.sendableEmotes('anychannel').map((e) => e.code), contains('MyPersonal'));
+      expect(manager.globalEmotesByProvider()['SevenTV']?.map((e) => e.code) ?? [], contains('MyPersonal'));
 
-        manager = managerWith(
-          sets: {
-            'set-1': [personal('p1', 'LiveOne')],
-          },
-        );
-        manager.viewerTwitchId = 'viewer-1';
-        await manager.applySevenTvEntitlement(grant('set-1'));
-        expect(manager.byCode('anychannel')!.byCode.keys, contains('LiveOne'));
+      manager = managerWith(
+        sets: {
+          'set-1': [personal('p1', 'LiveOne')],
+        },
+      );
+      manager.viewerTwitchId = 'viewer-1';
+      await manager.applySevenTvEntitlement(grant('set-1'));
+      expect(manager.byCode('anychannel')!.byCode.keys, contains('LiveOne'));
 
-        await manager.applySevenTvEntitlement(
-          grant('set-1', kind: 'entitlement.delete'),
-        );
-        expect(
-          manager.byCode('anychannel')?.byCode.keys ?? [],
-          isNot(contains('LiveOne')),
-        );
-      },
-    );
+      await manager.applySevenTvEntitlement(grant('set-1', kind: 'entitlement.delete'));
+      expect(manager.byCode('anychannel')?.byCode.keys ?? [], isNot(contains('LiveOne')));
+    });
 
     test('socket updates reach the viewer personal set', () async {
       SharedPreferences.setMockInitialValues({});
@@ -3807,11 +3191,7 @@ void main() {
       await manager.loadViewerPersonalSevenTvSets();
 
       final client = SevenTvEventClient();
-      final consumer = SevenTvConsumer(
-        emoteManager: manager,
-        sevenTvClient: client,
-        onSystemMessage: (_, _) {},
-      );
+      final consumer = SevenTvConsumer(emoteManager: manager, sevenTvClient: client, onSystemMessage: (_, _) {});
       consumer.attach();
       addTearDown(() {
         consumer.dispose();
@@ -3841,12 +3221,7 @@ void main() {
                     'host': {
                       'url': '//cdn.7tv.app/emote/p2',
                       'files': [
-                        {
-                          'name': '1x.webp',
-                          'format': 'WEBP',
-                          'width': 32,
-                          'height': 32,
-                        },
+                        {'name': '1x.webp', 'format': 'WEBP', 'width': 32, 'height': 32},
                       ],
                     },
                   },
@@ -3865,11 +3240,7 @@ void main() {
       final manager = EmoteManager();
       addTearDown(manager.dispose);
       final client = _TestSevenTv();
-      final consumer = SevenTvConsumer(
-        emoteManager: manager,
-        sevenTvClient: client,
-        onSystemMessage: (_, _) {},
-      );
+      final consumer = SevenTvConsumer(emoteManager: manager, sevenTvClient: client, onSystemMessage: (_, _) {});
       consumer.attach();
       addTearDown(() {
         consumer.dispose();
@@ -3965,56 +3336,43 @@ void main() {
 
       await manager.loadViewerPersonalSevenTvSets(reconcile: true);
       expect(listings, 2);
-      expect(
-        setFetches,
-        1,
-        reason: 'an unchanged cached set needs no large REST response',
-      );
+      expect(setFetches, 1, reason: 'an unchanged cached set needs no large REST response');
 
-      await manager.loadViewerPersonalSevenTvSets(
-        reconcile: true,
-        changedSetIds: {'set-1'},
-      );
+      await manager.loadViewerPersonalSevenTvSets(reconcile: true, changedSetIds: {'set-1'});
       expect(setFetches, 2);
     });
 
-    test(
-      'a personal snapshot keeps deltas that land while it is in flight',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final pending = Completer<List<Emote>>();
-        var calls = 0;
-        final manager = EmoteManager(
-          fetchStagger: Duration.zero,
-          sevenTvOwnedSetIdsFetcher: (_) async => ['set-1'],
-          sevenTvEmoteSetFetcher: (_) async {
-            calls++;
-            if (calls == 1) return [personal('p1', 'Old')];
-            return pending.future;
-          },
-        );
-        addTearDown(manager.dispose);
-        manager.viewerTwitchId = 'viewer-1';
-        await manager.loadViewerPersonalSevenTvSets();
+    test('a personal snapshot keeps deltas that land while it is in flight', () async {
+      SharedPreferences.setMockInitialValues({});
+      final pending = Completer<List<Emote>>();
+      var calls = 0;
+      final manager = EmoteManager(
+        fetchStagger: Duration.zero,
+        sevenTvOwnedSetIdsFetcher: (_) async => ['set-1'],
+        sevenTvEmoteSetFetcher: (_) async {
+          calls++;
+          if (calls == 1) return [personal('p1', 'Old')];
+          return pending.future;
+        },
+      );
+      addTearDown(manager.dispose);
+      manager.viewerTwitchId = 'viewer-1';
+      await manager.loadViewerPersonalSevenTvSets();
 
-        final healing = manager.loadViewerPersonalSevenTvSets(
-          reconcile: true,
-          changedSetIds: {'set-1'},
-        );
-        await pumpEventQueue();
-        manager.applyViewerPersonalSetUpdate(
-          setId: 'set-1',
-          added: [personal('n', 'New')],
-          removedIds: const [],
-          renamed: const {},
-        );
-        pending.complete([personal('p1', 'Old'), personal('m', 'Missed')]);
-        await healing;
+      final healing = manager.loadViewerPersonalSevenTvSets(reconcile: true, changedSetIds: {'set-1'});
+      await pumpEventQueue();
+      manager.applyViewerPersonalSetUpdate(
+        setId: 'set-1',
+        added: [personal('n', 'New')],
+        removedIds: const [],
+        renamed: const {},
+      );
+      pending.complete([personal('p1', 'Old'), personal('m', 'Missed')]);
+      await healing;
 
-        final codes = manager.byCode('ch')!.byCode.keys.toSet();
-        expect(codes, containsAll(['Old', 'Missed', 'New']));
-      },
-    );
+      final codes = manager.byCode('ch')!.byCode.keys.toSet();
+      expect(codes, containsAll(['Old', 'Missed', 'New']));
+    });
 
     test('reset clears personal sets while Twitch keeps its code', () async {
       SharedPreferences.setMockInitialValues({});
@@ -4029,10 +3387,7 @@ void main() {
       expect(manager.byCode('anychannel')!.byCode.keys, contains('MyPersonal'));
 
       manager.resetUserEmoteState();
-      expect(
-        manager.byCode('anychannel')?.byCode.keys ?? [],
-        isNot(contains('MyPersonal')),
-      );
+      expect(manager.byCode('anychannel')?.byCode.keys ?? [], isNot(contains('MyPersonal')));
 
       manager = managerWith(
         ownedSetIds: ['set-1'],
@@ -4043,14 +3398,7 @@ void main() {
       manager.viewerTwitchId = 'viewer-1';
       await manager.loadViewerPersonalSevenTvSets();
       await manager.storeUserTwitchEmotes({
-        'ch': [
-          makeTestEmote(
-            id: 'tw-1',
-            code: 'Clash',
-            type: EmoteType.twitch,
-            scope: EmoteScope.channel,
-          ),
-        ],
+        'ch': [makeTestEmote(id: 'tw-1', code: 'Clash', type: EmoteType.twitch, scope: EmoteScope.channel)],
       });
 
       expect(manager.byCode('ch')!.byCode['Clash']!.id, 'tw-1');
@@ -4058,23 +3406,15 @@ void main() {
   });
 
   group('foreign personal 7TV emotes', () {
-    Emote personal(String id, String code) => makeTestEmote(
-      id: id,
-      code: code,
-      type: EmoteType.sevenTv,
-      scope: EmoteScope.personal,
-    );
+    Emote personal(String id, String code) =>
+        makeTestEmote(id: id, code: code, type: EmoteType.sevenTv, scope: EmoteScope.personal);
 
     SevenTvEntitlementEvent grant(
       String setId, {
       String kind = 'entitlement.create',
       List<String> twitchUserIds = const ['sender-1'],
-    }) => SevenTvEntitlementEvent(
-      cosmeticId: setId,
-      kind: kind,
-      cosmeticKind: 'EMOTE_SET',
-      twitchUserIds: twitchUserIds,
-    );
+    }) =>
+        SevenTvEntitlementEvent(cosmeticId: setId, kind: kind, cosmeticKind: 'EMOTE_SET', twitchUserIds: twitchUserIds);
 
     EmoteManager socketManager({
       Map<String, List<Emote>> sets = const {},
@@ -4110,14 +3450,8 @@ void main() {
 
       final senderMap = manager.byCodeForSender('ch', 'sender-1')!;
       expect(senderMap.byCode.keys, contains('TheirCode'));
-      expect(
-        manager.byCode('ch')?.byCode.keys ?? [],
-        isNot(contains('TheirCode')),
-      );
-      expect(
-        manager.byCodeForSender('ch', 'sender-2')?.byCode.keys ?? [],
-        isNot(contains('TheirCode')),
-      );
+      expect(manager.byCode('ch')?.byCode.keys ?? [], isNot(contains('TheirCode')));
+      expect(manager.byCodeForSender('ch', 'sender-2')?.byCode.keys ?? [], isNot(contains('TheirCode')));
 
       final senderSpans = EmoteText.build(
         emoteImages: _testImages,
@@ -4135,51 +3469,26 @@ void main() {
       expect(strangerSpans.any((s) => s is WidgetSpan), isFalse);
     });
 
-    test(
-      'shared set contents fetch once and revoking one owner keeps the other',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        var setFetches = 0;
-        final manager = socketManager(
-          sets: {
-            'set-1': [personal('p1', 'Shared')],
-          },
-          onSetFetch: () => setFetches++,
-        );
-        await manager.applySevenTvEntitlement(
-          grant('set-1', twitchUserIds: ['sender-1']),
-        );
-        await manager.applySevenTvEntitlement(
-          grant('set-1', twitchUserIds: ['sender-2']),
-        );
-        expect(setFetches, 1);
-        expect(
-          manager.byCodeForSender('ch', 'sender-1')!.byCode.keys,
-          contains('Shared'),
-        );
-        expect(
-          manager.byCodeForSender('ch', 'sender-2')!.byCode.keys,
-          contains('Shared'),
-        );
+    test('shared set contents fetch once and revoking one owner keeps the other', () async {
+      SharedPreferences.setMockInitialValues({});
+      var setFetches = 0;
+      final manager = socketManager(
+        sets: {
+          'set-1': [personal('p1', 'Shared')],
+        },
+        onSetFetch: () => setFetches++,
+      );
+      await manager.applySevenTvEntitlement(grant('set-1', twitchUserIds: ['sender-1']));
+      await manager.applySevenTvEntitlement(grant('set-1', twitchUserIds: ['sender-2']));
+      expect(setFetches, 1);
+      expect(manager.byCodeForSender('ch', 'sender-1')!.byCode.keys, contains('Shared'));
+      expect(manager.byCodeForSender('ch', 'sender-2')!.byCode.keys, contains('Shared'));
 
-        // Revoking one owner leaves the other's mapping intact.
-        await manager.applySevenTvEntitlement(
-          grant(
-            'set-1',
-            kind: 'entitlement.delete',
-            twitchUserIds: ['sender-1'],
-          ),
-        );
-        expect(
-          manager.byCodeForSender('ch', 'sender-1')?.byCode.keys ?? [],
-          isNot(contains('Shared')),
-        );
-        expect(
-          manager.byCodeForSender('ch', 'sender-2')!.byCode.keys,
-          contains('Shared'),
-        );
-      },
-    );
+      // Revoking one owner leaves the other's mapping intact.
+      await manager.applySevenTvEntitlement(grant('set-1', kind: 'entitlement.delete', twitchUserIds: ['sender-1']));
+      expect(manager.byCodeForSender('ch', 'sender-1')?.byCode.keys ?? [], isNot(contains('Shared')));
+      expect(manager.byCodeForSender('ch', 'sender-2')!.byCode.keys, contains('Shared'));
+    });
 
     test('socket updates mutate tracked sets, unknown sets ignored', () async {
       SharedPreferences.setMockInitialValues({});
@@ -4197,10 +3506,7 @@ void main() {
         removedIds: const [],
         renamed: const {},
       );
-      expect(
-        manager.byCodeForSender('ch', 'sender-1')!.byCode.keys,
-        isNot(contains('Ghost')),
-      );
+      expect(manager.byCodeForSender('ch', 'sender-1')!.byCode.keys, isNot(contains('Ghost')));
 
       // Add + rename + remove against the tracked set.
       manager.applyForeignPersonalSetUpdate(
@@ -4215,11 +3521,7 @@ void main() {
         removedIds: const [],
         renamed: const {'p2': 'FreshRenamed'},
       );
-      final codes = manager
-          .byCodeForSender('ch', 'sender-1')!
-          .byCode
-          .keys
-          .toSet();
+      final codes = manager.byCodeForSender('ch', 'sender-1')!.byCode.keys.toSet();
       expect(codes, contains('FreshRenamed'));
       expect(codes, isNot(contains('TheirCode')));
       expect(codes, isNot(contains('Fresh')));
@@ -4233,9 +3535,7 @@ void main() {
         },
       );
       await manager.applySevenTvEntitlement(grant('set-1'));
-      Set<String> codes() =>
-          manager.byCodeForSender('ch', 'sender-1')?.byCode.keys.toSet() ??
-          const {};
+      Set<String> codes() => manager.byCodeForSender('ch', 'sender-1')?.byCode.keys.toSet() ?? const {};
 
       await manager.setAllowPersonal7tv(false);
       expect(codes(), isNot(contains('TheirCode')));
@@ -4254,19 +3554,14 @@ void main() {
       expect(manager.foreignPersonalSetCountForTesting(), 1);
 
       await manager.trackForeignPersonalGrant(['sender-1'], 'set-1');
-      expect(
-        manager.byCodeForSender('ch', 'sender-1')!.byCode.keys,
-        contains('Placeheld'),
-      );
+      expect(manager.byCodeForSender('ch', 'sender-1')!.byCode.keys, contains('Placeheld'));
     });
 
     test('grants whose set never fills stay capped', () async {
       SharedPreferences.setMockInitialValues({});
       final manager = socketManager();
       for (var i = 0; i < 60; i++) {
-        await manager.applySevenTvEntitlement(
-          grant('set-$i', twitchUserIds: ['sender-$i']),
-        );
+        await manager.applySevenTvEntitlement(grant('set-$i', twitchUserIds: ['sender-$i']));
       }
       expect(manager.foreignPersonalSetCountForTesting(), 50);
       expect(manager.foreignPersonalUserCountForTesting(), 50);
@@ -4303,20 +3598,12 @@ void main() {
         },
       );
       manager.viewerTwitchId = 'viewer-1';
-      await manager.applySevenTvEntitlement(
-        grant('set-1', twitchUserIds: ['viewer-1']),
-      );
+      await manager.applySevenTvEntitlement(grant('set-1', twitchUserIds: ['viewer-1']));
       // The viewer's own set resolves for the viewer and nobody else: another
       // sender's map must not inherit it from the base merge or its cache.
       expect(manager.byCode('ch')!.byCode.keys, contains('Mine'));
-      expect(
-        manager.byCodeForSender('ch', 'viewer-1')!.byCode.keys,
-        contains('Mine'),
-      );
-      expect(
-        manager.byCodeForSender('ch', 'sender-9')?.byCode.keys ?? [],
-        isNot(contains('Mine')),
-      );
+      expect(manager.byCodeForSender('ch', 'viewer-1')!.byCode.keys, contains('Mine'));
+      expect(manager.byCodeForSender('ch', 'sender-9')?.byCode.keys ?? [], isNot(contains('Mine')));
     });
   });
 
@@ -4371,9 +3658,7 @@ void main() {
         id: '1',
         code: 'wide',
         meta: meta,
-        scales: const {
-          EmoteScale.small: 'https://cdn.betterttv.net/emote/1/1x',
-        },
+        scales: const {EmoteScale.small: 'https://cdn.betterttv.net/emote/1/1x'},
         scope: EmoteScope.channel,
       );
       await EmoteMetaStore.I.write(
@@ -4409,12 +3694,8 @@ void main() {
       addTearDown(() => dir.delete(recursive: true));
     });
 
-    Emote personal(String id, String code) => makeTestEmote(
-      id: id,
-      code: code,
-      type: EmoteType.sevenTv,
-      scope: EmoteScope.personal,
-    );
+    Emote personal(String id, String code) =>
+        makeTestEmote(id: id, code: code, type: EmoteType.sevenTv, scope: EmoteScope.personal);
 
     EmoteManager seedManager() => EmoteManager(
       fetchStagger: Duration.zero,
@@ -4441,14 +3722,8 @@ void main() {
       await manager.loadPersistedPersonalSets();
 
       expect(manager.byCode('ch')!.byCode.keys, contains('Mine'));
-      expect(
-        manager.byCodeForSender('ch', 'sender-1')!.byCode.keys,
-        contains('Theirs'),
-      );
-      expect(
-        manager.byCodeForSender('ch', 'sender-2')?.byCode.keys ?? [],
-        isNot(contains('Theirs')),
-      );
+      expect(manager.byCodeForSender('ch', 'sender-1')!.byCode.keys, contains('Theirs'));
+      expect(manager.byCodeForSender('ch', 'sender-2')?.byCode.keys ?? [], isNot(contains('Theirs')));
     });
 
     test('a lapsed subscription drops the seeded personal set', () async {
@@ -4485,10 +3760,7 @@ void main() {
       await manager.loadPersistedPersonalSets();
 
       expect(manager.byCode('ch')?.byCode.keys ?? [], isNot(contains('Mine')));
-      expect(
-        manager.byCodeForSender('ch', 'sender-1')!.byCode.keys,
-        contains('Theirs'),
-      );
+      expect(manager.byCodeForSender('ch', 'sender-1')!.byCode.keys, contains('Theirs'));
     });
 
     test('expired seeds are dropped', () async {
@@ -4496,9 +3768,7 @@ void main() {
       await EmoteMetaStore.I.write(
         'emotes5_personal_sets',
         jsonEncode({
-          'ts': DateTime.now()
-              .subtract(const Duration(days: 31))
-              .toIso8601String(),
+          'ts': DateTime.now().subtract(const Duration(days: 31)).toIso8601String(),
           'viewerId': 'viewer-1',
           'viewer': {
             'vset': [personal('v1', 'Mine').toJson()],
@@ -4516,10 +3786,7 @@ void main() {
       await manager.loadPersistedPersonalSets();
 
       expect(manager.byCode('ch')?.byCode.keys ?? [], isNot(contains('Mine')));
-      expect(
-        manager.byCodeForSender('ch', 'sender-1')?.byCode.keys ?? [],
-        isNot(contains('Theirs')),
-      );
+      expect(manager.byCodeForSender('ch', 'sender-1')?.byCode.keys ?? [], isNot(contains('Theirs')));
       expect(await EmoteMetaStore.I.read('emotes5_personal_sets'), isNull);
     });
   });
@@ -4549,9 +3816,7 @@ void main() {
       store.channelEpoch('berrycrepe'),
       ChannelEmoteFetch(
         byProvider: {
-          EmoteType.bttv: [
-            makeTestEmote(id: 'b1', code: 'Berry', scope: EmoteScope.channel),
-          ],
+          EmoteType.bttv: [makeTestEmote(id: 'b1', code: 'Berry', scope: EmoteScope.channel)],
         },
       ),
     );

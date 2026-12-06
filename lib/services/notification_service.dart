@@ -4,12 +4,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../l10n/l10n.dart';
 
 class NotificationService {
-  NotificationService({AppLocalizations Function()? strings})
-    : _strings = strings ?? englishStrings;
+  NotificationService({AppLocalizations Function()? strings}) : _strings = strings ?? englishStrings;
 
   final AppLocalizations Function() _strings;
-  final FlutterLocalNotificationsPlugin _plugin =
-      FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   final _tapController = StreamController<String>.broadcast();
   String? _pendingLaunchChannel;
   bool _launchChecked = false;
@@ -26,23 +24,15 @@ class NotificationService {
   }
 
   Future<void> init() async {
-    const androidSettings = AndroidInitializationSettings(
-      '@mipmap/ic_launcher',
-    );
+    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
       requestSoundPermission: false,
     );
-    const settings = InitializationSettings(
-      android: androidSettings,
-      iOS: iosSettings,
-    );
+    const settings = InitializationSettings(android: androidSettings, iOS: iosSettings);
 
-    await _plugin.initialize(
-      settings: settings,
-      onDidReceiveNotificationResponse: _onResponse,
-    );
+    await _plugin.initialize(settings: settings, onDidReceiveNotificationResponse: _onResponse);
 
     // Launch details stay set for the whole process; read them once.
     if (!_launchChecked) {
@@ -63,9 +53,7 @@ class NotificationService {
       enableVibration: true,
     );
     await _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >()
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(androidChannel);
   }
 
@@ -106,10 +94,7 @@ class NotificationService {
     );
   }
 
-  Future<void> showWhisperNotification({
-    required String userName,
-    required String message,
-  }) async {
+  Future<void> showWhisperNotification({required String userName, required String message}) async {
     final body = _truncate(message);
     await _post(
       channel: null,
@@ -139,15 +124,8 @@ class NotificationService {
       playSound: true,
       groupKey: _groupKey,
     );
-    const iosDetails = DarwinNotificationDetails(
-      presentAlert: false,
-      presentBadge: false,
-      presentSound: false,
-    );
-    final details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
+    const iosDetails = DarwinNotificationDetails(presentAlert: false, presentBadge: false, presentSound: false);
+    final details = NotificationDetails(android: androidDetails, iOS: iosDetails);
 
     final id = ++_idSeq;
     _postedIds.add(id);
@@ -161,13 +139,7 @@ class NotificationService {
       _summaryLineById.remove(_summaryOrder.removeAt(0));
     }
 
-    await _plugin.show(
-      id: id,
-      title: title,
-      body: body,
-      notificationDetails: details,
-      payload: payload,
-    );
+    await _plugin.show(id: id, title: title, body: body, notificationDetails: details, payload: payload);
     await _updateSummary();
   }
 
@@ -201,8 +173,7 @@ class NotificationService {
     );
   }
 
-  static String _truncate(String message) =>
-      message.length > 200 ? '${message.substring(0, 200)}...' : message;
+  static String _truncate(String message) => message.length > 200 ? '${message.substring(0, 200)}...' : message;
 
   Future<void> clearMentionNotifications([String? channel]) async {
     if (channel == null) {

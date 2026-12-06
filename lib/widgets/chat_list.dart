@@ -1,5 +1,4 @@
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform, ValueListenable;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, ValueListenable;
 import 'package:flutter/gestures.dart' show PointerSignalEvent;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -24,27 +23,17 @@ class ChatMoves {
 /// A [SliverList] restoring the offsets of moved rows; a moved child keeps no offset
 /// unless its new slot held a child last layout (flutter#153922).
 class MovingChatSliverList extends SliverList {
-  const MovingChatSliverList({
-    super.key,
-    required super.delegate,
-    required this.moves,
-  });
+  const MovingChatSliverList({super.key, required super.delegate, required this.moves});
 
   final ChatMoves moves;
 
   @override
   RenderSliverList createRenderObject(BuildContext context) =>
-      _RenderMovingChatSliverList(
-        childManager: context as SliverMultiBoxAdaptorElement,
-        moves: moves,
-      );
+      _RenderMovingChatSliverList(childManager: context as SliverMultiBoxAdaptorElement, moves: moves);
 }
 
 class _RenderMovingChatSliverList extends RenderSliverList {
-  _RenderMovingChatSliverList({
-    required super.childManager,
-    required this.moves,
-  });
+  _RenderMovingChatSliverList({required super.childManager, required this.moves});
 
   final ChatMoves moves;
 
@@ -84,8 +73,7 @@ mixin _HoldPhysicsMixin on ScrollPhysics {
       );
 }
 
-class _HoldClampingPhysics extends ClampingScrollPhysics
-    with _HoldPhysicsMixin {
+class _HoldClampingPhysics extends ClampingScrollPhysics with _HoldPhysicsMixin {
   const _HoldClampingPhysics({super.parent, required this.resolve});
 
   @override
@@ -96,8 +84,7 @@ class _HoldClampingPhysics extends ClampingScrollPhysics
       _HoldClampingPhysics(parent: buildParent(ancestor), resolve: resolve);
 }
 
-class _HoldBouncingPhysics extends BouncingScrollPhysics
-    with _HoldPhysicsMixin {
+class _HoldBouncingPhysics extends BouncingScrollPhysics with _HoldPhysicsMixin {
   const _HoldBouncingPhysics({super.parent, required this.resolve});
 
   @override
@@ -161,9 +148,7 @@ class ChatListShell extends StatelessWidget {
 
   ScrollPhysics _physics() {
     final resolve = this.resolve;
-    final parent = alwaysScrollable
-        ? AlwaysScrollableScrollPhysics(parent: physics)
-        : physics;
+    final parent = alwaysScrollable ? AlwaysScrollableScrollPhysics(parent: physics) : physics;
     if (resolve == null) {
       return parent ?? const ClampingScrollPhysics();
     }
@@ -212,19 +197,14 @@ class ChatListShell extends StatelessWidget {
                 ),
               );
               return Positioned.fill(
-                child: clearsIsland
-                    ? IslandInset(page: islandPage, child: button)
-                    : button,
+                child: clearsIsland ? IslandInset(page: islandPage, child: button) : button,
               );
             },
           ),
       ],
     );
     if (dismissKeyboardOnTap && defaultTargetPlatform == TargetPlatform.iOS) {
-      content = GestureDetector(
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: content,
-      );
+      content = GestureDetector(onTap: () => FocusManager.instance.primaryFocus?.unfocus(), child: content);
     }
     return content;
   }

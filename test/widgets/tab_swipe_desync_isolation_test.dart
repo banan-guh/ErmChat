@@ -50,10 +50,7 @@ class _HomeLike {
   }
 }
 
-Widget _homeLikeHarness(
-  _HomeLike home,
-  void Function(StateSetter) captureSetState,
-) {
+Widget _homeLikeHarness(_HomeLike home, void Function(StateSetter) captureSetState) {
   return MaterialApp(
     home: Scaffold(
       body: StatefulBuilder(
@@ -71,11 +68,7 @@ Widget _homeLikeHarness(
               // setState-wrapped field write.
               if (home.onSelectedIndexChanged(i)) set(() {});
             },
-            pageBuilder: (_, i) => Container(
-              key: Key('page-$i'),
-              alignment: Alignment.center,
-              child: Text(_tabs[i]),
-            ),
+            pageBuilder: (_, i) => Container(key: Key('page-$i'), alignment: Alignment.center, child: Text(_tabs[i])),
           );
         },
       ),
@@ -112,20 +105,14 @@ String _restingDump(WidgetTester tester) {
 }
 
 Future<void> _tapTab(WidgetTester tester, String label) async {
-  await tester.tap(
-    find.descendant(of: find.byType(TabBar), matching: find.text(label)),
-  );
+  await tester.tap(find.descendant(of: find.byType(TabBar), matching: find.text(label)));
 }
 
 /// Catches an in-flight tab animation with a finger, then drags the page to
 /// [fraction] of the way toward the next channel and holds for [holds] frames.
 /// Touching down mid-flight replaces the page's driven animation with a drag,
 /// exactly like a finger catching the swipe.
-Future<TestGesture> _catchAndHold(
-  WidgetTester tester, {
-  required double fraction,
-  int holds = 6,
-}) async {
+Future<TestGesture> _catchAndHold(WidgetTester tester, {required double fraction, int holds = 6}) async {
   final size = tester.getSize(find.byType(PageView));
   final center = tester.getCenter(find.byType(PageView));
   final gesture = await tester.startGesture(center);
@@ -163,10 +150,7 @@ Future<void> _swipeToNext(WidgetTester tester) async {
 ///
 /// This is the foregrounding-shaped input: steals overwhelmingly happen
 /// during OS transitions around backgrounding.
-Future<void> _stealMidSwipe(
-  WidgetTester tester, {
-  required double fraction,
-}) async {
+Future<void> _stealMidSwipe(WidgetTester tester, {required double fraction}) async {
   final size = tester.getSize(find.byType(PageView));
   final center = tester.getCenter(find.byType(PageView));
   final gesture = await tester.startGesture(center);
@@ -192,9 +176,7 @@ void main() {
     Future<(_HomeLike, StateSetter)> pumpHome() async {
       final home = _HomeLike();
       late StateSetter capturedSet;
-      await tester.pumpWidget(
-        _homeLikeHarness(home, (realSet) => capturedSet = realSet),
-      );
+      await tester.pumpWidget(_homeLikeHarness(home, (realSet) => capturedSet = realSet));
       await tester.pumpAndSettle();
       return (home, capturedSet);
     }

@@ -10,19 +10,16 @@ void installFakeWebViewPlatform() {
 
 class _FakeWebViewPlatform extends WebViewPlatform {
   @override
-  PlatformWebViewController createPlatformWebViewController(
-    PlatformWebViewControllerCreationParams params,
-  ) => _FakeWebViewController(params);
+  PlatformWebViewController createPlatformWebViewController(PlatformWebViewControllerCreationParams params) =>
+      _FakeWebViewController(params);
 
   @override
-  PlatformWebViewWidget createPlatformWebViewWidget(
-    PlatformWebViewWidgetCreationParams params,
-  ) => _FakeWebViewWidget(params);
+  PlatformWebViewWidget createPlatformWebViewWidget(PlatformWebViewWidgetCreationParams params) =>
+      _FakeWebViewWidget(params);
 
   @override
-  PlatformNavigationDelegate createPlatformNavigationDelegate(
-    PlatformNavigationDelegateCreationParams params,
-  ) => _FakeNavigationDelegate(params);
+  PlatformNavigationDelegate createPlatformNavigationDelegate(PlatformNavigationDelegateCreationParams params) =>
+      _FakeNavigationDelegate(params);
 }
 
 class _FakeWebViewController extends PlatformWebViewController {
@@ -47,9 +44,7 @@ class _FakeWebViewController extends PlatformWebViewController {
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {}
 
   @override
-  Future<void> setPlatformNavigationDelegate(
-    PlatformNavigationDelegate handler,
-  ) async {}
+  Future<void> setPlatformNavigationDelegate(PlatformNavigationDelegate handler) async {}
 }
 
 class _FakeWebViewWidget extends PlatformWebViewWidget {
@@ -63,15 +58,11 @@ class _FakeNavigationDelegate extends PlatformNavigationDelegate {
   _FakeNavigationDelegate(super.params) : super.implementation();
 
   @override
-  Future<void> setOnNavigationRequest(
-    NavigationRequestCallback onNavigationRequest,
-  ) async {}
+  Future<void> setOnNavigationRequest(NavigationRequestCallback onNavigationRequest) async {}
 
   @override
   Future<void> setOnPageFinished(PageEventCallback onPageFinished) async {}
 
   @override
-  Future<void> setOnWebResourceError(
-    WebResourceErrorCallback onWebResourceError,
-  ) async {}
+  Future<void> setOnWebResourceError(WebResourceErrorCallback onWebResourceError) async {}
 }

@@ -34,8 +34,7 @@ class EmoteSheet extends StatefulWidget {
   State<EmoteSheet> createState() => _EmoteSheetState();
 }
 
-class _EmoteSheetState extends State<EmoteSheet>
-    with SingleTickerProviderStateMixin {
+class _EmoteSheetState extends State<EmoteSheet> with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
 
   @override
@@ -81,9 +80,7 @@ class _EmoteSheetState extends State<EmoteSheet>
       EmoteScope.channel => l10n.emoteScopeChannel,
       EmoteScope.personal => l10n.emoteScopePersonal,
     };
-    return emote.isZeroWidth
-        ? l10n.emoteKindLabelZeroWidth(provider, scope)
-        : l10n.emoteKindLabel(provider, scope);
+    return emote.isZeroWidth ? l10n.emoteKindLabelZeroWidth(provider, scope) : l10n.emoteKindLabel(provider, scope);
   }
 
   String? _ownerLabel(Emote emote) {
@@ -97,17 +94,13 @@ class _EmoteSheetState extends State<EmoteSheet>
     return switch (emote.type) {
       EmoteType.sevenTv => 'https://7tv.app/emotes/${emote.id}',
       EmoteType.bttv => 'https://betterttv.com/emotes/${emote.id}',
-      EmoteType.ffz =>
-        'https://www.frankerfacez.com/emoticon/${emote.id}-${emote.code}',
+      EmoteType.ffz => 'https://www.frankerfacez.com/emoticon/${emote.id}-${emote.code}',
       EmoteType.twitch => 'https://chatvau.lt/emote/twitch/${emote.id}',
     };
   }
 
   Future<void> _openUrl(String url) async {
-    final ok = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    );
+    final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     if (!ok && mounted) {
       AppSnack.show(context, context.l10n.couldNotOpenUrl(url));
     }
@@ -118,11 +111,7 @@ class _EmoteSheetState extends State<EmoteSheet>
     final owner = _ownerLabel(emote);
     final compact = layoutOverridesOf(context).horizontalSheetActions;
 
-    final subtitleStyle = TextStyle(
-      fontSize: 16,
-      color: theme.colorScheme.onSurfaceVariant,
-      height: 1.2,
-    );
+    final subtitleStyle = TextStyle(fontSize: 16, color: theme.colorScheme.onSurfaceVariant, height: 1.2);
 
     final actions = <SheetAction>[
       SheetAction(
@@ -180,11 +169,7 @@ class _EmoteSheetState extends State<EmoteSheet>
                       fit: BoxFit.contain,
                       errorWidget: Container(
                         color: theme.colorScheme.surfaceContainerHighest,
-                        child: Icon(
-                          Icons.image,
-                          size: 32,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                        child: Icon(Icons.image, size: 32, color: theme.colorScheme.onSurfaceVariant),
                       ),
                     ),
                   ),
@@ -208,11 +193,7 @@ class _EmoteSheetState extends State<EmoteSheet>
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        _typeLabel(emote),
-                        textAlign: TextAlign.center,
-                        style: subtitleStyle,
-                      ),
+                      Text(_typeLabel(emote), textAlign: TextAlign.center, style: subtitleStyle),
                       if (emote.baseName != null) ...[
                         const SizedBox(height: 4),
                         Text(
@@ -223,11 +204,7 @@ class _EmoteSheetState extends State<EmoteSheet>
                       ],
                       if (owner != null) ...[
                         const SizedBox(height: 4),
-                        Text(
-                          owner,
-                          textAlign: TextAlign.center,
-                          style: subtitleStyle,
-                        ),
+                        Text(owner, textAlign: TextAlign.center, style: subtitleStyle),
                       ],
                     ],
                   ),
@@ -239,12 +216,7 @@ class _EmoteSheetState extends State<EmoteSheet>
             SheetActionRow(actions: actions)
           else
             for (final action in actions)
-              ListTile(
-                dense: true,
-                leading: Icon(action.icon),
-                title: Text(action.label),
-                onTap: action.onTap,
-              ),
+              ListTile(dense: true, leading: Icon(action.icon), title: Text(action.label), onTap: action.onTap),
         ],
       ),
     );
@@ -256,8 +228,7 @@ class _EmoteSheetState extends State<EmoteSheet>
     final scale = scaler.scale(1.0);
     var subRows = 0;
     for (final e in widget.emotes) {
-      final rows =
-          (e.baseName != null ? 1 : 0) + (_ownerLabel(e) != null ? 1 : 0);
+      final rows = (e.baseName != null ? 1 : 0) + (_ownerLabel(e) != null ? 1 : 0);
       if (rows > subRows) subRows = rows;
     }
     final nameH = 22.0 * 1.3 * scale;

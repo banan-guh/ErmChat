@@ -165,8 +165,7 @@ class ChatSender {
     return (left.inMilliseconds / 1000).ceil();
   }
 
-  bool _bypassesSlowMode(String channel) =>
-      selfBadges(channel).intersection(_slowExemptBadges).isNotEmpty;
+  bool _bypassesSlowMode(String channel) => selfBadges(channel).intersection(_slowExemptBadges).isNotEmpty;
 
   /// Arms the self-timeout gate (own timeout, from either IRC or EventSub).
   void armTimeout(String channel, DateTime until) {
@@ -262,16 +261,10 @@ class ChatSender {
   /// margin. A gap the user chose for the role replaces that pacing, slow
   /// mode aside: [gap] for a plain account, [privilegedGap] with a privileged
   /// badge. Zero when a send may go now.
-  Duration repeatDelay(
-    String channel, {
-    Duration? gap,
-    Duration? privilegedGap,
-  }) {
+  Duration repeatDelay(String channel, {Duration? gap, Duration? privilegedGap}) {
     final at = now();
     _recentSends.removeWhere((t) => at.difference(t) >= _rateWindow);
-    final privileged = selfBadges(
-      channel,
-    ).intersection(_rateExemptBadges).isNotEmpty;
+    final privileged = selfBadges(channel).intersection(_rateExemptBadges).isNotEmpty;
     final chosen = privileged ? privilegedGap : gap;
     var wait = Duration.zero;
     void atLeast(Duration d) {
@@ -285,8 +278,7 @@ class ChatSender {
       atLeast(oldest.add(_rateWindow).difference(at));
     }
     if (_recentSends.isNotEmpty) {
-      final step =
-          chosen ?? (privileged ? privilegedRepeatGap : plainRepeatGap);
+      final step = chosen ?? (privileged ? privilegedRepeatGap : plainRepeatGap);
       atLeast(_recentSends.last.add(step).difference(at));
     }
     final slow = remainingSlowCooldown(channel);
@@ -306,16 +298,11 @@ class ChatSender {
 
   /// Whether [text] reaches the wire as a slash command after macro expansion.
   /// Spam must never repeat one: commands bypass the rate gates.
-  bool isCommandText(String text) =>
-      (_macroExpanded(text) ?? text).startsWith('/');
+  bool isCommandText(String text) => (_macroExpanded(text) ?? text).startsWith('/');
 
   // ---- Send ----------------------------------------------------------------
 
-  Future<void> send(
-    String text,
-    String channel, {
-    TwitchMessage? replyTo,
-  }) async {
+  Future<void> send(String text, String channel, {TwitchMessage? replyTo}) async {
     if (FakeHistory.isFake(channel)) return;
     final auth = twitchAuth;
     final reply = replyTo?.messageId != null ? replyTo : getReplyToMsg();
@@ -363,18 +350,10 @@ class ChatSender {
       final pending = _PendingSend(channel, now(), text);
       _pending[nonce] = pending;
       pending.probeTimer = Timer(_sendProbeLead, () => _probeSend(nonce));
-      pending.deadlineTimer = Timer(
-        sendAckDeadline,
-        () => _checkSendDeadline(nonce),
-      );
+      pending.deadlineTimer = Timer(sendAckDeadline, () => _checkSendDeadline(nonce));
       _lastSentWireText[channel] = wireText;
       _recentSends.add(now());
-      irc.sendMessage(
-        channel,
-        wireText,
-        replyParentMessageId: reply?.messageId,
-        clientNonce: nonce,
-      );
+      irc.sendMessage(channel, wireText, replyParentMessageId: reply?.messageId, clientNonce: nonce);
       logDebug('[send] #$channel attempt nonce=$nonce');
       onMessageSent?.call(channel);
     } else {
@@ -423,10 +402,7 @@ class ChatSender {
   /// viewers of the echoed tag see how many messages this session has sent.
   static String _newNonce() {
     final rnd = Random.secure();
-    return List.generate(
-      16,
-      (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ).join();
+    return List.generate(16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
   }
 
   @visibleForTesting

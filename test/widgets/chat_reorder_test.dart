@@ -21,11 +21,7 @@ TwitchMessage _msg(int i) => TwitchMessage(
 );
 
 class _Harness {
-  _Harness({
-    required this.tester,
-    required this.messages,
-    required this.notifier,
-  });
+  _Harness({required this.tester, required this.messages, required this.notifier});
 
   final WidgetTester tester;
   final List<TwitchMessage> messages;
@@ -71,21 +67,14 @@ class _Harness {
   // Ids of the message rows currently built (kept off the far edge).
   List<String> builtIds() {
     final finder = find.byWidgetPredicate(
-      (w) =>
-          w.key is ValueKey<String> &&
-          (w.key! as ValueKey<String>).value.startsWith('msg-'),
+      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('msg-'),
     );
-    return [
-      for (final e in finder.evaluate())
-        (e.widget.key! as ValueKey<String>).value,
-    ];
+    return [for (final e in finder.evaluate()) (e.widget.key! as ValueKey<String>).value];
   }
 }
 
 void main() {
-  testWidgets('inserts and churn keep built rows ordered without a crash', (
-    tester,
-  ) async {
+  testWidgets('inserts and churn keep built rows ordered without a crash', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -94,18 +83,10 @@ void main() {
       final notifier = ValueNotifier(0);
       addTearDown(notifier.dispose);
       final messages = <TwitchMessage>[for (var i = 1; i <= 40; i++) _msg(i)];
-      final h = _Harness(
-        tester: tester,
-        messages: messages,
-        notifier: notifier,
-      );
+      final h = _Harness(tester: tester, messages: messages, notifier: notifier);
       await h.pump();
 
-      expect(
-        h.builtIds().length,
-        greaterThan(4),
-        reason: '$scenario needs built rows to track',
-      );
+      expect(h.builtIds().length, greaterThan(4), reason: '$scenario needs built rows to track');
 
       switch (scenario) {
         case 'grow':
@@ -115,27 +96,18 @@ void main() {
 
           final after = h.builtIds();
           expect(after, contains('msg-100'));
-          expect(
-            after.toSet().length,
-            after.length,
-            reason: 'a row was built twice after the insert',
-          );
+          expect(after.toSet().length, after.length, reason: 'a row was built twice after the insert');
           expect(tester.takeException(), isNull);
         case 'duplicate':
           const tracked = 'msg-6';
           const trackedKey = ValueKey<String>(tracked);
-          final before = tester.element(
-            find.byKey(trackedKey, skipOffstage: false),
-          );
+          final before = tester.element(find.byKey(trackedKey, skipOffstage: false));
           for (var round = 0; round < 2; round++) {
             messages.insert(0, _msg(500 + round));
             messages.insert(0, messages[4]);
             notifier.value++;
             await tester.pump();
-            await tester.tap(
-              find.byType(CustomScrollView),
-              warnIfMissed: false,
-            );
+            await tester.tap(find.byType(CustomScrollView), warnIfMissed: false);
             await tester.pump();
             expect(tester.takeException(), isNull, reason: 'round $round');
           }
@@ -151,17 +123,10 @@ void main() {
             notifier.value++;
             await tester.pump();
 
-            await tester.tap(
-              find.byType(CustomScrollView),
-              warnIfMissed: false,
-            );
+            await tester.tap(find.byType(CustomScrollView), warnIfMissed: false);
             await tester.pump();
 
-            expect(
-              tester.takeException(),
-              isNull,
-              reason: 'round $round threw during churn or hit test',
-            );
+            expect(tester.takeException(), isNull, reason: 'round $round threw during churn or hit test');
           }
       }
     }
@@ -182,10 +147,7 @@ void main() {
     void expectGatesMatchViewport() {
       var frozen = 0;
       // Cache extent rows count as offstage, so include them explicitly.
-      final rows = find.byWidgetPredicate(
-        (w) => w is RowGate,
-        skipOffstage: false,
-      );
+      final rows = find.byWidgetPredicate((w) => w is RowGate, skipOffstage: false);
       for (final e in rows.evaluate()) {
         final id = (e.widget.key! as ValueKey<String>).value;
         // The row's own boundary sits under the gate's TickerMode.
@@ -240,10 +202,7 @@ void main() {
     await tester.pump();
 
     final screen = Offset.zero & tester.view.physicalSize / 3.0;
-    final rows = find.byWidgetPredicate(
-      (w) => w is RowGate,
-      skipOffstage: false,
-    );
+    final rows = find.byWidgetPredicate((w) => w is RowGate, skipOffstage: false);
     expect(rows, findsWidgets, reason: 'gates exist to assert on');
     var checked = 0;
     for (final e in rows.evaluate()) {

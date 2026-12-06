@@ -15,13 +15,7 @@ import 'design_tokens.dart';
 /// in a small in-memory recent list: embeds never touch the disk, and the
 /// full-screen viewer reuses them instead of fetching again.
 class ImageEmbedPreview extends StatefulWidget {
-  const ImageEmbedPreview({
-    super.key,
-    required this.url,
-    required this.maxWidth,
-    required this.maxHeight,
-    this.client,
-  });
+  const ImageEmbedPreview({super.key, required this.url, required this.maxWidth, required this.maxHeight, this.client});
 
   final String url;
   final double maxWidth;
@@ -40,8 +34,7 @@ class ImageEmbedPreview extends StatefulWidget {
 
   /// Whether [url] still has bytes in memory. Exposed for tests.
   @visibleForTesting
-  static bool debugHasRecent(String url) =>
-      _ImageEmbedPreviewState._hasRecent(url);
+  static bool debugHasRecent(String url) => _ImageEmbedPreviewState._hasRecent(url);
 
   @override
   State<ImageEmbedPreview> createState() => _ImageEmbedPreviewState();
@@ -212,17 +205,10 @@ class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
     if (_failed) return _Notice(l10n.imageFailedToLoad);
     final bytes = _bytes;
     if (bytes == null) {
-      return _EmbedProgress(
-        size: widget.maxHeight,
-        received: _received,
-        total: _total,
-      );
+      return _EmbedProgress(size: widget.maxHeight, received: _received, total: _total);
     }
     return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: widget.maxWidth,
-        maxHeight: widget.maxHeight,
-      ),
+      constraints: BoxConstraints(maxWidth: widget.maxWidth, maxHeight: widget.maxHeight),
       child: GestureDetector(
         onTap: () => showImageEmbedViewer(context, widget.url, bytes: bytes),
         child: LayoutBuilder(
@@ -231,10 +217,7 @@ class _ImageEmbedPreviewState extends State<ImageEmbedPreview> {
             // multi-MB photo otherwise lands in the cache at full resolution.
             // Width-only preserves the photo aspect; both dimensions would
             // force it into the box aspect (BoxFit.fill-style).
-            final provider = _embedProvider(
-              bytes,
-              embedDecodePixels(context, constraints.maxWidth),
-            );
+            final provider = _embedProvider(bytes, embedDecodePixels(context, constraints.maxWidth));
             _provider = provider;
             return Image(
               image: provider,
@@ -284,11 +267,7 @@ bool? sniffEmbedImage(Uint8List bytes) {
 
 /// Square box with a spinner and a counter while an embed downloads.
 class _EmbedProgress extends StatelessWidget {
-  const _EmbedProgress({
-    required this.size,
-    required this.received,
-    required this.total,
-  });
+  const _EmbedProgress({required this.size, required this.received, required this.total});
 
   final double size;
   final int received;
@@ -298,9 +277,7 @@ class _EmbedProgress extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final total = this.total;
-    final fraction = total != null && total > 0
-        ? (received / total).clamp(0.0, 1.0)
-        : null;
+    final fraction = total != null && total > 0 ? (received / total).clamp(0.0, 1.0) : null;
     final label = fraction != null
         ? '${(fraction * 100).floor()}%'
         : received > 0
@@ -317,14 +294,8 @@ class _EmbedProgress extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2, value: fraction),
-          ),
-          if (label != null) ...[
-            const SizedBox(height: 6),
-            Text(label, style: theme.textTheme.labelSmall),
-          ],
+          SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, value: fraction)),
+          if (label != null) ...[const SizedBox(height: 6), Text(label, style: theme.textTheme.labelSmall)],
         ],
       ),
     );

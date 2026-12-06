@@ -12,12 +12,7 @@ import 'emote_fetcher.dart';
 /// Null [channel] is global; null [deltaCodes] on a channel change is a full refetch.
 /// [deadIds] are emotes 7TV confirmed gone; rows and archive reads skip them.
 class EmoteChange {
-  const EmoteChange({
-    required this.version,
-    this.channel,
-    this.deltaCodes,
-    this.deadIds,
-  });
+  const EmoteChange({required this.version, this.channel, this.deltaCodes, this.deadIds});
 
   final int version;
   final String? channel;
@@ -37,24 +32,14 @@ class EmoteStore {
 
   EmoteChange? get lastChange => _lastChange;
 
-  void addListener(void Function(EmoteChange) listener) =>
-      _listeners.add(listener);
+  void addListener(void Function(EmoteChange) listener) => _listeners.add(listener);
 
-  void removeListener(void Function(EmoteChange) listener) =>
-      _listeners.remove(listener);
+  void removeListener(void Function(EmoteChange) listener) => _listeners.remove(listener);
 
-  final fetched =
-      ChatSignal<({String? channel, EmoteType provider, List<Emote> emotes})>();
+  final fetched = ChatSignal<({String? channel, EmoteType provider, List<Emote> emotes})>();
 
   final sevenTvChanged =
-      ChatSignal<
-        ({
-          String channel,
-          List<Emote> added,
-          List<String> removedIds,
-          Map<String, String> renamed,
-        })
-      >();
+      ChatSignal<({String channel, List<Emote> added, List<String> removedIds, Map<String, String> renamed})>();
 
   void dispose() {
     _disposed = true;
@@ -63,20 +48,10 @@ class EmoteStore {
     sevenTvChanged.clear();
   }
 
-  void emitChange({
-    String? channel,
-    Set<String>? deltaCodes,
-    Set<String>? deadIds,
-    bool bumpVersion = true,
-  }) {
+  void emitChange({String? channel, Set<String>? deltaCodes, Set<String>? deadIds, bool bumpVersion = true}) {
     if (_disposed) return;
     if (bumpVersion) _version++;
-    final change = EmoteChange(
-      version: _version,
-      channel: channel,
-      deltaCodes: deltaCodes,
-      deadIds: deadIds,
-    );
+    final change = EmoteChange(version: _version, channel: channel, deltaCodes: deltaCodes, deadIds: deadIds);
     _lastChange = change;
     _dropEmoteIndex();
     if (channel != null) {
@@ -130,18 +105,10 @@ class EmoteStore {
       for (final e in list)
         if (!dead.contains(e.id)) e,
     ];
-    _globalCatalog = _globalCatalog.withList(
-      EmoteScope.global,
-      EmoteType.sevenTv,
-      live(_globalCatalog.sevenTvGlobal),
-    );
+    _globalCatalog = _globalCatalog.withList(EmoteScope.global, EmoteType.sevenTv, live(_globalCatalog.sevenTvGlobal));
     for (final channel in _channelCatalogs.keys.toList()) {
       final catalog = _channelCatalogs[channel]!;
-      _channelCatalogs[channel] = catalog.withList(
-        EmoteScope.channel,
-        EmoteType.sevenTv,
-        live(catalog.sevenTvChannel),
-      );
+      _channelCatalogs[channel] = catalog.withList(EmoteScope.channel, EmoteType.sevenTv, live(catalog.sevenTvChannel));
       final stash = _sevenTvLive[channel];
       if (stash != null) _sevenTvLive[channel] = live(stash);
     }
@@ -193,8 +160,7 @@ class EmoteStore {
 
   int bumpGlobalEpoch() => _globalEpoch = _globalEpoch + 1;
 
-  int channelEpoch(String channel) =>
-      (_channelEpoch[channel] ?? 0) + _channelEpochBase;
+  int channelEpoch(String channel) => (_channelEpoch[channel] ?? 0) + _channelEpochBase;
 
   int bumpChannelEpoch(String channel) {
     _channelEpoch[channel] = (_channelEpoch[channel] ?? 0) + 1;
@@ -213,8 +179,7 @@ class EmoteStore {
 
   bool hasChannelCache(String channel) => _channelCatalogs.containsKey(channel);
 
-  bool catalogComplete(String channel) =>
-      _globalAttempted && _channelLoaded.contains(channel);
+  bool catalogComplete(String channel) => _globalAttempted && _channelLoaded.contains(channel);
 
   void setProviderVisibility(Set<EmoteType> disabled, bool allowUnlisted) {
     _disabledProviders
@@ -253,9 +218,7 @@ class EmoteStore {
   }
 
   EmoteLookup _internLookup(EmoteLookup lookup) => EmoteLookup(
-    byCode: {
-      for (final entry in lookup.byCode.entries) entry.key: intern(entry.value),
-    },
+    byCode: {for (final entry in lookup.byCode.entries) entry.key: intern(entry.value)},
     suggestions: [for (final e in lookup.suggestions) intern(e)],
   );
 
@@ -285,12 +248,10 @@ class EmoteStore {
   /// `emotes` tag, never from a bare word match. Covers sub, follower, and
   /// bits tiers. Globals and unlockables stay word-matchable.
   static bool isTwitchLocked(Emote e) =>
-      e.meta is TwitchMeta &&
-      (e.meta as TwitchMeta).kind != TwitchEmoteKind.standard;
+      e.meta is TwitchMeta && (e.meta as TwitchMeta).kind != TwitchEmoteKind.standard;
 
   /// Fallback image URL for a Twitch emote id the API map does not contain.
-  static String twitchFallbackUrl(String id) =>
-      'https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/3.0';
+  static String twitchFallbackUrl(String id) => 'https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/3.0';
 
   /// Shared tokenizer: Twitch positional emotes first, then word matches.
   /// Locked Twitch emotes never match by word; everything else does.
@@ -310,12 +271,10 @@ class EmoteStore {
     final canonical = intern ?? _identityEmote;
 
     EmotePosition? posAt(int i) {
-      while (twitchIdx < sortedPos.length &&
-          sortedPos[twitchIdx].endIndex <= i) {
+      while (twitchIdx < sortedPos.length && sortedPos[twitchIdx].endIndex <= i) {
         twitchIdx++;
       }
-      if (twitchIdx < sortedPos.length &&
-          i >= sortedPos[twitchIdx].startIndex) {
+      if (twitchIdx < sortedPos.length && i >= sortedPos[twitchIdx].startIndex) {
         return sortedPos[twitchIdx];
       }
       return null;
@@ -336,46 +295,30 @@ class EmoteStore {
                 scales: {EmoteScale.large: twitchFallbackUrl(pos.emoteId)},
               ),
         );
-        tokens.add(
-          EmoteToken(
-            emote: emote,
-            text: text.substring(i, pos.endIndex),
-            start: i,
-            end: pos.endIndex,
-          ),
-        );
+        tokens.add(EmoteToken(emote: emote, text: text.substring(i, pos.endIndex), start: i, end: pos.endIndex));
         i = pos.endIndex;
         continue;
       }
 
       if (text[i] == ' ' || text[i] == '\t' || text[i] == '\n') {
         final start = i;
-        while (i < text.length &&
-            (text[i] == ' ' || text[i] == '\t' || text[i] == '\n')) {
+        while (i < text.length && (text[i] == ' ' || text[i] == '\t' || text[i] == '\n')) {
           i++;
         }
         if (!emotesOnly) {
-          tokens.add(
-            EmoteToken(text: text.substring(start, i), start: start, end: i),
-          );
+          tokens.add(EmoteToken(text: text.substring(start, i), start: start, end: i));
         }
         continue;
       }
 
       final start = i;
-      while (i < text.length &&
-          text[i] != ' ' &&
-          text[i] != '\t' &&
-          text[i] != '\n' &&
-          posAt(i) == null) {
+      while (i < text.length && text[i] != ' ' && text[i] != '\t' && text[i] != '\n' && posAt(i) == null) {
         i++;
       }
       final word = text.substring(start, i);
       final emote = byCode[word];
       if (emote != null && !isTwitchLocked(emote)) {
-        tokens.add(
-          EmoteToken(emote: canonical(emote), text: word, start: start, end: i),
-        );
+        tokens.add(EmoteToken(emote: canonical(emote), text: word, start: start, end: i));
       } else if (!emotesOnly) {
         tokens.add(EmoteToken(text: word, start: start, end: i));
       }
@@ -388,27 +331,17 @@ class EmoteStore {
   // ── Lookups ─────────────────────────────────────────────────────────
   /// Merged emotes for [channel]: channel overrides global, personal 7TV and
   /// account unlocks overlay everywhere. Cached until the next emit.
-  EmoteLookup? byCode(
-    String channel, {
-    Iterable<Emote> personal = const [],
-    Iterable<Emote> unlocks = const [],
-  }) {
+  EmoteLookup? byCode(String channel, {Iterable<Emote> personal = const [], Iterable<Emote> unlocks = const []}) {
     final cache = personal.isEmpty ? _mergedCache : _mergedPersonalCache;
     final cached = cache[channel];
     if (cached != null) return cached;
     final channelCatalog = _withSharedSubs(channel);
-    final hasGlobalData =
-        _globalCatalog.isNotEmpty || unlocks.isNotEmpty || personal.isNotEmpty;
+    final hasGlobalData = _globalCatalog.isNotEmpty || unlocks.isNotEmpty || personal.isNotEmpty;
     EmoteLookup? result;
     if (channelCatalog == null && !hasGlobalData) {
       result = null;
     } else {
-      result = _buildLookup(
-        global: _globalCatalog,
-        channel: channelCatalog,
-        personal: personal,
-        unlocks: unlocks,
-      );
+      result = _buildLookup(global: _globalCatalog, channel: channelCatalog, personal: personal, unlocks: unlocks);
     }
     cache[channel] = result;
     return result;
@@ -473,18 +406,12 @@ class EmoteStore {
   }) {
     final base = byCode(channel, personal: personal, unlocks: unlocks);
     if (foreign == null || foreign.byCode.isEmpty) return base;
-    final overlay = _foreignOverlayCache[foreign] ??= _buildForeignOverlay(
-      foreign,
-    );
+    final overlay = _foreignOverlayCache[foreign] ??= _buildForeignOverlay(foreign);
     if (overlay.isEmpty) return base;
-    final mergedByCode = base == null
-        ? overlay
-        : _ForeignByCode(base.byCode, overlay);
+    final mergedByCode = base == null ? overlay : _ForeignByCode(base.byCode, overlay);
     return EmoteLookup(
       byCode: mergedByCode,
-      suggestionsBuilder: () =>
-          mergedByCode.values.toList()
-            ..sort((a, b) => a.code.compareTo(b.code)),
+      suggestionsBuilder: () => mergedByCode.values.toList()..sort((a, b) => a.code.compareTo(b.code)),
     );
   }
 
@@ -494,10 +421,7 @@ class EmoteStore {
     if (_foreignOverlayCache.length >= maxForeignOverlays) {
       _foreignOverlayCache.remove(_foreignOverlayCache.keys.first);
     }
-    return {
-      for (final entry in visible.byCode.entries)
-        entry.key: intern(entry.value),
-    };
+    return {for (final entry in visible.byCode.entries) entry.key: intern(entry.value)};
   }
 
   // Catalog merge plus the per-account unlock overlay and visibility
@@ -526,9 +450,7 @@ class EmoteStore {
     String channel, {
     Iterable<Emote> personal = const [],
     Iterable<Emote> unlocks = const [],
-  }) =>
-      byCode(channel, personal: personal, unlocks: unlocks)?.suggestions ??
-      const [];
+  }) => byCode(channel, personal: personal, unlocks: unlocks)?.suggestions ?? const [];
 
   /// Subscriber emotes grouped by owner, with [pinnedChannel] first.
   /// Follower emotes are home-channel only: only the focused channel keeps
@@ -544,11 +466,7 @@ class EmoteStore {
     final filtered = <String, List<Emote>>{};
     for (final entry in grouped.entries) {
       final list = entry.value
-          .where(
-            (e) =>
-                !isTwitchFollower(e) ||
-                _followerOwner(e, entry.key).toLowerCase() == lower,
-          )
+          .where((e) => !isTwitchFollower(e) || _followerOwner(e, entry.key).toLowerCase() == lower)
           .toList();
       if (list.isNotEmpty) filtered[entry.key] = list;
     }
@@ -562,9 +480,7 @@ class EmoteStore {
     return meta.ownerChannel ?? meta.ownerId ?? groupKey;
   }
 
-  static Map<String, List<Emote>> _withoutFollowers(
-    Map<String, List<Emote>> grouped,
-  ) {
+  static Map<String, List<Emote>> _withoutFollowers(Map<String, List<Emote>> grouped) {
     final result = <String, List<Emote>>{};
     for (final entry in grouped.entries) {
       final list = entry.value.where((e) => !isTwitchFollower(e)).toList();
@@ -585,9 +501,7 @@ class EmoteStore {
   }) {
     final base = byCode(channel, personal: personal, unlocks: unlocks);
     if (base == null) return [];
-    return base.suggestions
-        .where((e) => e.scope == EmoteScope.channel && !isTwitchLocked(e))
-        .toList();
+    return base.suggestions.where((e) => e.scope == EmoteScope.channel && !isTwitchLocked(e)).toList();
   }
 
   // Global emotes by provider, in display order, sorted by code.
@@ -595,11 +509,7 @@ class EmoteStore {
     Iterable<Emote> personal = const [],
     Iterable<Emote> unlocks = const [],
   }) {
-    final lookup = _buildLookup(
-      global: _globalCatalog,
-      personal: personal,
-      unlocks: unlocks,
-    );
+    final lookup = _buildLookup(global: _globalCatalog, personal: personal, unlocks: unlocks);
     return _byProvider(lookup.suggestions);
   }
 
@@ -608,9 +518,7 @@ class EmoteStore {
     String channel, {
     Iterable<Emote> personal = const [],
     Iterable<Emote> unlocks = const [],
-  }) => _byProvider(
-    channelTabEmotes(channel, personal: personal, unlocks: unlocks),
-  );
+  }) => _byProvider(channelTabEmotes(channel, personal: personal, unlocks: unlocks));
 
   // Provider sections in display order, each keeping the input order. Hype
   // Train rewards follow Twitch in their own section.
@@ -658,9 +566,7 @@ class EmoteStore {
         // Followers stay grouped under their home channel.
         if (!isTwitchFollower(e) && !_ownedTwitchIds.contains(e.id)) continue;
         final meta = e.meta as TwitchMeta;
-        final key = e.id.isNotEmpty
-            ? e.id
-            : '${e.code}|${meta.ownerChannel ?? channel}';
+        final key = e.id.isNotEmpty ? e.id : '${e.code}|${meta.ownerChannel ?? channel}';
         if (byOwner.containsKey(key)) continue;
         byOwner[key] = e;
         ownerOf[key] = meta.ownerChannel ?? meta.ownerId ?? channel;
@@ -684,11 +590,7 @@ class EmoteStore {
   /// Resolve an emote by ID. Explicit overlay params win (caller's freshest
   /// context), then the pool, after a lazy index rebuild when a catalog
   /// changed. Served instances are always pooled.
-  Emote? emoteById(
-    String id, {
-    Iterable<Emote> personal = const [],
-    Iterable<Emote> unlocks = const [],
-  }) {
+  Emote? emoteById(String id, {Iterable<Emote> personal = const [], Iterable<Emote> unlocks = const []}) {
     for (final e in personal) {
       if (e.id == id) return intern(e);
     }
@@ -754,10 +656,7 @@ class EmoteStore {
       if (hideUnlisted && meta is SevenTvMeta && meta.unlisted) return false;
       return true;
     }).toList();
-    return EmoteLookup(
-      byCode: {for (final e in visible) e.code: e},
-      suggestions: visible,
-    );
+    return EmoteLookup(byCode: {for (final e in visible) e.code: e}, suggestions: visible);
   }
 
   // Channel-only merged view for live 7TV delta diffs (no global, no
@@ -774,12 +673,7 @@ class EmoteStore {
   );
 
   // Display order for global grid (differs from dedup priority).
-  static const _globalSortPriority = {
-    EmoteType.sevenTv: 0,
-    EmoteType.twitch: 1,
-    EmoteType.bttv: 2,
-    EmoteType.ffz: 3,
-  };
+  static const _globalSortPriority = {EmoteType.sevenTv: 0, EmoteType.twitch: 1, EmoteType.bttv: 2, EmoteType.ffz: 3};
 
   static const _globalProviderLabels = {
     EmoteType.sevenTv: 'SevenTV',
@@ -812,12 +706,7 @@ class EmoteStore {
   /// Applies one global fetch at [epoch]. A stale epoch is dropped so an
   /// in-flight fetch that lands after an evict or forced reload cannot
   /// overwrite newer state.
-  bool commitGlobal(
-    int epoch,
-    GlobalEmoteFetch fetch, {
-    bool partial = false,
-    bool stamp = true,
-  }) {
+  bool commitGlobal(int epoch, GlobalEmoteFetch fetch, {bool partial = false, bool stamp = true}) {
     if (epoch != _globalEpoch) return false;
     // One provider landing early shows its emotes without marking the
     // catalog complete, or rows baked meanwhile would never heal.
@@ -840,14 +729,8 @@ class EmoteStore {
 
   /// Seeds a channel catalog from a disk cache and re-applies live 7TV deltas.
   /// Emits a channel full change.
-  void seedChannelFromCache(
-    String channel,
-    EmoteCatalog cached,
-    List<Emote> existingSubs,
-  ) {
-    _channelCatalogs[channel] = _withoutDead(
-      cached,
-    ).copyWith(twitchSubs: existingSubs);
+  void seedChannelFromCache(String channel, EmoteCatalog cached, List<Emote> existingSubs) {
+    _channelCatalogs[channel] = _withoutDead(cached).copyWith(twitchSubs: existingSubs);
     _channelLoaded.add(channel);
     _sevenTvFull.add(channel);
     _reapplyLiveSevenTv(channel);
@@ -856,8 +739,7 @@ class EmoteStore {
 
   /// Fills empty channel lists from a disk seed. No emit.
   void fillMissingChannel(String channel, EmoteCatalog seed) {
-    _channelCatalogs[channel] = (_channelCatalogs[channel] ?? EmoteCatalog())
-        .fillMissing(_withoutDead(seed));
+    _channelCatalogs[channel] = (_channelCatalogs[channel] ?? EmoteCatalog()).fillMissing(_withoutDead(seed));
     _emoteIndexDirty = true;
   }
 
@@ -865,20 +747,12 @@ class EmoteStore {
   /// in-flight fetch that lands after an evict or forced resolve cannot
   /// resurrect the channel. Missing providers keep their retained list; the
   /// stored subs and 7TV identity are preserved.
-  bool commitChannel(
-    String channel,
-    int epoch,
-    ChannelEmoteFetch fetch, {
-    bool partial = false,
-    bool stamp = true,
-  }) {
+  bool commitChannel(String channel, int epoch, ChannelEmoteFetch fetch, {bool partial = false, bool stamp = true}) {
     if (epoch != channelEpoch(channel)) return false;
     // No provider lists and no 7TV identity: keep the retained lists, skip the
     // freshness stamp and emit, and report a retained catalog so the caller
     // can still refresh the persisted tier tag.
-    if (fetch.byProvider.isEmpty &&
-        fetch.sevenTvSetId == null &&
-        fetch.sevenTvUserId == null) {
+    if (fetch.byProvider.isEmpty && fetch.sevenTvSetId == null && fetch.sevenTvUserId == null) {
       return _channelCatalogs.containsKey(channel);
     }
 
@@ -900,12 +774,8 @@ class EmoteStore {
     // are re-merged here. Followers count as subs (see _buildPerChannelEmotes).
     final twitchNonSub = fetch.byProvider[EmoteType.twitch];
     if (twitchNonSub != null) {
-      final subs = catalog.twitchSubs
-          .where((e) => isTwitchSub(e) || isTwitchFollower(e))
-          .toList();
-      catalog = catalog.copyWith(
-        twitchSubs: [...subs, ...twitchNonSub.where(isTwitchLocked)],
-      );
+      final subs = catalog.twitchSubs.where((e) => isTwitchSub(e) || isTwitchFollower(e)).toList();
+      catalog = catalog.copyWith(twitchSubs: [...subs, ...twitchNonSub.where(isTwitchLocked)]);
       _subsByChannelCache = null;
       // Other channels' lookups include this channel's bits and subs.
       _clearMergedCaches();
@@ -964,10 +834,7 @@ class EmoteStore {
   /// subscription list actually changed. An empty list is skipped unless
   /// [authoritative] (a successful full fetch), which clears the channel's
   /// stored subs.
-  void storeUserTwitchEmotes(
-    Map<String, List<Emote>> perChannel, {
-    bool authoritative = false,
-  }) {
+  void storeUserTwitchEmotes(Map<String, List<Emote>> perChannel, {bool authoritative = false}) {
     // The entitlement fetch replaces the owned set: lapsed grants drop out.
     if (authoritative) _ownedTwitchIds.clear();
     final changedChannels = <String>[];
@@ -1035,10 +902,7 @@ class EmoteStore {
         _subMetaFingerprint(before.meta) == _subMetaFingerprint(after.meta);
   }
 
-  static bool _sameScales(
-    Map<EmoteScale, String> before,
-    Map<EmoteScale, String> after,
-  ) {
+  static bool _sameScales(Map<EmoteScale, String> before, Map<EmoteScale, String> after) {
     if (before.length != after.length) return false;
     for (final entry in before.entries) {
       if (after[entry.key] != entry.value) return false;
@@ -1047,12 +911,7 @@ class EmoteStore {
   }
 
   static String _subMetaFingerprint(EmoteMeta meta) => switch (meta) {
-    TwitchMeta(
-      :final kind,
-      :final subTier,
-      :final ownerChannel,
-      :final ownerId,
-    ) =>
+    TwitchMeta(:final kind, :final subTier, :final ownerChannel, :final ownerId) =>
       'twitch:${kind.name}:$subTier:$ownerChannel:$ownerId',
     BttvMeta() => 'bttv',
     FfzMeta(:final ownerChannel) => 'ffz:$ownerChannel',
@@ -1103,14 +962,9 @@ class EmoteStore {
       // it into the live view: one delta isn't the full set, and
       // _reapplyLiveSevenTv would propagate it over the next full fetch.
       _sevenTvFull.remove(channel);
-      final sorted = _internAll(List.of(added))
-        ..sort((a, b) => a.code.compareTo(b.code));
+      final sorted = _internAll(List.of(added))..sort((a, b) => a.code.compareTo(b.code));
       _channelCatalogs[channel] = EmoteCatalog(sevenTvChannel: sorted);
-      emitChange(
-        channel: channel,
-        deltaCodes: {for (final e in added) e.code},
-        bumpVersion: false,
-      );
+      emitChange(channel: channel, deltaCodes: {for (final e in added) e.code}, bumpVersion: false);
       return const [];
     }
 
@@ -1142,9 +996,7 @@ class EmoteStore {
       byCode.remove(e.code);
       var renamedEmote = e.copyWith(code: entry.value.newName);
       if (renamedBaseNames.containsKey(entry.key)) {
-        renamedEmote = renamedEmote.withSevenTvBaseName(
-          renamedBaseNames[entry.key],
-        );
+        renamedEmote = renamedEmote.withSevenTvBaseName(renamedBaseNames[entry.key]);
       }
       renamedEmote = intern(renamedEmote);
       byCode[renamedEmote.code] = renamedEmote;
@@ -1157,8 +1009,7 @@ class EmoteStore {
       final existing = byCode[emote.code];
       if (existing != null &&
           !(existing.scope.index <= emote.scope.index &&
-              (kEmoteProviderPriority[emote.type] ?? 99) <
-                  (kEmoteProviderPriority[existing.type] ?? 99))) {
+              (kEmoteProviderPriority[emote.type] ?? 99) < (kEmoteProviderPriority[existing.type] ?? 99))) {
         continue;
       }
       byCode[emote.code] = intern(emote);
@@ -1169,9 +1020,8 @@ class EmoteStore {
     // Do not invalidate lookups or rebuild the id index for no-op events.
     if (changedCodes.isEmpty && removedIdsWithUrls.isEmpty) return const [];
 
-    final live =
-        byCode.values.where((e) => e.type == EmoteType.sevenTv).toList()
-          ..sort((a, b) => a.code.compareTo(b.code));
+    final live = byCode.values.where((e) => e.type == EmoteType.sevenTv).toList()
+      ..sort((a, b) => a.code.compareTo(b.code));
     _channelCatalogs[channel] = catalog.copyWith(sevenTvChannel: live);
     // Only an authoritative (fully fetched) list may be stashed for re-apply;
     // a partial pre-fetch delta must not overwrite a later full fetch.
@@ -1188,9 +1038,7 @@ class EmoteStore {
     // next emoteById call.
     if (removedIdsWithUrls.isEmpty) return const [];
     _rebuildEmoteIndex();
-    final unused = removedIdsWithUrls
-        .where((entry) => !_emoteIndex.containsKey(entry.$1))
-        .toList();
+    final unused = removedIdsWithUrls.where((entry) => !_emoteIndex.containsKey(entry.$1)).toList();
     // Gone everywhere: drop the pooled instance so a later id reuse cannot
     // resurrect the stale object. Baked tokens keep their own reference.
     for (final entry in unused) {
@@ -1237,17 +1085,9 @@ class EmoteStore {
     _globalEpoch++;
     _channelEpochBase++;
     for (final type in types) {
-      _globalCatalog = _globalCatalog.withList(
-        EmoteScope.global,
-        type,
-        const [],
-      );
+      _globalCatalog = _globalCatalog.withList(EmoteScope.global, type, const []);
       for (final channel in _channelCatalogs.keys.toList()) {
-        _channelCatalogs[channel] = _channelCatalogs[channel]!.withList(
-          EmoteScope.channel,
-          type,
-          const [],
-        );
+        _channelCatalogs[channel] = _channelCatalogs[channel]!.withList(EmoteScope.channel, type, const []);
       }
     }
     if (types.contains(EmoteType.sevenTv)) {
@@ -1277,12 +1117,9 @@ class EmoteStore {
     _emotesResolvedChannels.clear();
     _subsByChannelCache = null;
     bool prunesUnlock(Emote e) => e.id.isNotEmpty
-        ? removedUnlockIds.contains(e.id) ||
-              removedCatalogUnlockIds.contains(e.id)
+        ? removedUnlockIds.contains(e.id) || removedCatalogUnlockIds.contains(e.id)
         : removedUnlockCodes.contains(e.code);
-    if (removedUnlockIds.isNotEmpty ||
-        removedUnlockCodes.isNotEmpty ||
-        removedCatalogUnlockIds.isNotEmpty) {
+    if (removedUnlockIds.isNotEmpty || removedUnlockCodes.isNotEmpty || removedCatalogUnlockIds.isNotEmpty) {
       _globalCatalog = _globalCatalog.withList(
         EmoteScope.global,
         EmoteType.twitch,
@@ -1311,8 +1148,7 @@ class EmoteStore {
     _emotesResolvedChannels.add(channel);
   }
 
-  bool emotesResolved(String channel) =>
-      _emotesResolvedChannels.contains(channel);
+  bool emotesResolved(String channel) => _emotesResolvedChannels.contains(channel);
 
   void setSevenTvEmoteSetId(String channel, String emoteSetId) {
     _sevenTvEmoteSetIds[channel] = emoteSetId;
@@ -1332,8 +1168,7 @@ class EmoteStore {
 
   /// The channel's Twitch connection index in the 7TV user payload, -1 or
   /// null when it is not known.
-  int? getSevenTvConnectionIndex(String channel) =>
-      _sevenTvConnectionIndexes[channel];
+  int? getSevenTvConnectionIndex(String channel) => _sevenTvConnectionIndexes[channel];
 
   String? getChannelForSevenTvUser(String userId) {
     for (final entry in _sevenTvUserIds.entries) {
@@ -1371,12 +1206,10 @@ class _ForeignByCode extends MapBase<String, Emote> {
   }
 
   @override
-  void operator []=(String key, Emote value) =>
-      throw UnsupportedError('Foreign emote lookups are read-only');
+  void operator []=(String key, Emote value) => throw UnsupportedError('Foreign emote lookups are read-only');
 
   @override
-  Emote? remove(Object? key) =>
-      throw UnsupportedError('Foreign emote lookups are read-only');
+  Emote? remove(Object? key) => throw UnsupportedError('Foreign emote lookups are read-only');
 
   @override
   void clear() => throw UnsupportedError('Foreign emote lookups are read-only');

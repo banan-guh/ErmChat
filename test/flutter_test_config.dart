@@ -11,9 +11,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 /// system on first use. Without this the platform-channel error surfaces as
 /// an unhandled async error attributed to a random test.
 class _FakePathProvider extends PathProviderPlatform {
-  late final String tempDir = Directory.systemTemp
-      .createTempSync('ermchat_test_')
-      .path;
+  late final String tempDir = Directory.systemTemp.createTempSync('ermchat_test_').path;
 
   @override
   Future<String?> getTemporaryPath() async => tempDir;

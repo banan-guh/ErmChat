@@ -46,11 +46,7 @@ void main() {
 
       expect(await CacheDb.I.usage(), isEmpty, reason: name);
       await CacheDb.I.writeUsage([row], const []);
-      expect(
-        (await CacheDb.I.usage()).single,
-        row,
-        reason: '$name: rebuilt store takes writes',
-      );
+      expect((await CacheDb.I.usage()).single, row, reason: '$name: rebuilt store takes writes');
       expect(
         await EmoteMetaStore.I.read('emote_usage'),
         isNull,
@@ -63,28 +59,20 @@ void main() {
     expect(await CacheDb.I.paintCatalogAt(), 0, reason: 'never fetched');
     await CacheDb.I.writeUsage([row], const []);
     await CacheDb.I.writePaints([('p', '{"id":"p"}')]);
-    await CacheDb.I.writePaintUsers([
-      (userId: 'a', paintId: 'p', at: 5),
-    ], const []);
+    await CacheDb.I.writePaintUsers([(userId: 'a', paintId: 'p', at: 5)], const []);
     await CacheDb.I.setPaintCatalogAt(123);
     await CacheDb.I.reset();
 
     expect((await CacheDb.I.usage()).single, row);
     expect(await CacheDb.I.paints(), ['{"id":"p"}']);
     expect(await CacheDb.I.paintCatalogAt(), 123);
-    expect(await CacheDb.I.paintUsers(beforeMs: 0, keep: 10), [
-      (userId: 'a', paintId: 'p', at: 5),
-    ]);
+    expect(await CacheDb.I.paintUsers(beforeMs: 0, keep: 10), [(userId: 'a', paintId: 'p', at: 5)]);
     await CacheDb.I.writePaints([('q', '{"id":"q"}')], replace: true);
-    expect(await CacheDb.I.paints(), [
-      '{"id":"q"}',
-    ], reason: 'a full catalog drops retired paints');
+    expect(await CacheDb.I.paints(), ['{"id":"q"}'], reason: 'a full catalog drops retired paints');
   });
 
   test('paint users prune by age, then keep the newest', () async {
-    await CacheDb.I.writePaintUsers([
-      for (var i = 0; i < 5; i++) (userId: 'u$i', paintId: 'p', at: i),
-    ], const []);
+    await CacheDb.I.writePaintUsers([for (var i = 0; i < 5; i++) (userId: 'u$i', paintId: 'p', at: i)], const []);
 
     final kept = await CacheDb.I.paintUsers(beforeMs: 1, keep: 2);
     expect(kept.map((r) => r.userId).toSet(), {'u3', 'u4'});
