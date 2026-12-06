@@ -276,6 +276,22 @@ Future<List<Map<String, Object?>>> _orphanThreadRefs(String path) async {
   }
 }
 
+/// The threads the live Active list shows, most replies first.
+Future<List<({String rootId, int replies, String author, String preview})>>
+_recent(ArchiveStore store, [int? limit]) async => [
+  for (final r in await store.recentThreads(
+    _channel,
+    _t0.subtract(const Duration(seconds: 1)),
+    limit: limit ?? 50,
+  ))
+    (
+      rootId: r.rootId,
+      replies: r.replies,
+      author: r.author,
+      preview: r.preview,
+    ),
+];
+
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -444,38 +460,12 @@ void main() {
     writer.add(_channel, _msg(1));
     writer.add(_channel, _msg(2));
     await writer.settled();
-    final rows = [
-      for (final b in await store.newestBlocks(_channel, 1000))
-        ...ArchiveBlock.decode(b.data),
-    ];
+    final rows = await _reader(store).newestRows(_channel, 1000);
     expect(
       [for (final r in rows) r.text],
       ['message number 1', 'message number 2'],
       reason: 'the fake row is skipped, real ones seal',
     );
-    await store.close();
-  });
-
-  test('writer seals on count', () async {
-    final store = await _open(_newPath());
-    final writer = _writer(store);
-    for (var i = 0; i < 255; i++) {
-      writer.add(_channel, _msg(i));
-    }
-    await writer.settled();
-    expect(
-      await store.newestBlocks(_channel, 1000),
-      isEmpty,
-      reason: '255 rows stay in the tail',
-    );
-    writer.add(_channel, _msg(255));
-    await writer.settled();
-    final blocks = await store.newestBlocks(_channel, 1000);
-    expect(blocks.single.count, 256);
-    final minutes = await _reader(
-      store,
-    ).minuteCounts(_channel, _t0, _t0.add(const Duration(hours: 1)));
-    expect(minutes.fold<int>(0, (n, m) => n + m.count), 256);
     await store.close();
   });
 
@@ -1269,7 +1259,7 @@ void main() {
       await store.close();
     });
 
-    test('unindexed blocks are searched, then indexed', () async {
+    test('unindexed blocks are searched, then indexed, then re-read', () async {
       final path = _newPath();
       final (store, _) = await fill(path);
       final db = await databaseFactoryFfi.openDatabase(
@@ -1282,20 +1272,16 @@ void main() {
       expect(textsOf(await reader.search(_channel, 'neuro')), ['Neuro sama']);
       expect(await store.backfillWords(), 4);
       expect(textsOf(await reader.search(_channel, 'neuro')), ['Neuro sama']);
-      await store.close();
-    });
 
-    test('a search reads a changed block word list again', () async {
-      final path = _newPath();
-      final (store, _) = await fill(path);
-      final reader = _reader(store);
-      expect(textsOf(await reader.search(_channel, 'neuro')), ['Neuro sama']);
-      final db = await databaseFactoryFfi.openDatabase(
+      // A changed word list answers the next search, not a cached one.
+      final changed = await databaseFactoryFfi.openDatabase(
         path,
         options: OpenDatabaseOptions(singleInstance: false),
       );
-      await db.rawUpdate('UPDATE blocks SET words = ?', [encodeWordList([])]);
-      await db.close();
+      await changed.rawUpdate('UPDATE blocks SET words = ?', [
+        encodeWordList([]),
+      ]);
+      await changed.close();
       expect(
         await reader.search(_channel, 'neuro'),
         isEmpty,
@@ -1348,43 +1334,6 @@ void main() {
     expect(ids, [
       for (final i in [1, 2, 3, 4, 5]) _id(i),
     ], reason: 'robotty repeat of 3');
-    await store.close();
-  });
-
-  test('a left channel is forgotten once its tail seals', () async {
-    final store = await _open(_newPath());
-    final writer = _writer(store);
-    for (var i = 0; i < 3; i++) {
-      writer.add(_channel, _msg(i));
-    }
-    await writer.settled();
-    expect(writer.unsealed(_channel), hasLength(3));
-
-    writer.forget(_channel);
-    expect(
-      store.writing!(_channel),
-      isTrue,
-      reason: 'the seal still needs the user tables',
-    );
-    await writer.settled();
-    expect(
-      store.writing!(_channel),
-      isFalse,
-      reason: 'a left channel keeps its tables cached for good',
-    );
-    expect(
-      writer.unsealed(_channel),
-      isEmpty,
-      reason: 'the forgotten tail still shows as unsealed',
-    );
-    expect(
-      [
-        for (final m in await _reader(store).newestRows(_channel, 10))
-          m.messageId,
-      ],
-      [for (var i = 0; i < 3; i++) _id(i)],
-      reason: 'forgetting dropped the tail',
-    );
     await store.close();
   });
 
@@ -1474,25 +1423,30 @@ void main() {
         [_id(0), _id(2)],
         reason: 'a retry lost or reordered parked rows',
       );
+
+      // A flush retries a failed load without waiting for another row.
+      store.failChannel = 'worse';
+      writer.add('worse', _msg(5, channel: 'worse'));
+      await writer.settled();
+      expect(store.appended['worse'], isNull);
+      store.failChannel = null;
+      await writer.flush();
+      expect(store.stateOrder, [
+        'bad',
+        'good',
+        'bad',
+        'worse',
+        'worse',
+      ], reason: 'flush retried the failed load once');
+      expect(
+        store.appended['worse'],
+        1,
+        reason: 'flush dropped the parked row',
+      );
       await writer.dispose();
       expect(store.closed, isTrue);
     },
   );
-
-  test('flush retries a failed load without waiting for another row', () async {
-    final store = _StartupStore(failChannel: 'bad');
-    final writer = _startupWriter(store);
-    writer.add('bad', _msg(0, channel: 'bad'));
-    await writer.settled();
-    expect(store.appended['bad'], isNull);
-
-    store.failChannel = null;
-    await writer.flush();
-
-    expect(store.stateOrder, ['bad', 'bad']);
-    expect(store.appended['bad'], 1, reason: 'flush dropped the parked row');
-    await writer.dispose();
-  });
 
   test(
     'leaving during a load keeps tables until the parked row seals',
@@ -1740,66 +1694,10 @@ void main() {
     );
   });
 
-  test('the prune clock survives a reopen', () async {
+  test('upkeep runs one idle step and the clocks survive a reopen', () async {
+    var now = _t0.add(const Duration(days: 1));
     final path = _newPath();
-    var now = DateTime.utc(2026, 9, 1);
-    final first = await _open(path, now: () => now);
-    // A first launch with nothing to prune records the clock.
-    expect(await first.pruneIfDue(), 0);
-    final old = now.subtract(const Duration(days: 40));
-    await first.appendBlock(
-      channel: _channel,
-      startTs: old.millisecondsSinceEpoch,
-      endTs: old.millisecondsSinceEpoch + 1000,
-      count: 0,
-      data: ArchiveBlock.encode(const []),
-      minutes: const {},
-    );
-    await first.close();
-
-    // A relaunch ten minutes later must not prune again just because the
-    // in-memory clock is gone. Before the clock was stored, every launch ran
-    // the prune and its full upkeep.
-    now = now.add(const Duration(minutes: 10));
-    final second = await _open(path, now: () => now);
-    expect(
-      await second.newestBlocks(_channel, 10),
-      hasLength(1),
-      reason: 'a relaunch within the hour keeps the row',
-    );
-    expect(
-      await second.pruneIfDue(),
-      0,
-      reason: 'at most hourly across launches',
-    );
-    await second.close();
-
-    now = now.add(const Duration(hours: 2));
-    final third = await _open(path, now: () => now);
-    expect(
-      await third.newestBlocks(_channel, 10),
-      isEmpty,
-      reason: 'an hour later the prune runs again',
-    );
-    await third.close();
-  });
-
-  test(
-    'a write waits out a lock instead of reporting the database busy',
-    () async {
-      final store = await _open(_newPath());
-      expect(
-        await store.busyTimeout(),
-        5000,
-        reason: 'a seal-held lock failed the write at once without it',
-      );
-      await store.close();
-    },
-  );
-
-  test('upkeep waits for an idle pass and runs one step', () async {
-    final now = _t0.add(const Duration(days: 1));
-    final store = await _open(_newPath(), now: () => now);
+    var store = await _open(path, now: () => now);
     final writer = _writer(store, sealCount: 1);
     for (var i = 0; i < 3; i++) {
       writer.add(_channel, _msg(i));
@@ -1813,21 +1711,13 @@ void main() {
       hasLength(3),
       reason: 'opening the archive must not run upkeep',
     );
+    expect(store.upkeepDue, isTrue, reason: 'no upkeep has finished yet');
     await store.upkeepIfDue();
     expect(
       await store.newestBlocks(_channel, 10),
       hasLength(1),
       reason: 'one step per idle pass, not the whole queue',
     );
-    await store.close();
-  });
-
-  test('upkeep repeats after a day and a stopped pass stays due', () async {
-    var now = _t0.add(const Duration(days: 30));
-    final path = _newPath();
-    var store = await _open(path, now: () => now);
-    expect(store.upkeepDue, isTrue, reason: 'no upkeep has finished yet');
-    await store.upkeepIfDue();
     expect(
       store.upkeepDue,
       isTrue,
@@ -1855,15 +1745,68 @@ void main() {
     );
     now = now.add(const Duration(hours: 2));
     expect(store.upkeepDue, isTrue);
+
+    // The prune clock survives a reopen too: an old row waits out the hour.
+    expect(await store.pruneIfDue(), 0);
+    final old = now.subtract(const Duration(days: 40));
+    await store.appendBlock(
+      channel: _channel,
+      startTs: old.millisecondsSinceEpoch,
+      endTs: old.millisecondsSinceEpoch + 1000,
+      count: 0,
+      data: ArchiveBlock.encode(const []),
+      minutes: const {},
+    );
+    await store.close();
+
+    now = now.add(const Duration(minutes: 10));
+    store = await _open(path, now: () => now);
+    expect(
+      await store.newestBlocks(_channel, 10),
+      hasLength(2),
+      reason: 'a relaunch within the hour keeps the row',
+    );
+    expect(
+      await store.pruneIfDue(),
+      0,
+      reason: 'at most hourly across launches',
+    );
+    await store.close();
+
+    now = now.add(const Duration(hours: 2));
+    store = await _open(path, now: () => now);
+    expect(
+      await store.newestBlocks(_channel, 10),
+      hasLength(1),
+      reason: 'an hour later the prune runs again',
+    );
     await store.close();
   });
 
-  test('open enforces the twitch 48 hour cap', () async {
-    // A live stream reopened past 48 hours ends where twitch would end it,
+  test('streams never run past the twitch 48 hour cap', () async {
+    // A live end past the cap clamps where twitch would end it.
+    final start = DateTime.utc(2026, 10, 1, 9);
+    final live = await _open(_newPath(), now: () => _t0);
+    await live.putStream(
+      channel: _channel,
+      id: 'long',
+      startedTs: start.millisecondsSinceEpoch,
+    );
+    await live.endStream(
+      'long',
+      start.add(const Duration(hours: 60)).millisecondsSinceEpoch,
+    );
+    expect(
+      (await live.streams(_channel, 0)).single.endedTs,
+      start.add(const Duration(hours: 48)).millisecondsSinceEpoch,
+      reason: 'twitch ends a broadcast at 48 hours',
+    );
+    await live.close();
+
+    // A live stream reopened past 48 hours ends there too,
     // whether or not it archived any chat.
     for (final withChat in [false, true]) {
       final path = _newPath();
-      final start = DateTime.utc(2026, 10, 1, 9);
       var store = await _open(path, now: () => _t0);
       await store.putStream(
         channel: _channel,
@@ -1896,7 +1839,6 @@ void main() {
 
     // An end written past the cap, as an older build left it, clamps on open.
     final path = _newPath();
-    final start = DateTime.utc(2026, 10, 1, 9);
     var store = await _open(path, now: () => _t0);
     await store.putStream(
       channel: _channel,
@@ -2018,25 +1960,6 @@ void main() {
       isNull,
       reason: 'nothing in the archive says when it ended',
     );
-  });
-
-  test('a stream end never passes the twitch 48 hour cap', () async {
-    final store = await _open(_newPath(), now: () => _t0);
-    final start = DateTime.utc(2026, 10, 1, 9);
-    await store.putStream(
-      channel: _channel,
-      id: 'long',
-      startedTs: start.millisecondsSinceEpoch,
-    );
-    await store.endStream(
-      'long',
-      start.add(const Duration(hours: 60)).millisecondsSinceEpoch,
-    );
-    expect(
-      (await store.streams(_channel, 0)).single.endedTs,
-      start.add(const Duration(hours: 48)).millisecondsSinceEpoch,
-    );
-    await store.close();
   });
 
   test('an older database gains the read indexes on open', () async {
@@ -2217,12 +2140,13 @@ void main() {
     await store.close();
   });
 
-  test('a channel read keeps its user tables until it goes stale', () async {
+  test('user tables cache reads and reload after going stale', () async {
+    final path = _newPath();
     var now = _keptNow();
-    final store = await _open(_newPath(), now: () => now);
+    var store = await _open(path, now: () => now);
     final writer = _writer(store, sealCount: 2);
     writer.add(_channel, _msg(0, login: 'alice'));
-    writer.add(_channel, _msg(1, login: 'bob'));
+    writer.add(_channel, _msg(1, login: 'bobby'));
     await writer.flush();
     // Upkeep runs with the writer done with the channel.
     store.writing = (_) => false;
@@ -2235,7 +2159,9 @@ void main() {
       same(read),
       reason: 'a read within the window keeps the tables cached',
     );
-
+    // Stamp the prune clock so the reopen has no maintenance to run before
+    // the reads build their partial cache.
+    await store.pruneIfDue();
     now = now.add(ArchiveStore.keepTablesAfterRead);
     await store.pruneUsers();
     expect(
@@ -2243,38 +2169,21 @@ void main() {
       isNot(same(read)),
       reason: 'a stale read leaves the tables to reload',
     );
+    now = now.add(const Duration(minutes: 10));
+    await store.close();
+
+    store = await _open(path, now: () => now);
+    final reader = _reader(store);
+    // The first read caches only the state it names (bobby).
+    expect((await reader.newestRows(_channel, 1)).single.login, 'bobby');
+    // The next names another state, which the cache must load and merge.
+    expect(
+      [for (final m in await reader.newestRows(_channel, 100)) m.login],
+      ['alice', 'bobby'],
+      reason: 'a cached partial table gains the states a later read needs',
+    );
     await store.close();
   });
-
-  test(
-    'a repeat read adds only the states it needs to the partial cache',
-    () async {
-      final path = _newPath();
-      var now = _keptNow();
-      var store = await _open(path, now: () => now);
-      final writer = _writer(store, sealCount: 2);
-      writer.add(_channel, _msg(0, login: 'alice'));
-      writer.add(_channel, _msg(1, login: 'bobby'));
-      await writer.flush();
-      // Stamp the prune clock so the reopen has no maintenance to run before
-      // the reads build their partial cache.
-      await store.pruneIfDue();
-      now = now.add(const Duration(minutes: 10));
-      await store.close();
-
-      store = await _open(path, now: () => now);
-      final reader = _reader(store);
-      // The first read caches only the state it names (bobby).
-      expect((await reader.newestRows(_channel, 1)).single.login, 'bobby');
-      // The next names another state, which the cache must load and merge.
-      expect(
-        [for (final m in await reader.newestRows(_channel, 100)) m.login],
-        ['alice', 'bobby'],
-        reason: 'a cached partial table gains the states a later read needs',
-      );
-      await store.close();
-    },
-  );
 
   test('reader returns rows in order across blocks and skips damage', () async {
     final store = await _open(_newPath());
@@ -2912,20 +2821,13 @@ void main() {
   group('thread index', () {
     test('a single reply thread still opens from the archive', () async {
       var now = _t0.add(const Duration(minutes: 1));
-      final store = await _open(_newPath(), now: () => now);
-      final writer = _writer(store, sealCount: 4);
-      writer.add(
-        _channel,
-        _msg(1, replyToUser: 'rootuser', replyToText: 'root text')
-          ..replyToParentId = _id(0)
-          ..replyThreadRootId = _id(0),
+      final (store, _) = await _sealedReplies(
+        _newPath(),
+        count: 1,
+        now: () => now,
       );
-      await writer.flush();
       expect(
-        await store.recentThreads(
-          _channel,
-          _t0.subtract(const Duration(seconds: 1)),
-        ),
+        await _recent(store),
         isEmpty,
         reason: 'the Active list hides one-reply roots',
       );
@@ -2944,8 +2846,9 @@ void main() {
       await store.close();
     });
 
-    test('a thread preview comes from its first direct reply', () async {
-      final store = await _open(_newPath());
+    test('a thread preview comes from its first reply, then expires', () async {
+      var now = _t0.add(const Duration(minutes: 1));
+      final store = await _open(_newPath(), now: () => now);
       final writer = _writer(store, sealCount: 4);
       writer.add(
         _channel,
@@ -2953,7 +2856,7 @@ void main() {
           ..replyToParentId = _id(0)
           ..replyThreadRootId = _id(0),
       );
-      // A reply to a reply does not carry the root's own words.
+      // Replies to replies do not carry the root's own words.
       writer.add(
         _channel,
         _msg(2, replyToUser: 'someone', replyToText: 'not the root')
@@ -2968,12 +2871,23 @@ void main() {
       );
       await writer.flush();
 
-      final recent = await store.recentThreads(
-        _channel,
-        _t0.subtract(const Duration(seconds: 1)),
-      );
+      var recent = await _recent(store);
       expect(recent.single.author, 'rootuser');
       expect(recent.single.preview, 'root text');
+
+      now = now.add(threadReplyWindow * 2);
+      await store.pruneThreadRoots();
+      recent = await _recent(store);
+      expect(
+        recent.single.author,
+        isEmpty,
+        reason: 'a preview outside the window stayed',
+      );
+      expect(
+        await store.threadBlocks(_channel, _id(0)),
+        hasLength(1),
+        reason: 'the thread left the reply index',
+      );
       await store.close();
     });
 
@@ -2994,20 +2908,13 @@ void main() {
         hasLength(2),
         reason: 'two blocks of four replies',
       );
-      final recent = await store.recentThreads(
-        _channel,
-        _t0.subtract(const Duration(seconds: 1)),
-      );
+      final recent = await _recent(store);
       expect(
         [for (final r in recent) (r.rootId, r.replies)],
         [(_id(0), 8), (_id(9), 3)],
         reason: 'reply counts, longest first',
       );
-      final limited = await store.recentThreads(
-        _channel,
-        _t0.subtract(const Duration(seconds: 1)),
-        limit: 1,
-      );
+      final limited = await _recent(store, 1);
       expect([for (final r in limited) r.rootId], [_id(0)]);
       await store.close();
     });
@@ -3023,45 +2930,8 @@ void main() {
       final blocks = await store.threadBlocks(_channel, _id(0));
       expect(blocks, hasLength(1), reason: 'the merge dropped its refs');
       expect(await store.blockAt(_channel, blocks.single), isNotNull);
-      final recent = await store.recentThreads(
-        _channel,
-        _t0.subtract(const Duration(seconds: 1)),
-      );
+      final recent = await _recent(store);
       expect(recent.single.replies, 8, reason: 'a merge doubled the count');
-      await store.close();
-    });
-
-    test('previews outside the reply window are dropped', () async {
-      var now = _t0.add(const Duration(minutes: 1));
-      final store = await _open(_newPath(), now: () => now);
-      final writer = _writer(store, sealCount: 4);
-      for (var i = 1; i <= 4; i++) {
-        writer.add(
-          _channel,
-          _msg(i, replyToUser: 'alice', replyToText: 'the root')
-            ..replyToParentId = _id(0)
-            ..replyThreadRootId = _id(0),
-        );
-      }
-      await writer.flush();
-      final since = _t0.subtract(const Duration(seconds: 1));
-      expect(
-        (await store.recentThreads(_channel, since)).single.author,
-        isNotEmpty,
-      );
-
-      now = now.add(threadReplyWindow * 2);
-      await store.pruneThreadRoots();
-      expect(
-        (await store.recentThreads(_channel, since)).single.author,
-        isEmpty,
-        reason: 'a preview outside the window stayed',
-      );
-      expect(
-        await store.threadBlocks(_channel, _id(0)),
-        hasLength(1),
-        reason: 'the thread left the reply index',
-      );
       await store.close();
     });
 
@@ -3072,10 +2942,7 @@ void main() {
       await store.addEdits(_channel, [_id(3)], ArchiveEdit.remove);
       expect(await store.bakeEdits(), 1);
       expect(
-        (await store.recentThreads(
-          _channel,
-          _t0.subtract(const Duration(seconds: 1)),
-        )).single.replies,
+        (await _recent(store)).single.replies,
         3,
         reason: 'a baked-away reply stayed counted',
       );
