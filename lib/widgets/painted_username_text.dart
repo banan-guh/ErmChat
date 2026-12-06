@@ -91,9 +91,11 @@ class _PaintedUsernameTextState extends State<PaintedUsernameText> {
     // A paragraph paints at its parent offset without moving the canvas, so
     // a foreground shader would sit at the row origin and show only its end
     // stops. CustomPaint translates first, aligning the shader with the name.
-    Widget name = CustomPaint(size: size, painter: painter);
-    // A frame change repaints this layer only, not the row around it.
-    if (ticker != null) name = RepaintBoundary(child: name);
+    // The boundary keeps emote frames in the row from re-rasterizing the
+    // shader and shadows; a ticker repaints this layer only.
+    final Widget name = RepaintBoundary(
+      child: CustomPaint(size: size, painter: painter),
+    );
     return Semantics(label: widget.text, child: name);
   }
 
