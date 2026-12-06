@@ -21,7 +21,13 @@ class ChatLiveness {
     required this.sevenTvClient,
     required this.session,
     required this.twitchAuth,
+    this._clock,
   });
+
+  /// Injectable so tests pin the anonymous nick seed by hand.
+  final DateTime Function()? _clock;
+
+  DateTime _now() => _clock?.call() ?? DateTime.now();
 
   final IrcService irc;
   final IrcReadService ircRead;
@@ -36,7 +42,7 @@ class ChatLiveness {
 
   /// Anonymous IRC nick: Twitch accepts a justinfan login without credentials.
   String anonymousNick(int seed) =>
-      'justinfan${(DateTime.now().millisecondsSinceEpoch + seed) % 80000 + 1000}';
+      'justinfan${(_now().millisecondsSinceEpoch + seed) % 80000 + 1000}';
 
   /// Foreground liveness watchdog: periodically re-arms any socket no loop
   /// is retrying (a fatal stop, a socket never started) and tears down

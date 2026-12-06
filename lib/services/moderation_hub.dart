@@ -48,6 +48,12 @@ class ModerationHub {
   final Chat chat;
   final Session session;
   final bool Function(String channel) isModerationActive;
+
+  /// Whether EventSub owns moderation facts for [channel]: the single
+  /// precedence query every ingest path asks instead of re-checking the
+  /// subscription state itself. True while channel.moderate v2 is live;
+  /// IRC echoes and complements defer to it, otherwise they apply directly.
+  bool ownsChannel(String channel) => isModerationActive(channel);
   final void Function(String channel, String text) onSystemMessage;
   final void Function(String channel, bool isTimeout)? onAnalyticsModeration;
 
@@ -108,12 +114,12 @@ class ModerationHub {
     required String user,
     required String text,
   }) {
-    if (!isModerationActive(channel)) _archiveDelete(channel, messageId);
-    final found =
-        chat.channelFor(channel)?.messages.markDeleted(messageId) ?? false;
+    final moderate = ownsChannel(channel);
+    if (!moderate) _archiveDelete(channel, messageId);
+    final found = chat.markDeleted(channel, messageId);
     // While channel.moderate v2 is active, deletions come from EventSub (with
     // moderator and body) - skip the IRC system line.
-    if (found && !isModerationActive(channel)) {
+    if (found && !moderate) {
       onSystemMessage(channel, strings().ircMessageDeleted(user, text));
     }
   }
@@ -121,9 +127,9 @@ class ModerationHub {
   void onIrcClear(String channel) {
     // With channel.moderate active, clears come from EventSub with the
     // moderator's name - skip the IRC copy.
-    if (isModerationActive(channel)) return;
+    if (ownsChannel(channel)) return;
     _archiveClear(channel, null);
-    chat.channelFor(channel)?.messages.markAllDeleted();
+    chat.markAllDeleted(channel);
     onSystemMessage(channel, strings().chatWasCleared);
   }
 
@@ -133,13 +139,14 @@ class ModerationHub {
     required bool isTimeout,
     required int? duration,
   }) {
-    if (!isModerationActive(channel)) _archiveClear(channel, user);
-    chat.channelFor(channel)?.messages.markUserDeleted(user);
+    final moderate = ownsChannel(channel);
+    if (!moderate) _archiveClear(channel, user);
+    chat.markUserDeleted(channel, user);
     _armSelfTimeout(channel, user, isTimeout, duration);
     // While channel.moderate v2 is active, the EventSub copy reports analytics
     // and renders the line, so the IRC copy stops here. This is the one place
     // the precedence is decided.
-    if (isModerationActive(channel)) return;
+    if (moderate) return;
     onAnalyticsModeration?.call(channel, isTimeout);
     chat
         .channelFor(channel)
@@ -174,6 +181,7 @@ class ModerationHub {
         firstId != null &&
         (chat.channelFor(channel)?.messages.updateText(firstId, text) ??
             false)) {
+      chat.touchMentionRow(firstId);
       return;
     }
     onSystemMessage(channel, text);
@@ -236,7 +244,7 @@ class ModerationHub {
   // renders moderation system messages, applies message deletions, tracks the
   // ban roster and warn log, and logs every action to the feed.
   void onModeration(ModerationEvent event) {
-    if (!isModerationActive(event.channel)) return;
+    if (!ownsChannel(event.channel)) return;
 
     final mod = event.moderatorName;
     final target = event.targetName;
@@ -270,10 +278,7 @@ class ModerationHub {
       case ModerationAction.delete:
         if (event.messageId != null) {
           _archiveDelete(event.channel, event.messageId!);
-          chat
-              .channelFor(event.channel)
-              ?.messages
-              .markDeleted(event.messageId!);
+          chat.markDeleted(event.channel, event.messageId!);
         }
         final body =
             (event.messageBody != null && event.messageBody!.isNotEmpty)
@@ -291,7 +296,7 @@ class ModerationHub {
         break;
       case ModerationAction.clear:
         _archiveClear(event.channel, null);
-        chat.channelFor(event.channel)?.messages.markAllDeleted();
+        chat.markAllDeleted(event.channel);
         onSystemMessage(event.channel, line);
         feed();
         break;
@@ -303,7 +308,7 @@ class ModerationHub {
         );
         if (targetLogin != null) {
           _archiveClear(event.channel, targetLogin);
-          chat.channelFor(event.channel)?.messages.markUserDeleted(targetLogin);
+          chat.markUserDeleted(event.channel, targetLogin);
           chat
               .channelFor(event.channel)
               ?.moderation

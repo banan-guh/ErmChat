@@ -17,7 +17,7 @@ class EventSubService {
   WebSocketChannel? _channel;
   String? _sessionId;
   // Last frame arrival time; used by [isStale].
-  DateTime _lastActivity = DateTime.now();
+  DateTime _lastActivity;
   Timer? _keepaliveTimer;
   int _keepaliveTimeout = 10;
   var _sessionCompleter = Completer<String?>();
@@ -31,6 +31,11 @@ class EventSubService {
   String? _reconnectUrl;
 
   late final SocketLoop _loop;
+
+  /// Injectable so tests pin zombie detection by hand.
+  final DateTime Function()? clock;
+
+  DateTime _now() => clock?.call() ?? DateTime.now();
 
   final _notificationController =
       StreamController<Map<String, dynamic>>.broadcast(sync: true);
@@ -53,7 +58,7 @@ class EventSubService {
   /// (zombie).
   bool get isStale {
     if (_channel == null) return false;
-    return DateTime.now().difference(_lastActivity).inSeconds >
+    return _now().difference(_lastActivity).inSeconds >
         _keepaliveGrace.inSeconds;
   }
 
@@ -64,7 +69,8 @@ class EventSubService {
     return connect();
   }
 
-  EventSubService({ConnectivityService? connectivityService}) {
+  EventSubService({ConnectivityService? connectivityService, this.clock})
+    : _lastActivity = clock?.call() ?? DateTime.now() {
     _loop = SocketLoop(
       name: 'EventSub',
       attempt: _attempt,
@@ -219,7 +225,7 @@ class EventSubService {
 
   // Reset on any message (Twitch may skip keepalives). 1.5x grace period.
   void _resetKeepalive() {
-    _lastActivity = DateTime.now();
+    _lastActivity = _now();
     _keepaliveTimer?.cancel();
     _keepaliveTimer = Timer(_keepaliveGrace, () {
       logDebug('EventSub keepalive timeout - reconnecting');

@@ -46,7 +46,7 @@ import 'package:http/testing.dart';
 import 'package:ermchat/services/recent_messages.dart';
 
 class _TestEventSub extends EventSubService {
-  _TestEventSub(this.channels, {super.connectivityService});
+  _TestEventSub(this.channels, {super.connectivityService, super.clock});
 
   final List<FakeWebSocketChannel> channels;
   int opened = 0;
@@ -1096,7 +1096,7 @@ void main() {
         }
 
         // Send-cap: at most six channels per pump tick (batched into one line).
-        expect(joinedChannels(), 18);
+        expect(joinedChannels(), 6);
         // ...and the rest drip out at ~2 channels per second. ROOMSTATE echoes
         // are fed back so the rejoin sweep never pollutes the count.
         for (var step = 0; step < 60; step++) {
@@ -1238,11 +1238,11 @@ void main() {
               readChannel.sent.fold(0, (s, l) => s + from(l));
         }
 
-        // First tick drains the head role (write's 12, two batches); the role
-        // switch ends the tick, so read waits for the next one.
+        // First tick sends one batch (6) of the head role; the role switch
+        // ends the tick, so read waits for the next one.
         expect(
           totalJoinedChannels(),
-          12,
+          6,
           reason: 'the shared bucket caps both sockets',
         );
 
@@ -1789,6 +1789,23 @@ void main() {
         expect(await esService.waitForSession(), 'sess-completer');
       },
     );
+
+    test('isStale follows the injected clock', () {
+      fakeAsync((async) {
+        var now = DateTime(2026, 1, 1);
+        final service = _TestEventSub([
+          FakeWebSocketChannel(),
+        ], clock: () => now);
+        service.connect();
+        async.flushMicrotasks();
+        service.handleRawMessage(_welcome(id: 'stale-check'));
+        expect(service.isStale, isFalse);
+        now = now.add(const Duration(seconds: 30));
+        expect(service.isStale, isTrue);
+        service.dispose();
+        async.flushTimers();
+      });
+    });
   });
 
   late _TestSevenTv client;
@@ -2983,12 +3000,14 @@ void main() {
     );
 
     setup.subscribeAll(names);
-    for (var i = 0; i < 20; i++) {
+    // Settles the tail lookups and their badge/emote loads before dispose:
+    // a bigger first burst leaves a longer tail resolving behind it.
+    for (var i = 0; i < 60; i++) {
       await Future<void>.delayed(Duration.zero);
     }
 
-    // The first burst JOINs c0..c17; c18..c24 wait on the bucket.
-    expect(looked, [for (var i = 24; i >= 18; i--) 'c$i']);
+    // The first burst JOINs c0..c5; c6..c24 wait on the bucket.
+    expect(looked, [for (var i = 24; i >= 6; i--) 'c$i']);
     expect(chat.channelFor('c24')?.info.broadcasterId, 'id_c24');
     expect(chat.channelFor('c0')?.info.broadcasterId, isNull);
 
@@ -3536,6 +3555,7 @@ void main() {
             sevenTvClient: null,
             session: Session(),
             twitchAuth: TwitchAuth(),
+            clock: () => DateTime(2026, 1, 1),
           );
           irc.connect(username: 'testuser', accessToken: 'token');
           irc.emitConnected();
@@ -3633,6 +3653,7 @@ void main() {
             sevenTvClient: sevenTv,
             session: Session(),
             twitchAuth: TwitchAuth(),
+            clock: () => DateTime(2026, 1, 1),
           );
           irc.connect(username: 'testuser', accessToken: 'token');
           irc.emitConnected();
@@ -3720,6 +3741,7 @@ void main() {
           sevenTvClient: null,
           session: Session(),
           twitchAuth: TwitchAuth(),
+          clock: () => DateTime(2026, 1, 1),
         );
         try {
           service.connect(username: 'user', accessToken: 'bad');
@@ -3807,6 +3829,7 @@ void main() {
           sevenTvClient: null,
           session: Session(),
           twitchAuth: TwitchAuth(),
+          clock: () => DateTime(2026, 1, 1),
         );
         try {
           service.connect(username: 'user', accessToken: 'token');

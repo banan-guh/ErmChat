@@ -16,13 +16,37 @@ class EventSubTopics {
     required this.session,
     required this.chat,
     required this.eventSub,
-    this._now = DateTime.now,
-  });
+    DateTime Function()? now,
+    Future<void> Function(Duration)? delay,
+    this.resubscribeStagger = defaultResubscribeStagger,
+  }) : _now = now ?? DateTime.now,
+       _delay = delay ?? Future.delayed;
 
   final DateTime Function() _now;
 
+  /// Delay between channels in a serialized resubscribe, so a reconnect
+  /// edge does not fire every channel's Helix batch at once.
+  final Duration resubscribeStagger;
+
+  /// Default stagger between resubscribed channels.
+  static const defaultResubscribeStagger = Duration(milliseconds: 75);
+
+  /// Test seam for the pacing wait; production waits for real.
+  final Future<void> Function(Duration) _delay;
+
   /// How often a mod whose families Twitch keeps refusing retries them.
   static const roleRetryInterval = Duration(minutes: 10);
+
+  /// Minimum gap between EventSub subscription creates. Real Helix calls
+  /// take longer than this, so the wait only bites when many channels
+  /// reconnect at once; it holds the burst under Twitch's 800/min quota.
+  static const minSubscribeGap = Duration(milliseconds: 100);
+
+  // Serializes concurrent subscription creates onto one cadence: every
+  // family path takes a slot here before each Helix create, so a channel
+  // join and a reconnect edge cannot stack their calls in the same second.
+  Future<void> _subscribeSlot = Future.value();
+  DateTime? _lastSubscribeAt;
 
   // Last role USERSTATE reported per channel, and when a refused family was
   // last retried for it.
@@ -109,6 +133,18 @@ class EventSubTopics {
   /// channel; while they are, EventSub hype train/poll/prediction events are
   /// surfaced instead of being dropped as unsolicited.
   bool isWidgetActive(String channel) => _widgetChannels.contains(channel);
+
+  /// Whether any EventSub family holds a live subscription for a channel.
+  /// Coverage only, never an ingest gate: each event still needs its own
+  /// family's subscription to arrive at all.
+  bool isAnyActive(String channel) =>
+      _moderationChannels.contains(channel) ||
+      _automodChannels.contains(channel) ||
+      _feedChannels.contains(channel) ||
+      _inboxChannels.contains(channel) ||
+      _trustChannels.contains(channel) ||
+      _pointsChannels.contains(channel) ||
+      _widgetChannels.contains(channel);
 
   /// Whether Twitch refused or revoked moderation here (not a session blip).
   bool isModerationDenied(String channel) =>
@@ -368,6 +404,24 @@ class EventSubTopics {
     ),
   ];
 
+  /// Waits until [minSubscribeGap] has passed since the previous
+  /// subscription create. Concurrent families chain onto [_subscribeSlot],
+  /// so the gap holds no matter which path subscribed.
+  Future<void> _takeSubscribeSlot() {
+    final next = _subscribeSlot.then((_) => _paceSubscribe());
+    _subscribeSlot = next;
+    return next;
+  }
+
+  Future<void> _paceSubscribe() async {
+    final last = _lastSubscribeAt;
+    if (last != null) {
+      final wait = minSubscribeGap - _now().difference(last);
+      if (wait > Duration.zero) await _delay(wait);
+    }
+    _lastSubscribeAt = _now();
+  }
+
   /// Runs one family's subscriptions: moderator- or broadcaster-scoped Helix
   /// calls, attempted at most once. A 403 on one type dooms the rest.
   Future<void> _subscribeFamily(
@@ -409,6 +463,7 @@ class EventSubTopics {
           // A 403 on one dooms the rest; skip the doomed calls.
           if (family.skipSet.contains(channelName)) break;
           if (typeSkips.contains(type)) continue;
+          await _takeSubscribeSlot();
           final ok = await twitchApi.createEventSubSubscription(
             auth: auth,
             sessionId: sessionId,
@@ -497,6 +552,7 @@ class EventSubTopics {
           await Future.delayed(const Duration(seconds: 1));
           continue;
         }
+        await _takeSubscribeSlot();
         final ok = await twitchApi.createEventSubSubscription(
           auth: twitchAuth,
           sessionId: sessionId,
@@ -525,19 +581,36 @@ class EventSubTopics {
 
   /// Re-creates the session-scoped EventSub subscriptions after a new session
   /// comes up (session_reconnect / keepalive reconnect). Skip sets and the
-  /// already-subscribed sets are respected by the per-channel methods.
+  /// already-subscribed sets are respected by the per-channel methods. Runs
+  /// channels and families serially on the shared pacing cadence, so a
+  /// many-channel reconnect cannot burst past the 800/min quota; overlapping
+  /// edges queue behind the run in flight instead of piling up.
   void resubscribeEventSubChannels(List<String> channels) {
     final uid = session.userId;
     if (uid == null) return;
-    unawaited(subscribeWhispers());
+    _resubTail = _resubTail.then((_) => _runResubscribe(channels, uid));
+  }
+
+  Future<void> _resubTail = Future.value();
+
+  Future<void> _runResubscribe(List<String> channels, String uid) async {
+    await subscribeWhispers();
+    var first = true;
     for (final channel in channels) {
       final channelUserId = chat.channelFor(channel)?.info.broadcasterId;
       if (channelUserId == null) continue;
+      // Stagger channels so a reconnect edge does not fire every
+      // channel's Helix batch at once; the per-create slot paces further.
+      if (first) {
+        first = false;
+      } else {
+        await _delay(resubscribeStagger);
+      }
       _joined.add(channel);
       for (final family in _families) {
         if (family.broadcasterOnly && uid != channelUserId) continue;
         if (family.activeSet.contains(channel)) continue;
-        unawaited(_subscribeFamily(channel, channelUserId, family));
+        await _subscribeFamily(channel, channelUserId, family);
       }
     }
   }

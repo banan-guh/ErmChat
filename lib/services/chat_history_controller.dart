@@ -386,11 +386,13 @@ class ChatHistoryController {
 
   /// Restamps every joined channel after a global catalog change. A change to
   /// a channel that is not joined lands here too: its rows live mirrored in
-  /// the joined buffers.
-  void restampAllChannels() {
+  /// the joined buffers. Returns healed rows.
+  int restampAllChannels() {
+    var healed = 0;
     for (final name in List.of(chat.names)) {
-      restampChannelEmotes(name);
+      healed += restampChannelEmotes(name);
     }
+    return healed;
   }
 
   /// Heals history baked before its catalog arrived: a full channel commit
@@ -411,12 +413,12 @@ class ChatHistoryController {
     final channel = change.channel;
     // A joined channel heals in place. A source channel that is not joined
     // has its rows mirrored into joined buffers, so those partial rows heal
-    // even while the source page is offscreen.
-    if (channel == null || !chat.names.contains(channel)) {
-      restampAllChannels();
-    } else {
-      restampChannelEmotes(channel);
-    }
+    // even while the source page is offscreen. Healed rows are shared with
+    // the mirror, so it drops its cached tiles too.
+    final healed = channel == null || !chat.names.contains(channel)
+        ? restampAllChannels()
+        : restampChannelEmotes(channel);
+    if (healed > 0) chat.touchAllMentions();
   }
 
   /// A manual reload heals every row as each catalog lands, then once more
@@ -426,21 +428,25 @@ class ChatHistoryController {
       _healAll = true;
       return;
     }
-    restampAllChannels();
+    if (restampAllChannels() > 0) chat.touchAllMentions();
     _healAll = false;
   }
 
   /// Gives the recent rows of [twitchIds] the personal emotes that landed
   /// after their messages did.
   void _onPersonalSendersChanged(Set<String> twitchIds) {
+    var healed = 0;
     for (final name in List.of(chat.names)) {
-      chat
-          .channelFor(name)
-          ?.restampSenderEmotes(
-            twitchIds,
-            (msg) => _parseForChannel(msg, name).tokens,
-          );
+      healed +=
+          chat
+              .channelFor(name)
+              ?.restampSenderEmotes(
+                twitchIds,
+                (msg) => _parseForChannel(msg, name).tokens,
+              ) ??
+          0;
     }
+    if (healed > 0) chat.touchAllMentions();
   }
 
   /// Detaches the catalog listener. The provider owns teardown.
@@ -451,7 +457,9 @@ class ChatHistoryController {
   }
 
   /// Retroactive mention scan, run once on login: evaluates ping rules against
-  /// rows already buffered and mirrors the hits. Does not count unread.
+  /// rows already buffered and mirrors the hits. Shares the root's mention
+  /// predicate, so the scan, live ingest, and history backfill agree on what
+  /// counts. Does not count unread.
   void scanForMentions() {
     if (session.login == null) return;
     final hits = <TwitchMessage>[];
@@ -461,7 +469,7 @@ class ChatHistoryController {
       for (final msg in items) {
         if (msg.highlight != null) continue;
         _policy.applyPingHighlight(msg, mentionOnly: true);
-        if ((msg.highlight?.hasMention ?? false) && !chat.filter.hides(msg)) {
+        if (chat.isMentionRow(msg, session.login)) {
           hits.add(msg);
         }
       }

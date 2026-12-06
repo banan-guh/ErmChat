@@ -92,6 +92,7 @@ void main() {
       session: session,
       chat: chat,
       eventSub: eventSub,
+      delay: (_) async {},
     );
     decoder = EventSubDecoder(Stream<Map<String, dynamic>>.empty());
     decoder.setChannelMapping('broadcaster1', 'testchannel');
@@ -112,6 +113,7 @@ void main() {
         lines.add((c, t));
       },
       onHypeTrain: (event) => hypeKinds.add(event.kind),
+      now: () => DateTime(2026, 1, 1),
     );
     consumer.attach(decoder);
   });

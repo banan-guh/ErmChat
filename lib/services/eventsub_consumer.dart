@@ -26,7 +26,11 @@ class EventSubConsumer {
     this.onPoll,
     this.onPrediction,
     this.strings = englishStrings,
-  });
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  /// Injectable so tests pin feed and warning timestamps by hand.
+  final DateTime Function() _now;
 
   final Chat chat;
   final EventSubTopics topics;
@@ -95,7 +99,7 @@ class EventSubConsumer {
     if (_disposed) return;
     if (!topics.isFeedActive(event.channel)) return;
     final entry = ModActivityEntry(
-      at: DateTime.now(),
+      at: _now(),
       channel: event.channel,
       action: event.active ? 'shield_on' : 'shield_off',
       moderator: event.moderatorName,
@@ -109,7 +113,7 @@ class EventSubConsumer {
     if (!topics.isFeedActive(event.channel)) return;
     final created = event.kind == ShoutoutKind.create;
     final entry = ModActivityEntry(
-      at: DateTime.now(),
+      at: _now(),
       channel: event.channel,
       action: 'shoutout',
       moderator: event.moderatorName,
@@ -131,7 +135,7 @@ class EventSubConsumer {
       final moderation = chat.channelFor(event.channel)?.moderation;
       moderation?.dismissWarningsFor(event.userLogin);
       final entry = ModActivityEntry(
-        at: DateTime.now(),
+        at: _now(),
         channel: event.channel,
         action: 'warn_ack',
         moderator: event.moderatorName,
@@ -142,7 +146,7 @@ class EventSubConsumer {
       return;
     }
     // channel.moderate already reported this warn with the same data.
-    if (topics.isModerationActive(event.channel)) return;
+    if (moderation.ownsChannel(event.channel)) return;
     final user = event.userLogin;
     final reason = (event.reason != null && event.reason!.isNotEmpty)
         ? strings().quotedSuffix(event.reason!)
@@ -153,7 +157,7 @@ class EventSubConsumer {
           ?.moderation
           .addWarning(
             WarnEntry(
-              at: DateTime.now(),
+              at: _now(),
               channel: event.channel,
               target: user,
               moderator: event.moderatorName,
@@ -162,7 +166,7 @@ class EventSubConsumer {
           );
     }
     final entry = ModActivityEntry(
-      at: DateTime.now(),
+      at: _now(),
       channel: event.channel,
       action: 'warn',
       moderator: event.moderatorName,
@@ -192,13 +196,13 @@ class EventSubConsumer {
     }
     // channel.moderate reports approve/deny with the same data, so the resolve
     // copy is skipped while it is active to avoid a duplicate row.
-    if (topics.isModerationActive(event.channel)) return;
+    if (moderation.ownsChannel(event.channel)) return;
     final resolution =
         (event.resolutionText != null && event.resolutionText!.isNotEmpty)
         ? strings().quotedSuffix(event.resolutionText!)
         : '';
     final entry = ModActivityEntry(
-      at: DateTime.now(),
+      at: _now(),
       channel: event.channel,
       action: 'unban_resolved',
       moderator: event.moderatorName,
@@ -224,13 +228,13 @@ class EventSubConsumer {
     if (_disposed) return;
     if (!topics.isInboxActive(event.channel)) return;
     chat.channelFor(event.channel)?.moderation.touchTerms();
-    if (topics.isModerationActive(event.channel)) return;
+    if (moderation.ownsChannel(event.channel)) return;
     final adding = event.action != AutomodTermsAction.remove;
     final permitted = event.list == 'permitted';
     final action =
         '${adding ? 'add' : 'remove'}_${permitted ? 'permitted' : 'blocked'}_term';
     final entry = ModActivityEntry(
-      at: DateTime.now(),
+      at: _now(),
       channel: event.channel,
       action: action,
       moderator: event.moderatorName,
@@ -247,7 +251,7 @@ class EventSubConsumer {
     final trustModeration = chat.channelFor(event.channel)?.moderation;
     trustModeration?.touchSettings();
     final entry = ModActivityEntry(
-      at: DateTime.now(),
+      at: _now(),
       channel: event.channel,
       action: 'automod_settings',
       moderator: event.moderatorName,
@@ -270,7 +274,7 @@ class EventSubConsumer {
     } else {
       suspiciousModeration?.noteSuspicious(
         SuspiciousInfo(
-          at: DateTime.now(),
+          at: _now(),
           channel: event.channel,
           login: user,
           status: event.status,
@@ -286,7 +290,7 @@ class EventSubConsumer {
         ?.moderation
         .addFeed(
           ModActivityEntry(
-            at: DateTime.now(),
+            at: _now(),
             channel: event.channel,
             action: 'suspicious_flag',
             moderator: event.moderatorName,
@@ -362,7 +366,7 @@ class EventSubConsumer {
             text: event.text,
             channel: event.channel,
             messageId: event.messageId,
-            timestamp: event.heldAt ?? DateTime.now().toUtc(),
+            timestamp: event.heldAt ?? _now().toUtc(),
           )
           ..isHeld = true
           ..heldCategory = event.category;

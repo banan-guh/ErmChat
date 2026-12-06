@@ -35,11 +35,11 @@ class JoinRateLimiter {
   /// (inside Twitch's 20/10s ceiling) while collapsing frames.
   static const _batchSize = 6;
 
-  /// Batched JOIN lines per pump tick while the bucket affords it. A fresh
-  /// bucket fires 3 lines (18 channels) at once; the bucket then paces the
+  /// One batched JOIN line per pump tick while the bucket affords it. A fresh
+  /// bucket fires one line (6 channels) at once; the bucket then paces the
   /// rest as tokens refill. Direct-Twitch only: bypassed roles drain
   /// everything on microtasks regardless.
-  static const _burstsPerTick = 3;
+  static const _burstsPerTick = 1;
 
   /// Channels per batched JOIN line.
   final int batchSize;

@@ -68,6 +68,7 @@ void main() {
       session: session,
       chat: chat,
       eventSub: eventSub,
+      delay: (_) async {},
     )..noteSelfModerator('testchannel', true);
   }
 
@@ -342,6 +343,16 @@ void main() {
         expect(topics.isModerationActive('testchannel'), isFalse);
       });
     });
+
+    test('isAnyActive is true while any family is up', () async {
+      expect(topics.isAnyActive('testchannel'), isFalse);
+      topics.subscribeChannel('testchannel', 'broadcaster1');
+      await flush();
+      expect(topics.isModerationActive('testchannel'), isTrue);
+      expect(topics.isAnyActive('testchannel'), isTrue);
+      topics.forgetChannel('testchannel');
+      expect(topics.isAnyActive('testchannel'), isFalse);
+    });
   });
 
   group('clear vs reset vs forget', () {
@@ -444,6 +455,7 @@ void main() {
         session: session,
         chat: chat,
         eventSub: eventSub,
+        delay: (_) async {},
       );
       // Shipped noise: every non-mod channel drew a 403 per family on each
       // startup, probing for a role USERSTATE already reports.
@@ -513,6 +525,7 @@ void main() {
           chat: chat,
           eventSub: eventSub,
           now: () => now,
+          delay: (_) async {},
         );
         script['channel.moderate'] = 403;
         topics.noteSelfModerator('testchannel', true);
