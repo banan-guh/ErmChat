@@ -237,28 +237,38 @@ class SettingsScreen extends StatelessWidget {
   void _go(BuildContext context, SettingsPageId page) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => _page(page)));
 
+  void _openSearch(BuildContext context) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsSearchPage(openPage: _page)));
+
   @override
   Widget build(BuildContext context) {
     return SettingsPage(
       title: Text(context.l10n.settingsTitle),
-      // A symbol, so anyone stuck in a language they cannot read finds it.
-      floatingActionButton: IconButton(
-        icon: const Icon(Icons.translate),
-        tooltip: context.l10n.settingLanguage,
-        onPressed: () => _go(context, SettingsPageId.language),
-      ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.search),
-          tooltip: context.l10n.searchSettings,
-          onPressed: () =>
-              Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsSearchPage(openPage: _page))),
-        ),
-      ],
       body: ListView(
-        // Clears the language button, so the update banner can scroll above it.
-        padding: const EdgeInsets.only(bottom: 80),
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
+          // Language first always: the escape hatch when the UI is in a
+          // language the user cannot read.
+          SettingsNavTile(
+            icon: Icons.translate,
+            title: SettingsPageId.language.labelOf(context.l10n),
+            onTap: () => _go(context, SettingsPageId.language),
+          ),
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(
+              readOnly: true,
+              onTap: () => _openSearch(context),
+              decoration: InputDecoration(
+                hintText: context.l10n.searchSettings,
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                isDense: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+              ),
+            ),
+          ),
           for (final MapEntry(key: page, value: entry) in _pages.entries)
             if (entry.listed) ...[
               SettingsNavTile(icon: entry.icon, title: page.labelOf(context.l10n), onTap: () => _go(context, page)),
