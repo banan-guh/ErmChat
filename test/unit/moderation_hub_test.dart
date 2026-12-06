@@ -122,11 +122,6 @@ void main() {
       'test spammer 2026-10-13 12:00:00.000Z',
     ], reason: 'archive deletion uses the login');
     expect(lines.single.$2, 'moduser banned LocalizedSpammer: "spam".');
-    expect(
-      channel.moderation.feed.single.target,
-      'LocalizedSpammer',
-      reason: 'feed copy keeps the display name',
-    );
 
     hub.onModeration(
       ModerationEvent(

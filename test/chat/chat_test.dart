@@ -79,15 +79,6 @@ void main() {
         ),
       );
       final at = DateTime(2026, 1, 1);
-      channel.moderation.addFeed(
-        ModActivityEntry(
-          at: at,
-          channel: 'test',
-          action: 'ban',
-          moderator: 'mod',
-          target: 'spammer',
-        ),
-      );
       channel.moderation.addWarning(
         WarnEntry(at: at, channel: 'test', target: 'spammer', moderator: 'mod'),
       );
@@ -132,7 +123,6 @@ void main() {
       expect(chat.unreadMentions, 0);
       expect(chat.mentions.isEmpty, isTrue);
       expect(channel.moderation.held, isEmpty);
-      expect(channel.moderation.feed, isEmpty);
       expect(channel.moderation.warnings, isEmpty);
       expect(channel.moderation.banFor('spammer'), isNull);
       expect(channel.moderation.suspiciousFor('spammer'), isNull);

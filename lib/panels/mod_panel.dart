@@ -17,10 +17,10 @@ import '../widgets/design_tokens.dart';
 
 // Moderation panel and its show verb.
 class ModPanels {
-  static const tabCount = 8;
+  static const tabCount = 7;
 
   /// Terms tab index. The composer borrows its input while this tab is open.
-  static const termsTabIndex = 6;
+  static const termsTabIndex = 5;
   ModPanels({
     required this.panelManager,
     required this.chat,
@@ -411,7 +411,6 @@ class ModPanels {
             indicatorSize: TabBarIndicatorSize.label,
             tabs: [
               _queueTab(chat.channelFor(channel)?.moderation),
-              Tab(text: context.l10n.modTabActivity),
               Tab(text: context.l10n.modTabModes),
               Tab(text: context.l10n.modTabChannel),
               Tab(text: context.l10n.modTabUsers),

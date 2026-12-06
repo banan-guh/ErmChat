@@ -208,10 +208,6 @@ void main() {
   bool isDeleted(String id) =>
       chat.channelFor('testchannel')!.messages.byId(id)?.deleted ?? false;
 
-  List<String> feedActions() => [
-    for (final e in chat.channelFor('testchannel')!.moderation.feed) e.action,
-  ];
-
   test('events without their family subscription are dropped', () {
     seedMessage('msg-1', 'spammer', 'hello');
     final frames = <(String, Map<String, dynamic>)>[
@@ -259,7 +255,6 @@ void main() {
       decoder.feed(frame);
       expect(isDeleted('msg-1'), isFalse, reason: name);
       expect(lines, isEmpty, reason: name);
-      expect(feedActions(), isEmpty, reason: name);
       expect(
         chat.channelFor('testchannel')!.points.rewards,
         isEmpty,
@@ -274,7 +269,7 @@ void main() {
     }
   });
 
-  test('moderate suppresses complementary feed and inbox events', () async {
+  test('moderate suppresses complementary inbox events', () async {
     await subscribeAll();
     final frames = <Map<String, dynamic>>[
       _frame('channel.warning.send', {
@@ -301,7 +296,6 @@ void main() {
       chat.channelFor('testchannel')!.moderation.warningsFor('spammer'),
       isEmpty,
     );
-    expect(feedActions(), isEmpty);
     expect(lines, isEmpty);
   });
 
@@ -323,7 +317,6 @@ void main() {
       );
       expect(isDeleted('msg-1'), isTrue);
       expect(lines.last.$2, 'moduser deleted a message from spammer: "hello".');
-      expect(feedActions().first, 'delete');
     });
 
     test('clear marks every message deleted', () async {
@@ -334,14 +327,6 @@ void main() {
       expect(isDeleted('msg-1'), isTrue);
       expect(isDeleted('msg-2'), isTrue);
       expect(lines.last.$2, 'moduser cleared the chat.');
-      expect(feedActions().first, 'clear');
-    });
-
-    test('unknown future action lands in the feed with no line', () async {
-      await subscribeAll();
-      decoder.feed(_moderate(action: 'some_future_action', meta: {}));
-      expect(feedActions(), ['some_future_action']);
-      expect(lines, isEmpty);
     });
   });
 
@@ -371,7 +356,6 @@ void main() {
         isNull,
       );
       expect(lines.last.$2, 'moduser banned LocalizedSpammer: "spam".');
-      expect(feedActions().first, 'ban');
       expect(analytics.last, ('testchannel', false));
     });
 
@@ -435,14 +419,13 @@ void main() {
     });
   });
 
-  group('feed gating', () {
-    test('shield toggle lands in the feed with a line', () async {
+  group('complement gating', () {
+    test('shield toggle lands with a line', () async {
       await subscribeAll();
       decoder.feed(
         _frame('channel.shield_mode.begin', {'moderator_user_name': 'moduser'}),
       );
       expect(lines.last.$2, 'moduser enabled Shield Mode.');
-      expect(feedActions().first, 'shield_on');
     });
 
     test('warning send logs when moderate is off', () async {
@@ -500,12 +483,11 @@ void main() {
         isEmpty,
       );
       expect(lines.last.$2, 'spammer acknowledged a warning.');
-      expect(feedActions().first, 'warn_ack');
     });
   });
 
   group('inbox', () {
-    test('unban create announces without a feed row', () async {
+    test('unban create announces and touches the inbox', () async {
       await subscribeAll();
       final inboxBefore = chat
           .channelFor('testchannel')!
@@ -516,7 +498,6 @@ void main() {
         _frame('channel.unban_request.create', {'user_login': 'spammer'}),
       );
       expect(lines.last.$2, 'spammer requested an unban.');
-      expect(feedActions(), isEmpty);
       expect(
         chat.channelFor('testchannel')!.moderation.modInboxVersion.value,
         greaterThan(inboxBefore),
@@ -534,7 +515,6 @@ void main() {
           'resolution_text': 'second chance',
         }),
       );
-      expect(feedActions().first, 'unban_resolved');
       expect(
         lines.last.$2,
         'moduser resolved spammer\'s unban request: "second chance".',
@@ -553,13 +533,12 @@ void main() {
           'moderator_user_name': 'moduser',
         }),
       );
-      expect(feedActions().first, 'add_blocked_term');
       expect(lines.last.$2, 'moduser added blocked term "bad word".');
     });
   });
 
   group('trust', () {
-    test('settings update touches setup with feed and line', () async {
+    test('settings update touches setup and announces', () async {
       await subscribeAll();
       final settingsBefore = chat
           .channelFor('testchannel')!
@@ -573,7 +552,6 @@ void main() {
         chat.channelFor('testchannel')!.moderation.modSettingsVersion.value,
         greaterThan(settingsBefore),
       );
-      expect(feedActions().first, 'automod_settings');
       expect(lines.last.$2, 'moduser updated AutoMod settings.');
     });
 
@@ -596,7 +574,7 @@ void main() {
       expect(lines, isEmpty);
     });
 
-    test('suspicious update announces with a feed row', () async {
+    test('suspicious update announces', () async {
       await subscribeAll();
       decoder.feed(
         _frame('channel.suspicious_user.update', {
@@ -605,7 +583,6 @@ void main() {
           'moderator_user_name': 'moduser',
         }),
       );
-      expect(feedActions().first, 'suspicious_flag');
       expect(
         lines.last.$2,
         'moduser updated the suspicious status of spammer.',

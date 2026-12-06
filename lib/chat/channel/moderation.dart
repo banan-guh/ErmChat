@@ -8,15 +8,14 @@ import '../../models/moderation_entries.dart';
 // share them; re-exported here so owner consumers keep one import.
 export '../../models/moderation_entries.dart';
 
-/// Per-channel moderation state: held queue, activity feed, warnings, bans,
-/// suspicious flags. Each list caps at 200.
+/// Per-channel moderation state: held queue, warnings, bans, suspicious flags.
+/// Each list caps at 200.
 class Moderation {
   Moderation({DateTime Function()? now}) : now = now ?? DateTime.now;
 
   final DateTime Function() now;
 
   static const maxHeldPerChannel = 200;
-  static const maxActivityPerChannel = 200;
   static const maxWarningsPerChannel = 200;
   static const maxSuspiciousPerChannel = 200;
   // Expired bans are only swept opportunistically (Mod View build); past this
@@ -24,14 +23,12 @@ class Moderation {
   static const banPruneThreshold = 256;
 
   final List<HeldMessage> _held = [];
-  final List<ModActivityEntry> _feed = [];
   final List<WarnEntry> _warnings = [];
   final Map<String, BanEntry> _bans = {};
   final Map<String, SuspiciousInfo> _suspicious = {};
 
   final ValueNotifier<int> heldVersion = ValueNotifier(0);
   final ValueNotifier<int> modActivityVersion = ValueNotifier(0);
-  final ValueNotifier<int> modFeedVersion = ValueNotifier(0);
   final ValueNotifier<int> modInboxVersion = ValueNotifier(0);
   final ValueNotifier<int> modTermsVersion = ValueNotifier(0);
   final ValueNotifier<int> modSettingsVersion = ValueNotifier(0);
@@ -40,8 +37,6 @@ class Moderation {
   final ValueNotifier<int> version = ValueNotifier(0);
 
   UnmodifiableListView<HeldMessage> get held => UnmodifiableListView(_held);
-  UnmodifiableListView<ModActivityEntry> get feed =>
-      UnmodifiableListView(_feed);
   UnmodifiableListView<WarnEntry> get warnings =>
       UnmodifiableListView(_warnings);
 
@@ -71,15 +66,6 @@ class Moderation {
     if (_held.isEmpty) return;
     _held.clear();
     heldVersion.value++;
-  }
-
-  void addFeed(ModActivityEntry entry) {
-    _feed.insert(0, entry);
-    if (_feed.length > maxActivityPerChannel) {
-      _feed.removeRange(maxActivityPerChannel, _feed.length);
-    }
-    modFeedVersion.value++;
-    modActivityVersion.value++;
   }
 
   void addWarning(WarnEntry warning) {
@@ -175,15 +161,10 @@ class Moderation {
 
   /// Account switch reuses the channel: drop account-scoped moderation.
   void clearForAccountSwitch() {
-    var touchedFeed = false;
     var touchedActivity = false;
     if (_held.isNotEmpty) {
       _held.clear();
       heldVersion.value++;
-    }
-    if (_feed.isNotEmpty) {
-      _feed.clear();
-      touchedFeed = true;
     }
     if (_warnings.isNotEmpty) {
       _warnings.clear();
@@ -197,20 +178,17 @@ class Moderation {
       _suspicious.clear();
       touchedActivity = true;
     }
-    if (touchedFeed) modFeedVersion.value++;
-    if (touchedFeed || touchedActivity) modActivityVersion.value++;
+    if (touchedActivity) modActivityVersion.value++;
   }
 
   void dispose() {
     heldVersion.dispose();
     modActivityVersion.dispose();
-    modFeedVersion.dispose();
     modInboxVersion.dispose();
     modTermsVersion.dispose();
     modSettingsVersion.dispose();
     version.dispose();
     _held.clear();
-    _feed.clear();
     _warnings.clear();
     _bans.clear();
     _suspicious.clear();

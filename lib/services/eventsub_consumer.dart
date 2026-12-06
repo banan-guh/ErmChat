@@ -100,7 +100,6 @@ class EventSubConsumer {
       action: event.active ? 'shield_on' : 'shield_off',
       moderator: event.moderatorName,
     );
-    chat.channelFor(event.channel)?.moderation.addFeed(entry);
     onSystemMessage(event.channel, formatModActivity(entry, l: strings()));
   }
 
@@ -115,7 +114,6 @@ class EventSubConsumer {
       moderator: event.moderatorName,
       target: created ? event.toLogin : event.fromLogin,
     );
-    chat.channelFor(event.channel)?.moderation.addFeed(entry);
     onSystemMessage(
       event.channel,
       created
@@ -137,7 +135,6 @@ class EventSubConsumer {
         moderator: event.moderatorName,
         target: event.userLogin,
       );
-      moderation?.addFeed(entry);
       onSystemMessage(event.channel, formatModActivity(entry, l: strings()));
       return;
     }
@@ -169,7 +166,6 @@ class EventSubConsumer {
       target: user.isEmpty ? null : user,
       reason: event.reason,
     );
-    chat.channelFor(event.channel)?.moderation.addFeed(entry);
     onSystemMessage(
       event.channel,
       user.isEmpty
@@ -178,8 +174,8 @@ class EventSubConsumer {
     );
   }
 
-  // Unban request create/resolve refresh the inbox tab. Creates get a chat
-  // line only (feed rows always carry a moderator); resolves get both.
+  // Inbox complements: unban request create/resolve refresh the inbox tab and
+  // get a chat line.
   void _onUnbanRequestEvent(UnbanRequestEvent event) {
     if (_disposed) return;
     if (!topics.isInboxActive(event.channel)) return;
@@ -203,7 +199,6 @@ class EventSubConsumer {
       target: user.isEmpty ? null : user,
       reason: event.resolutionText,
     );
-    chat.channelFor(event.channel)?.moderation.addFeed(entry);
     onSystemMessage(
       event.channel,
       user.isEmpty
@@ -233,7 +228,6 @@ class EventSubConsumer {
       moderator: event.moderatorName,
       terms: event.terms,
     );
-    chat.channelFor(event.channel)?.moderation.addFeed(entry);
     onSystemMessage(event.channel, formatModActivity(entry, l: strings()));
   }
 
@@ -248,12 +242,11 @@ class EventSubConsumer {
       action: 'automod_settings',
       moderator: event.moderatorName,
     );
-    trustModeration?.addFeed(entry);
     onSystemMessage(event.channel, formatModActivity(entry, l: strings()));
   }
 
   // Suspicious-user sightings build the per-user flag context. Message
-  // events stay silent; status updates get a feed row and a chat line.
+  // events stay silent; status updates get a chat line.
   void _onSuspiciousUserEvent(SuspiciousUserEvent event) {
     if (_disposed) return;
     if (!topics.isTrustActive(event.channel)) return;
@@ -276,19 +269,6 @@ class EventSubConsumer {
       );
     }
     if (event.kind == SuspiciousUserKind.message) return;
-    chat
-        .channelFor(event.channel)
-        ?.moderation
-        .addFeed(
-          ModActivityEntry(
-            at: _now(),
-            channel: event.channel,
-            action: 'suspicious_flag',
-            moderator: event.moderatorName,
-            target: user,
-            reason: event.status.isEmpty ? null : event.status,
-          ),
-        );
     onSystemMessage(
       event.channel,
       strings().suspiciousStatusUpdated(event.moderatorName, user),

@@ -50,30 +50,8 @@ void main() {
     });
   });
 
-  group('Moderation feed and rosters', () {
+  group('Moderation rosters', () {
     final t0 = DateTime(2026, 1, 1);
-    ModActivityEntry activity(String action, {String? target}) =>
-        ModActivityEntry(
-          at: t0,
-          channel: 'test',
-          action: action,
-          moderator: 'moduser',
-          target: target,
-        );
-
-    test('feed logs newest first, caps per channel', () {
-      final chat = Chat();
-      addTearDown(chat.dispose);
-      final mod = _mod(chat);
-      mod.addFeed(activity('ban', target: 'a'));
-      mod.addFeed(activity('timeout', target: 'b'));
-      expect(mod.feed.map((e) => e.target), ['b', 'a']);
-      for (var i = 0; i < Moderation.maxActivityPerChannel + 10; i++) {
-        mod.addFeed(activity('slow', target: 'u$i'));
-      }
-      expect(mod.feed, hasLength(Moderation.maxActivityPerChannel));
-      expect(mod.feed.first.target, 'u209');
-    });
 
     test(
       'warnings match case-insensitively, latest wins, dismiss per user',
@@ -179,14 +157,6 @@ void main() {
       addTearDown(chat.dispose);
       final mod = _mod(chat);
       final t0 = DateTime(2026, 1, 1);
-      mod.addFeed(
-        ModActivityEntry(
-          at: t0,
-          channel: 'test',
-          action: 'ban',
-          moderator: 'mod',
-        ),
-      );
       mod.addWarning(_warn('spammer', t0));
       mod.putBan(
         BanEntry(at: t0, channel: 'test', login: 'spammer', moderator: 'mod'),
@@ -201,7 +171,6 @@ void main() {
       );
       final version = mod.modActivityVersion.value;
       mod.clearForAccountSwitch();
-      expect(mod.feed, isEmpty);
       expect(mod.warnings, isEmpty);
       expect(mod.banFor('spammer'), isNull);
       expect(mod.suspiciousFor('spammer'), isNull);

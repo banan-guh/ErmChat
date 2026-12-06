@@ -26,8 +26,8 @@ class _BanMeta {
 /// Single ingest owner for moderation facts. IRC echoes and the EventSub
 /// `channel.moderate` stream both route here, so the precedence rule (EventSub
 /// when its subscription is live, IRC otherwise) is decided once, and the
-/// kernel write, system line, feed row, and analytics report happen once per
-/// real action.
+/// kernel write, system line and analytics report happen once per real
+/// action.
 class ModerationHub {
   ModerationHub({
     required this.chat,
@@ -242,7 +242,7 @@ class ModerationHub {
 
   // channel.moderate v2 events in channels with an active subscription:
   // renders moderation system messages, applies message deletions, tracks the
-  // ban roster and warn log, and logs every action to the feed.
+  // ban roster and warn log.
   void onModeration(ModerationEvent event) {
     if (!ownsChannel(event.channel)) return;
 
@@ -272,7 +272,6 @@ class ModerationHub {
     // A malformed event can omit the target; the formatter's 'someone'
     // fallback would replace the old literal "null", so keep that case.
     String lineOr(String raw) => target == null ? raw : line;
-    void feed() => chat.channelFor(event.channel)?.moderation.addFeed(entry);
 
     switch (event.action) {
       case ModerationAction.delete:
@@ -292,13 +291,11 @@ class ModerationHub {
             body,
           ),
         );
-        feed();
         break;
       case ModerationAction.clear:
         _archiveClear(event.channel, null);
         chat.markAllDeleted(event.channel);
         onSystemMessage(event.channel, line);
-        feed();
         break;
       case ModerationAction.ban:
       case ModerationAction.timeout:
@@ -352,7 +349,6 @@ class ModerationHub {
                       : strings().modBanned(mod, '$target', reason),
                 ),
         );
-        feed();
         break;
       case ModerationAction.unban:
       case ModerationAction.untimeout:
@@ -366,35 +362,30 @@ class ModerationHub {
               ? strings().selfUnbannedBy(mod)
               : lineOr(strings().modUnbanned(mod, '$target')),
         );
-        feed();
         break;
       case ModerationAction.mod:
         onSystemMessage(
           event.channel,
           lineOr(strings().modModded(mod, '$target')),
         );
-        feed();
         break;
       case ModerationAction.unmod:
         onSystemMessage(
           event.channel,
           lineOr(strings().modUnmodded(mod, '$target')),
         );
-        feed();
         break;
       case ModerationAction.vip:
         onSystemMessage(
           event.channel,
           lineOr(strings().modAddedVip(mod, '$target')),
         );
-        feed();
         break;
       case ModerationAction.unvip:
         onSystemMessage(
           event.channel,
           lineOr(strings().modRemovedVip(mod, '$target')),
         );
-        feed();
         break;
       case ModerationAction.warn:
         if (targetLogin != null && targetLogin.isNotEmpty) {
@@ -415,7 +406,6 @@ class ModerationHub {
           event.channel,
           lineOr(strings().modWarned(mod, '$target', reason)),
         );
-        feed();
         break;
       case ModerationAction.slow:
       case ModerationAction.slowOff:
@@ -429,20 +419,17 @@ class ModerationHub {
       case ModerationAction.uniqueChatOff:
       case ModerationAction.raid:
       case ModerationAction.unraid:
-        feed();
         onSystemMessage(event.channel, line);
         break;
       case ModerationAction.addBlockedTerm:
       case ModerationAction.removeBlockedTerm:
       case ModerationAction.addPermittedTerm:
       case ModerationAction.removePermittedTerm:
-        feed();
         chat.channelFor(event.channel)?.moderation.touchTerms();
         onSystemMessage(event.channel, line);
         break;
       case ModerationAction.approveUnbanRequest:
       case ModerationAction.denyUnbanRequest:
-        feed();
         chat.channelFor(event.channel)?.moderation.touchInbox();
         onSystemMessage(
           event.channel,
@@ -454,8 +441,6 @@ class ModerationHub {
         );
         break;
       case ModerationAction.unknown:
-        // Future actions still land in the feed under their wire name.
-        feed();
         break;
     }
   }

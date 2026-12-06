@@ -221,9 +221,7 @@ Future<List<String>> _pumpOn(
 }
 
 void main() {
-  testWidgets('mod view tabs render queue, feed, users, and rosters', (
-    tester,
-  ) async {
+  testWidgets('mod view tabs render queue, users, and rosters', (tester) async {
     final t0 = DateTime(2026, 1, 1);
     final chat = _chat();
     final mod = chat.channelFor('testchannel')!.moderation;
@@ -234,16 +232,6 @@ void main() {
         userLogin: 'helduser',
         text: 'bad text here',
         category: 'bullying',
-      ),
-    );
-    mod.addFeed(
-      ModActivityEntry(
-        at: t0,
-        channel: 'testchannel',
-        action: 'ban',
-        moderator: 'moduser',
-        target: 'feeduser',
-        reason: 'spam',
       ),
     );
     mod.putBan(
@@ -330,14 +318,9 @@ void main() {
     await tester.pump();
     expect(shownUser, 'helduser');
 
-    // Activity tab shows the feed line.
-    tab.animateTo(1);
-    await tester.pumpAndSettle();
-    expect(find.text('moduser banned feeduser: "spam".'), findsOneWidget);
-
     // Users tab shows bans, warnings, and flags to mods; the mod/vip
     // rosters are broadcaster-only Helix and stay hidden (no error).
-    tab.animateTo(4);
+    tab.animateTo(3);
     await tester.pumpAndSettle();
     expect(find.text('banneduser'), findsOneWidget);
     expect(find.text('warneduser'), findsOneWidget);
@@ -366,17 +349,17 @@ void main() {
     expect(find.text('flaggeduser'), findsNothing);
 
     // Requests tab loads the (empty) pending inbox.
-    tab.animateTo(5);
+    tab.animateTo(4);
     await tester.pumpAndSettle();
     expect(find.text('No pending requests.'), findsOneWidget);
 
     // Terms tab loads the (empty) public blocked list.
-    tab.animateTo(6);
+    tab.animateTo(5);
     await tester.pumpAndSettle();
     expect(find.text('No blocked terms yet.'), findsOneWidget);
 
     // Setup tab loads levels; saving a preset puts overall_level.
-    tab.animateTo(7);
+    tab.animateTo(6);
     await tester.pumpAndSettle();
     expect(find.text('Swearing'), findsOneWidget);
     await tester.tap(find.text('Max'));
@@ -389,12 +372,12 @@ void main() {
     expect(jsonDecode(put.body), {'overall_level': 4});
 
     // Modes tab builds without crashing.
-    tab.animateTo(2);
+    tab.animateTo(1);
     await tester.pumpAndSettle();
 
     // Channel tab shows stream tools to moderators; rosters stay
     // broadcaster-only.
-    tab.animateTo(3);
+    tab.animateTo(2);
     await tester.pumpAndSettle();
     expect(find.text('Start raid'), findsOneWidget);
     expect(find.textContaining('Only the broadcaster'), findsNothing);
@@ -455,14 +438,14 @@ void main() {
     );
 
     // The rosters live on the Channel tab only.
-    tab.animateTo(4);
+    tab.animateTo(3);
     await tester.pumpAndSettle();
     expect(find.text('warneduser'), findsOneWidget);
     expect(find.text('rosmod'), findsNothing);
     expect(find.text('rosvip'), findsNothing);
 
     // Back to the Channel tab for the points section.
-    tab.animateTo(3);
+    tab.animateTo(2);
     await tester.pumpAndSettle();
 
     // Points section loads rewards; selecting one loads its queue.
@@ -584,7 +567,7 @@ void main() {
       return _handler(request);
     }
 
-    await _pumpOn(tester, 5, handler: handler);
+    await _pumpOn(tester, 4, handler: handler);
     await tester.pump();
     await tester.tap(find.text('Approved'));
     await tester.pumpAndSettle();
@@ -651,7 +634,7 @@ void main() {
       return _handler(request);
     }
 
-    await _pumpOn(tester, 2, handler: handler);
+    await _pumpOn(tester, 1, handler: handler);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Emote-only'));
     await tester.pumpAndSettle();
@@ -675,7 +658,7 @@ void main() {
     tester
         .widget<ModViewPanel>(find.byType(ModViewPanel))
         .tabController
-        .animateTo(7);
+        .animateTo(6);
     await tester.pumpAndSettle();
     bool selected(String label) => tester
         .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label))
@@ -713,7 +696,7 @@ void main() {
     final tab = TabController(
       length: ModPanels.tabCount,
       vsync: const TestVSync(),
-      initialIndex: 6,
+      initialIndex: 5,
     );
     addTearDown(tab.dispose);
     final channel = ValueNotifier('testchannel');

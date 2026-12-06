@@ -6,7 +6,6 @@ import '../l10n/l10n.dart';
 import '../services/mod_actions.dart';
 import '../services/twitch_auth.dart';
 import '../util/settings.dart';
-import 'mod_view/activity_tab.dart';
 import 'mod_view/channel_tab.dart';
 import 'mod_view/modes_tab.dart';
 import 'mod_view/queue_tab.dart';
@@ -21,9 +20,9 @@ import 'tab_drag_focus.dart';
 export 'mod_view/dialogs.dart'
     show modErrorText, showModError, showTimeoutDialog;
 
-/// Mod View panel body: Queue / Activity / Modes / Channel / Users /
-/// Requests / Terms / Setup tabs. Scope and room modes are re-read on every
-/// [refresh] tick; each tab listens to its own kernel versions.
+/// Mod View panel body: Queue / Modes / Channel / Users / Requests / Terms /
+/// Setup tabs. Scope and room modes are re-read on every [refresh] tick; each
+/// tab listens to its own kernel versions.
 class ModViewPanel extends StatelessWidget {
   const ModViewPanel({
     super.key,
@@ -113,7 +112,6 @@ class ModViewPanel extends StatelessWidget {
             automodActive: automodActive,
             needsScope: moderationActive || auth.scopeStale,
           ),
-          ActivityTab(mod: mod),
           ModesTab(
             mod: mod,
             roomModes: getRoomModes(channel),
