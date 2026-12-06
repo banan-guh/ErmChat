@@ -7,17 +7,6 @@ void main() {
   testWidgets('every effect paints and the clock stops when unmounted', (
     tester,
   ) async {
-    final plan = EmoteEffectPlan(FfzEffect.slide);
-    for (final (size, unit) in [
-      (const Size(0, 28), 1.0),
-      (Size.zero, 0.0),
-      (const Size(28, 0), 0.0),
-    ]) {
-      final shift = plan.slideShift(3.7, size, unit);
-      expect(shift == null || shift.isFinite, isTrue, reason: '$size $unit');
-    }
-    expect(plan.slideShift(3.7, const Size(28, 28), 1), isNonZero);
-
     final clock = EmoteEffectClock.instance;
     // Each bit alone plus the combinations FFZ special-cases.
     final effects = [

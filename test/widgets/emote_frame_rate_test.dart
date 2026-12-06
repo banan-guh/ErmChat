@@ -84,6 +84,9 @@ void main() {
       applied = [];
       frozen = [];
       saver = false;
+      // Each phase starts unfocused: a field tapped in an earlier phase
+      // would otherwise keep this phase typing forever.
+      FocusManager.instance.primaryFocus?.unfocus();
       policy = EmoteFrameRatePolicy(
         readSaver: () async => saver,
         apply: applied.add,
@@ -99,60 +102,53 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets(
-      'idle adapts, touches restart it, and a focused field stays active',
-      (tester) async {
-        await pumpApp(tester);
-        expect(policy.fps, kActiveEmoteFps);
-
-        await tester.pump(const Duration(seconds: 29));
-        expect(policy.fps, kActiveEmoteFps);
-        await tester.pump(const Duration(seconds: 1));
-        expect(policy.fps, kIdleEmoteFps);
-
-        await tester.tapAt(const Offset(5, 300));
-        expect(policy.fps, kActiveEmoteFps);
-        await tester.pump(const Duration(seconds: 20));
-        await tester.tapAt(const Offset(5, 300));
-        await tester.pump(const Duration(seconds: 20));
-        expect(policy.fps, kActiveEmoteFps);
-
-        await tester.tap(find.byType(TextField));
-        await tester.pump(const Duration(minutes: 2));
-        expect(policy.fps, kActiveEmoteFps);
-        policy.dispose();
-      },
-    );
-
-    testWidgets(
-      'battery saver caps use while the chosen idle rate may freeze',
-      (tester) async {
-        await pumpApp(tester);
-        policy.idleFps = 15;
-        await tester.pump(const Duration(seconds: 30));
-        expect(policy.fps, 15);
-
-        policy.idleFps = 0;
-        expect(applied.last, 0);
-        saver = true;
-        await tester.pump(const Duration(minutes: 1));
-        await tester.tapAt(const Offset(5, 300));
-        expect(policy.fps, kSaverEmoteFps);
-
-        await tester.pump(const Duration(seconds: 30));
-        expect(policy.fps, 0);
-
-        saver = false;
-        await tester.pump(const Duration(minutes: 1));
-        await tester.tapAt(const Offset(5, 300));
-        expect(policy.fps, kActiveEmoteFps);
-        policy.dispose();
-      },
-    );
-
-    testWidgets('paint freezing is independent from the emote frame rate', (
+    testWidgets('policy adapts, honors saver, and freezes independently', (
       tester,
     ) async {
+      // Idle adapts, touches restart it, and a focused field stays active.
+      await pumpApp(tester);
+      expect(policy.fps, kActiveEmoteFps);
+
+      await tester.pump(const Duration(seconds: 29));
+      expect(policy.fps, kActiveEmoteFps);
+      await tester.pump(const Duration(seconds: 1));
+      expect(policy.fps, kIdleEmoteFps);
+
+      await tester.tapAt(const Offset(5, 300));
+      expect(policy.fps, kActiveEmoteFps);
+      await tester.pump(const Duration(seconds: 20));
+      await tester.tapAt(const Offset(5, 300));
+      await tester.pump(const Duration(seconds: 20));
+      expect(policy.fps, kActiveEmoteFps);
+
+      await tester.tap(find.byType(TextField));
+      await tester.pump(const Duration(minutes: 2));
+      expect(policy.fps, kActiveEmoteFps);
+      policy.dispose();
+
+      // Battery saver caps use while the chosen idle rate may freeze.
+      await pumpApp(tester);
+      policy.idleFps = 15;
+      await tester.pump(const Duration(seconds: 30));
+      expect(policy.fps, 15);
+
+      policy.idleFps = 0;
+      expect(applied.last, 0);
+      saver = true;
+      await tester.pump(const Duration(minutes: 1));
+      await tester.tapAt(const Offset(5, 300));
+      expect(policy.fps, kSaverEmoteFps);
+
+      await tester.pump(const Duration(seconds: 30));
+      expect(policy.fps, 0);
+
+      saver = false;
+      await tester.pump(const Duration(minutes: 1));
+      await tester.tapAt(const Offset(5, 300));
+      expect(policy.fps, kActiveEmoteFps);
+      policy.dispose();
+
+      // Paint freezing is independent from the emote frame rate.
       await pumpApp(tester, adaptive: false, freezePaints: true);
       expect(frozen, isEmpty);
 

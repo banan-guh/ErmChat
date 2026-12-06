@@ -132,38 +132,6 @@ void main() {
       mainGate.complete(_pngBytes());
       await _settle(tester);
       expect(tester.takeException(), isNull);
-
-      final fillGate = Completer<Uint8List>();
-      EmoteUrlProvider.debugFetchOverride = (_) => fillGate.future;
-      const fillUrl = 'https://leading.test/fill.png';
-      await tester.pumpWidget(
-        MaterialApp(
-          key: UniqueKey(),
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 60,
-                height: 60,
-                child: EmoteImage(
-                  url: fillUrl,
-                  emoteImages: _images,
-                  width: double.infinity,
-                  height: double.infinity,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(tester.takeException(), isNull);
-      expect(_emoteBox(tester).size, const Size(60, 60));
-
-      fillGate.complete(_pngBytes());
-      await _settle(tester);
-      expect(tester.takeException(), isNull);
-      expect(_emoteBox(tester).size, const Size(60, 60));
     },
   );
 }

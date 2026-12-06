@@ -68,6 +68,100 @@ void main() {
     return body;
   }
 
+  // Seeds the in-memory bytes first, so a row preview needs no network.
+  Future<void> seedEmbedBytes(WidgetTester tester, String url) async {
+    final body = StreamController<List<int>>();
+    // Not awaited: a cancelled stream's close never completes.
+    addTearDown(() => unawaited(body.close()));
+    final client = MockClient.streaming(
+      (_, _) async => http.StreamedResponse(
+        body.stream,
+        200,
+        headers: {'content-type': 'image/png'},
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ImageEmbedPreview(
+            url: url,
+            maxWidth: 300,
+            maxHeight: 120,
+            client: client,
+          ),
+        ),
+      ),
+    );
+    body.add(_png);
+    unawaited(body.close());
+    await settle(tester);
+    expect(ImageEmbedPreview.debugHasRecent(url), isTrue);
+    await tester.pumpWidget(const SizedBox());
+  }
+
+  Future<ScrollController> pumpRetainedRow(
+    WidgetTester tester, {
+    required String url,
+    required String messageId,
+    required Set<RowGateState> gates,
+    required void Function(void Function(String)?) captureToggle,
+    double topSpacer = 0,
+  }) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            controller: controller,
+            child: Column(
+              children: [
+                if (topSpacer > 0) SizedBox(height: topSpacer),
+                SizedBox(
+                  height: 300,
+                  child: RowGate(
+                    gates: gates,
+                    child: ChatMessageTile(
+                      message: TwitchMessage(
+                        login: 'alice',
+                        text: url,
+                        channel: 'c',
+                        messageId: messageId,
+                      ),
+                      channel: 'c',
+                      surface: Colors.white,
+                      textScale: 1.0,
+                      showTimestamp: false,
+                      showImages: true,
+                      imageHeight: 120,
+                      buildBadgeSpans: (_, _, {double badgeScale = 1.0}) =>
+                          const [],
+                      buildMessageSpans:
+                          (
+                            _,
+                            _,
+                            _, {
+                            colored = false,
+                            textScale = 1.0,
+                            onImageTap,
+                          }) {
+                            captureToggle(onImageTap);
+                            return [TextSpan(text: url)];
+                          },
+                      bodyIsCached: (_, _) => false,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 3000),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return controller;
+  }
+
   testWidgets('videos are rejected by content type or by their first bytes', (
     tester,
   ) async {
@@ -152,91 +246,20 @@ void main() {
     );
   });
 
-  testWidgets('a row past the retain margin drops its open embed', (
+  testWidgets('a row past the retain margin releases its embed quietly', (
     tester,
   ) async {
     const url = 'https://kappa.lol/abc.png';
-
-    // Seed the in-memory bytes first, so the row's preview needs no network.
-    final body = StreamController<List<int>>();
-    addTearDown(() => unawaited(body.close()));
-    final client = MockClient.streaming(
-      (_, _) async => http.StreamedResponse(
-        body.stream,
-        200,
-        headers: {'content-type': 'image/png'},
-      ),
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ImageEmbedPreview(
-            url: url,
-            maxWidth: 300,
-            maxHeight: 120,
-            client: client,
-          ),
-        ),
-      ),
-    );
-    body.add(_png);
-    unawaited(body.close());
-    await settle(tester);
-    expect(ImageEmbedPreview.debugHasRecent(url), isTrue);
-    await tester.pumpWidget(const SizedBox());
+    await seedEmbedBytes(tester, url);
 
     final gates = <RowGateState>{};
-    final controller = ScrollController();
-    addTearDown(controller.dispose);
     void Function(String)? toggle;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            controller: controller,
-            child: Column(
-              children: [
-                SizedBox(
-                  height: 300,
-                  child: RowGate(
-                    gates: gates,
-                    child: ChatMessageTile(
-                      message: TwitchMessage(
-                        login: 'alice',
-                        text: url,
-                        channel: 'c',
-                        messageId: 'embed2',
-                      ),
-                      channel: 'c',
-                      surface: Colors.white,
-                      textScale: 1.0,
-                      showTimestamp: false,
-                      showImages: true,
-                      imageHeight: 120,
-                      buildBadgeSpans: (_, _, {double badgeScale = 1.0}) =>
-                          const [],
-                      buildMessageSpans:
-                          (
-                            _,
-                            _,
-                            _, {
-                            colored = false,
-                            textScale = 1.0,
-                            onImageTap,
-                          }) {
-                            toggle = onImageTap;
-                            return const [TextSpan(text: url)];
-                          },
-                      bodyIsCached: (_, _) => false,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 3000),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final controller = await pumpRetainedRow(
+      tester,
+      url: url,
+      messageId: 'embed2',
+      gates: gates,
+      captureToggle: (t) => toggle = t,
     );
     toggle!(url);
     await tester.pump();
@@ -261,108 +284,31 @@ void main() {
     expect(find.byType(ImageEmbedPreview), findsNothing);
     expect(ImageEmbedPreview.debugHasRecent(url), isFalse);
     expect(imageCache.containsKey(cacheKey), isFalse);
-  });
 
-  testWidgets('disposing an offscreen retained row drops its embed quietly', (
-    tester,
-  ) async {
-    const url = 'https://kappa.lol/dispose.png';
-
-    // Seed the bytes so the row needs no network.
-    final body = StreamController<List<int>>();
-    addTearDown(() => unawaited(body.close()));
-    final client = MockClient.streaming(
-      (_, _) async => http.StreamedResponse(
-        body.stream,
-        200,
-        headers: {'content-type': 'image/png'},
-      ),
+    // Reopen while retained, then dispose the row: dropping the embed must
+    // not report through FlutterError.
+    await seedEmbedBytes(tester, url);
+    final retained = <RowGateState>{};
+    void Function(String)? reopen;
+    final nearController = await pumpRetainedRow(
+      tester,
+      url: url,
+      messageId: 'embed-dispose',
+      gates: retained,
+      captureToggle: (t) => reopen = t,
+      topSpacer: 400,
     );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ImageEmbedPreview(
-            url: url,
-            maxWidth: 300,
-            maxHeight: 120,
-            client: client,
-          ),
-        ),
-      ),
-    );
-    body.add(_png);
-    unawaited(body.close());
-    await settle(tester);
-    expect(ImageEmbedPreview.debugHasRecent(url), isTrue);
-    await tester.pumpWidget(const SizedBox());
-
-    final gates = <RowGateState>{};
-    final controller = ScrollController();
-    addTearDown(controller.dispose);
-    void Function(String)? toggle;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            controller: controller,
-            child: Column(
-              children: [
-                const SizedBox(height: 400),
-                SizedBox(
-                  height: 300,
-                  child: RowGate(
-                    gates: gates,
-                    child: ChatMessageTile(
-                      message: TwitchMessage(
-                        login: 'alice',
-                        text: url,
-                        channel: 'c',
-                        messageId: 'embed-dispose',
-                      ),
-                      channel: 'c',
-                      surface: Colors.white,
-                      textScale: 1.0,
-                      showTimestamp: false,
-                      showImages: true,
-                      imageHeight: 120,
-                      buildBadgeSpans: (_, _, {double badgeScale = 1.0}) =>
-                          const [],
-                      buildMessageSpans:
-                          (
-                            _,
-                            _,
-                            _, {
-                            colored = false,
-                            textScale = 1.0,
-                            onImageTap,
-                          }) {
-                            toggle = onImageTap;
-                            return const [TextSpan(text: url)];
-                          },
-                      bodyIsCached: (_, _) => false,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 3000),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    toggle!(url);
+    reopen!(url);
     await tester.pump();
     expect(find.byType(ImageEmbedPreview), findsOneWidget);
 
     // Offscreen but inside the retain margin, so the embed is still open.
-    controller.jumpTo(900);
+    nearController.jumpTo(900);
     await tester.pump();
-    syncRowGates(gates, controller.position);
+    syncRowGates(retained, nearController.position);
     await tester.pump();
     expect(find.byType(ImageEmbedPreview), findsOneWidget);
 
-    // Disposing the row must drop the embed without setState on a defunct
-    // element.
     await tester.pumpWidget(const SizedBox());
     expect(tester.takeException(), isNull);
   });
