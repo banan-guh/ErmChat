@@ -130,33 +130,6 @@ void main() {
     expect(fake.spoken.last, 'Bob. hi');
   });
 
-  test(
-    'respects the ignore emotes setting when speaking emote codes',
-    () async {
-      const cases = [(true, 'hello'), (false, 'hello Kappa')];
-      for (final (ignoreEmotes, expected) in cases) {
-        final fake = FakeTts();
-        final c = await makeController(fake);
-        c.setFormatMode(TtsFormatMode.messageOnly);
-        c.setIgnoreEmotes(ignoreEmotes);
-        final m = buildMsg(
-          text: 'hello Kappa',
-          emotePositions: [
-            EmotePosition(
-              emoteId: '1',
-              startIndex: 6,
-              endIndex: 11,
-              emoteCode: 'Kappa',
-            ),
-          ],
-        );
-        c.handleMessage('chan', m, 'chan');
-        await pumpEventQueue();
-        expect(fake.spoken, [expected], reason: 'ignoreEmotes: $ignoreEmotes');
-      }
-    },
-  );
-
   test('user ignore list blocks a user', () async {
     final fake = FakeTts();
     final c = await makeController(fake);

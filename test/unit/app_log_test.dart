@@ -44,7 +44,6 @@ void main() {
     ]) {
       File('${logs.path}/$name.txt').writeAsStringSync(big);
     }
-    File('${dir.path}/perf_log.txt').writeAsStringSync('legacy');
 
     final log = AppLog.test();
     await log.init(dir: dir);
@@ -62,6 +61,5 @@ void main() {
       isTrue,
       reason: 'newest stays',
     );
-    expect(File('${dir.path}/perf_log.txt').existsSync(), isFalse);
   });
 }

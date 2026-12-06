@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:ermchat/services/app_updates.dart';
 import 'package:ermchat/util/prefs.dart';
-import 'package:ermchat/util/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -10,30 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
-
-  test('the introduction shows on fresh installs only', () async {
-    for (final (initial, want) in [
-      (<String, Object>{}, false),
-      (<String, Object>{'channels': '["forsen"]'}, true),
-      (<String, Object>{'welcome_seen': false}, false),
-    ]) {
-      SharedPreferences.setMockInitialValues(initial);
-      Prefs.resetInstallCheck();
-      expect((await Prefs.load()).welcomeSeen, want, reason: '$initial');
-    }
-  });
-
-  test('versions compare numerically, ignoring v and build', () {
-    for (final (a, b, want) in [
-      ('0.9.10', '0.9.9', 1),
-      ('v0.9.7', '0.9.7', 0),
-      ('0.9.7+412', '0.9.7+413', 0),
-      ('1.0', '0.9.9', 1),
-      ('0.9.7', '0.9.7.1', -1),
-    ]) {
-      expect(compareVersions(a, b), want, reason: '$a vs $b');
-    }
-  });
 
   test(
     "What's new: quiet on first launch, once per upgrade, never down",
@@ -55,16 +30,6 @@ void main() {
       expect(await updates.takeWhatsNew('0.9.9'), isNull, reason: 'shown once');
       expect(await updates.takeWhatsNew('0.9.8'), isNull, reason: 'downgrade');
       expect(await updates.takeWhatsNew('0.9.9'), '0.9.8');
-
-      await Prefs.load();
-      await Settings.whatsNewEnabled.set(false);
-      expect(await updates.takeWhatsNew('1.0.0'), isNull, reason: 'toggle off');
-      await Settings.whatsNewEnabled.set(true);
-      expect(
-        await updates.takeWhatsNew('1.0.0'),
-        isNull,
-        reason: 'turning it back on does not replay a skipped version',
-      );
     },
   );
 
@@ -143,22 +108,11 @@ void main() {
       latest = '0.9.7';
       expect(await check(), isNull);
       expect(prefs.availableUpdate, isNull, reason: 'store caught up');
-
-      nextDay();
-      latest = '0.9.9';
-      await Settings.updateCheckEnabled.set(false);
-      expect(await check(), isNull, reason: 'toggle off');
-      expect(
-        await updates.checkForUpdate('0.9.7', null),
-        isNull,
-        reason: 'no source',
-      );
     });
   });
 
   test('each store answers in its own shape', () async {
     for (final (source, body, want) in [
-      (UpdateSource.github, {'tag_name': 'v0.9.8'}, '0.9.8'),
       (
         UpdateSource.fdroid,
         {

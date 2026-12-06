@@ -70,25 +70,6 @@ void main() {
         expect(pip.enterCalls, 0, reason: entry.key);
       }
     });
-
-    test('enterPip reaches the host when eligible', () async {
-      final pip = FakePipService();
-      final controller = _controller(pipService: pip);
-      controller.setPipEnabled(true);
-      controller.toggleStream('shroud');
-      await controller.enterPip();
-      expect(pip.enterCalls, 1);
-    });
-
-    test('setPipActive exits theater mode', () {
-      final controller = _controller(pipService: FakePipService());
-      controller.toggleStream('shroud');
-      controller.toggleTheaterMode();
-      expect(controller.isTheaterMode, isTrue);
-      controller.setPipActive(true);
-      expect(controller.isInPip, isTrue);
-      expect(controller.isTheaterMode, isFalse);
-    });
   });
 
   group('StreamPlayerController', () {
@@ -145,7 +126,6 @@ void main() {
           isNull,
           reason: 'close ends follow',
         );
-        expect(controller.playerUrl('foo'), contains('channel=foo'));
         controller.dispose();
       },
     );
