@@ -42,6 +42,9 @@ import 'widgets/tabbed_layout.dart';
 // so zone-bound callbacks and error reporting agree on one zone.
 void main() => runZonedGuarded(_boot, reportError, zoneSpecification: PerfProbe.zoneSpec);
 
+/// Dev-only adb portal: `am start ... --ez perf true|false` flips the overlay.
+const _devChannel = MethodChannel('ermchat/dev');
+
 /// The projects ErmChat adapts code from (THIRD_PARTY_LICENSES), for the
 /// licenses page, each named by its repository.
 Stream<LicenseEntry> _thirdPartyLicenses() async* {
@@ -55,6 +58,12 @@ Stream<LicenseEntry> _thirdPartyLicenses() async* {
 
 Future<void> _boot() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _devChannel.setMethodCallHandler((call) async {
+    if (call.method != 'perf') return;
+    final enabled = call.arguments as bool? ?? false;
+    PerfProbe.setEnabled(enabled);
+    await Settings.perfOverlay.set(enabled);
+  });
   unawaited(_logAppVersion());
   // Decoded-image memory budget. The image cache accounts every displayed
   // frame at true size (width x height x 4) and evicts least-recently-used
@@ -140,6 +149,17 @@ Future<void> _warmHistory() async {
   try {
     final prefs = await Prefs.load();
     PerfProbe.setEnabled(Settings.perfOverlay.value);
+    if (Platform.isAndroid) {
+      try {
+        final pendingPerf = await _devChannel.invokeMethod<bool>('takePendingPerf');
+        if (pendingPerf != null) {
+          PerfProbe.setEnabled(pendingPerf);
+          await Settings.perfOverlay.set(pendingPerf);
+        }
+      } catch (_) {
+        // Portal unavailable: tests, desktop, older installs.
+      }
+    }
     // The store open is the slow half of the first history paint. Start it
     // now so it overlaps the first frame and account load; the archive
     // provider adopts the open instead of opening again.

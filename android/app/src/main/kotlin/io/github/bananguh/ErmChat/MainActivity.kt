@@ -39,6 +39,12 @@ class MainActivity : FlutterActivity() {
     // take effect without a manual close and reopen.
     private val appChannelName = "ermchat/app"
 
+    // Dev-only remote control for on-device perf runs:
+    // `am start ... --ez perf true` toggles the perf overlay from adb.
+    private val devChannelName = "ermchat/dev"
+    private var devMethodChannel: MethodChannel? = null
+    private var pendingPerf: Boolean? = null
+
     // System Picture-in-Picture for the stream player (DankChat pattern, no
     // plugin): Dart drives `setAutoEnter` from player state and calls
     // `enterPip` for the overlay button; mode changes flow back as
@@ -124,6 +130,19 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        devMethodChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, devChannelName)
+        devMethodChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "takePendingPerf" -> {
+                    val value = pendingPerf
+                    pendingPerf = null
+                    result.success(value)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        intent?.let(::handleDevIntent)
         pipMethodChannel =
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, pipChannelName)
         pipMethodChannel?.setMethodCallHandler { call, result ->
@@ -152,6 +171,20 @@ class MainActivity : FlutterActivity() {
         // registered routes root back to popSystemNavigator instead.
         setFrameworkHandlesBack(true)
         installImeInsetFix()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDevIntent(intent)
+    }
+
+    // Dev-only: `--ez perf true|false` from adb flips the perf overlay.
+    private fun handleDevIntent(intent: Intent?) {
+        if (intent?.hasExtra("perf") != true) return
+        val enabled = intent.getBooleanExtra("perf", false)
+        pendingPerf = enabled
+        devMethodChannel?.invokeMethod("perf", enabled)
     }
 
     // Flutter can miss the end of an IME animation when the app is backgrounded
