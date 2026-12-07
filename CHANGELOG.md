@@ -1,4 +1,5 @@
-- hold and drag channel tabs to reorder
-- faster startup, archive and emote loading
-- better settings
-- made account switching a bit better
+- fixed and optimized 7tv paints
+- reorganized main settings page
+- removed analytics and redundant screens
+- added kappalol.com preset
+- cleanup and refactor
