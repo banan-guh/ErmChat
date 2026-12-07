@@ -328,6 +328,8 @@ class _IgnoreEditorState extends State<_IgnoreEditor> {
               title: Text(context.l10n.advanced),
               tilePadding: EdgeInsets.zero,
               childrenPadding: EdgeInsets.zero,
+              // Material draws divider lines around an expanded tile by default.
+              shape: const Border(),
               initiallyExpanded: _isRegex || _caseSensitive || _wholeWord,
               children: [
                 _toggle(context.l10n.regularExpression, _isRegex, (v) => setState(() => _isRegex = v)),
