@@ -441,4 +441,46 @@ void main() {
     expect(identical(service.imageFor(layer), shown), isFalse, reason: 'resuming advances the frame');
     ticker.removeListener(keepAlive);
   });
+
+  testWidgets('a throttled paint never stalls for seconds', (tester) async {
+    final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (_) async => webp;
+    SevenTvPaintService.paintFrameRate = 15;
+    final service = SevenTvPaintService(gqlQuery: (_) async => null, images: EmoteImages())..enabled = true;
+    addTearDown(() {
+      SevenTvPaintService.paintFrameRate = 0;
+      EmoteUrlProvider.debugFetchOverride = null;
+      service.dispose();
+      PaintingBinding.instance.imageCache
+        ..clearLiveImages()
+        ..clear();
+    });
+    const paint = SevenTvPaint(
+      id: 'p',
+      name: 'p',
+      layers: [
+        SevenTvImagePaintLayer(
+          images: [SevenTvPaintImage(url: 'https://paint.test/p/1x.webp', width: 128, height: 128, scale: 1)],
+          opacity: 1,
+        ),
+      ],
+      shadows: [],
+    );
+    final ticker = service.frameTicker(paint)!;
+    final stamps = <DateTime>[];
+    void onFrame() => stamps.add(DateTime.now());
+    ticker.addListener(onFrame);
+    for (var i = 0; i < 90; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 6)));
+    }
+    ticker.removeListener(onFrame);
+    expect(stamps.length, greaterThan(5), reason: 'throttled paint still advances');
+    var maxGap = Duration.zero;
+    for (var i = 1; i < stamps.length; i++) {
+      final gap = stamps[i].difference(stamps[i - 1]);
+      if (gap > maxGap) maxGap = gap;
+    }
+    expect(maxGap, lessThan(const Duration(milliseconds: 500)), reason: 'a frame gap must not reach seconds');
+  });
 }

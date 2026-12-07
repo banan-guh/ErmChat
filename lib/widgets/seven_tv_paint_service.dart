@@ -184,7 +184,16 @@ class _PaintTexture extends ChangeNotifier {
   void start() {
     if (_released || _stream != null) return;
     _stream = _provider.resolve(ImageConfiguration.empty);
-    _play();
+    EmoteUrlProvider.paintFreeze.addListener(_onFreeze);
+    if (!EmoteUrlProvider.paintsFrozen) _play();
+  }
+
+  void _onFreeze() {
+    if (EmoteUrlProvider.paintsFrozen) {
+      _pause();
+    } else {
+      _play();
+    }
   }
 
   void _onFrame(ImageInfo info, bool synchronousCall) {
@@ -192,6 +201,7 @@ class _PaintTexture extends ChangeNotifier {
       info.dispose();
       return;
     }
+    if (EmoteUrlProvider.paintsFrozen) return;
     final now = clock.now();
     final cap = SevenTvPaintService.paintFrameRate;
     if (cap > 0 && _lastShown != null && now.difference(_lastShown!) < Duration(microseconds: 1000000 ~/ cap)) {
@@ -209,7 +219,7 @@ class _PaintTexture extends ChangeNotifier {
 
   void _play() {
     final stream = _stream;
-    if (_playing || stream == null) return;
+    if (_playing || stream == null || EmoteUrlProvider.paintsFrozen) return;
     _playing = true;
     stream.addListener(_listener);
     _keepAlive?.dispose();
@@ -239,6 +249,7 @@ class _PaintTexture extends ChangeNotifier {
 
   /// Drops the stream and frame; names still painting it reload it.
   void release() {
+    EmoteUrlProvider.paintFreeze.removeListener(_onFreeze);
     _released = true;
     _pause();
     _keepAlive?.dispose();
@@ -266,7 +277,7 @@ class _UserPaintNotifier extends ValueNotifier<SevenTvPaint?> {
 /// entitlement events. Disabled by default.
 class SevenTvPaintService extends ChangeNotifier {
   /// Animated paint frame cap, switchable from adb; 0 shows every frame.
-  static int paintFrameRate = 0;
+  static int paintFrameRate = 15;
   static const _gqlUrl = 'https://7tv.io/v4/gql';
   static const _userTtl = Duration(hours: 6);
   static const _negativeTtl = Duration(minutes: 30);

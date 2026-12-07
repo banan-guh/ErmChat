@@ -72,22 +72,40 @@ class _PaintedUsernameTextState extends State<PaintedUsernameText> {
     final textDirection = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
     final size = _measure(style, textDirection, textScaler);
-    final painter = _NamePainter(
-      service: widget.service,
-      namePaint: widget.paint,
-      text: widget.text,
-      style: style,
-      fallbackColor: widget.fallbackColor,
-      baseColor: widget.baseColor,
-      shadows: paintTextShadows(widget.paint),
-      textDirection: textDirection,
-      textScaler: textScaler,
-      repaint: ticker,
-    );
-    // The build replaces the attached painter, so release the old paragraph
-    // now instead of waiting for GC.
-    _painter?.disposePainter();
-    _painter = painter;
+    final shadows = paintTextShadows(widget.paint);
+    // Row rebuilds are frequent in fast chats. Reusing the painter keeps the
+    // ticker subscription (and the paragraph) stable across them.
+    var painter = _painter;
+    if (painter == null ||
+        !painter.reusable(
+          service: widget.service,
+          namePaint: widget.paint,
+          text: widget.text,
+          style: style,
+          fallbackColor: widget.fallbackColor,
+          baseColor: widget.baseColor,
+          shadows: shadows,
+          textDirection: textDirection,
+          textScaler: textScaler,
+          ticker: ticker,
+        )) {
+      painter = _NamePainter(
+        service: widget.service,
+        namePaint: widget.paint,
+        text: widget.text,
+        style: style,
+        fallbackColor: widget.fallbackColor,
+        baseColor: widget.baseColor,
+        shadows: shadows,
+        textDirection: textDirection,
+        textScaler: textScaler,
+        ticker: ticker,
+      );
+      // The build replaces the attached painter, so release the old paragraph
+      // now instead of waiting for GC.
+      _painter?.disposePainter();
+      _painter = painter;
+    }
     // A paragraph paints at its parent offset without moving the canvas, so
     // a foreground shader would sit at the row origin and show only its end
     // stops. CustomPaint translates first, aligning the shader with the name.
@@ -132,8 +150,9 @@ class _NamePainter extends CustomPainter {
     required this.shadows,
     required this.textDirection,
     required this.textScaler,
-    super.repaint,
-  }) : _animated = namePaint.layers.firstOrNull is SevenTvImagePaintLayer;
+    required this.ticker,
+  }) : _animated = namePaint.layers.firstOrNull is SevenTvImagePaintLayer,
+       super(repaint: ticker);
 
   final SevenTvPaintService service;
   final SevenTvPaint namePaint;
@@ -144,6 +163,32 @@ class _NamePainter extends CustomPainter {
   final List<Shadow> shadows;
   final TextDirection textDirection;
   final TextScaler textScaler;
+  final Listenable? ticker;
+
+  /// Whether a rebuild with the same inputs can keep this painter, and with
+  /// it the ticker subscription, instead of detaching and re-adding.
+  bool reusable({
+    required SevenTvPaintService service,
+    required SevenTvPaint namePaint,
+    required String text,
+    required TextStyle style,
+    required Color fallbackColor,
+    required Color baseColor,
+    required List<Shadow> shadows,
+    required TextDirection textDirection,
+    required TextScaler textScaler,
+    required Listenable? ticker,
+  }) =>
+      identical(this.service, service) &&
+      identical(this.namePaint, namePaint) &&
+      this.text == text &&
+      this.style == style &&
+      this.fallbackColor == fallbackColor &&
+      this.baseColor == baseColor &&
+      identical(this.shadows, shadows) &&
+      this.textDirection == textDirection &&
+      this.textScaler == textScaler &&
+      identical(this.ticker, ticker);
 
   /// Only image paints advance a shader on the ticker. Other shaders depend
   /// solely on the paint and size, both fixed for this painter's lifetime.
@@ -157,10 +202,12 @@ class _NamePainter extends CustomPainter {
   Shader? _staticShader;
   Size? _shaderSize;
 
-  // One painter per name. Paint runs per texture frame, and a fresh layout
-  // per frame is pure churn; the span only changes when the texture lands.
+  // One painter per name. The span only changes when the texture lands, but
+  // an animated paint still relayouts per frame: the paragraph copies the
+  // foreground paint at build time, so a new shader needs a rebuild to show.
   TextPainter? _painter;
   InlineSpan? _laidOut;
+  Shader? _paintedShader;
 
   /// Releases the cached paragraph when this painter is replaced or its
   /// owning widget disposes.
@@ -168,6 +215,7 @@ class _NamePainter extends CustomPainter {
     _painter?.dispose();
     _painter = null;
     _laidOut = null;
+    _paintedShader = null;
   }
 
   @override
@@ -205,6 +253,13 @@ class _NamePainter extends CustomPainter {
       painter.text = span;
       painter.layout();
       _laidOut = span;
+      _paintedShader = shader;
+    } else if (_animated && !identical(_paintedShader, shader)) {
+      // Mutating the foreground shader never reaches the laid-out paragraph,
+      // so rebuild it for the new frame. Paint-only changes rebuild there too.
+      painter.markNeedsLayout();
+      painter.layout();
+      _paintedShader = shader;
     }
     painter.paint(canvas, Offset.zero);
   }

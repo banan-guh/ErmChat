@@ -166,10 +166,14 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   /// idle setting, separate from the emote rate.
   static bool paintsFrozen = false;
 
+  /// Notifies paint textures when [paintsFrozen] changes.
+  static final ValueNotifier<bool> paintFreeze = ValueNotifier<bool>(false);
+
   /// Freezes or resumes paint textures; emotes keep their own clock.
   static void applyPaintFreeze(bool frozen) {
     if (paintsFrozen == frozen) return;
     paintsFrozen = frozen;
+    paintFreeze.value = frozen;
     for (final completer in List.of(_liveByUrl.values)) {
       completer._refreshForAnimations();
     }
@@ -1042,6 +1046,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       final nowUs = DateTime.now().microsecondsSinceEpoch;
       final windowUs = _safeStreamDuration(duration).inMicroseconds;
       final stale =
+          !exactTiming &&
           (_hasStreamFrame || _seekingSeed) &&
           _streamDueUs >= 0 &&
           nowUs >= _streamDueUs + windowUs &&
@@ -1137,10 +1142,16 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     final windowUs = _safeStreamDuration(window).inMicroseconds;
     final nowUs = DateTime.now().microsecondsSinceEpoch;
     var dueUs = _streamDueUs < 0 ? nowUs + _emotesStartStaggerUs(url) : _streamDueUs;
-    // A stall longer than a few frames (backgrounding, VM freeze) leaves the
-    // grid far behind wall clock; stepping through the backlog replays missed
-    // frames back-to-back at super speed, so drop it and resume from now.
-    if (dueUs < nowUs - 3 * windowUs) dueUs = nowUs;
+    if (exactTiming) {
+      // Paint frames decode unevenly; anchoring each one to now + its own
+      // duration keeps the cadence even instead of firing a catch-up burst.
+      dueUs = _streamDueUs < 0 ? nowUs + _emotesStartStaggerUs(url) : nowUs;
+    } else if (dueUs < nowUs - 3 * windowUs) {
+      // A stall longer than a few frames (backgrounding, VM freeze) leaves the
+      // grid far behind wall clock; stepping through the backlog replays missed
+      // frames back-to-back at super speed, so drop it and resume from now.
+      dueUs = nowUs;
+    }
     _streamDueUs = dueUs + windowUs;
     var waitUs = _streamDueUs - DateTime.now().microsecondsSinceEpoch;
     if (waitUs < 0) waitUs = 0;
