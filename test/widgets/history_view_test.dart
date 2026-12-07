@@ -28,6 +28,9 @@ const String _ch = FakeHistory.testChannel;
 /// A tile cache that counts the tiles built into it.
 class _CountingTiles extends MapBase<String?, Widget> {
   final _tiles = <String?, Widget>{};
+
+  /// Distinct tile instances built. Cache hits reinsert the same instance.
+  final _seen = <Widget>{};
   int built = 0;
 
   @override
@@ -35,7 +38,7 @@ class _CountingTiles extends MapBase<String?, Widget> {
 
   @override
   void operator []=(String? key, Widget value) {
-    built++;
+    if (_seen.add(value)) built++;
     _tiles[key] = value;
   }
 
@@ -1311,5 +1314,43 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     expect(source.newestReads, 1, reason: 'a kept list requeries the archive on return');
+  });
+
+  testWidgets('an append does not rebake the visible rows', (tester) async {
+    final version = ValueNotifier(0);
+    addTearDown(version.dispose);
+    final buffer = <TwitchMessage>[];
+    for (var i = 19; i >= 0; i--) {
+      buffer.insert(
+        0,
+        TwitchMessage(
+          login: 'live',
+          text: 'live $i',
+          messageId: 'live-$i',
+          channel: _ch,
+          timestamp: FakeHistory.now.add(Duration(seconds: i)),
+        ),
+      );
+    }
+    final tiles = _CountingTiles();
+    await _pumpView(tester, live: () => buffer, liveVersion: version, tileCache: {_ch: tiles});
+    await _settle(tester);
+    tiles.built = 0;
+
+    buffer.insert(
+      0,
+      TwitchMessage(
+        login: 'live',
+        text: 'live new',
+        messageId: 'live-new',
+        channel: _ch,
+        timestamp: FakeHistory.now.add(const Duration(seconds: 30)),
+      ),
+    );
+    version.value++;
+    await tester.pump();
+    await tester.pump();
+
+    expect(tiles.built, lessThan(5), reason: 'only the arriving row should be baked');
   });
 }
