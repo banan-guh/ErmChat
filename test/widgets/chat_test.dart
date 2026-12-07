@@ -1512,8 +1512,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, channelName);
       await tester.tap(find.text('Add', skipOffstage: false).last);
-      await tester.pump();
-      await tester.pump();
+      // Zero-duration pumps leave the dialog barrier up, so a tap right after
+      // join lands on it instead of the chat.
+      await tester.pump(const Duration(milliseconds: 400));
     }
 
     testWidgets('Thread replies open from indicators and menus with full chains', (WidgetTester tester) async {
@@ -1556,7 +1557,7 @@ void main() {
         await tester.tap(find.text('View thread', skipOffstage: false));
         await tester.pumpAndSettle();
 
-        expect(find.text('Thread', skipOffstage: false), findsOneWidget);
+        expect(find.text('Thread'), findsOneWidget);
         expect(find.textContaining('parent msg', skipOffstage: false), findsAtLeast(1));
         expect(find.textContaining('child one', skipOffstage: false), findsAtLeast(1));
         expect(find.textContaining('child two', skipOffstage: false), findsAtLeast(1));
@@ -1592,12 +1593,16 @@ void main() {
           isHistory: true,
           channel: channel,
         );
+        // Every block in this test reuses the same channel name. Unmount the
+        // previous app and clear its saved channel so the add is not rejected.
+        await tester.pumpWidget(const SizedBox());
+        SharedPreferences.setMockInitialValues({});
         await joinChannel(tester, channelName: channel, history: [root, mid, leaf]);
 
         await tester.tap(find.textContaining('Replying to @bob: mid level', skipOffstage: false));
         await tester.pumpAndSettle();
 
-        expect(find.text('Thread', skipOffstage: false), findsOneWidget);
+        expect(find.text('Thread'), findsOneWidget);
         expect(find.textContaining('root level', skipOffstage: false), findsAtLeast(1));
         expect(find.textContaining('mid level', skipOffstage: false), findsAtLeast(1));
         expect(find.textContaining('leaf level', skipOffstage: false), findsAtLeast(1));
