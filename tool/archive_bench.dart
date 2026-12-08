@@ -9,8 +9,10 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:ermchat/archive/archive_block.dart';
+import 'package:ermchat/archive/archive_io.dart';
 import 'package:ermchat/archive/archive_row.dart';
 import 'package:ermchat/archive/archive_users.dart';
+import 'package:ermchat/archive/archive_words.dart';
 
 const _words = [
   'lol',
@@ -154,4 +156,118 @@ void main() {
     'user tables          : ${tables.whos.length} whos, '
     '${tables.looks.length} looks, ${tables.states.length} states',
   );
+
+  _breakdown(encoded.first);
+  _nSweep(states);
+  _levelSweep(encoded);
+  _wordListSweep();
+}
+
+/// Raw (pre-deflate) section sizes of one block, so a win can be aimed at the
+/// bytes that survive compression (random ids) vs the ones zlib hides (text).
+void _breakdown(Uint8List block) {
+  final raw = unpackPayload(ArchiveBlock.version, block, 'block');
+  final r = ByteReader(raw);
+  final count = r.varint();
+  const names = [
+    'ts',
+    'flags',
+    'presence',
+    'user',
+    'textLen',
+    'textBytes',
+    'ids',
+    'refs',
+    'bits',
+    'emoteCol',
+    'tagCol',
+    'tagVals',
+    'msgIds.codes',
+    'msgIds.strings',
+    'replyUsers.codes',
+    'replyUsers.strings',
+    'rewards.codes',
+    'rewards.strings',
+    'paid.codes',
+    'paid.strings',
+    'sourceBroadcasters.codes',
+    'sourceBroadcasters.strings',
+    'emoteIds.codes',
+    'emoteIds.strings',
+    'tagKeys.codes',
+    'tagKeys.strings',
+    'tokenCol',
+    'tokenKeys.codes',
+    'tokenKeys.strings',
+  ];
+  final sizes = <int>[];
+  for (var i = 0; i < names.length; i++) {
+    sizes.add(r.section().remaining);
+  }
+  stdout.writeln('raw payload/block   : ${raw.length} (packed ${block.length}, count $count)');
+  for (var i = 0; i < names.length; i++) {
+    if (sizes[i] == 0) continue;
+    stdout.writeln(
+      '  raw ${names[i].padRight(22)}: ${sizes[i].toString().padLeft(5)} '
+      '(${(sizes[i] / count).toStringAsFixed(2)}/msg)',
+    );
+  }
+}
+
+/// Fixed per-block overhead vs per-message cost: same-shaped rows at several
+/// block sizes. A flat bytes/msg means per-message fields dominate.
+void _nSweep(List<int> userStates) {
+  final buf = <String>[];
+  for (final n in [1, 8, 64, 256, 1024]) {
+    final rows = _makeRows(Random(99), n, userStates, 1760000000000);
+    final bytes = ArchiveBlock.encode(rows).length;
+    buf.add('N=$n ${(bytes / n).toStringAsFixed(1)}/msg ($bytes B)');
+  }
+  stdout.writeln('n sweep              : ${buf.join(', ')}');
+}
+
+/// What zlib levels 1..9 do to the same 200 raw payloads: packed bytes/msg
+/// and deflate us/block. Levels are transparent to the reader.
+void _levelSweep(List<Uint8List> encoded) {
+  final raws = [for (final b in encoded) unpackPayload(ArchiveBlock.version, b, 'block')];
+  final buf = <String>[];
+  for (var level = 1; level <= 9; level++) {
+    final codec = ZLibCodec(level: level, raw: true);
+    final sw = Stopwatch()..start();
+    var packed = 0;
+    for (final raw in raws) {
+      packed += codec.encode(raw).length;
+    }
+    sw.stop();
+    // Header around each payload: version byte, two length varints, adler32.
+    const overhead = 1 + 2 + 2 + 4;
+    final total = packed + raws.length * overhead;
+    buf.add(
+      'l$level ${(total / (raws.length * 256)).toStringAsFixed(1)}/msg ${(sw.elapsedMicroseconds / raws.length).toStringAsFixed(0)}us',
+    );
+  }
+  stdout.writeln('zlib sweep           : ${buf.join(', ')}');
+}
+
+/// Index payloads at raw vs level 6 vs 9: a 256-row block's word, sender and
+/// state lists plus one vocabulary chunk, as the store writes them.
+void _wordListSweep() {
+  final words = encodeWordList([for (var i = 0; i < 80; i++) i * 3]);
+  final senders = encodeWordList([for (var i = 0; i < 150; i++) i * 2]);
+  final vocab = encodeVocabChunk([for (var i = 0; i < 500; i++) 'word$i']);
+  String row(String name, Uint8List blob) {
+    final body = Uint8List.sublistView(blob, 1);
+    final repacked = Uint8List.fromList(ZLibCodec(level: 9, raw: true).encode(_inflateRaw(body)));
+    return '$name raw?/${blob.length}B l9/${repacked.length + 1}B';
+  }
+
+  stdout.writeln('index sweep          : ${row('words', words)}, ${row('senders', senders)}, vocab/${vocab.length}B');
+}
+
+Uint8List _inflateRaw(Uint8List body) {
+  try {
+    return Uint8List.fromList(ZLibCodec(raw: true).decode(body));
+  } on Object {
+    return body;
+  }
 }
