@@ -184,6 +184,63 @@ void main() {
     expect(repo.keys, ['https://example.com/b.png']);
   });
 
+  test('read bumps do not advance touched; eviction follows registry scores', () async {
+    final inner = FakeCacheRepo();
+    final warming = EmoteCacheManager.forTesting(Config('t2', repo: inner, fileSystem: MemoryCacheSystem()));
+    final wrapper = warming.config.repo as EmoteCacheRepository;
+    final t = DateTime(2026, 1, 1, 12);
+    inner.seed([
+      _obj('https://example.com/a.png', t, id: 1, length: 1000),
+      _obj('https://example.com/b.png', t, id: 2, length: 1000),
+    ]);
+    final stored = (await inner.get('https://example.com/a.png'))!;
+    await wrapper.get('https://example.com/a.png');
+    await wrapper.updateOrInsert(stored);
+    expect(
+      (await inner.get('https://example.com/a.png'))!.touched,
+      t,
+      reason: 'a read bump must pin touched instead of refreshing it',
+    );
+    warming.maxBytes = 1000;
+    warming.policy = _FixedPolicy(scoreOf: (url) => url.contains('b.png') ? 1.0 : 0.0);
+    await warming.enforceNow();
+    expect(inner.keys, ['https://example.com/b.png'], reason: 'eviction follows registry scores, not file recency');
+  });
+
+  test('idle cleanup skips the full scan while content is unchanged', () async {
+    final idle = FakeCacheRepo();
+    final manager = EmoteCacheManager.forTesting(Config('t4', repo: idle, fileSystem: MemoryCacheSystem()));
+    final wrapper = manager.config.repo as EmoteCacheRepository;
+    manager.maxBytes = 4000;
+    manager.policy = _FixedPolicy(scoreOf: (url) => url.contains('big.png') ? 0.0 : 1.0);
+    await wrapper.insert(_obj('https://example.com/a.png', DateTime(2026, 1, 1, 12), length: 1000));
+    expect(await wrapper.getObjectsOverCapacity(20000), isEmpty);
+    expect(idle.scans, 1);
+    expect(await wrapper.getObjectsOverCapacity(20000), isEmpty);
+    expect(idle.scans, 1, reason: 'no mutation since the fitting scan skips it');
+    await wrapper.insert(_obj('https://example.com/big.png', DateTime(2026, 1, 1, 12), length: 5000));
+    expect((await wrapper.getObjectsOverCapacity(20000)).map((o) => o.key), ['https://example.com/big.png']);
+    expect(idle.scans, 2, reason: 'a write invalidates the skip');
+    manager.maxBytes = 500;
+    expect((await wrapper.getObjectsOverCapacity(20000)).map((o) => o.key), isNotEmpty);
+    expect(idle.scans, 3, reason: 'a cap change invalidates the skip');
+  });
+
+  test('stale pass keeps registry-scored urls', () async {
+    final stale = FakeCacheRepo();
+    final manager = EmoteCacheManager.forTesting(Config('t5', repo: stale, fileSystem: MemoryCacheSystem()));
+    final wrapper = manager.config.repo as EmoteCacheRepository;
+    final old = DateTime.now().subtract(const Duration(days: 40));
+    stale.seed([
+      _obj('https://example.com/keep.png', old, id: 1, length: 1000),
+      _obj('https://example.com/drop.png', old, id: 2, length: 1000),
+    ]);
+    manager.policy = _FixedPolicy(scoreOf: (url) => url.contains('keep.png') ? 1.0 : null);
+    expect((await wrapper.getOldObjects(const Duration(days: 30))).map((o) => o.key), [
+      'https://example.com/drop.png',
+    ], reason: 'a scored url survives the age pass; an unscored one does not');
+  });
+
   group('EmoteCacheRepository', () {
     late EmoteCacheBudget budget;
     late EmoteCacheRepository budgetRepo;

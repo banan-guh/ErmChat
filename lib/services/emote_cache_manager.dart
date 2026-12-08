@@ -130,6 +130,17 @@ class EmoteCacheRepository implements CacheInfoRepository {
   /// their back) can forget them. The package deletes the rows itself.
   void Function(String key)? onEvict;
 
+  /// Content mutations since the last fitting scan. Deletes flow through
+  /// this wrapper, so the counter observes every total change; read bumps
+  /// and metadata refreshes do not move it.
+  int _contentMutations = 0;
+
+  /// Mutation count and cap of the last scan that fit the budget, or -1.
+  int _fitMutations = -1;
+  int _fitMaxBytes = -1;
+
+  void _noteContentMutation() => _contentMutations++;
+
   /// Sum of cached file sizes: one SQL aggregate on the default sqflite
   /// repository, a full row read on any other.
   Future<int> totalBytes() async {
@@ -185,6 +196,12 @@ class EmoteCacheRepository implements CacheInfoRepository {
 
   @override
   Future<List<CacheObject>> getObjectsOverCapacity(int capacity) async {
+    // Idle cleanup: nothing changed since a fitting scan, so a full row
+    // read would answer the same. Skips only the fitting case; an
+    // over-budget scan always re-reads.
+    if (_fitMutations == _contentMutations && _fitMaxBytes == budget.maxBytes) {
+      return const [];
+    }
     // One scan: the row set both measures the total and picks the victims,
     // instead of a cheap total query followed by a full row read.
     final objects = await _inner.getAllObjects();
@@ -192,7 +209,12 @@ class EmoteCacheRepository implements CacheInfoRepository {
     for (final object in objects) {
       total += object.length ?? 0;
     }
-    if (budget.fits(total)) return const [];
+    if (budget.fits(total)) {
+      _fitMutations = _contentMutations;
+      _fitMaxBytes = budget.maxBytes;
+      return const [];
+    }
+    _fitMutations = -1;
     final victims = budget.overBudget(objects, now());
     final evict = onEvict;
     if (evict != null) {
@@ -210,30 +232,64 @@ class EmoteCacheRepository implements CacheInfoRepository {
   Future<bool> open() => _inner.open();
 
   @override
-  Future<dynamic> updateOrInsert(CacheObject cacheObject) => _inner.updateOrInsert(cacheObject);
+  Future<dynamic> updateOrInsert(CacheObject cacheObject) {
+    // Counts as content: a re-download reuses the row id with new bytes,
+    // and a cheap extra scan beats a stale skip. Read bumps also land here
+    // but only on cold caches, so the skip still holds in steady state.
+    _noteContentMutation();
+    if (cacheObject.id == null) {
+      return _inner.updateOrInsert(cacheObject);
+    }
+    // A row write keeps content fields but never advances `touched`:
+    // eviction reads the usage registry, not the read time. Downloads stamp
+    // through `insert`. A 30d+ file revalidated with new bytes keeps its age
+    // and can stale-evict once; the next view re-downloads and re-stamps.
+    return _inner.update(cacheObject, setTouchedToNow: false);
+  }
 
   @override
-  Future<CacheObject> insert(CacheObject cacheObject, {bool setTouchedToNow = true}) =>
-      _inner.insert(cacheObject, setTouchedToNow: setTouchedToNow);
+  Future<CacheObject> insert(CacheObject cacheObject, {bool setTouchedToNow = true}) {
+    _noteContentMutation();
+    return _inner.insert(cacheObject, setTouchedToNow: setTouchedToNow);
+  }
 
   @override
   Future<CacheObject?> get(String key) => _inner.get(key);
 
   @override
-  Future<int> delete(int id) => _inner.delete(id);
+  Future<int> delete(int id) {
+    _noteContentMutation();
+    return _inner.delete(id);
+  }
 
   @override
-  Future<int> deleteAll(Iterable<int> ids) => _inner.deleteAll(ids);
+  Future<int> deleteAll(Iterable<int> ids) {
+    _noteContentMutation();
+    return _inner.deleteAll(ids);
+  }
 
   @override
-  Future<int> update(CacheObject cacheObject, {bool setTouchedToNow = true}) =>
-      _inner.update(cacheObject, setTouchedToNow: setTouchedToNow);
+  Future<int> update(CacheObject cacheObject, {bool setTouchedToNow = true}) {
+    // The package never calls this directly; keep the pin in one place.
+    _noteContentMutation();
+    return _inner.update(cacheObject, setTouchedToNow: false);
+  }
 
   @override
   Future<List<CacheObject>> getAllObjects() => _inner.getAllObjects();
 
   @override
-  Future<List<CacheObject>> getOldObjects(Duration maxAge) => _inner.getOldObjects(maxAge);
+  Future<List<CacheObject>> getOldObjects(Duration maxAge) async {
+    final old = await _inner.getOldObjects(maxAge);
+    // A scored URL is in active rotation; age alone must not evict it.
+    // Unscored URLs keep the old behavior, as does a missing registry.
+    final policy = budget.policy;
+    if (policy == null || old.isEmpty) return old;
+    return [
+      for (final o in old)
+        if (policy.score(o.key) == null) o,
+    ];
+  }
 
   @override
   Future<bool> close() => _inner.close();
