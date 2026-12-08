@@ -183,7 +183,10 @@ class _PaintTexture extends ChangeNotifier {
   /// since a cached completer answers synchronously.
   void start() {
     if (_released || _stream != null) return;
-    _stream = _provider.resolve(ImageConfiguration.empty);
+    final stream = _stream = _provider.resolve(ImageConfiguration.empty);
+    // One handle for the texture's life: toggles only add or remove the
+    // listener, so a cache eviction between them must not dispose it.
+    _keepAlive = stream.completer?.keepAlive();
     EmoteUrlProvider.paintFreeze.addListener(_onFreeze);
     if (!EmoteUrlProvider.paintsFrozen) _play();
   }
@@ -222,15 +225,12 @@ class _PaintTexture extends ChangeNotifier {
     if (_playing || stream == null || EmoteUrlProvider.paintsFrozen) return;
     _playing = true;
     stream.addListener(_listener);
-    _keepAlive?.dispose();
-    _keepAlive = null;
   }
 
-  /// Keeps the completer and its frame while nothing follows.
+  /// Detaches while nothing follows; the start handle keeps the completer.
   void _pause() {
     final stream = _stream;
     if (!_playing || stream == null) return;
-    _keepAlive ??= stream.completer?.keepAlive();
     stream.removeListener(_listener);
     _playing = false;
   }

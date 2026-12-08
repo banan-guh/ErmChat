@@ -442,6 +442,81 @@ void main() {
     ticker.removeListener(keepAlive);
   });
 
+  // A texture created while frozen holds no listener until the first thaw,
+  // so an eviction in between must not dispose its completer (which threw
+  // "Stream has been disposed" on the next thaw and freeze instead).
+  testWidgets('a paint texture evicted while frozen still thaws', (tester) async {
+    final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
+    const textureUrl = 'https://paint.test/evicted/2x.webp';
+    EmoteUrlProvider.debugFetchOverride = (_) async => webp;
+    final images = EmoteImages();
+    final service = SevenTvPaintService(gqlQuery: (_) async => null, images: images)..enabled = true;
+    addTearDown(() {
+      EmoteUrlProvider.debugFetchOverride = null;
+      EmoteUrlProvider.applyPaintFreeze(false);
+      service.dispose();
+      PaintingBinding.instance.imageCache
+        ..clearLiveImages()
+        ..clear();
+    });
+    const paint = SevenTvPaint(
+      id: 'e',
+      name: 'e',
+      layers: [
+        SevenTvImagePaintLayer(
+          images: [SevenTvPaintImage(url: textureUrl, width: 128, height: 128, scale: 2)],
+          opacity: 1,
+        ),
+      ],
+      shadows: [],
+    );
+    final layer = paint.layers.single as SevenTvImagePaintLayer;
+    final key = EmoteUrlProvider(textureUrl, images: images, exactTiming: true);
+
+    Future<void> run(int ticks) async {
+      for (var i = 0; i < ticks; i++) {
+        await tester.pump(const Duration(milliseconds: 70));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
+      }
+    }
+
+    EmoteUrlProvider.applyPaintFreeze(true);
+    service.frameTicker(paint);
+
+    // Wait until the first frame is cached, so the eviction below drops a
+    // live completer instead of racing the load.
+    for (var i = 0; i < 50; i++) {
+      if (PaintingBinding.instance.imageCache.statusForKey(key).keepAlive) break;
+      await tester.pump(const Duration(milliseconds: 70));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
+    }
+    expect(
+      PaintingBinding.instance.imageCache.statusForKey(key).keepAlive,
+      isTrue,
+      reason: 'the paint never finished loading',
+    );
+
+    PaintingBinding.instance.imageCache.evict(key);
+    await run(3);
+
+    expect(
+      () => EmoteUrlProvider.applyPaintFreeze(false),
+      returnsNormally,
+      reason: 'thawing an evicted paint threw Stream has been disposed',
+    );
+    await run(10);
+    final shown = service.imageFor(layer);
+    expect(shown, isNotNull, reason: 'an evicted paint resumes after thaw');
+
+    expect(
+      () => EmoteUrlProvider.applyPaintFreeze(true),
+      returnsNormally,
+      reason: 'refreezing an evicted paint threw Stream has been disposed',
+    );
+    await run(3);
+    expect(identical(service.imageFor(layer), shown), isTrue, reason: 'a refrozen paint holds its frame');
+  });
+
   testWidgets('a throttled paint never stalls for seconds', (tester) async {
     final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
     EmoteUrlProvider.debugFetchOverride = (_) async => webp;
