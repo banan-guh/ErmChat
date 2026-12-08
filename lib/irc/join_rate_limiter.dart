@@ -58,6 +58,11 @@ class JoinRateLimiter {
   final _bypassRoles = <IrcSocketRole>{};
   // Completed units: prevents re-joining on socket bounce.
   final _completed = <String, DateTime>{};
+
+  /// Channel that jumps the queue on every pump tick (the visible one).
+  /// Set by the connection owner; null disables. Tokens and batching still
+  /// apply, so priority only reorders, never sends extra.
+  String? Function()? priority;
   static const _completionMemory = Duration(seconds: 90);
 
   /// Tokens available right now (fractional), capped at [capacity].
@@ -180,6 +185,16 @@ class JoinRateLimiter {
     if (_queue.isEmpty) {
       _stop();
       return;
+    }
+    // The visible channel joins first on boot, reconnect, and bulk adds,
+    // wherever it sits in the queue.
+    final preferred = priority?.call();
+    if (preferred != null) {
+      final index = _queue.indexWhere((unit) => unit.channel == preferred);
+      if (index > 0) {
+        final unit = _queue.removeAt(index);
+        _queue.insert(0, unit);
+      }
     }
     final head = _queue.first;
     final handler = _handlers[head.role];

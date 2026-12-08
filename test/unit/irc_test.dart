@@ -1047,6 +1047,23 @@ void main() {
   });
 
   group('JOIN bypass roles', () {
+    test('the priority channel jumps the queue without sending extra', () async {
+      final limiter = JoinRateLimiter(capacity: 20, batchSize: 6);
+      final sent = <List<String>>[];
+      limiter.registerHandler(IrcSocketRole.read, (batch) {
+        sent.add(batch);
+        return true;
+      });
+      limiter.priority = () => 'c';
+      for (final c in ['a', 'b', 'c', 'd']) {
+        limiter.enqueue(c, IrcSocketRole.read);
+      }
+      await Future.delayed(Duration.zero);
+      expect(sent, hasLength(1), reason: 'one tick still sends one batch');
+      expect(sent.single.first, 'c', reason: 'visible channel joins first');
+      expect(sent.single.toSet(), {'a', 'b', 'c', 'd'});
+      limiter.clear();
+    });
     test('only bypass roles skip token waits', () async {
       for (final (bypass, expected) in [
         (true, ['a', 'b', 'c']),

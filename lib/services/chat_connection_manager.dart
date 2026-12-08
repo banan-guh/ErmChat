@@ -174,7 +174,11 @@ class ChatConnectionConfig {
 }
 
 class ChatConnectionManager {
-  ChatConnectionManager(this.config);
+  ChatConnectionManager(this.config) {
+    // The visible channel jumps the JOIN queue on every pump tick, so boot,
+    // reconnect, and bulk adds all serve what the user is looking at first.
+    config.services.joinBudget?.priority = config.bridge.getSelectedChannel;
+  }
 
   final ChatConnectionConfig config;
 
