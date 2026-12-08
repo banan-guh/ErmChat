@@ -391,8 +391,7 @@ class TwitchAuth extends ChangeNotifier {
     _clearActive();
     notifyListeners();
     try {
-      await _deleteKey(_kPendingToken);
-      await _writeKey(_kActiveLogin, _kAnonymousLogin);
+      await Future.wait([_deleteKey(_kPendingToken), _writeKey(_kActiveLogin, _kAnonymousLogin)]);
     } catch (e) {
       // A newer credential superseded this switch; its save covers the store.
       if (accessToken != null) {
