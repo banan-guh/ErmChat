@@ -220,14 +220,17 @@ class TwitchAuth extends ChangeNotifier {
   }
 
   Future<void> load() async {
+    final sw = Stopwatch()..start();
     // The three reads are independent, so one batch costs one round trip
     // instead of two. Earlier writes drain first; a fresh boot has none.
     await _storageQueue;
+    final queuedMs = sw.elapsedMilliseconds;
     final results = await Future.wait([
       _storage.read(key: _kAccounts),
       _storage.read(key: _kActiveLogin),
       _storage.read(key: _kPendingToken),
     ]);
+    final readMs = sw.elapsedMilliseconds - queuedMs;
     accounts = _decodeAccounts(results[0]);
 
     if (accounts.isNotEmpty) {
@@ -235,11 +238,15 @@ class TwitchAuth extends ChangeNotifier {
       if (activeLogin == _kAnonymousLogin) {
         // Explicit anonymous choice: stay logged out, keep the registry.
         _clearActive();
+        debugPrint('[account] load anonymous queue=${queuedMs}ms reads=${readMs}ms total=${sw.elapsedMilliseconds}ms');
         return;
       }
       var active = (activeLogin != null && activeLogin.isNotEmpty) ? _byLogin(activeLogin) : null;
       active ??= accounts.first;
       _applyAccount(active);
+      debugPrint(
+        '[account] load queue=${queuedMs}ms reads=${readMs}ms decode+apply=${sw.elapsedMilliseconds - queuedMs - readMs}ms total=${sw.elapsedMilliseconds}ms accounts=${accounts.length}',
+      );
       return;
     }
 
@@ -252,6 +259,7 @@ class TwitchAuth extends ChangeNotifier {
         userId = null;
       }
     }
+    debugPrint('[account] load no-accounts queue=${queuedMs}ms reads=${readMs}ms total=${sw.elapsedMilliseconds}ms');
   }
 
   /// Web session captured with a login, held until [setUser] names its
@@ -360,12 +368,14 @@ class TwitchAuth extends ChangeNotifier {
   }
 
   Future<void> switchTo(String login) async {
+    final sw = Stopwatch()..start();
     final account = _byLogin(login);
     if (account == null) return;
     if (account.login.toLowerCase() == this.login?.toLowerCase()) {
       // Already active: no writes and no fanout. Still await the queue so
       // earlier saves land before this returns, as before.
       await _storageQueue;
+      debugPrint('[account] switchTo $login already-active queue=${sw.elapsedMilliseconds}ms');
       return;
     }
     // The UI and pipeline move on the notify below; the save lands after.
@@ -378,6 +388,7 @@ class TwitchAuth extends ChangeNotifier {
     notifyListeners();
     try {
       await Future.wait([_writeKey(_kActiveLogin, login), _deleteKey(_kPendingToken)]);
+      debugPrint('[account] switchTo $login save=${sw.elapsedMilliseconds}ms');
     } catch (e) {
       // A newer switch superseded this one; its own save covers the store.
       if (accessToken != token) {
@@ -427,6 +438,7 @@ class TwitchAuth extends ChangeNotifier {
   }
 
   Future<void> removeAccount(String login) async {
+    final sw = Stopwatch()..start();
     final wasActive = login.toLowerCase() == this.login?.toLowerCase();
     accounts.removeWhere((account) => account.login.toLowerCase() == login.toLowerCase());
     if (accounts.isEmpty) {
@@ -444,6 +456,7 @@ class TwitchAuth extends ChangeNotifier {
       await _saveAccounts();
     }
     notifyListeners();
+    debugPrint('[account] removeAccount $login total=${sw.elapsedMilliseconds}ms');
   }
 
   /// Disconnects the active account, or cancels a pending login.

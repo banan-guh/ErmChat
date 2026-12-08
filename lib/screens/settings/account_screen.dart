@@ -50,6 +50,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _loadConnectedLogin() async {
+    final sw = Stopwatch()..start();
     final auth = widget.twitchAuth;
     if (!auth.isConfigured) return;
     // Attribute the resolution to the credential it was made with so a slow
@@ -58,6 +59,7 @@ class _AccountScreenState extends State<AccountScreen> {
     String? login;
     try {
       final user = await _twitchApi.getCurrentUser(auth);
+      debugPrint('[account] resolve current user=${sw.elapsedMilliseconds}ms');
       login = user?['login'];
       if (login != null && login.isNotEmpty) {
         // Keep the saved account's avatar fresh on every resolution.
@@ -80,6 +82,7 @@ class _AccountScreenState extends State<AccountScreen> {
   /// keeps the active account's live session, or seeds its saved one when the
   /// jar is empty, so Twitch redirects straight back with a fresh token.
   Future<void> _startOAuth({bool adding = false}) async {
+    final sw = Stopwatch()..start();
     setState(() {
       _authState = _AuthState.waiting;
       _authError = null;
@@ -122,6 +125,7 @@ class _AccountScreenState extends State<AccountScreen> {
         logDebug('[Account] web session prepare failed: $e');
       }
     }
+    debugPrint('[account] oauth prepare webview=${sw.elapsedMilliseconds}ms');
     final token = starter != null
         ? await starter()
         : await TwitchOAuth.startFlow(
@@ -131,6 +135,7 @@ class _AccountScreenState extends State<AccountScreen> {
             forceVerify: !live && saved == null,
             l: l,
           );
+    debugPrint('[account] oauth flow done=${sw.elapsedMilliseconds}ms (includes user time in webview)');
     final signedIn = token != null && token.isNotEmpty;
     // A cancelled or failed add hands the jar back to the active account.
     if (adding && !signedIn && starter == null) {
@@ -207,7 +212,9 @@ class _AccountScreenState extends State<AccountScreen> {
 
   /// The token's own login, or null when validate cannot tell (offline).
   Future<String?> _tokenLogin(String token) async {
+    final sw = Stopwatch()..start();
     final v = await _twitchApi.validateToken(widget.twitchAuth, token: token);
+    debugPrint('[account] validate token=${sw.elapsedMilliseconds}ms');
     final login = v?.login.trim() ?? '';
     return login.isEmpty ? null : login;
   }
@@ -232,12 +239,15 @@ class _AccountScreenState extends State<AccountScreen> {
   /// session to put back after a cancelled add, or the saved one when the jar
   /// is empty.
   Future<String?> _captureActiveSession() async {
+    final sw = Stopwatch()..start();
     final active = widget.twitchAuth.activeAccount;
     if (active == null) return null;
     try {
       final live = await TwitchLoginPage.captureSession().timeout(const Duration(seconds: 3), onTimeout: () => null);
+      debugPrint('[account] capture session=${sw.elapsedMilliseconds}ms hit=${live != null}');
       if (live != null) {
         await widget.twitchAuth.setWebCookies(active.login, live);
+        debugPrint('[account] capture save total=${sw.elapsedMilliseconds}ms');
         return live;
       }
     } catch (e) {
