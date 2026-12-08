@@ -54,7 +54,6 @@ void _residencyHarness() {
     EmoteUrlProvider.loadBackoff.clear();
     EmoteUrlProvider.applyGifsEnabled(true);
     EmoteUrlProvider.debugFetchOverride = (_) async => kiss;
-    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
 
     String cacheLine(String tag) {
       final c = PaintingBinding.instance.imageCache;
@@ -99,7 +98,7 @@ void _residencyHarness() {
       var total = 0;
       for (final u in urls) {
         final r = EmoteUrlProvider.debugRetainedBytes(u);
-        total += r.framesBytes + r.capturedBytes + (r.hasSeed ? canvasBytes : 0);
+        total += r.framesBytes + r.capturedBytes;
       }
       return total;
     }
@@ -143,18 +142,16 @@ void _residencyHarness() {
     }
     var framesBytes = 0;
     var capturedBytes = 0;
-    var seeds = 0;
     for (final u in keep) {
       final r = EmoteUrlProvider.debugRetainedBytes(u);
       framesBytes += r.framesBytes;
       capturedBytes += r.capturedBytes;
-      if (r.hasSeed) seeds++;
     }
     expect(framesBytes, n * kissMeta.frames.length * canvasBytes);
     expect(capturedBytes, 0);
     print(
       'R1 captured x$n: frames=${(framesBytes / 1024).toStringAsFixed(1)}KiB '
-      'captured=${capturedBytes}B seeds=$seeds '
+      'captured=${capturedBytes}B '
       'per-emote=${(framesBytes / n / 1024).toStringAsFixed(1)}KiB',
     );
     print(
@@ -176,12 +173,12 @@ void _residencyHarness() {
     final pCaptured = EmoteUrlProvider.capturedFrameCount(partial);
     print(
       'R1b mid-capture: framesBytes=${pr.framesBytes} capturedBytes=${pr.capturedBytes} '
-      'capturedCount=$pCaptured hasSeed=${pr.hasSeed} '
+      'capturedCount=$pCaptured '
       'hasFrames=${EmoteUrlProvider.hasFrames(partial)}',
     );
     print(
       'R1b overlap objects/emote: capturedClones=$pCaptured '
-      'seed=${pr.hasSeed ? 1 : 0} cache-current=1',
+      'cache-current=1',
     );
     allStreams[pIndex].removeListener(allListeners[pIndex]);
     // R2: scroll-away lifetime. 20 resolve, then detach 15.
@@ -203,7 +200,7 @@ void _residencyHarness() {
         final r = EmoteUrlProvider.debugRetainedBytes(u);
         print(
           'R2 missing $u capturedCount=${EmoteUrlProvider.capturedFrameCount(u)} '
-          'framesBytes=${r.framesBytes} hasSeed=${r.hasSeed} '
+          'framesBytes=${r.framesBytes} '
           'hasFrames=${EmoteUrlProvider.hasFrames(u)} currentFrame=${EmoteUrlProvider.currentFrame(u)} '
           'stream=${EmoteUrlProvider.debugStreamState(u)} '
           'backedOff=${EmoteUrlProvider.loadBackoff.isBlocked(u)}',
@@ -265,7 +262,7 @@ void _residencyHarness() {
     // resolves straight from cache (instant resume, no re-capture needed),
     // which is the common scroll-back path. Eviction forces the true resume
     // path: re-decode from the still-open codec.
-    await PaintingBinding.instance.imageCache.evict(EmoteUrlProvider(away.first, images: images));
+    PaintingBinding.instance.imageCache.evict(EmoteUrlProvider(away.first, images: images));
     attach(away.first);
     await pumpUntil(
       () => EmoteUrlProvider.isFullyCaptured(away.first),
