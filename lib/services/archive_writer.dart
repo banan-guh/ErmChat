@@ -366,6 +366,13 @@ class ArchiveWriter {
       var start = rows.first.timestampMs;
       var end = start;
       final minutes = <int, int>{};
+      final refs = replyRoots(rows);
+      // Row index of each ref key naming a row of this block, so the store
+      // records message locations without decoding the block it just packed.
+      final refRows = {
+        for (var i = 0; i < rows.length; i++)
+          if (rows[i].messageId case final id? when refs.containsKey(id)) id: i,
+      };
       for (final r in rows) {
         final t = r.timestampMs;
         if (t < start) start = t;
@@ -382,7 +389,8 @@ class ArchiveWriter {
           data: data,
           minutes: minutes,
           emoteDefs: defs,
-          refs: replyRoots(rows),
+          refs: refs,
+          refRows: refRows,
           words: {for (final r in rows) ...searchWords(r.text)},
           senders: {
             for (final r in rows)

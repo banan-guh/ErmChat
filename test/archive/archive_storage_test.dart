@@ -124,6 +124,7 @@ class _StartupStore implements ArchiveStore {
     required Map<int, int> minutes,
     Map<String, String> emoteDefs = const {},
     Map<String, ThreadRootRef> refs = const {},
+    Map<String, int> refRows = const {},
     Set<String>? words,
     Set<int>? senders,
     Set<int>? states,
@@ -1069,6 +1070,27 @@ void main() {
         isEmpty,
         reason: 'the first search\'s decoded lists answered the second',
       );
+      await store.close();
+    });
+
+    test('a search sees seals and bakes past its first run', () async {
+      final path = _newPath();
+      final (store, writer) = await fill(path);
+      final reader = _reader(store);
+      expect(textsOf(await reader.search(_channel, 'cat')), ['catjam again', 'catJAM vibing']);
+      writer.add(_channel, _msg(100)..text = 'catnip fresh');
+      await writer.flush();
+      expect(textsOf(await reader.search(_channel, 'cat')), [
+        'catnip fresh',
+        'catjam again',
+        'catJAM vibing',
+      ], reason: 'a seal after the first search stayed cached');
+      await store.addEdits(_channel, [_id(100)], ArchiveEdit.remove);
+      expect(await store.bakeEdits(), 1);
+      expect(textsOf(await reader.search(_channel, 'cat')), [
+        'catjam again',
+        'catJAM vibing',
+      ], reason: 'a bake after the search stayed cached');
       await store.close();
     });
 
@@ -2355,6 +2377,68 @@ void main() {
       await store.close();
     });
 
+    test('a merge rewrites recorded locations with the merged block', () async {
+      final path = _newPath();
+      final store = await _open(path, now: () => _t0.add(const Duration(hours: 2)));
+      final writer = _writer(store, sealCount: 4);
+      // Two small threaded blocks where each reply's parent sits in its own
+      // block, so both blocks record locations.
+      Future<void> thread(int base, String root) async {
+        writer.add(_channel, _msg(base, tsMs: _t0.millisecondsSinceEpoch + base * 1000)..text = 'root $base');
+        for (var i = 1; i <= 3; i++) {
+          writer.add(
+            _channel,
+            _msg(
+                base + i,
+                tsMs: _t0.millisecondsSinceEpoch + (base + i) * 1000,
+                replyToUser: 'rootuser',
+                replyToText: 'root $base',
+              )
+              ..replyToParentId = _id(base)
+              ..replyThreadRootId = root,
+          );
+        }
+        await writer.flush();
+      }
+
+      await thread(10, _id(10));
+      await thread(20, _id(20));
+      for (final root in [_id(10), _id(20)]) {
+        expect(await store.threadBlocks(_channel, root), hasLength(1));
+      }
+      expect(await store.compact(_t0.add(const Duration(hours: 2))), 1, reason: 'the two small blocks did not merge');
+      final merged = await store.threadBlocks(_channel, _id(10));
+      expect(merged, hasLength(1));
+      expect(await store.threadBlocks(_channel, _id(20)), merged, reason: 'the merged block lost a thread');
+      expect(await store.blockAt(_channel, merged.single), isNotNull);
+      final recent = await store.recentThreads(_channel, _t0.subtract(const Duration(seconds: 1)));
+      expect({for (final r in recent) r.rootId}, {_id(10), _id(20)});
+      final check = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+      final locs = await check.rawQuery('SELECT block_id, row_idx FROM ref_ids WHERE channel = ?', [_channel]);
+      await check.close();
+      expect(locs, hasLength(2), reason: 'the merge dropped recorded locations');
+      expect(
+        {for (final r in locs) r['block_id']},
+        {merged.single},
+        reason: 'recorded locations still name the merged-away blocks',
+      );
+      final kept = await databaseFactoryFfi.openDatabase(path);
+      var hits = 0;
+      for (final loc in locs) {
+        final b = await kept.rawQuery('SELECT data FROM blocks WHERE id = ?', [loc['block_id']]);
+        final rows = ArchiveBlock.decode(b.first['data']! as Uint8List);
+        if (rows[loc['row_idx']! as int].messageId case final id? when id == _id(10) || id == _id(20)) hits++;
+      }
+      await kept.close();
+      expect(hits, 2, reason: 'a rewritten location names the wrong row');
+      expect(
+        [for (final m in await _reader(store).threadRows(_channel, _id(10))) m.messageId],
+        [_id(11), _id(12), _id(13)],
+        reason: 'the merged thread lost replies',
+      );
+      await store.close();
+    });
+
     test('a bake keeps its block indexed and drops a removed reply', () async {
       final (store, _) = await _sealedReplies(_newPath(), count: 4);
       expect(await store.threadBlocks(_channel, _id(0)), hasLength(1));
@@ -2384,6 +2468,331 @@ void main() {
       expect(await _orphanThreadRefs(path), isEmpty, reason: 'an emptied block left its refs in the index');
     });
 
+    test('a v16 archive gains the integer thread index on open', () async {
+      final now = DateTime.now().toUtc();
+      final path = _newPath();
+      // Seal two blocks of a live thread plus one old block, then roll the
+      // thread tables back to their v16 shapes with the same content a v16
+      // build would have sealed: previewed roots, per-block ref rows and one
+      // reply-parent row per referenced id.
+      var store = await _open(path, now: () => now);
+      var writer = _writer(store, sealCount: 4);
+      final t0 = now.subtract(const Duration(hours: 2)).millisecondsSinceEpoch;
+      final oldTs = now.subtract(const Duration(days: 40)).millisecondsSinceEpoch;
+      writer.add(_channel, _msg(0, tsMs: t0)..text = 'root text');
+      for (var i = 1; i <= 3; i++) {
+        writer.add(
+          _channel,
+          _msg(i, tsMs: t0 + i * 1000, replyToUser: 'rootuser', replyToText: 'root text')
+            ..replyToParentId = _id(0)
+            ..replyThreadRootId = _id(0),
+        );
+      }
+      await writer.flush();
+      for (var i = 4; i <= 7; i++) {
+        writer.add(
+          _channel,
+          _msg(i, tsMs: t0 + 3600000 + i * 1000, replyToUser: 'rootuser', replyToText: 'root text')
+            ..replyToParentId = _id(0)
+            ..replyThreadRootId = _id(0),
+        );
+      }
+      await writer.flush();
+      writer.add(
+        _channel,
+        _msg(8, tsMs: oldTs, replyToUser: 'rootuser', replyToText: 'old root')
+          ..replyToParentId = _id(9)
+          ..replyThreadRootId = _id(9),
+      );
+      await writer.flush();
+      await store.close();
+
+      final db = await databaseFactoryFfi.openDatabase(path);
+      final blocks = await db.rawQuery('SELECT id, channel, data FROM blocks ORDER BY id');
+      await db.execute('DROP TABLE thread_refs');
+      await db.execute('DROP TABLE thread_roots');
+      await db.execute('DROP TABLE ref_ids');
+      await db.execute(
+        'CREATE TABLE thread_refs(channel TEXT NOT NULL, root_id TEXT NOT NULL, block_id INTEGER NOT NULL, '
+        'ts INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(channel, root_id, block_id)) WITHOUT ROWID',
+      );
+      await db.execute(
+        'CREATE TABLE thread_roots(channel TEXT NOT NULL, root_id TEXT NOT NULL, author TEXT NOT NULL, '
+        'preview TEXT NOT NULL, PRIMARY KEY(channel, root_id)) WITHOUT ROWID',
+      );
+      await db.execute(
+        'CREATE TABLE ref_ids(channel TEXT NOT NULL, message_id TEXT NOT NULL, ts INTEGER NOT NULL DEFAULT 0, '
+        'PRIMARY KEY(channel, message_id)) WITHOUT ROWID',
+      );
+      final seen = <String>{};
+      final maxTs = <String, int>{};
+      for (final b in blocks) {
+        for (final MapEntry(key: uuid, value: r) in replyRoots(ArchiveBlock.decode(b['data']! as Uint8List)).entries) {
+          if ((r.author.isNotEmpty || r.preview.isNotEmpty) && seen.add('${b['channel']}$uuid')) {
+            await db.rawInsert('INSERT INTO thread_roots(channel, root_id, author, preview) VALUES(?, ?, ?, ?)', [
+              b['channel'],
+              uuid,
+              r.author,
+              r.preview,
+            ]);
+          }
+          await db.rawInsert('INSERT INTO thread_refs(channel, root_id, block_id, ts, count) VALUES(?, ?, ?, ?, ?)', [
+            b['channel'],
+            uuid,
+            b['id'],
+            r.ts,
+            r.count,
+          ]);
+          final held = maxTs[uuid];
+          if (held == null || r.ts > held) maxTs[uuid] = r.ts;
+        }
+      }
+      for (final MapEntry(key: uuid, value: ts) in maxTs.entries) {
+        await db.rawInsert('INSERT INTO ref_ids(channel, message_id, ts) VALUES(?, ?, ?)', [_channel, uuid, ts]);
+      }
+      await db.execute("DELETE FROM meta WHERE key = 'last_prune'");
+      await db.execute('PRAGMA user_version = 16');
+      await db.close();
+
+      store = await _open(path, now: () => now);
+      final check = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+      final version = (await check.rawQuery('PRAGMA user_version')).first.values.first;
+      final names = [
+        for (final r in await check.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'"))
+          r['name']! as String,
+      ];
+      final refs = [for (final c in await check.rawQuery('PRAGMA table_info(thread_refs)')) c['name']];
+      final roots = [for (final c in await check.rawQuery('PRAGMA table_info(thread_roots)')) c['name']];
+      final rids = [for (final c in await check.rawQuery('PRAGMA table_info(ref_ids)')) c['name']];
+      await check.close();
+      expect(version, ArchiveStore.schemaVersion);
+      expect(names, containsAll(['thread_roots', 'thread_refs', 'ref_ids']));
+      expect(names, everyElement(isNot(endsWith('_new'))), reason: 'transient tables stayed behind');
+      expect(refs, containsAll(['channel', 'thread_root', 'block_id', 'ts', 'count']));
+      expect(roots, containsAll(['id', 'channel', 'root_uuid', 'author', 'preview']));
+      expect(rids, containsAll(['channel', 'block_id', 'row_idx', 'ts']));
+      // The live thread resolves identically; the old one pruned away.
+      final live = await store.newestBlocks(_channel, 100);
+      expect(await store.threadBlocks(_channel, _id(0)), [for (final b in live.reversed) b.key]);
+      final recent = await store.recentThreads(_channel, now.subtract(const Duration(days: 1)));
+      expect([(recent.single.rootId, recent.single.replies)], [(_id(0), 7)]);
+      expect(recent.single.author, 'rootuser', reason: 'the preview did not survive the rekey');
+      expect(await store.threadBlocks(_channel, _id(9)), isEmpty);
+      expect(
+        [for (final m in await _reader(store).threadRows(_channel, _id(0))) m.messageId],
+        [for (var i = 1; i <= 7; i++) _id(i)],
+      );
+      // Every recorded location names a referenced row.
+      final kept = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+      final locs = await kept.rawQuery('SELECT block_id, row_idx FROM ref_ids WHERE channel = ?', [_channel]);
+      await kept.close();
+      expect(locs, isNotEmpty, reason: 'the migration indexed no locations');
+      final decoded = await databaseFactoryFfi.openDatabase(path);
+      final valid = {
+        for (final r in await decoded.rawQuery(
+          "SELECT DISTINCT t.thread_root AS id FROM thread_refs t JOIN thread_roots r ON r.id = t.thread_root",
+        ))
+          r['id'],
+      };
+      var hits = 0;
+      for (final loc in locs) {
+        final b = await decoded.rawQuery('SELECT data FROM blocks WHERE id = ?', [loc['block_id']]);
+        final rows = ArchiveBlock.decode(b.first['data']! as Uint8List);
+        final row = rows[loc['row_idx']! as int];
+        final root = await decoded.rawQuery('SELECT id FROM thread_roots WHERE channel = ? AND root_uuid = ?', [
+          _channel,
+          row.messageId,
+        ]);
+        if (root.isNotEmpty && valid.contains(root.first['id'])) hits++;
+      }
+      await decoded.close();
+      expect(hits, locs.length, reason: 'a recorded location names the wrong row');
+      await store.close();
+    });
+
+    test('pruning drops thread refs whose block is already gone', () async {
+      final path = _newPath();
+      final now = DateTime.utc(2026, 10, 1);
+      final store = await _open(path, now: () => now);
+      final writer = _writer(store, sealCount: 4);
+      // One old block, pruned below, and one live thread.
+      for (var i = 0; i < 4; i++) {
+        writer.add(_channel, _msg(i, tsMs: DateTime.utc(2026, 8, 1).millisecondsSinceEpoch + i * 1000));
+      }
+      for (var i = 10; i < 14; i++) {
+        writer.add(
+          _channel,
+          _msg(i, replyToUser: 'rootuser', replyToText: 'root text')
+            ..replyToParentId = _id(9)
+            ..replyThreadRootId = _id(9),
+        );
+      }
+      await writer.flush();
+      // A ref whose block is gone but whose reply is still new: retention
+      // keeps it by time, so only the pruned-block sweep removes it.
+      final db = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+      await db.rawInsert('INSERT OR IGNORE INTO thread_roots(channel, root_uuid, author, preview) VALUES(?, ?, ?, ?)', [
+        _channel,
+        _id(8),
+        '',
+        '',
+      ]);
+      final orphanId =
+          (await db.rawQuery('SELECT id FROM thread_roots WHERE channel = ? AND root_uuid = ?', [
+                _channel,
+                _id(8),
+              ])).first['id']!
+              as int;
+      await db.rawInsert('INSERT INTO thread_refs(channel, thread_root, block_id, ts, count) VALUES(?, ?, ?, ?, ?)', [
+        _channel,
+        orphanId,
+        999999,
+        now.millisecondsSinceEpoch,
+        3,
+      ]);
+      await db.close();
+      expect(await store.prune(now), 1, reason: 'the old block stayed');
+      expect(await store.threadBlocks(_channel, _id(8)), isEmpty, reason: 'a pruned block kept its thread ref');
+      expect(
+        [for (final r in await store.recentThreads(_channel, DateTime.utc(2026, 9, 30))) r.rootId],
+        [_id(9)],
+        reason: 'a pruned block kept its thread in the Active list',
+      );
+      await store.close();
+    });
+
+    /// Seeds two single-block threads: B past the reply window but kept, C
+    /// live, plus a moderation range over B. The clock starts early enough
+    /// that the open prunes nothing, so the test drives the prune itself.
+    Future<ArchiveStore> seedWindowThreads(String path, DateTime now) async {
+      final store = await _open(path, now: () => now.subtract(const Duration(days: 9, hours: 23)));
+      final writer = _writer(store, sealCount: 4);
+      var n = 0;
+      Future<void> thread(String root, Duration age) async {
+        final ts = now.subtract(age).millisecondsSinceEpoch;
+        for (var i = 0; i < 4; i++, n++) {
+          writer.add(
+            _channel,
+            _msg(n, tsMs: ts + i * 1000, replyToUser: 'rootuser', replyToText: 'root text')
+              ..replyToParentId = root
+              ..replyThreadRootId = root,
+          );
+        }
+        await writer.flush();
+      }
+
+      await thread(_id(10), const Duration(days: 10));
+      await thread(_id(11), const Duration(hours: 1));
+      final bTs = now.subtract(const Duration(days: 10)).millisecondsSinceEpoch;
+      await store.addModeration(_channel, 'troll', bTs, bTs + 1000);
+      return store;
+    }
+
+    test('prune drops thread data past the reply window, keeps the rest', () async {
+      final now = _t0;
+      final path = _newPath();
+      final store = await seedWindowThreads(path, now);
+      final bTs = now.subtract(const Duration(days: 10)).millisecondsSinceEpoch;
+      // The setup really indexed both threads before the prune runs.
+      expect(await store.threadBlocks(_channel, _id(10)), hasLength(1));
+      expect(await store.prune(now), 0, reason: 'no block is past retention');
+      // Blocks, minutes and moderation keep full retention.
+      expect(
+        [for (final b in await store.blocksAround(_channel, bTs, 0, 0)) b.count],
+        [4],
+        reason: 'the kept thread lost its block',
+      );
+      final minutes = await store.minuteCounts(_channel, bTs ~/ 60000 - 1, bTs ~/ 60000 + 1);
+      expect(minutes.fold<int>(0, (n, m) => n + m.count), 4, reason: 'the kept thread lost its minutes');
+      expect(
+        await store.moderation(_channel, bTs - 1, bTs + 2000),
+        hasLength(1),
+        reason: 'the kept thread lost its moderation',
+      );
+      // Only the live thread lists and opens.
+      expect(
+        [for (final r in await store.recentThreads(_channel, now.subtract(const Duration(days: 11)))) r.rootId],
+        [_id(11)],
+        reason: 'a dead thread stayed in the Active list',
+      );
+      expect(await store.threadBlocks(_channel, _id(10)), isEmpty, reason: 'a dead thread kept its refs');
+      expect(await store.threadBlocks(_channel, _id(11)), hasLength(1));
+      final db = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+      final kept = await db.rawQuery(
+        'SELECT DISTINCT r.root_uuid AS uuid FROM thread_roots r WHERE r.channel = ? AND EXISTS ('
+        'SELECT 1 FROM thread_refs t WHERE t.thread_root = r.id)',
+        [_channel],
+      );
+      await db.close();
+      expect([for (final r in kept) r['uuid']], [_id(11)], reason: 'a dead thread stayed referenced');
+      await store.close();
+    });
+
+    test('backfill skips threads past the reply window', () async {
+      final now = _t0;
+      final path = _newPath();
+      final store = await seedWindowThreads(path, now);
+      await store.close();
+      // Flag every block unindexed with its index rows still in place, as an
+      // upgrade that predates the window rule would find them.
+      final db = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+      await db.rawUpdate('UPDATE blocks SET threads = 0');
+      await db.rawDelete("DELETE FROM meta WHERE key = 'indexed_version'");
+      await db.rawDelete('DELETE FROM thread_refs');
+      await db.rawDelete('DELETE FROM thread_roots');
+      await db.close();
+
+      final again = await _open(path, now: () => now);
+      // The open pruned the dead thread first, and the backfill must not
+      // remake it: only the live thread comes back.
+      expect(await again.backfillThreads(), 0, reason: 'the backfill remade a pruned thread');
+      expect(await again.threadBlocks(_channel, _id(10)), isEmpty, reason: 'the backfill remade a pruned thread');
+      expect(await again.threadBlocks(_channel, _id(11)), hasLength(1));
+      expect(
+        [for (final r in await again.recentThreads(_channel, now.subtract(const Duration(days: 11)))) r.rootId],
+        [_id(11)],
+      );
+      await again.close();
+    });
+
+    test('a saved old thread survives the thread prune', () async {
+      final now = _t0;
+      final path = _newPath();
+      final store = await seedWindowThreads(path, now);
+      final reader = _reader(store);
+      final before = [for (final m in await reader.threadRows(_channel, _id(11))) m.text];
+      final oldTs = now.subtract(const Duration(days: 40)).millisecondsSinceEpoch;
+      await store.putThread(
+        StoredThread(
+          channel: _channel,
+          rootId: _id(99),
+          login: 'alice',
+          author: 'rootuser',
+          preview: 'root text',
+          savedAtMs: oldTs,
+        ),
+        [
+          StoredThreadMessage(
+            channel: _channel,
+            rootId: _id(99),
+            messageId: _id(200),
+            ts: oldTs,
+            data: ArchiveBlock.encode([ArchiveRow(timestampMs: oldTs, text: 'saved old', messageId: _id(200))]),
+          ),
+        ],
+      );
+      expect(await store.prune(now), 0, reason: 'no block is past retention');
+      expect(
+        [for (final m in await reader.threadRows(_channel, _id(11))) m.text],
+        before,
+        reason: 'the window thread changed across the prune',
+      );
+      expect(await store.threadBlocks(_channel, _id(11)), hasLength(1));
+      expect([for (final t in await store.savedThreads()) t.rootId], [_id(99)], reason: 'the saved thread pruned away');
+      expect([for (final m in await store.threadMessages(_channel, _id(99))) m.messageId], [_id(200)]);
+      await store.close();
+    });
+
     test('a pre-index database gains the thread tables on open', () async {
       final path = _newPath();
       final store = await _open(path);
@@ -2402,8 +2811,8 @@ void main() {
       final roots = [for (final c in await check.rawQuery('PRAGMA table_info(thread_roots)')) c['name']];
       final blocks = [for (final c in await check.rawQuery('PRAGMA table_info(blocks)')) c['name']];
       await check.close();
-      expect(refs, containsAll(['channel', 'root_id', 'block_id', 'ts', 'count']));
-      expect(roots, containsAll(['channel', 'root_id', 'author', 'preview']));
+      expect(refs, containsAll(['channel', 'thread_root', 'block_id', 'ts', 'count']));
+      expect(roots, containsAll(['id', 'channel', 'root_uuid', 'author', 'preview']));
       expect(blocks, contains('threads'));
       await again.close();
     });
@@ -2433,10 +2842,13 @@ void main() {
 
       Future<void> expectIndexed(String why) async {
         final check = await databaseFactoryFfi.openDatabase(path);
-        final refs = await check.rawQuery('SELECT root_id, count FROM thread_refs ORDER BY block_id');
+        final refs = await check.rawQuery(
+          'SELECT r.root_uuid AS uuid, t.count AS count FROM thread_refs t '
+          'JOIN thread_roots r ON r.id = t.thread_root ORDER BY t.block_id',
+        );
         final flags = await check.rawQuery('SELECT threads FROM blocks');
         await check.close();
-        expect([for (final r in refs) (r['root_id'], r['count'])], [(_id(0), 4), (_id(0), 4)], reason: why);
+        expect([for (final r in refs) (r['uuid'], r['count'])], [(_id(0), 4), (_id(0), 4)], reason: why);
         expect(flags.every((f) => f['threads'] == 1), isTrue);
       }
 
@@ -2454,6 +2866,64 @@ void main() {
       await expectIndexed('upkeep restored the replies of both blocks');
     });
 
+    test('a reindex replaces stale roots instead of doubling them', () async {
+      final path = _newPath();
+      final (store, _) = await _sealedReplies(path, count: 4);
+      await store.close();
+      // A partial upgrade left every block flagged unindexed with its old
+      // roots still in place and overstated.
+      final db = await databaseFactoryFfi.openDatabase(path);
+      await db.rawUpdate('UPDATE blocks SET threads = 0');
+      await db.rawUpdate('UPDATE thread_refs SET count = count + 10');
+      await db.close();
+
+      final again = await _open(path, now: () => _t0);
+      // The flags alone do not trigger a backfill on open, so run the pass.
+      expect(await again.backfillThreads(), 1);
+      final recent = await _recent(again);
+      expect(recent.single.replies, 4, reason: 'stale counts survived the reindex');
+      expect(await again.threadBlocks(_channel, _id(0)), hasLength(1), reason: 'stale roots doubled');
+      await again.close();
+    });
+
+    test('a big backfill runs in the background and thread reads wait for it', () async {
+      final path = _newPath();
+      final (store, _) = await _sealedReplies(path, count: 200, sealCount: 4);
+      await store.close();
+      // Flag every block unindexed with its rows still in place.
+      final db = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+      await db.rawUpdate('UPDATE blocks SET words = NULL, senders = NULL, states = NULL, threads = 0');
+      await db.rawDelete("DELETE FROM meta WHERE key = 'indexed_version'");
+      await db.rawDelete('DELETE FROM thread_refs');
+      await db.rawDelete('DELETE FROM thread_roots');
+      await db.close();
+
+      final oldLimit = ArchiveStore.backfillSyncLimit;
+      ArchiveStore.backfillSyncLimit = 0;
+      try {
+        final again = await _open(path, now: () => _t0);
+        var done = false;
+        final waiting = again.backfillDone.then((_) => done = true);
+        // The open returned while 100 unindexed blocks still wait.
+        expect(done, isFalse, reason: 'a big backfill held the open');
+        // Thread reads wait for the thread phase instead of missing rows,
+        // and search matches unindexed blocks until their lists land.
+        expect(await again.threadBlocks(_channel, _id(0)), hasLength(50));
+        expect((await _recent(again)).single.replies, 200);
+        expect(await _reader(again).search(_channel, 'number', limit: 500), hasLength(200));
+        await again.backfillDone;
+        expect(done, isTrue);
+        await waiting;
+        final check = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+        final version = await check.rawQuery("SELECT value FROM meta WHERE key = 'indexed_version'");
+        await check.close();
+        expect(version.single['value'], '${ArchiveStore.schemaVersion}');
+        await again.close();
+      } finally {
+        ArchiveStore.backfillSyncLimit = oldLimit;
+      }
+    });
+
     test('open sweeps thread refs whose block is gone', () async {
       final path = _newPath();
       final now = _keptNow();
@@ -2464,9 +2934,19 @@ void main() {
       Future<void> seedOrphan(int blockId) async {
         final db = await databaseFactoryFfi.openDatabase(path);
         await db.rawInsert(
-          'INSERT INTO thread_refs(channel, root_id, block_id, ts, count) '
+          'INSERT OR IGNORE INTO thread_roots(channel, root_uuid, author, preview) VALUES(?, ?, ?, ?)',
+          [_channel, _id(9), '', ''],
+        );
+        final rootId =
+            (await db.rawQuery('SELECT id FROM thread_roots WHERE channel = ? AND root_uuid = ?', [
+                  _channel,
+                  _id(9),
+                ])).first['id']!
+                as int;
+        await db.rawInsert(
+          'INSERT INTO thread_refs(channel, thread_root, block_id, ts, count) '
           'VALUES(?, ?, ?, ?, ?)',
-          [_channel, _id(9), blockId, _t0.millisecondsSinceEpoch, 1],
+          [_channel, rootId, blockId, _t0.millisecondsSinceEpoch, 1],
         );
         await db.close();
       }
@@ -2480,7 +2960,13 @@ void main() {
       await second.close();
       final check = await databaseFactoryFfi.openDatabase(path);
       expect(
-        [for (final r in await check.rawQuery('SELECT root_id FROM thread_refs')) r['root_id']],
+        [
+          for (final r in await check.rawQuery(
+            'SELECT r.root_uuid AS uuid FROM thread_refs t '
+            'JOIN thread_roots r ON r.id = t.thread_root',
+          ))
+            r['uuid'],
+        ],
         [_id(0)],
         reason: 'the orphan went and the live ref stayed',
       );
@@ -2491,7 +2977,7 @@ void main() {
       final third = await _open(path, now: () => now);
       await third.close();
       final after = await databaseFactoryFfi.openDatabase(path);
-      final roots = await after.rawQuery('SELECT root_id FROM thread_refs');
+      final roots = await after.rawQuery('SELECT thread_root FROM thread_refs');
       await after.close();
       expect(roots, hasLength(2), reason: 'a swept database scanned again');
     });

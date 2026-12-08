@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math';
@@ -95,7 +96,7 @@ class _ChannelTables {
 class ArchiveStore {
   ArchiveStore._(this._db, this._now);
 
-  static const int schemaVersion = 16;
+  static const int schemaVersion = 17;
   static const Duration defaultRetention = Duration(days: 30);
 
   /// How long chat stays before pruning. The History settings set it, and
@@ -180,6 +181,10 @@ class ArchiveStore {
         // reads block data. Version 15 marks blocks whose reply roots are in
         // the thread index, so blocks sealed before it can be indexed. Version
         // 16 covers moderation reads by channel and overlapping time range.
+        // Version 17 rekeys the thread index from UUID text to integers:
+        // roots gain stable ids, refs and reply parents point at them and
+        // at message locations. Only the reply window is reindexed; older
+        // threads prune away.
         onUpgrade: (db, from, to) async {
           if (from < 9) {
             await db.execute('ALTER TABLE moderation ADD COLUMN at_ts INTEGER');
@@ -191,6 +196,7 @@ class ArchiveStore {
           if (from < 14) await _createBlockTimeIndex(db);
           if (from < 15) await _addThreadFlag(db);
           if (from < 16) await _createModerationIndex(db);
+          if (from < 17) await _migrateThreadIndex(db);
         },
       ),
     );
@@ -219,8 +225,21 @@ class ArchiveStore {
         logDebug('[Archive] repaired $healedStreams streams');
       }
       if (store._indexedVersion != schemaVersion) {
-        await store._backfillIndexes();
-        await store._saveIndexedVersion();
+        if (await store._backfillOverLimit()) {
+          // A big archive indexes in the background, so the open returns
+          // for the first frame. Thread reads wait for the thread phase;
+          // search stays correct throughout.
+          unawaited(
+            store._runBackfill().then<void>(
+              (_) {},
+              onError: (Object e) {
+                logDebug('[Archive] background backfill failed: $e');
+              },
+            ),
+          );
+        } else {
+          await store._runBackfill();
+        }
       }
       logDebug('[Archive] database $openMs, indexes ${sw.elapsedMilliseconds - openMs}ms', persist: false);
       await store.pruneIfDue();
@@ -235,12 +254,73 @@ class ArchiveStore {
     }
   }
 
-  /// Indexes blocks sealed before their index existed. Runs only from
-  /// [open] when the schema moved, so an upgrade is indexed before the first
-  /// read rather than during upkeep.
-  Future<void> _backfillIndexes() async {
-    await backfillWords();
-    await backfillThreads();
+  /// Unindexed blocks up to which an open backfills synchronously. Past it
+  /// the open returns and the backfill finishes in the background, so an
+  /// upgrade never holds the first frame on a big archive. Tests lower it
+  /// to force the background path.
+  static int backfillSyncLimit = 256;
+
+  /// The backfill now running, if any, so an open and upkeep never index
+  /// the same blocks twice.
+  Future<void>? _backfillRunning;
+
+  /// Released when the thread index is complete. Thread reads wait on it,
+  /// so they never mistake a half-indexed archive for a complete one. The
+  /// search index needs no wait: unindexed blocks match every search until
+  /// their lists land.
+  Completer<void>? _threadsGate;
+
+  /// Completes when no index backfill is running.
+  Future<void> get backfillDone => _backfillRunning ?? Future<void>.value();
+
+  /// Indexes every unindexed block, 64 at a time, then records the indexed
+  /// version. Callers share one run: a second caller joins the first one.
+  Future<void> _runBackfill() async {
+    final running = _backfillRunning;
+    if (running != null) return running;
+    final loop = _backfillLoop();
+    _backfillRunning = loop;
+    try {
+      await loop;
+    } finally {
+      _backfillRunning = null;
+    }
+  }
+
+  /// One backfill pass: the thread index first, releasing thread reads when
+  /// it lands, then the word index, then the version. A crash leaves flags
+  /// behind, so the next open resumes where this one stopped. A failed run
+  /// releases the gate too and logs, and the next open or upkeep retries;
+  /// reads between the failure and the retry may see a partial index.
+  Future<void> _backfillLoop() async {
+    _threadsGate ??= Completer<void>();
+    try {
+      while (await backfillThreadsChunk() > 0) {}
+    } finally {
+      _threadsGate?.complete();
+      _threadsGate = null;
+    }
+    var did = _indexedVersion != schemaVersion;
+    while (await backfillWordsChunk() > 0) {
+      did = true;
+    }
+    if (did) {
+      await _saveIndexedVersion();
+      _indexedVersion = schemaVersion;
+    }
+  }
+
+  /// Whether more blocks wait for an index than [backfillSyncLimit] covers.
+  Future<bool> _backfillOverLimit() async {
+    // Old unindexed blocks need no thread index (see backfillThreadsChunk),
+    // so only recent ones count toward the background threshold.
+    final cutoff = _now().subtract(threadReplyWindow).millisecondsSinceEpoch;
+    final r = await _db.rawQuery(
+      'SELECT (SELECT COUNT(*) FROM blocks WHERE words IS NULL OR senders IS NULL OR states IS NULL) AS w, '
+      '(SELECT COUNT(*) FROM blocks WHERE threads = 0 AND end_ts >= ?) AS t',
+      [cutoff],
+    );
+    return (r.first['w']! as int) + (r.first['t']! as int) > backfillSyncLimit;
   }
 
   /// Carries the prune clock and the indexed schema version across launches.
@@ -313,10 +393,16 @@ class ArchiveStore {
   /// deleted a merged or emptied block without its refs. Runs once, before
   /// the first read, so no lookup meets a dead id again. A ref whose block
   /// still exists, kept days included, stays.
-  Future<void> _sweepThreadRefs() => _db.rawDelete(
-    'DELETE FROM thread_refs WHERE NOT EXISTS ('
-    'SELECT 1 FROM blocks b WHERE b.id = thread_refs.block_id)',
-  );
+  Future<void> _sweepThreadRefs() async {
+    await _db.rawDelete(
+      'DELETE FROM thread_refs WHERE NOT EXISTS ('
+      'SELECT 1 FROM blocks b WHERE b.id = thread_refs.block_id)',
+    );
+    await _db.rawDelete(
+      'DELETE FROM ref_ids WHERE NOT EXISTS ('
+      'SELECT 1 FROM blocks b WHERE b.id = ref_ids.block_id)',
+    );
+  }
 
   Future<void> _saveIndexedVersion() => _saveMeta('indexed_version', '$schemaVersion');
 
@@ -348,8 +434,9 @@ class ArchiveStore {
            who INTEGER NOT NULL, look INTEGER NOT NULL,
            PRIMARY KEY(channel, id)) WITHOUT ROWID''',
       '''CREATE TABLE ref_ids(
-           channel TEXT NOT NULL, message_id TEXT NOT NULL,
-           PRIMARY KEY(channel, message_id)) WITHOUT ROWID''',
+           channel TEXT NOT NULL, block_id INTEGER NOT NULL,
+           row_idx INTEGER NOT NULL, ts INTEGER NOT NULL,
+           PRIMARY KEY(channel, block_id, row_idx)) WITHOUT ROWID''',
       '''CREATE TABLE streams(
            stream_id TEXT PRIMARY KEY,
            channel TEXT NOT NULL,
@@ -376,8 +463,8 @@ class ArchiveStore {
     await _addBlockFlags(db);
     await _addThreadFlag(db);
     await _createSearchIndex(db);
-    await _createThreadIndex(db);
-    await _createThreadRoots(db);
+    await _createThreadIndexV17(db);
+    await _createThreadRootsV17(db);
     await _createEdits(db);
     await _addUpkeepColumns(db);
     await _createObservations(db);
@@ -479,11 +566,9 @@ class ArchiveStore {
   );
 
   /// Per block: the user states its rows name (`states`), so pruning the user
-  /// tables reads small lists. Per reply root: the time of the newest reply
-  /// to it (`ts`), so the reference ages out with that reply.
+  /// tables reads small lists.
   static Future<void> _addUpkeepColumns(Database db) async {
     await db.execute('ALTER TABLE blocks ADD COLUMN states BLOB');
-    await db.execute('ALTER TABLE ref_ids ADD COLUMN ts INTEGER NOT NULL DEFAULT 0');
   }
 
   /// Saved threads live in their own tables, so block retention never
@@ -527,6 +612,148 @@ class ArchiveStore {
          channel TEXT NOT NULL, root_id TEXT NOT NULL,
          author TEXT NOT NULL, preview TEXT NOT NULL,
          PRIMARY KEY(channel, root_id)) WITHOUT ROWID''');
+  }
+
+  /// Thread roots keyed by stable integer ids (AUTOINCREMENT, so a deleted
+  /// id is never reused by a later thread). The UUID stays as a plain
+  /// column: the UI, panels and decoded rows keep using it.
+  static Future<void> _createThreadRootsV17(Database db) => db.execute('''CREATE TABLE IF NOT EXISTS thread_roots(
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         channel TEXT NOT NULL, root_uuid TEXT NOT NULL,
+         author TEXT NOT NULL, preview TEXT NOT NULL,
+         UNIQUE(channel, root_uuid))''');
+
+  /// Reply roots by block, pointing at the roots table instead of naming
+  /// UUID text: each root's newest reply time (`ts`) and how many times the
+  /// block replies to it (`count`).
+  static Future<void> _createThreadIndexV17(Database db) async {
+    await db.execute('''CREATE TABLE IF NOT EXISTS thread_refs(
+         channel TEXT NOT NULL, thread_root INTEGER NOT NULL,
+         block_id INTEGER NOT NULL, ts INTEGER NOT NULL, count INTEGER NOT NULL,
+         PRIMARY KEY(channel, thread_root, block_id)) WITHOUT ROWID''');
+    await db.execute('CREATE INDEX IF NOT EXISTS thread_refs_by_ts ON thread_refs(channel, ts)');
+  }
+
+  /// Rebuilds the thread index with integer keys: roots gain stable ids,
+  /// refs point at them, and reply parents are located by block and row
+  /// instead of UUID text. Only blocks within the reply window are decoded;
+  /// older threads prune away anyway. Old tables missing (a build that never
+  /// sealed threads, or a rolled-back schema) leave empty new tables behind.
+  static Future<void> _migrateThreadIndex(Database db) async {
+    // Already migrated (e.g. an upgrade that wrote its tables but not its
+    // version): the new shapes are in place.
+    final migrated = await db.rawQuery("SELECT name FROM pragma_table_info('thread_roots') WHERE name = 'root_uuid'");
+    if (migrated.isNotEmpty) return;
+    // Transient tables from a run that never finished swap cleanly away.
+    await db.execute('DROP TABLE IF EXISTS thread_refs_new');
+    await db.execute('DROP TABLE IF EXISTS thread_roots_new');
+    await db.execute('DROP TABLE IF EXISTS ref_ids_new');
+    await db.execute('''CREATE TABLE thread_roots_new(
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         channel TEXT NOT NULL, root_uuid TEXT NOT NULL,
+         author TEXT NOT NULL, preview TEXT NOT NULL,
+         UNIQUE(channel, root_uuid))''');
+    await db.execute('''CREATE TABLE thread_refs_new(
+         channel TEXT NOT NULL, thread_root INTEGER NOT NULL,
+         block_id INTEGER NOT NULL, ts INTEGER NOT NULL, count INTEGER NOT NULL,
+         PRIMARY KEY(channel, thread_root, block_id)) WITHOUT ROWID''');
+    await db.execute('''CREATE TABLE ref_ids_new(
+         channel TEXT NOT NULL, block_id INTEGER NOT NULL,
+         row_idx INTEGER NOT NULL, ts INTEGER NOT NULL,
+         PRIMARY KEY(channel, block_id, row_idx)) WITHOUT ROWID''');
+    final old = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('thread_refs', 'thread_roots', 'ref_ids')",
+    );
+    final have = {for (final r in old) r['name']! as String};
+    if (have.contains('thread_roots') && await _hasColumn(db, 'thread_roots', 'root_id')) {
+      // Previews first so the first direct reply keeps them, then every
+      // other referenced id with an empty preview.
+      await db.execute(
+        'INSERT OR IGNORE INTO thread_roots_new(channel, root_uuid, author, preview) '
+        'SELECT channel, root_id, author, preview FROM thread_roots',
+      );
+    }
+    if (have.contains('thread_refs') && await _hasColumn(db, 'thread_refs', 'root_id')) {
+      await db.execute(
+        'INSERT OR IGNORE INTO thread_roots_new(channel, root_uuid, author, preview) '
+        "SELECT DISTINCT channel, root_id, '', '' FROM thread_refs",
+      );
+    }
+    if (have.contains('ref_ids') && await _hasColumn(db, 'ref_ids', 'message_id')) {
+      await db.execute(
+        'INSERT OR IGNORE INTO thread_roots_new(channel, root_uuid, author, preview) '
+        "SELECT DISTINCT channel, message_id, '', '' FROM ref_ids",
+      );
+    }
+    if (have.contains('thread_refs') && await _hasColumn(db, 'thread_refs', 'root_id')) {
+      await db.execute(
+        'INSERT OR IGNORE INTO thread_refs_new(channel, thread_root, block_id, ts, count) '
+        'SELECT t.channel, r.id, t.block_id, t.ts, t.count FROM thread_refs t '
+        'JOIN thread_roots_new r ON r.channel = t.channel AND r.root_uuid = t.root_id',
+      );
+    }
+    // Locations of referenced messages: decode blocks within the reply
+    // window and record where each referenced id lives. Older threads are
+    // pruned next run, so decoding them only remakes what prune deletes.
+    final keyTs = <(String, String), int>{};
+    if (have.contains('thread_refs') && await _hasColumn(db, 'thread_refs', 'root_id')) {
+      for (final r in await db.rawQuery(
+        'SELECT channel, root_id, MAX(ts) AS ts FROM thread_refs GROUP BY channel, root_id',
+      )) {
+        keyTs[(r['channel']! as String, r['root_id']! as String)] = r['ts']! as int;
+      }
+    }
+    if (have.contains('ref_ids') && await _hasColumn(db, 'ref_ids', 'message_id')) {
+      for (final r in await db.rawQuery('SELECT channel, message_id, ts FROM ref_ids')) {
+        final key = (r['channel']! as String, r['message_id']! as String);
+        final ts = r['ts']! as int;
+        final held = keyTs[key];
+        if (held == null || ts > held) keyTs[key] = ts;
+      }
+    }
+    if (keyTs.isNotEmpty) {
+      final cutoff = DateTime.now().toUtc().subtract(threadReplyWindow).millisecondsSinceEpoch;
+      final uuids = {for (final k in keyTs.keys) k.$2};
+      var after = 0;
+      while (true) {
+        final blocks = await db.rawQuery(
+          'SELECT id, channel, data FROM blocks WHERE id > ? AND end_ts >= ? ORDER BY id LIMIT 64',
+          [after, cutoff],
+        );
+        if (blocks.isEmpty) break;
+        final datas = [for (final b in blocks) b['data']! as Uint8List];
+        final found = await Isolate.run(() => blockRefRows(datas, uuids));
+        final batch = db.batch();
+        for (var i = 0; i < blocks.length; i++) {
+          final channel = blocks[i]['channel']! as String;
+          final blockId = blocks[i]['id']! as int;
+          for (final (uuid, rowIdx) in found[i]) {
+            batch.rawInsert('INSERT OR IGNORE INTO ref_ids_new(channel, block_id, row_idx, ts) VALUES(?, ?, ?, ?)', [
+              channel,
+              blockId,
+              rowIdx,
+              keyTs[(channel, uuid)],
+            ]);
+          }
+        }
+        await batch.commit(noResult: true);
+        after = blocks.last['id']! as int;
+      }
+    }
+    await db.execute('DROP TABLE IF EXISTS thread_refs');
+    await db.execute('DROP TABLE IF EXISTS thread_roots');
+    await db.execute('DROP TABLE IF EXISTS ref_ids');
+    await db.execute('ALTER TABLE thread_refs_new RENAME TO thread_refs');
+    await db.execute('ALTER TABLE thread_roots_new RENAME TO thread_roots');
+    await db.execute('ALTER TABLE ref_ids_new RENAME TO ref_ids');
+    await db.execute('CREATE INDEX thread_refs_by_ts ON thread_refs(channel, ts)');
+  }
+
+  /// Whether [table] carries [column], so a migration touching an older or
+  /// rolled-back schema skips the tables it cannot read.
+  static Future<bool> _hasColumn(Database db, String table, String column) async {
+    final info = await db.rawQuery('PRAGMA table_info($table)');
+    return info.any((c) => c['name'] == column);
   }
 
   static Future<void> _createModeration(Database db) async {
@@ -649,6 +876,7 @@ class ArchiveStore {
       _vocab = null;
       _vocabChecked = null;
       _searchIndex.clear();
+      _searchCache = null;
       _reads.clear();
       _maxSpan.clear();
       _lastUpkeep = null;
@@ -865,7 +1093,8 @@ class ArchiveStore {
   /// Stores one sealed block, any user rows not yet saved for [channel], and
   /// the per-minute counts, in one transaction. [minutes] maps epoch minute to
   /// the number of rows the block adds, [refs] each reply root to its newest
-  /// reply's time and the number of replies, and [states] the user states the
+  /// reply's time and the number of replies, [refRows] the row index of each
+  /// ref key naming a row of this block, and [states] the user states the
   /// rows name.
   Future<void> appendBlock({
     required String channel,
@@ -876,6 +1105,7 @@ class ArchiveStore {
     required Map<int, int> minutes,
     Map<String, String> emoteDefs = const {},
     Map<String, ThreadRootRef> refs = const {},
+    Map<String, int> refRows = const {},
     Set<String>? words,
     Set<int>? senders,
     Set<int>? states,
@@ -890,6 +1120,7 @@ class ArchiveStore {
     final ids = words == null ? null : v.assign(words);
     try {
       await _db.transaction((txn) async {
+        final rootIds = await _ensureRootIds(txn, channel, refs.keys);
         final b = txn.batch();
         if (v.length > first) {
           b.insert('vocab', {
@@ -929,14 +1160,16 @@ class ArchiveStore {
           'end_ts': endTs,
           'count': count,
           'data': data,
-          'refs': 1,
+          // Complete when every ref names a row of this block; older
+          // parents resolve through the thread index join at strip time.
+          'refs': refs.keys.every(refRows.containsKey) ? 1 : 0,
           'threads': 1,
           'words': ids == null ? null : encodeWordList(ids),
           'senders': senders == null ? null : encodeWordList(senders),
           'states': states == null ? null : encodeWordList(states),
         });
-        _putThreadRefs(b, channel, blockId, refs);
-        _putRefs(b, channel, refs);
+        _putThreadRefs(b, channel, blockId, refs, rootIds);
+        _putRefLocations(b, channel, blockId, refs, refRows);
         for (final e in emoteDefs.entries) {
           b.insert('emote_defs', {
             'channel': channel,
@@ -954,6 +1187,7 @@ class ArchiveStore {
         }
         await b.commit(noResult: true);
       });
+      _invalidateSearch();
     } catch (_) {
       v.truncate(first);
       rethrow;
@@ -969,31 +1203,86 @@ class ArchiveStore {
 
   /// Records [refs] against [blockId]; the root row carries the author and
   /// preview when the reply had them.
-  static void _putThreadRefs(Batch b, String channel, int blockId, Map<String, ThreadRootRef> refs) {
+  static Future<Map<String, int>> _ensureRootIds(Transaction txn, String channel, Iterable<String> uuids) async {
+    final distinct = uuids.toSet().toList();
+    if (distinct.isEmpty) return const {};
+    // One statement per root: row values stay out for old platform SQLite.
+    final batch = txn.batch();
+    for (final uuid in distinct) {
+      batch.rawInsert('INSERT OR IGNORE INTO thread_roots(channel, root_uuid, author, preview) VALUES(?, ?, ?, ?)', [
+        channel,
+        uuid,
+        '',
+        '',
+      ]);
+    }
+    await batch.commit(noResult: true);
+    final out = <String, int>{};
+    // SQLite caps bound parameters; stay well under it.
+    for (var i = 0; i < distinct.length; i += 500) {
+      final part = distinct.sublist(i, min(i + 500, distinct.length));
+      for (final r in await txn.rawQuery(
+        'SELECT id, root_uuid FROM thread_roots WHERE channel = ? AND root_uuid IN '
+        '(${List.filled(part.length, '?').join(', ')})',
+        [channel, ...part],
+      )) {
+        out[r['root_uuid']! as String] = r['id']! as int;
+      }
+    }
+    return out;
+  }
+
+  /// Records [refs] against [blockId] under the roots in [ids]; the root row
+  /// carries the author and preview when the reply had them. The first
+  /// direct reply wins: a later one never overwrites its preview.
+  static void _putThreadRefs(
+    Batch b,
+    String channel,
+    int blockId,
+    Map<String, ThreadRootRef> refs,
+    Map<String, int> ids,
+  ) {
     for (final MapEntry(key: root, value: r) in refs.entries) {
       b.rawInsert(
-        'INSERT OR IGNORE INTO thread_refs(channel, root_id, block_id, ts, '
-        'count) VALUES(?, ?, ?, ?, ?)',
-        [channel, root, blockId, r.ts, r.count],
+        'INSERT OR IGNORE INTO thread_refs(channel, thread_root, block_id, ts, count) VALUES(?, ?, ?, ?, ?)',
+        [channel, ids[root], blockId, r.ts, r.count],
       );
       if (r.author.isNotEmpty || r.preview.isNotEmpty) {
-        b.rawInsert(
-          'INSERT OR IGNORE INTO thread_roots(channel, root_id, author, '
-          'preview) VALUES(?, ?, ?, ?)',
-          [channel, root, r.author, r.preview],
-        );
+        b.rawUpdate('UPDATE thread_roots SET author = ?, preview = ? WHERE id = ? AND author = ? AND preview = ?', [
+          r.author,
+          r.preview,
+          ids[root],
+          '',
+          '',
+        ]);
       }
     }
   }
 
-  /// Records reply roots with the time of their newest reply.
-  static void _putRefs(Batch b, String channel, Map<String, ThreadRootRef> refs) {
+  /// Records the locations of the reply roots in [rows] against [blockId],
+  /// so stripping keeps exactly those rows. Roots naming older blocks are
+  /// skipped: their ids either left with the block or resolve through the
+  /// thread index join when a strip reads them.
+  static void _putRefLocations(
+    Batch b,
+    String channel,
+    int blockId,
+    Map<String, ThreadRootRef> refs,
+    Map<String, int> rows,
+  ) {
     for (final MapEntry(key: id, value: r) in refs.entries) {
-      b.rawInsert('INSERT OR IGNORE INTO ref_ids(channel, message_id, ts) VALUES(?, ?, ?)', [channel, id, r.ts]);
+      final row = rows[id];
+      if (row == null) continue;
+      b.rawInsert('INSERT OR IGNORE INTO ref_ids(channel, block_id, row_idx, ts) VALUES(?, ?, ?, ?)', [
+        channel,
+        blockId,
+        row,
+        r.ts,
+      ]);
       b.rawUpdate(
-        'UPDATE ref_ids SET ts = ? WHERE channel = ? AND message_id = ? '
+        'UPDATE ref_ids SET ts = ? WHERE channel = ? AND block_id = ? AND row_idx = ? '
         'AND ts < ?',
-        [r.ts, channel, id, r.ts],
+        [r.ts, channel, blockId, row, r.ts],
       );
     }
   }
@@ -1026,43 +1315,97 @@ class ArchiveStore {
 
   static Future<_Vocab> _vocabOffIsolate(List<(int, Uint8List)> chunks) => Isolate.run(() => _Vocab.fromChunks(chunks));
 
+  /// Indexes up to [limit] blocks sealed before the index existed, or whose
+  /// lists are missing, and lists their user states. Returns blocks indexed.
+  Future<int> backfillWordsChunk({int limit = 64}) async {
+    final blocks = await _db.rawQuery(
+      'SELECT id, channel, data FROM blocks '
+      'WHERE words IS NULL OR senders IS NULL OR states IS NULL LIMIT $limit',
+    );
+    if (blocks.isEmpty) return 0;
+    final found = await _wordsOffIsolate([for (final block in blocks) block['data']! as Uint8List]);
+    final senders = await _sendersOf(blocks, found);
+    await _withVocab((vocab) async {
+      final firstNew = vocab.length;
+      final words = [for (final f in found) encodeWordList(vocab.assign(f.words))];
+      try {
+        await _db.transaction((txn) async {
+          final batch = txn.batch();
+          if (vocab.length > firstNew) {
+            batch.insert('vocab', {'first': firstNew, 'words': encodeVocabChunk(vocab.from(firstNew))});
+          }
+          for (var i = 0; i < blocks.length; i++) {
+            batch.rawUpdate(
+              'UPDATE blocks SET words = ?, senders = ?, states = ? '
+              'WHERE id = ?',
+              [words[i], senders[i], encodeWordList(found[i].all), blocks[i]['id']],
+            );
+          }
+          await batch.commit(noResult: true);
+          _invalidateSearch();
+        });
+      } catch (_) {
+        vocab.truncate(firstNew);
+        rethrow;
+      }
+    });
+    return blocks.length;
+  }
+
   /// Indexes blocks sealed before the index existed, or whose lists are
   /// missing, and lists their user states. Returns blocks indexed.
   Future<int> backfillWords() async {
     var done = 0;
     while (true) {
-      final blocks = await _db.rawQuery(
-        'SELECT id, channel, data FROM blocks '
-        'WHERE words IS NULL OR senders IS NULL OR states IS NULL LIMIT 64',
-      );
-      if (blocks.isEmpty) return done;
-      final found = await _wordsOffIsolate([for (final block in blocks) block['data']! as Uint8List]);
-      final senders = await _sendersOf(blocks, found);
-      await _withVocab((vocab) async {
-        final firstNew = vocab.length;
-        final words = [for (final f in found) encodeWordList(vocab.assign(f.words))];
-        try {
-          await _db.transaction((txn) async {
-            final batch = txn.batch();
-            if (vocab.length > firstNew) {
-              batch.insert('vocab', {'first': firstNew, 'words': encodeVocabChunk(vocab.from(firstNew))});
-            }
-            for (var i = 0; i < blocks.length; i++) {
-              batch.rawUpdate(
-                'UPDATE blocks SET words = ?, senders = ?, states = ? '
-                'WHERE id = ?',
-                [words[i], senders[i], encodeWordList(found[i].all), blocks[i]['id']],
-              );
-            }
-            await batch.commit(noResult: true);
-          });
-        } catch (_) {
-          vocab.truncate(firstNew);
-          rethrow;
-        }
-      });
-      done += blocks.length;
+      final n = await backfillWordsChunk();
+      if (n == 0) return done;
+      done += n;
     }
+  }
+
+  /// Indexes reply roots for up to [limit] blocks sealed before the thread
+  /// index existed, and marks them done. Blocks older than the reply window
+  /// are skipped: pruning drops their roots, so indexing them only remakes
+  /// what the next prune deletes. Returns blocks indexed.
+  Future<int> backfillThreadsChunk({int limit = 64}) async {
+    final cutoff = _now().subtract(threadReplyWindow).millisecondsSinceEpoch;
+    final blocks = await _db.rawQuery(
+      'SELECT id, channel, data FROM blocks WHERE threads = 0 AND end_ts >= ? LIMIT $limit',
+      [cutoff],
+    );
+    if (blocks.isEmpty) return 0;
+    final found = await _threadRefsOffIsolate([for (final b in blocks) b['data']! as Uint8List]);
+    await _db.transaction((txn) async {
+      final batch = txn.batch();
+      // One delete for the batch: each single-block delete scans the whole
+      // channel's refs, while the rows removed are the same.
+      batch.rawDelete('DELETE FROM thread_refs WHERE block_id IN (${[for (final b in blocks) b['id']].join(',')})');
+      // One lookup per channel for the batch: roots repeat across blocks.
+      final byChannel = <String, Set<String>>{};
+      for (var i = 0; i < blocks.length; i++) {
+        (byChannel[blocks[i]['channel']! as String] ??= {}).addAll(found[i].refs.keys);
+      }
+      final rootIds = <String, Map<String, int>>{};
+      for (final entry in byChannel.entries) {
+        rootIds[entry.key] = await _ensureRootIds(txn, entry.key, entry.value);
+      }
+      for (var i = 0; i < blocks.length; i++) {
+        final id = blocks[i]['id']! as int;
+        final channel = blocks[i]['channel']! as String;
+        // A reindex replaces the block's old roots, so a baked edit that
+        // removed replies also drops their counts.
+        _putThreadRefs(batch, channel, id, found[i].refs, rootIds[channel]!);
+        // Locations of the roots naming this block's own rows; older
+        // parents resolve through the thread index join at strip time.
+        _putRefLocations(batch, channel, id, found[i].refs, found[i].rows);
+        batch.rawUpdate('UPDATE blocks SET threads = 1, refs = ? WHERE id = ?', [
+          found[i].refs.keys.every(found[i].rows.containsKey) ? 1 : 0,
+          id,
+        ]);
+      }
+      await batch.commit(noResult: true);
+    });
+    return blocks.length;
   }
 
   /// Indexes reply roots for blocks sealed before the thread index existed,
@@ -1070,38 +1413,30 @@ class ArchiveStore {
   Future<int> backfillThreads() async {
     var done = 0;
     while (true) {
-      final blocks = await _db.rawQuery('SELECT id, channel, data FROM blocks WHERE threads = 0 LIMIT 64');
-      if (blocks.isEmpty) return done;
-      final found = await _threadRefsOffIsolate([for (final b in blocks) b['data']! as Uint8List]);
-      await _db.transaction((txn) async {
-        final batch = txn.batch();
-        for (var i = 0; i < blocks.length; i++) {
-          final id = blocks[i]['id']! as int;
-          final channel = blocks[i]['channel']! as String;
-          // A reindex replaces the block's old roots, so a baked edit that
-          // removed replies also drops their counts.
-          batch.rawDelete('DELETE FROM thread_refs WHERE block_id = ?', [id]);
-          _putThreadRefs(batch, channel, id, found[i]);
-          batch.rawUpdate('UPDATE blocks SET threads = 1 WHERE id = ?', [id]);
-        }
-        await batch.commit(noResult: true);
-      });
-      done += blocks.length;
+      final n = await backfillThreadsChunk();
+      if (n == 0) return done;
+      done += n;
     }
   }
 
-  static Future<List<Map<String, ThreadRootRef>>> _threadRefsOffIsolate(List<Uint8List> blocks) =>
-      Isolate.run(() => [for (final b in blocks) blockThreadRefs(b)]);
+  static Future<List<({Map<String, ThreadRootRef> refs, Map<String, int> rows})>> _threadRefsOffIsolate(
+    List<Uint8List> blocks,
+  ) => Isolate.run(() => [for (final b in blocks) blockThreadRefsAndRows(b)]);
 
   /// Drops thread previews no index row names any more, left by retention or
-  /// a merge, and previews whose replies all left the window the Active list
-  /// reads. Opening an older thread reads its replies, so it needs no preview.
+  /// a merge. Previews whose replies all left the window go blank, but the
+  /// row stays: thread panels still match threads by their ids. Opening an
+  /// older thread reads its replies, so it needs no preview.
   Future<void> pruneThreadRoots() async {
     final since = _now().subtract(threadReplyWindow).millisecondsSinceEpoch;
     await _db.rawDelete(
       'DELETE FROM thread_roots WHERE NOT EXISTS ('
-      'SELECT 1 FROM thread_refs t WHERE t.channel = thread_roots.channel '
-      'AND t.root_id = thread_roots.root_id AND t.ts >= ?)',
+      'SELECT 1 FROM thread_refs t WHERE t.channel = thread_roots.channel AND t.thread_root = thread_roots.id)',
+    );
+    await _db.rawUpdate(
+      "UPDATE thread_roots SET author = '', preview = '' WHERE NOT EXISTS ("
+      'SELECT 1 FROM thread_refs t WHERE t.channel = thread_roots.channel AND t.thread_root = thread_roots.id '
+      'AND t.ts >= ?)',
       [since],
     );
   }
@@ -1154,37 +1489,68 @@ class ArchiveStore {
     if (channels.isEmpty || words == null && senders.isEmpty && system == null) {
       return const [];
     }
-    final hits = <({String channel, int id, int start, int end})>[];
-    // SQLite caps bound parameters; stay well under it.
-    for (var i = 0; i < channels.length; i += 500) {
-      final part = channels.sublist(i, min(i + 500, channels.length));
-      final where = [
-        'channel IN (${List.filled(part.length, '?').join(', ')})',
-        if (beforeTs != null) 'start_ts <= $beforeTs',
-        if (afterTs != null) 'end_ts >= $afterTs',
-      ].join(' AND ');
-      final r = await _db.rawQuery(
-        'SELECT channel, id, start_ts, end_ts, words, senders FROM blocks '
-        'WHERE $where',
-        part,
+    // Cached candidates are reused while no block or index list changed.
+    // Typing re-runs a search per keystroke over the same blocks, and a hit
+    // skips their fetch and decode. The generation covers this connection's
+    // writes; the change counter covers other connections (PRAGMA
+    // data_version does not move for this connection's own WAL commits).
+    final version = (await _db.rawQuery('PRAGMA data_version')).first.values.first as int;
+    final key = '${channels.join(',')}|$beforeTs|$afterTs';
+    final remembered = _searchCache;
+    late final List<({String channel, int id, int start, int end})> found;
+    late final List<Int32List?> indexWords;
+    late final List<Int32List?> indexSenders;
+    if (remembered != null && remembered.gen == _searchGen && remembered.version == version && remembered.key == key) {
+      found = remembered.blocks;
+      indexWords = remembered.words;
+      indexSenders = remembered.senders;
+    } else {
+      final rows = <Map<String, Object?>>[];
+      // SQLite caps bound parameters; stay well under it.
+      for (var i = 0; i < channels.length; i += 500) {
+        final part = channels.sublist(i, min(i + 500, channels.length));
+        final where = [
+          'channel IN (${List.filled(part.length, '?').join(', ')})',
+          if (beforeTs != null) 'start_ts <= $beforeTs',
+          if (afterTs != null) 'end_ts >= $afterTs',
+        ].join(' AND ');
+        rows.addAll(
+          await _db.rawQuery(
+            'SELECT channel, id, start_ts, end_ts, words, senders FROM blocks '
+            'WHERE $where',
+            part,
+          ),
+        );
+      }
+      final index = await _indexOf(channels, rows, whole: beforeTs == null && afterTs == null);
+      found = [
+        for (final r in rows)
+          (
+            channel: r['channel']! as String,
+            id: r['id']! as int,
+            start: r['start_ts']! as int,
+            end: r['end_ts']! as int,
+          ),
+      ];
+      indexWords = index.words;
+      indexSenders = index.senders;
+      _searchCache = (
+        key: key,
+        gen: _searchGen,
+        version: version,
+        blocks: found,
+        words: indexWords,
+        senders: indexSenders,
       );
-      final index = await _indexOf(part, r, whole: beforeTs == null && afterTs == null);
-      final want = [for (final row in r) senders[row['channel']]];
-      final hit = await Isolate.run(
-        () => matchBlocks(index.words, index.senders, words, want, both: both, wantSystem: system),
-      );
-      hits.addAll([
-        for (var j = 0; j < r.length; j++)
-          if (hit[j])
-            (
-              channel: r[j]['channel']! as String,
-              id: r[j]['id']! as int,
-              start: r[j]['start_ts']! as int,
-              end: r[j]['end_ts']! as int,
-            ),
-      ]);
     }
-    return hits;
+    final want = [for (final b in found) senders[b.channel]];
+    final matched = await Isolate.run(
+      () => matchBlocks(indexWords, indexSenders, words, want, both: both, wantSystem: system),
+    );
+    return [
+      for (var j = 0; j < found.length; j++)
+        if (matched[j]) (channel: found[j].channel, id: found[j].id, start: found[j].start, end: found[j].end),
+    ];
   }
 
   /// Decoded word and sender lists of searched blocks, by block id, with the
@@ -1195,6 +1561,20 @@ class ArchiveStore {
   /// Most blocks a search keeps decoded. Older accesses go first, so a long
   /// search over days of blocks stays flat. A dropped block decodes again.
   static const int searchIndexLimit = 1024;
+
+  /// Candidates of the last [searchBlocks] call, with the generation they
+  /// were read at. A repeat call at the same generation reuses them.
+  _SearchCache? _searchCache;
+
+  /// Bumped whenever blocks or their word, sender or state lists change. A
+  /// spurious bump only costs a refetch; a missed one would serve stale
+  /// candidates, so every path that inserts, deletes or rewrites those
+  /// calls [_invalidateSearch] once its write lands.
+  int _searchGen = 0;
+
+  /// Marks cached search candidates stale. Called after the write commits,
+  /// with no await between, so no search can slip into the gap.
+  void _invalidateSearch() => _searchGen++;
 
   /// The decoded lists of [rows], from [_searchIndex] while a block's bytes
   /// are unchanged. When [rows] are every block of [channels], blocks gone
@@ -1252,7 +1632,10 @@ class ArchiveStore {
   }
 
   /// Frees the decoded lists kept for searching.
-  void dropSearchIndex() => _searchIndex.clear();
+  void dropSearchIndex() {
+    _searchIndex.clear();
+    _searchCache = null;
+  }
 
   /// Channels with archived blocks.
   Future<List<String>> channels() async => [
@@ -1551,44 +1934,61 @@ class ArchiveStore {
 
   /// Block ids holding replies to [rootId] in [channel]. A ref left by a
   /// merged away block names no block and is skipped.
-  Future<List<int>> threadBlocks(String channel, String rootId) async => [
-    for (final r in await _db.rawQuery(
-      'SELECT t.block_id FROM thread_refs t JOIN blocks b ON b.id = t.block_id '
-      'WHERE t.channel = ? AND t.root_id = ?',
-      [channel, rootId],
-    ))
-      r['block_id']! as int,
-  ];
+  Future<List<int>> threadBlocks(String channel, String rootId) async {
+    final gate = _threadsGate;
+    if (gate != null) await gate.future;
+    final root = await _db.rawQuery('SELECT id FROM thread_roots WHERE channel = ? AND root_uuid = ?', [
+      channel,
+      rootId,
+    ]);
+    if (root.isEmpty) return const [];
+    final rootIdInt = root.first['id']! as int;
+    return [
+      for (final r in await _db.rawQuery(
+        'SELECT t.block_id FROM thread_refs t JOIN blocks b ON b.id = t.block_id '
+        'WHERE t.channel = ? AND t.thread_root = ?',
+        [channel, rootIdInt],
+      ))
+        r['block_id']! as int,
+    ];
+  }
 
   /// Roots with a reply at or after [since], most replies first and newest
-  /// activity breaking ties. A ref left by a merged away block names no
-  /// block and is skipped. [author] and [preview] come from the thread's
-  /// first direct reply. Single-reply roots are left out, matching the live
-  /// Active list.
+  /// activity breaking ties. Single-reply roots are left out, matching the
+  /// live Active list; pruned blocks lose their refs, so none surface here.
+  /// [author] and [preview] come from the thread's first direct reply.
   Future<List<({String rootId, int lastTs, int replies, String author, String preview})>> recentThreads(
     String channel,
     DateTime since, {
     int limit = 50,
-  }) async => [
-    for (final r in await _db.rawQuery(
-      'SELECT t.root_id, MAX(t.ts) AS last, SUM(t.count) AS replies, '
-      'r.author AS author, r.preview AS preview '
-      'FROM thread_refs t JOIN blocks b ON b.id = t.block_id '
-      'LEFT JOIN thread_roots r ON r.channel = t.channel '
-      'AND r.root_id = t.root_id '
-      'WHERE t.channel = ? AND t.ts >= ? GROUP BY t.root_id '
-      'HAVING SUM(t.count) > 2 '
-      'ORDER BY replies DESC, last DESC LIMIT ?',
-      [channel, since.millisecondsSinceEpoch, limit],
-    ))
-      (
-        rootId: r['root_id']! as String,
-        lastTs: r['last']! as int,
-        replies: r['replies']! as int,
-        author: r['author'] as String? ?? '',
-        preview: r['preview'] as String? ?? '',
-      ),
-  ];
+  }) async {
+    final gate = _threadsGate;
+    if (gate != null) await gate.future;
+    // The aggregate runs without its joins: previews of only the surviving
+    // roots are fetched after, instead of joining every ref's preview row.
+    // Retention pruning drops refs whose block is gone, so the blocks join
+    // that used to skip them reads nothing new.
+    final rows = await _db.rawQuery(
+      'SELECT g.root AS root, g.last AS last, g.replies AS replies, '
+      'r.root_uuid AS uuid, r.author AS author, r.preview AS preview '
+      'FROM (SELECT t.thread_root AS root, MAX(t.ts) AS last, SUM(t.count) AS replies '
+      'FROM thread_refs t WHERE t.channel = ? AND t.ts >= ? '
+      'GROUP BY t.thread_root HAVING SUM(t.count) > 2 '
+      'ORDER BY replies DESC, last DESC LIMIT ?) g '
+      'LEFT JOIN thread_roots r ON r.id = g.root AND r.channel = ?',
+      [channel, since.millisecondsSinceEpoch, limit, channel],
+    );
+    return [
+      for (final r in rows)
+        (
+          rootId: r['uuid'] as String? ?? '',
+          lastTs: r['last']! as int,
+          replies: r['replies']! as int,
+          author: r['author'] as String? ?? '',
+          preview: r['preview'] as String? ?? '',
+        ),
+    ];
+  }
 
   /// Up to [before] blocks older than the anchor, the anchor, and up to
   /// [after] newer, oldest first. The anchor is the last block starting at or
@@ -1909,7 +2309,7 @@ class ArchiveStore {
       case 2:
         await strip(now);
       case 3:
-        await _backfillIndexes();
+        await _runBackfill();
       case 4:
         await pruneThreadRoots();
       case 5:
@@ -2077,6 +2477,7 @@ class ArchiveStore {
       }
       await b.commit(noResult: true);
     });
+    _invalidateSearch();
     t.compact();
     saved.whoSaved = plan.whos.take(whoSaved).where((id) => id >= 0).length;
     saved.lookSaved = plan.looks.take(lookSaved).where((id) => id >= 0).length;
@@ -2180,17 +2581,18 @@ class ArchiveStore {
 
   /// Drops message ids from blocks wholly past the newest [keepIdRows] rows
   /// of their channel and older than [keepIdAge] (or past [keepIdMaxRows]),
-  /// keeping every id a reply references. A channel with references not yet
-  /// recorded waits. Returns blocks stripped.
+  /// keeping every id a reply references. Blocks the thread index never saw
+  /// keep their ids: without it no one can tell a reply parent from a plain
+  /// row. A channel with references not yet recorded waits. Returns blocks
+  /// stripped.
   Future<int> strip([DateTime? now]) async {
     final recent = (now ?? _now()).subtract(keepIdAge).millisecondsSinceEpoch;
     var stripped = 0;
-    final channels = await _db.rawQuery('SELECT channel, MIN(refs) AS r FROM blocks GROUP BY channel');
+    final channels = await _db.rawQuery('SELECT DISTINCT channel FROM blocks');
     for (final c in channels) {
-      if (c['r'] != 1) continue;
       final channel = c['channel']! as String;
       final blocks = await _db.rawQuery(
-        'SELECT id, count, stripped, end_ts FROM blocks WHERE channel = ? '
+        'SELECT id, count, stripped, threads, end_ts FROM blocks WHERE channel = ? '
         'ORDER BY end_ts DESC, id DESC',
         [channel],
       );
@@ -2198,15 +2600,26 @@ class ArchiveStore {
       var newer = 0;
       for (final b in blocks) {
         final young = (b['end_ts']! as int) >= recent;
-        if (newer >= keepIdRows && (!young || newer >= keepIdMaxRows) && b['stripped'] == 0) {
+        if (newer >= keepIdRows && (!young || newer >= keepIdMaxRows) && b['stripped'] == 0 && b['threads'] != 0) {
           targets.add(b['id']! as int);
         }
         newer += b['count']! as int;
       }
       if (targets.isEmpty) continue;
-      final keep = {
-        for (final r in await _db.rawQuery('SELECT message_id FROM ref_ids WHERE channel = ?', [channel]))
-          r['message_id']! as String,
+      // Rows the thread index still names, by location, plus every id a
+      // live thread references. The join covers parents sealed before their
+      // location was recorded.
+      final keepRows = <int, Set<int>>{};
+      for (final r in await _db.rawQuery('SELECT block_id, row_idx FROM ref_ids WHERE channel = ?', [channel])) {
+        (keepRows[r['block_id']! as int] ??= {}).add(r['row_idx']! as int);
+      }
+      final keepUuids = {
+        for (final r in await _db.rawQuery(
+          'SELECT DISTINCT r.root_uuid AS uuid FROM thread_roots r WHERE r.channel = ? AND EXISTS ('
+          'SELECT 1 FROM thread_refs t WHERE t.channel = r.channel AND t.thread_root = r.id)',
+          [channel],
+        ))
+          r['uuid']! as String,
       };
       for (var i = 0; i < targets.length; i += 64) {
         final part = targets.sublist(i, i + 64 > targets.length ? targets.length : i + 64);
@@ -2215,7 +2628,11 @@ class ArchiveStore {
           '(${List.filled(part.length, '?').join(', ')})',
           part,
         );
-        final out = await _stripOffIsolate([for (final row in r) row['data']! as Uint8List], keep);
+        final out = await _stripOffIsolate(
+          [for (final row in r) row['data']! as Uint8List],
+          [for (final row in r) keepRows[row['id']] ?? const <int>{}],
+          keepUuids,
+        );
         await _db.transaction((txn) async {
           final b = txn.batch();
           for (var k = 0; k < r.length; k++) {
@@ -2264,8 +2681,21 @@ class ArchiveStore {
       final removedMinutes = <int, int>{};
       if (blocks.isNotEmpty) {
         final results = await _bakeOffIsolate([for (final b in blocks) b['data']! as Uint8List], pending);
+        // The changed blocks rebuild their refs below; one delete covers them
+        // instead of scanning the channel's refs per block.
+        final changed = [
+          for (var i = 0; i < blocks.length; i++)
+            if (results[i].data != null) blocks[i]['id'] as int,
+        ];
         await _db.transaction((txn) async {
+          final rootIds = await _ensureRootIds(txn, channel, [
+            for (var i = 0; i < blocks.length; i++)
+              if (results[i].data != null) ...results[i].refs.keys,
+          ]);
           final b = txn.batch();
+          if (changed.isNotEmpty) {
+            b.rawDelete('DELETE FROM thread_refs WHERE channel = ? AND block_id IN (${changed.join(',')})', [channel]);
+          }
           for (var i = 0; i < blocks.length; i++) {
             final r = results[i];
             applied.addAll(r.applied);
@@ -2275,22 +2705,34 @@ class ArchiveStore {
               removedMinutes.update(e.key, (n) => n + e.value, ifAbsent: () => e.value);
             }
             if (r.data == null) continue;
+            final blockId = blocks[i]['id']! as int;
             // A block left with no rows goes, so paging never lands on it.
+            // Its recorded locations go with it.
             if (removed >= (blocks[i]['count']! as int)) {
-              b.rawDelete('DELETE FROM blocks WHERE id = ?', [blocks[i]['id']]);
-              b.rawDelete('DELETE FROM thread_refs WHERE channel = ? AND block_id = ?', [channel, blocks[i]['id']]);
+              b.rawDelete('DELETE FROM blocks WHERE id = ?', [blockId]);
+              b.rawDelete('DELETE FROM ref_ids WHERE channel = ? AND block_id = ?', [channel, blockId]);
               continue;
             }
             // The words and users of a removed row stay in the block's search
             // lists, so a stale list only makes search decode the block. Its
             // reply roots are rebuilt, since a thread panel would list them.
-            b.rawUpdate('UPDATE blocks SET data = ?, count = count - ? WHERE id = ?', [
-              r.data,
-              removed,
-              blocks[i]['id'],
-            ]);
-            b.rawDelete('DELETE FROM thread_refs WHERE block_id = ?', [blocks[i]['id']]);
-            _putThreadRefs(b, channel, blocks[i]['id'] as int, r.refs);
+            b.rawUpdate('UPDATE blocks SET data = ?, count = count - ? WHERE id = ?', [r.data, removed, blockId]);
+            // Dropped rows shift every later row down; recorded locations
+            // move with them so strip keeps the right rows. Descending order
+            // keeps the shifts from colliding with each other.
+            if (r.removedIdx.isNotEmpty) {
+              b.rawDelete(
+                'DELETE FROM ref_ids WHERE channel = ? AND block_id = ? AND row_idx IN (${r.removedIdx.join(',')})',
+                [channel, blockId],
+              );
+              for (final idx in r.removedIdx.toList()..sort((a, b) => b.compareTo(a))) {
+                b.rawUpdate(
+                  'UPDATE ref_ids SET row_idx = row_idx - 1 WHERE channel = ? AND block_id = ? AND row_idx > ?',
+                  [channel, blockId, idx],
+                );
+              }
+            }
+            _putThreadRefs(b, channel, blockId, r.refs, rootIds);
           }
           // A removed row leaves the block and its minute bucket, so the
           // activity rail stays exact.
@@ -2311,6 +2753,7 @@ class ArchiveStore {
           }
           await b.commit(noResult: true);
         });
+        if (changed.isNotEmpty) _invalidateSearch();
         baked += applied.length;
       }
       if (!whole) continue;
@@ -2319,8 +2762,12 @@ class ArchiveStore {
       // rather than being dropped as gone.
       final keep = (held ?? heldEdits)?.call(channel) ?? const <String>{};
       final refs = {
-        for (final r in await _db.rawQuery('SELECT message_id FROM ref_ids WHERE channel = ?', [channel]))
-          r['message_id']! as String,
+        for (final r in await _db.rawQuery(
+          'SELECT DISTINCT r.root_uuid AS uuid FROM thread_roots r WHERE r.channel = ? AND EXISTS ('
+          'SELECT 1 FROM thread_refs t WHERE t.channel = r.channel AND t.thread_root = r.id)',
+          [channel],
+        ))
+          r['uuid']! as String,
       };
       for (final id in pending.keys) {
         if (applied.contains(id) || refs.contains(id) || keep.contains(id)) {
@@ -2337,13 +2784,24 @@ class ArchiveStore {
   }
 
   static Future<
-    List<({Uint8List? data, Set<String> applied, Map<int, int> removedMinutes, Map<String, ThreadRootRef> refs})>
+    List<
+      ({
+        Uint8List? data,
+        Set<String> applied,
+        Map<int, int> removedMinutes,
+        List<int> removedIdx,
+        Map<String, ThreadRootRef> refs,
+      })
+    >
   >
   _bakeOffIsolate(List<Uint8List> blocks, Map<String, ArchiveEdit> edits) =>
       Isolate.run(() => bakeBlocks(blocks, edits));
 
-  static Future<List<Uint8List?>> _stripOffIsolate(List<Uint8List> blocks, Set<String> keep) =>
-      Isolate.run(() => stripBlocks(blocks, keep));
+  static Future<List<Uint8List?>> _stripOffIsolate(
+    List<Uint8List> blocks,
+    List<Set<int>> keepRows,
+    Set<String> keepUuids,
+  ) => Isolate.run(() => stripBlocks(blocks, keepRows, keepUuids));
 
   /// Blocks this old or older may merge; newer ones are still the writer's
   /// recent past and stay as sealed.
@@ -2387,6 +2845,7 @@ class ArchiveStore {
   Future<int> compact(DateTime now) async {
     final before = now.toUtc().subtract(compactAfter).millisecondsSinceEpoch;
     final groups = <List<int>>[];
+    final groupCounts = <List<int>>[];
     final channels = await _db.rawQuery('SELECT DISTINCT channel FROM blocks');
     for (final c in channels) {
       final blocks = await _db.rawQuery(
@@ -2395,10 +2854,15 @@ class ArchiveStore {
         [c['channel'], before],
       );
       var run = <int>[];
+      var runCounts = <int>[];
       var rows = 0;
       void close() {
-        if (run.length > 1) groups.add(run);
+        if (run.length > 1) {
+          groups.add(run);
+          groupCounts.add(runCounts);
+        }
         run = [];
+        runCounts = [];
         rows = 0;
       }
 
@@ -2410,6 +2874,7 @@ class ArchiveStore {
         }
         if (rows + n > compactRows) close();
         run.add(b['id']! as int);
+        runCounts.add(n);
         rows += n;
       }
       close();
@@ -2467,15 +2932,32 @@ class ArchiveStore {
           'senders': indexes[i].senders,
           'states': indexes[i].states,
         });
-        // The merged rows are the same replies, under a new block id.
+        // The merged rows are the same replies, under a new block id. Their
+        // recorded locations move with them, in the same transaction: each
+        // source's rows shift by the rows merged before it.
+        var offset = 0;
+        for (var j = 0; j < g.length; j++) {
+          final n = groupCounts[i][j];
+          if (n > 0) {
+            await txn.rawUpdate(
+              'UPDATE ref_ids SET block_id = ?, row_idx = row_idx + ? WHERE channel = ? AND block_id = ?',
+              [blockId, offset, channel, g[j]],
+            );
+          }
+          offset += n;
+        }
         await txn.rawDelete('DELETE FROM thread_refs WHERE block_id IN ($marks)', g);
+        final rootIds = await _ensureRootIds(txn, channel, m.refs.keys);
         final b = txn.batch();
-        _putThreadRefs(b, channel, blockId, m.refs);
+        _putThreadRefs(b, channel, blockId, m.refs, rootIds);
         await b.commit(noResult: true);
         _maxSpan.remove(channel);
         return true;
       });
-      if (ok) removed += g.length - 1;
+      if (ok) {
+        removed += g.length - 1;
+        _invalidateSearch();
+      }
     }
     return removed;
   }
@@ -2499,16 +2981,56 @@ class ArchiveStore {
     return (rows.first['n'] as num).toInt();
   }
 
-  /// Deletes blocks, minute counts, moderation, reply roots and ended
-  /// broadcasts older than [retention] relative to [now], then each
-  /// channel's oldest blocks past [channelCapBytes]. Pinned ranges stay
-  /// and do not count toward the cap. Open broadcasts stay open until a
-  /// poll records their end. Returns blocks deleted.
+  /// Drops thread refs and reply parents older than the reply window, kept
+  /// days aside. Runs on its own because blocks outlive threads: a young
+  /// archive with no block past retention still ages its threads out.
+  Future<void> _pruneThreads(int threadCutoff) async {
+    final channels = {
+      for (final r in await _db.rawQuery('SELECT DISTINCT channel FROM thread_refs WHERE ts < ?', [threadCutoff]))
+        r['channel']! as String,
+      for (final r in await _db.rawQuery('SELECT DISTINCT channel FROM ref_ids WHERE ts < ?', [threadCutoff]))
+        r['channel']! as String,
+    }.toList();
+    if (channels.isEmpty) return;
+    // SQLite caps bound parameters; stay well under it.
+    await _db.transaction((txn) async {
+      for (var i = 0; i < channels.length; i += 500) {
+        final part = channels.sublist(i, min(i + 500, channels.length));
+        final marks = 'channel IN (${List.filled(part.length, '?').join(', ')})';
+        // Roots and parents older than the reply window go even when their
+        // blocks stay: no new reply can reference them.
+        await txn.rawDelete(
+          'DELETE FROM thread_refs WHERE $marks AND ts < ? AND NOT EXISTS ('
+          'SELECT 1 FROM pins p WHERE p.channel = thread_refs.channel '
+          'AND p.start_ts <= thread_refs.ts AND p.end_ts >= thread_refs.ts)',
+          [...part, threadCutoff],
+        );
+        await txn.rawDelete(
+          'DELETE FROM ref_ids WHERE $marks AND ts < ? AND NOT EXISTS ('
+          'SELECT 1 FROM pins p WHERE p.channel = ref_ids.channel '
+          'AND p.start_ts <= ref_ids.ts AND p.end_ts >= ref_ids.ts)',
+          [...part, threadCutoff],
+        );
+      }
+    });
+  }
+
+  /// Deletes blocks, minute counts, moderation and ended broadcasts older
+  /// than [retention] relative to [now], then each channel's oldest blocks
+  /// past [channelCapBytes]. Reply roots, reply parents and dead previews
+  /// older than the reply window prune earlier: the composer closes threads
+  /// past it, so no new reply can reference them. Pinned ranges stay and do
+  /// not count toward the cap. Open broadcasts stay open until a poll
+  /// records their end. Returns blocks deleted.
   Future<int> prune(DateTime now) async {
     final cutoff = now.toUtc().subtract(retention).millisecondsSinceEpoch;
+    final threadCutoff = now.toUtc().subtract(threadReplyWindow).millisecondsSinceEpoch;
     final cap = channelCapBytes;
-    // With nothing past the cutoff the deletes only scan ref_ids and
-    // minute_counts, seconds on a large archive. One index seek answers.
+    // Thread refs and reply parents age out on their own clock even when no
+    // block is past retention.
+    await _pruneThreads(threadCutoff);
+    // With nothing past the cutoff the deletes only scan minute_counts,
+    // seconds on a large archive. One index seek answers.
     final stale = await _db.rawQuery('SELECT 1 FROM blocks WHERE end_ts < ? LIMIT 1', [cutoff]);
     if (stale.isEmpty && cap == null) {
       // Only broadcasts outlive their chat, so those rows age out even when
@@ -2536,13 +3058,7 @@ class ArchiveStore {
             'AND NOT EXISTS ($_pinnedBlock)',
             [...part, cutoff],
           );
-          // Kept days keep their threads too, as ref_ids and the rows below do.
-          await txn.rawDelete(
-            'DELETE FROM thread_refs WHERE $marks AND ts < ? AND NOT EXISTS ('
-            'SELECT 1 FROM pins p WHERE p.channel = thread_refs.channel '
-            'AND p.start_ts <= thread_refs.ts AND p.end_ts >= thread_refs.ts)',
-            [...part, cutoff],
-          );
+          // Kept days keep their threads too, as the rows below do.
           await txn.rawDelete(
             'DELETE FROM minute_counts WHERE $marks AND minute < ? '
             'AND NOT EXISTS ('
@@ -2558,17 +3074,23 @@ class ArchiveStore {
             'AND p.start_ts <= moderation.to_ts AND p.end_ts >= moderation.from_ts)',
             [...part, cutoff],
           );
-          await txn.rawDelete(
-            'DELETE FROM ref_ids WHERE $marks AND ts < ? AND NOT EXISTS ('
-            'SELECT 1 FROM pins p WHERE p.channel = ref_ids.channel '
-            'AND p.start_ts <= ref_ids.ts AND p.end_ts >= ref_ids.ts)',
-            [...part, cutoff],
-          );
         }
       }
       // Broadcasts outlive their chat in a quiet channel, so they prune even
       // when no block is old.
       await txn.rawDelete('DELETE FROM streams WHERE ended_at < ? AND NOT EXISTS ($_pinnedStream)', [cutoff]);
+      if (deleted > 0) {
+        // Refs of deleted blocks go too, so the thread index never names a
+        // block that is gone. Deleted blocks also invalidate cached search
+        // candidates, which name them by id.
+        await txn.rawDelete(
+          'DELETE FROM thread_refs WHERE NOT EXISTS (SELECT 1 FROM blocks b WHERE b.id = thread_refs.block_id)',
+        );
+        await txn.rawDelete(
+          'DELETE FROM ref_ids WHERE NOT EXISTS (SELECT 1 FROM blocks b WHERE b.id = ref_ids.block_id)',
+        );
+        _invalidateSearch();
+      }
       if (cap == null) return deleted;
       // Kept days are the user's own and never count toward the cap.
       final over = await txn.rawQuery(
@@ -2596,6 +3118,11 @@ class ArchiveStore {
           // A dropped block's refs go with it, so no lookup meets a dead id.
           await txn.rawDelete(
             'DELETE FROM thread_refs WHERE channel = ? AND block_id IN '
+            '(${ids.join(',')})',
+            [channel],
+          );
+          await txn.rawDelete(
+            'DELETE FROM ref_ids WHERE channel = ? AND block_id IN '
             '(${ids.join(',')})',
             [channel],
           );
@@ -2692,6 +3219,43 @@ Map<String, ThreadRootRef> blockThreadRefs(Uint8List data) {
   }
 }
 
+/// A block's reply roots plus the row index of each root naming one of its
+/// own rows, or empties when it fails to decode. Backfill indexes both in
+/// one pass over the block.
+({Map<String, ThreadRootRef> refs, Map<String, int> rows}) blockThreadRefsAndRows(Uint8List data) {
+  try {
+    final rows = ArchiveBlock.decode(data);
+    final refs = replyRoots(rows);
+    return (
+      refs: refs,
+      rows: {
+        for (var i = 0; i < rows.length; i++)
+          if (rows[i].messageId case final id? when refs.containsKey(id)) id: i,
+      },
+    );
+  } on ArchiveFormatException {
+    return (refs: const <String, ThreadRootRef>{}, rows: const <String, int>{});
+  }
+}
+
+/// Message ids in [keyset] with their row index, per block; a damaged block
+/// yields none. The store and the migration locate referenced messages with
+/// it, so stripping keeps exactly those rows.
+List<List<(String, int)>> blockRefRows(List<Uint8List> blocks, Set<String> keyset) => [
+  for (final b in blocks)
+    () {
+      try {
+        final rows = ArchiveBlock.decode(b);
+        return [
+          for (var i = 0; i < rows.length; i++)
+            if (rows[i].messageId case final id? when keyset.contains(id)) (id, i),
+        ];
+      } on ArchiveFormatException {
+        return const <(String, int)>[];
+      }
+    }(),
+];
+
 /// The thread root each reply in [rows] answers (its parent when the root is
 /// missing), with the time of the newest reply to it and the reply count.
 /// Roots keep their ids so archived threads still group; a reply carries its
@@ -2716,14 +3280,18 @@ Map<String, ThreadRootRef> replyRoots(Iterable<ArchiveRow> rows) {
   return out;
 }
 
-/// Each block re-packed without message ids outside [keep] and without
-/// shared-chat source ids, or null for a damaged one.
-List<Uint8List?> stripBlocks(List<Uint8List> blocks, Set<String> keep) => [
-  for (final b in blocks)
+/// Each block re-packed keeping only protected message ids: a row stays when
+/// its index is in [keepRows] or its id names a live thread in [keepUuids].
+/// Shared-chat source ids always drop. Null for a damaged block.
+List<Uint8List?> stripBlocks(List<Uint8List> blocks, List<Set<int>> keepRows, Set<String> keepUuids) => [
+  for (var k = 0; k < blocks.length; k++)
     () {
       try {
+        final decoded = ArchiveBlock.decode(blocks[k]);
+        final keepIdx = keepRows[k];
         return ArchiveBlock.encode([
-          for (final r in ArchiveBlock.decode(b)) r.withoutIds(keep: keep.contains(r.messageId)),
+          for (var i = 0; i < decoded.length; i++)
+            decoded[i].withoutIds(keep: keepIdx.contains(i) || keepUuids.contains(decoded[i].messageId)),
         ]);
       } on ArchiveFormatException {
         return null;
@@ -2734,8 +3302,16 @@ List<Uint8List?> stripBlocks(List<Uint8List> blocks, Set<String> keep) => [
 /// Each block re-packed with [edits] applied: rows to remove are dropped, rows
 /// to delete get the flag. Returns the new bytes (null when unchanged or
 /// damaged), the edit ids the block matched, removed rows per epoch minute,
-/// and the reply roots the remaining rows name.
-List<({Uint8List? data, Set<String> applied, Map<int, int> removedMinutes, Map<String, ThreadRootRef> refs})>
+/// the dropped rows' indices, and the reply roots the remaining rows name.
+List<
+  ({
+    Uint8List? data,
+    Set<String> applied,
+    Map<int, int> removedMinutes,
+    List<int> removedIdx,
+    Map<String, ThreadRootRef> refs,
+  })
+>
 bakeBlocks(List<Uint8List> blocks, Map<String, ArchiveEdit> edits) => [
   for (final b in blocks)
     () {
@@ -2743,6 +3319,8 @@ bakeBlocks(List<Uint8List> blocks, Map<String, ArchiveEdit> edits) => [
         final rows = <ArchiveRow>[];
         final applied = <String>{};
         final removedMinutes = <int, int>{};
+        final removedIdx = <int>[];
+        var i = 0;
         for (final r in ArchiveBlock.decode(b)) {
           final id = r.messageId;
           final edit = id == null ? null : edits[id];
@@ -2750,18 +3328,21 @@ bakeBlocks(List<Uint8List> blocks, Map<String, ArchiveEdit> edits) => [
             rows.add(r);
           } else if (edit == ArchiveEdit.remove) {
             applied.add(id!);
+            removedIdx.add(i);
             final minute = r.timestampMs ~/ 60000;
             removedMinutes.update(minute, (n) => n + 1, ifAbsent: () => 1);
           } else {
             applied.add(id!);
             rows.add(r.asDeleted());
           }
+          i++;
         }
         if (applied.isEmpty) {
           return (
             data: null,
             applied: applied,
             removedMinutes: const <int, int>{},
+            removedIdx: const <int>[],
             refs: const <String, ThreadRootRef>{},
           );
         }
@@ -2769,6 +3350,7 @@ bakeBlocks(List<Uint8List> blocks, Map<String, ArchiveEdit> edits) => [
           data: ArchiveBlock.encode(rows),
           applied: applied,
           removedMinutes: removedMinutes,
+          removedIdx: removedIdx,
           refs: replyRoots(rows),
         );
       } on ArchiveFormatException {
@@ -2776,6 +3358,7 @@ bakeBlocks(List<Uint8List> blocks, Map<String, ArchiveEdit> edits) => [
           data: null,
           applied: <String>{},
           removedMinutes: const <int, int>{},
+          removedIdx: const <int>[],
           refs: const <String, ThreadRootRef>{},
         );
       }
@@ -2928,6 +3511,18 @@ typedef _BlockIndex = ({
   Int32List? words,
   Uint8List? sendersRaw,
   Int32List? senders,
+});
+
+/// Candidate blocks of one [ArchiveStore.searchBlocks] call: the rows, with
+/// their decoded word and sender lists, and the generation, change counter
+/// and query bounds they were read at.
+typedef _SearchCache = ({
+  String key,
+  int gen,
+  int version,
+  List<({String channel, int id, int start, int end})> blocks,
+  List<Int32List?> words,
+  List<Int32List?> senders,
 });
 
 extension on Uint8List? {
