@@ -577,6 +577,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     closePanel: _closePanel,
     chatLoading: () => _chatLoading,
     disableJoinSpinner: () => HomeScreen.disableJoinSpinner,
+    selectedTabIndex: _selectedTabIndex,
     selectedChannel: () => ref.read(selectedChannelProvider),
     isMounted: () => mounted,
     markDirty: markDirty,
@@ -1670,13 +1671,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _chatConn.forceReconnect();
   }
 
-  // True while the chat pipe is still coming up or not every joined channel
-  // has confirmed its JOIN: the join button spins through first load, a
-  // reconnect, and until the last channel is ready. Recomputed on every
-  // connectionStateNotifier bump (phase change + per-channel readiness).
+  // True while the chat pipe is still coming up or a VISIBLE channel has
+  // not confirmed its JOIN: the join button spins through first load, a
+  // reconnect, and until the channel on screen is ready. A background
+  // channel still joining does not hold the spinner; opening it brings
+  // the spinner back. Recomputed on every connectionStateNotifier bump
+  // (phase change + per-channel readiness) and on selection changes.
   bool get _chatLoading {
     if (_chatConn.connectPhase != ChatPhase.online) return true;
-    for (final channel in _chat.names) {
+    final selected = selectedChannel;
+    final split = _splitPair();
+    final visible = <String>{};
+    if (selected != null) visible.add(selected);
+    if (split != null) visible.addAll([split.first, split.second]);
+    for (final channel in visible) {
       if (!_chatConn.isChannelChatReady(channel) && !_chatConn.isChannelJoinFailed(channel)) {
         return true;
       }
@@ -1960,7 +1968,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _addChannelDialog() {
-    showAddChannelsDialog(context, isJoined: _chat.contains, onAdd: _addChannel);
+    showAddChannelsDialog(context, isJoined: _chat.contains, onAdd: _addChannel, onAddAll: _addChannels);
+  }
+
+  /// Bulk joins keep entry order and leave selection alone; switching to
+  /// one later bumps it to the front of the JOIN queue.
+  Future<void> _addChannels(List<String> channels) async {
+    _closeSplit();
+    for (final channel in channels) {
+      final added = await _channelManager.addChannel(channel, focus: false);
+      if (!added && mounted) {
+        showNotice(context.l10n.addChannelFailed(channel));
+      }
+    }
   }
 
   /// Puts the chrome into edit mode on a draft of the current layout.

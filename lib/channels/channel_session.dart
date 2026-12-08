@@ -367,8 +367,11 @@ class ChannelSession extends ChangeNotifier {
   void focusChannel(String channel) => chatConn.focusChannel(channel);
 
   /// Joins [channelName] and starts its history backfill. Returns false when
-  /// the name is empty, already joined, or the channel cap is reached.
-  Future<bool> addChannel(String channelName) async {
+  /// the name is empty, already joined, or the channel cap is reached. With
+  /// [focus], the channel also selects and jumps the JOIN queue; bulk adds
+  /// pass false so pasted names keep entry order and selection stays put,
+  /// and switching to one later bumps it first.
+  Future<bool> addChannel(String channelName, {bool focus = true}) async {
     final name = channelName.trim().toLowerCase();
     if (name.isEmpty || chat.contains(name)) return false;
     // A channel mid-leave still sits in the kernel until its finalize.
@@ -376,7 +379,9 @@ class ChannelSession extends ChangeNotifier {
 
     _generations[name] = (_generations[name] ?? 0) + 1;
     chat.ensure(name);
-    setSelectedChannel(name);
+    if (focus) {
+      setSelectedChannel(name);
+    }
     notifyListeners();
     saveChannels();
 
@@ -386,7 +391,9 @@ class ChannelSession extends ChangeNotifier {
     unawaited(_startHistoryBackfill(name, hasLoadingRow: true));
 
     await subscribeChannel(name);
-    chatConn.focusChannel(name);
+    if (focus) {
+      chatConn.focusChannel(name);
+    }
     if (!_disposed) notifyListeners();
     return true;
   }

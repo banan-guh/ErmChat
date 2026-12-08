@@ -38,6 +38,7 @@ class HomeAppBar {
     required this.closePanel,
     required this.chatLoading,
     required this.disableJoinSpinner,
+    required this.selectedTabIndex,
     required this.selectedChannel,
     required this.isMounted,
     required this.markDirty,
@@ -69,6 +70,7 @@ class HomeAppBar {
   final Future<void> Function() closePanel;
   final bool Function() chatLoading;
   final bool Function() disableJoinSpinner;
+  final ValueListenable<int> selectedTabIndex;
   final String? Function() selectedChannel;
   final bool Function() isMounted;
   final VoidCallback markDirty;
@@ -160,7 +162,8 @@ class HomeAppBar {
 
   bool joinBusy() => !disableJoinSpinner() && (chatLoading() || networkBusy.value);
 
-  Listenable get joinBusyListenable => Listenable.merge([chatConn.connectionStateNotifier, networkBusy]);
+  Listenable get joinBusyListenable =>
+      Listenable.merge([chatConn.connectionStateNotifier, networkBusy, selectedTabIndex]);
 
   Widget _historyButton() => SentHistoryButton(history: composer.sentHistory, onSelect: composer.loadFromHistory);
 

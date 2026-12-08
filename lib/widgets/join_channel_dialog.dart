@@ -14,15 +14,18 @@ void showEditChannelDialog(
 }
 
 /// Asks for one or more channels, separated by commas or spaces. Names
-/// already joined are skipped; adding none of them is an error.
+/// already joined are skipped; adding none of them is an error. A multi-name
+/// submit uses [onAddAll] when given, so bulk adds keep entry order instead
+/// of re-selecting and re-queueing per name.
 void showAddChannelsDialog(
   BuildContext context, {
   required void Function(String channel) onAdd,
+  void Function(List<String> channels)? onAddAll,
   required bool Function(String channel) isJoined,
 }) {
   showDialog(
     context: context,
-    builder: (ctx) => _AddChannelsDialog(onAdd: onAdd, isJoined: isJoined),
+    builder: (ctx) => _AddChannelsDialog(onAdd: onAdd, onAddAll: onAddAll, isJoined: isJoined),
   );
 }
 
@@ -93,9 +96,10 @@ class _EditChannelDialogState extends State<_EditChannelDialog> {
 
 class _AddChannelsDialog extends StatefulWidget {
   final void Function(String channel) onAdd;
+  final void Function(List<String> channels)? onAddAll;
   final bool Function(String channel) isJoined;
 
-  const _AddChannelsDialog({required this.onAdd, required this.isJoined});
+  const _AddChannelsDialog({required this.onAdd, this.onAddAll, required this.isJoined});
 
   @override
   State<_AddChannelsDialog> createState() => _AddChannelsDialogState();
@@ -126,6 +130,11 @@ class _AddChannelsDialogState extends State<_AddChannelsDialog> {
       return;
     }
     Navigator.pop(context);
+    final batch = widget.onAddAll;
+    if (fresh.length > 1 && batch != null) {
+      batch(fresh);
+      return;
+    }
     for (final name in fresh) {
       widget.onAdd(name);
     }

@@ -109,7 +109,7 @@ class ChannelManager {
   /// mid-leave, or the channel cap is reached.
   Future<bool> addChannel(String channelName, {bool focus = true}) async {
     _focusAfterAdd = focus;
-    final added = await session.addChannel(channelName);
+    final added = await session.addChannel(channelName, focus: focus);
     if (!added) _focusAfterAdd = false;
     return added;
   }
@@ -124,7 +124,7 @@ class ChannelManager {
     removeChannel(from);
     // The join registers the channel before its first await, so the reorder
     // lands in the same frame and the tab never shows at the end.
-    final joined = session.addChannel(name);
+    final joined = session.addChannel(name, focus: true);
     final reordered = List.of(session.channelNames)
       ..remove(name)
       ..insert(index, name);
