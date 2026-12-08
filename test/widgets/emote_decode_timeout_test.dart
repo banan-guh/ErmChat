@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:ermchat/services/emote_images.dart';
+import 'package:ermchat/widgets/emote_decode.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/painting.dart';
@@ -222,6 +223,60 @@ void main() {
       completer.removeListener(listener);
       expect(SchedulerBinding.instance.transientCallbackCount, callbacksBefore);
       completer.maybeDispose();
+    });
+  });
+
+  test('stalled frames share one deadline timer and hand late values back', () {
+    // The per-frame TimeoutException arms moved into the shared queue: eight
+    // simultaneous stalls cost one timer, not eight.
+    fakeAsync((async) {
+      const budget = Duration(milliseconds: 50);
+      final pendings = List.generate(8, (_) => Completer<String>());
+      final lateValues = <String>[];
+      var timeouts = 0;
+      for (final p in pendings) {
+        awaitFrameWithDecodeBudget(p.future, onLate: lateValues.add, budget: budget).then(
+          (_) {},
+          onError: (Object e) {
+            if (e is TimeoutException) timeouts++;
+          },
+        );
+      }
+      async.flushMicrotasks();
+      expect(async.pendingTimers, hasLength(1));
+      async.elapse(const Duration(milliseconds: 49));
+      async.flushMicrotasks();
+      expect(timeouts, 0);
+      async.elapse(const Duration(milliseconds: 1));
+      async.flushMicrotasks();
+      expect(timeouts, 8);
+      expect(async.pendingTimers, isEmpty);
+
+      // A frame landing after the deadline goes to onLate, never the caller.
+      pendings[0].complete('late');
+      async.flushMicrotasks();
+      expect(lateValues, ['late']);
+    });
+  });
+
+  test('a completed frame cancels its deadline without firing', () {
+    fakeAsync((async) {
+      final pending = Completer<String>();
+      var errored = false;
+      var value = '';
+      awaitFrameWithDecodeBudget(pending.future, onLate: (_) {}, budget: const Duration(milliseconds: 50)).then(
+        (v) {
+          value = v;
+        },
+        onError: (_) {
+          errored = true;
+        },
+      );
+      pending.completeError(StateError('boom'), StackTrace.current);
+      async.flushMicrotasks();
+      expect(errored, isTrue);
+      expect(value, isEmpty);
+      expect(async.pendingTimers, isEmpty);
     });
   });
 }

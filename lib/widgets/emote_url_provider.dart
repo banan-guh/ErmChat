@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart' show HttpExceptionWithStatus;
 
 import '../emotes/emote.dart';
+import '../util/decode_deadline.dart';
 import '../util/log.dart';
 import '../util/set_notifier.dart';
 import '../util/webp_anim.dart';
@@ -244,15 +246,6 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
     return handle;
   }
 
-  /// One deadline timer per zone, shared by every pending engine decode.
-  static final Map<Zone, _DecodeDeadlineQueue> _decodeDeadlineQueues = {};
-
-  static Timer _runOnDecodeDeadline(Duration delay, void Function() f) {
-    final zone = Zone.current;
-    final queue = _decodeDeadlineQueues.putIfAbsent(zone, () => _DecodeDeadlineQueue(zone));
-    return queue.add(delay, f);
-  }
-
   /// Live custom-loop completers by URL (animated WebP, playing GIFs,
   /// frozen stills). Engine-routable bytes never enter: they resolve through
   /// the stock provider at call sites, so this map doesn't decide lifetime
@@ -454,6 +447,31 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
     }
     return (framesBytes: framesBytes, capturedBytes: capturedBytes, hasSeed: live._engineSeed != null);
   }
+
+  /// Streaming loop position for [url], for wedge diagnosis in the bench.
+  @visibleForTesting
+  static ({int emitted, int expected, bool decoding, bool hasCodec})? debugStreamState(String url) {
+    final live = _liveByUrl[url];
+    if (live == null || live._disposed) return null;
+    return (
+      emitted: live._streamEmitted,
+      expected: live._expectedFrameCount,
+      decoding: live._streamDecoding,
+      hasCodec: live._codec != null,
+    );
+  }
+
+  /// In-flight decode and waiter counts, for wedge diagnosis in the bench.
+  @visibleForTesting
+  static (int, int) get debugDecodeSlots =>
+      (_EmoteImageCompleter._inFlightDecodes, _EmoteImageCompleter._slotWaiters.length);
+
+  /// Urls with a decode currently in flight, for wedge diagnosis.
+  @visibleForTesting
+  static List<String> get debugDecodingUrls => [
+    for (final e in _liveByUrl.entries)
+      if (!e.value._disposed && e.value._streamDecoding) e.key,
+  ];
 
   /// Shared completer for [url], created on demand.
   static _EmoteImageCompleter? _completerFor(String url, EmoteImages images) {
@@ -786,7 +804,12 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   void _captureFrame(int index, ui.Image image, Duration duration) {
     if (_frames != null) return;
     if (!EmoteUrlProvider._isChatUrl(url)) return;
-    if (_expectedFrameCount > EmoteUrlProvider.maxCapturedFrames ~/ 4) return;
+    // Cycles past a quarter of the cap stream instead of capturing. The cut
+    // never drops below 80 frames, so the populated 60-80 band captures on
+    // every tier: a third of real-world animated emotes sat above the old
+    // 40-frame phone cut and streamed forever.
+    final cut = math.max(EmoteUrlProvider.maxCapturedFrames ~/ 4, 80);
+    if (_expectedFrameCount > cut) return;
     while (_captured.length <= index) {
       _captured.add(null);
       _capturedDurations.add(Duration.zero);
@@ -802,8 +825,16 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// true when it took over, so the caller stops touching the codec.
   bool _completeCaptureIfReady() {
     if (_frames != null) return false;
-    final expected = _expectedFrameCount;
-    if (expected <= 0) return false;
+    var expected = _expectedFrameCount;
+    if (expected <= 0) {
+      // The engine had not parsed its frame count when the stream opened;
+      // learn it from the open codec instead of never completing. Lazy
+      // fallback already sets it from the ANMF count, so this only fires
+      // for the undecided engine path.
+      expected = _codec?.frameCount ?? 0;
+      if (expected <= 0) return false;
+      _expectedFrameCount = expected;
+    }
     // Require at least one full cycle to have streamed and every slot filled,
     // so a lazily grown prefix is not mistaken for a complete cycle.
     if (_streamEmitted < expected) return false;
@@ -1086,6 +1117,10 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
         _streamEmitted++;
         skipped++;
         frame.image.dispose();
+        // A behind stream still fills capture slots above; complete as soon
+        // as they do instead of waiting for an on-time frame that may never
+        // come while decodes lag playback.
+        if (_completeCaptureIfReady()) return;
         continue;
       }
       _frameIndex = index;
@@ -1253,7 +1288,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   Future<T> _withDecodeTimeout<T>(Future<T> future) {
     final completer = Completer<T>();
     var timedOut = false;
-    final timer = EmoteUrlProvider._runOnDecodeDeadline(_streamFrameTimeout, () {
+    final timer = DecodeDeadlines.run(_streamFrameTimeout, () {
       timedOut = true;
       if (!completer.isCompleted) {
         completer.completeError(TimeoutException('emote decode stalled', _streamFrameTimeout));
@@ -1568,103 +1603,5 @@ class _TickHandle implements Timer {
     if (_callback == null) return;
     _callback = null;
     _bucket.remove(this);
-  }
-}
-
-/// Decode deadlines sharing one timer, ordered by their exact due time.
-class _DecodeDeadlineQueue {
-  _DecodeDeadlineQueue(this.zone);
-
-  final Zone zone;
-  final SplayTreeMap<int, Set<_DecodeDeadlineHandle>> _deadlines = SplayTreeMap<int, Set<_DecodeDeadlineHandle>>();
-  Timer? _timer;
-  int _dueUs = 0;
-  bool _firing = false;
-
-  _DecodeDeadlineHandle add(Duration delay, void Function() callback) {
-    final dueUs = clock.now().add(delay).microsecondsSinceEpoch;
-    final handle = _DecodeDeadlineHandle(callback, this, dueUs);
-    (_deadlines[dueUs] ??= <_DecodeDeadlineHandle>{}).add(handle);
-    if (!_firing && (_timer == null || dueUs < _dueUs)) _arm(dueUs);
-    return handle;
-  }
-
-  void remove(_DecodeDeadlineHandle handle) {
-    final handles = _deadlines[handle._dueUs];
-    if (handles == null || !handles.remove(handle) || handles.isNotEmpty) {
-      return;
-    }
-    _deadlines.remove(handle._dueUs);
-    if (_firing || _dueUs != handle._dueUs) return;
-    _armNext();
-  }
-
-  void _armNext() {
-    _timer?.cancel();
-    _timer = null;
-    if (_deadlines.isEmpty) {
-      EmoteUrlProvider._decodeDeadlineQueues.remove(zone);
-      return;
-    }
-    _arm(_deadlines.firstKey()!);
-  }
-
-  void _arm(int dueUs) {
-    _timer?.cancel();
-    _dueUs = dueUs;
-    zone.run(() {
-      final nowUs = clock.now().microsecondsSinceEpoch;
-      final waitUs = dueUs > nowUs ? dueUs - nowUs : 0;
-      _timer = Timer(Duration(microseconds: waitUs), _fire);
-    });
-  }
-
-  void _fire() {
-    _timer = null;
-    _firing = true;
-    try {
-      while (_deadlines.isNotEmpty && _deadlines.firstKey()! <= clock.now().microsecondsSinceEpoch) {
-        final dueUs = _deadlines.firstKey()!;
-        final handles = _deadlines.remove(dueUs)!.toList();
-        for (final handle in handles) {
-          try {
-            handle._fire();
-          } catch (error, stack) {
-            zone.handleUncaughtError(error, stack);
-          }
-        }
-      }
-    } finally {
-      _firing = false;
-      _armNext();
-    }
-  }
-}
-
-/// One decode's slot in the shared deadline queue.
-class _DecodeDeadlineHandle implements Timer {
-  _DecodeDeadlineHandle(this._callback, this._queue, this._dueUs);
-
-  void Function()? _callback;
-  final _DecodeDeadlineQueue _queue;
-  final int _dueUs;
-
-  void _fire() {
-    final f = _callback;
-    _callback = null;
-    f?.call();
-  }
-
-  @override
-  bool get isActive => _callback != null;
-
-  @override
-  int get tick => 0;
-
-  @override
-  void cancel() {
-    if (_callback == null) return;
-    _callback = null;
-    _queue.remove(this);
   }
 }

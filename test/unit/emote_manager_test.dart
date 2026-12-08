@@ -355,6 +355,129 @@ void main() {
       return decodeEmoteBytes(bytes);
     }
 
+    test('transparent animated WebP falls back and composites the clear frame', () async {
+      // 7TV 01HE9BETT0000CZHS2ZR11A3ZN: 47 frames ending in a fully clear one.
+      // The engine-first path throws mid-cycle, so the pure-Dart per-frame
+      // fallback owns the whole decode.
+      for (final entry in [('7tv_transparent_2x.webp', 114, 64), ('7tv_transparent_4x.webp', 228, 128)]) {
+        final (name, canvasW, canvasH) = entry;
+        final bytes = File('test/fixtures/$name').readAsBytesSync();
+        final meta = parseWebpAnim(bytes);
+        expect(meta.canvasW, canvasW);
+        expect(meta.canvasH, canvasH);
+        expect(meta.frames.length, 47);
+
+        var threw = false;
+        final codec = await ui.instantiateImageCodec(bytes);
+        try {
+          for (var i = 0; i < codec.frameCount; i++) {
+            final frame = await codec.getNextFrame();
+            frame.image.dispose();
+          }
+        } on Object {
+          threw = true;
+        } finally {
+          codec.dispose();
+        }
+        expect(threw, isTrue, reason: '$name must take the compositor fallback');
+
+        final data = await decodeEmoteBytes(bytes);
+        try {
+          expect(data.frames.length, 47);
+          expect(data.durations.length, 47);
+
+          // Frame 46 standalone-decodes to fully clear pixels: the file's
+          // known transparent frame (noBlend overwrite, no disposal).
+          final clear = meta.frames[46];
+          expect(clear.noBlend, isTrue);
+          expect(clear.disposeToBackground, isFalse);
+          final standalone = buildStandaloneFrameWebp(clear);
+          final sc = await ui.instantiateImageCodec(standalone);
+          final shi = await sc.getNextFrame();
+          expect(shi.image.width, clear.w);
+          expect(shi.image.height, clear.h);
+          final clearBytes = (await shi.image.toByteData())!.buffer.asUint8List();
+          shi.image.dispose();
+          sc.dispose();
+          expect(clearBytes.every((b) => b == 0), isTrue, reason: '$name frame 46 is fully clear');
+
+          // Composited frame 46: the clear rect shows alpha 0 (src replace),
+          // every pixel outside matches frame 45 (bounds kept, no smear).
+          final outBytes = (await data.frames[46].toByteData())!.buffer.asUint8List();
+          final prevBytes = (await data.frames[45].toByteData())!.buffer.asUint8List();
+          expect(outBytes.length, canvasW * canvasH * 4);
+          var badAlpha = 0;
+          var badOutside = 0;
+          for (var y = 0; y < canvasH; y++) {
+            for (var x = 0; x < canvasW; x++) {
+              final o = (y * canvasW + x) * 4;
+              final inside = x >= clear.x && y >= clear.y && x < clear.x + clear.w && y < clear.y + clear.h;
+              if (inside) {
+                if (outBytes[o + 3] != 0) badAlpha++;
+              } else if (outBytes[o] != prevBytes[o] ||
+                  outBytes[o + 1] != prevBytes[o + 1] ||
+                  outBytes[o + 2] != prevBytes[o + 2] ||
+                  outBytes[o + 3] != prevBytes[o + 3]) {
+                badOutside++;
+              }
+            }
+          }
+          expect(badAlpha, 0, reason: '$name clear rect must be alpha 0');
+          expect(badOutside, 0, reason: '$name must not smear outside the clear rect');
+        } finally {
+          for (final f in data.frames) {
+            f.dispose();
+          }
+        }
+      }
+    });
+
+    test('standalone wrap writes a sized RIFF container', () async {
+      // Byte-exact layout: header magic, size field, optional VP8X, payload.
+      // Empty payload forces the no-alpha branch; an ALPH chunk the alpha one.
+      final plain = WebpFrameMeta(
+        x: 0,
+        y: 0,
+        w: 64,
+        h: 64,
+        durationMs: 100,
+        noBlend: true,
+        disposeToBackground: false,
+        bitstream: Uint8List(0),
+      );
+      final bare = buildStandaloneFrameWebp(plain);
+      expect(bare.length, 12);
+      expect(String.fromCharCodes(bare.sublist(0, 4)), 'RIFF');
+      expect(String.fromCharCodes(bare.sublist(8, 12)), 'WEBP');
+      expect(bare[4] | (bare[5] << 8) | (bare[6] << 16) | (bare[7] << 24), 4);
+
+      final alph = Uint8List.fromList([0x41, 0x4C, 0x50, 0x48, 0, 0, 0, 0]);
+      final withAlpha = WebpFrameMeta(
+        x: 0,
+        y: 0,
+        w: 64,
+        h: 64,
+        durationMs: 100,
+        noBlend: false,
+        disposeToBackground: false,
+        bitstream: alph,
+      );
+      final wrapped = buildStandaloneFrameWebp(withAlpha);
+      expect(wrapped.length, 12 + 18 + alph.length);
+      expect(String.fromCharCodes(wrapped.sublist(12, 16)), 'VP8X');
+      expect(wrapped[12 + 8], 0x10);
+      expect(wrapped[wrapped.length - alph.length], alph[0]);
+
+      // A real frame still round-trips through the engine after the rewrite.
+      final kiss = parseWebpAnim(File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync());
+      final codec = await ui.instantiateImageCodec(buildStandaloneFrameWebp(kiss.frames[0]));
+      final hi = await codec.getNextFrame();
+      expect(hi.image.width, kiss.frames[0].w);
+      expect(hi.image.height, kiss.frames[0].h);
+      hi.image.dispose();
+      codec.dispose();
+    });
+
     test('standalone wrap writes a sized RIFF container', () async {
       // Byte-exact layout: header magic, size field, optional VP8X, payload.
       // Empty payload forces the no-alpha branch; an ALPH chunk the alpha one.

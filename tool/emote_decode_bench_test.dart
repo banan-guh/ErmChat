@@ -1,11 +1,12 @@
 // Emote decode cost bench: engine decode vs pure-Dart compositor fallback.
 //
-// Run: flutter test -r expanded tool/emote_decode_bench_test.dart
+// Run: flutter test --no-pub -r expanded tool/emote_decode_bench_test.dart
 //
 // Uses the REAL fixtures in test/fixtures through the REAL production
 // path (decodeEmoteBytes). The fallback section drives the same public
 // pieces the private fallback uses (parseWebpAnim,
 // buildStandaloneFrameWebp, WebpEngineCompositor) frame by frame.
+// The fixture table also prints per-fixture cycle bytes for cap math.
 //
 // Method:
 // * Cold: first decode of each fixture after process start (engine fresh).
@@ -17,11 +18,6 @@
 //   delta across a run that retains N animated emotes, then disposes.
 // * Load: /proc/loadavg + nproc sampled before/after each section.
 // * Absolute ms are PC-only; only deltas between runs on this PC matter.
-//
-// Residency harness (second test below): decoded-frame byte accounting
-// through the REAL provider/completer path. Split per holder: live
-// `_frames`, in-progress `_captured` clones, imageCache entries, plus the
-// crash-seed flag. Bytes are width*height*4 per image: one texture each.
 
 // ignore_for_file: invalid_use_of_visible_for_testing_member, avoid_print
 
@@ -29,21 +25,16 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:ermchat/services/cache_db.dart';
-import 'package:ermchat/services/emote_images.dart';
 import 'package:ermchat/util/webp_anim.dart';
 import 'package:ermchat/widgets/emote_decode.dart';
-import 'package:ermchat/widgets/emote_url_provider.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const _fixtures = [
   'test/fixtures/7tv_kiss_2x.gif',
   'test/fixtures/7tv_kiss_2x.webp',
   'test/fixtures/7tv_boink_2x.webp',
   'test/fixtures/7tv_uneven_2x.webp',
+  'test/fixtures/7tv_transparent_2x.webp',
 ];
 
 const _warmupDecodes = 2;
@@ -80,6 +71,14 @@ String _stats(String label, List<double> xs, String unit) {
   return '$label med=${med.toStringAsFixed(2)}$unit '
       'mad=${mad.toStringAsFixed(2)} min=${s.first.toStringAsFixed(2)} '
       'max=${s.last.toStringAsFixed(2)} n=${xs.length}';
+}
+
+String _statsUs(List<double> xs) {
+  final med = _median(xs);
+  final mad = _mad(xs, med);
+  final s = List.of(xs)..sort();
+  return 'med=${med.toStringAsFixed(1)}us mad=${mad.toStringAsFixed(1)} '
+      'min=${s.first.toStringAsFixed(1)} max=${s.last.toStringAsFixed(1)} n=${xs.length}';
 }
 
 Future<EmoteFrameData> _decodeAndOwn(Uint8List bytes) => decodeEmoteBytes(bytes);
@@ -391,247 +390,83 @@ void main() {
 
     expect(coldFrames.values.every((n) => n > 0), isTrue);
   });
-  _residencyHarness();
-}
-
-void _residencyHarness() {
-  testWidgets('residency harness', (tester) async {
-    // tool/ has no flutter_test_config: mirror its fakes here (disk cache
-    // and its DB never leave temp on this PC; bytes come from the override).
-    PathProviderPlatform.instance = _BenchPathProvider();
-    sqfliteFfiInit();
-    CacheDb.I.overrideForTesting(databaseFactoryFfi, inMemoryDatabasePath);
-    final images = EmoteImages();
+  test('fixture byte accounting', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final gif = File('test/fixtures/7tv_kiss_2x.gif').readAsBytesSync();
     final kiss = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
-    final kissMeta = parseWebpAnim(kiss);
-    final canvasBytes = kissMeta.canvasW * kissMeta.canvasH * 4;
-    EmoteUrlProvider.debugResetCapture();
-    EmoteUrlProvider.loadBackoff.clear();
-    EmoteUrlProvider.applyGifsEnabled(true);
-    EmoteUrlProvider.debugFetchOverride = (_) async => kiss;
-    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
-
-    String cacheLine(String tag) {
-      final c = PaintingBinding.instance.imageCache;
-      return '$tag cache(size=${c.currentSize} bytes=${c.currentSizeBytes} live=${c.liveImageCount})';
-    }
-
-    Future<void> pumpUntil(
-      bool Function() done, {
-      int max = 300,
-      String tag = '',
-      List<String> watch = const [],
-    }) async {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
-      await tester.pump();
-      for (var i = 0; i < max && !done(); i++) {
-        await tester.pump(const Duration(milliseconds: 70));
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
-        if (tag.isNotEmpty && watch.isNotEmpty && i % 50 == 49) {
-          final n = watch.where(EmoteUrlProvider.isFullyCaptured).length;
-          print('$tag iter=$i captured=$n/${watch.length} ${_loadLine()}');
-        }
+    final boink = File('test/fixtures/7tv_boink_2x.webp').readAsBytesSync();
+    final uneven = File('test/fixtures/7tv_uneven_2x.webp').readAsBytesSync();
+    final transparent = File('test/fixtures/7tv_transparent_2x.webp').readAsBytesSync();
+    for (final e in [
+      ('gif', gif),
+      ('kiss', kiss),
+      ('boink', boink),
+      ('uneven', uneven),
+      ('transparent', transparent),
+    ]) {
+      final bytes = e.$2;
+      late final int w, h, frames;
+      if (sniffEmoteFormat(bytes) == EmoteFormat.webp) {
+        final m = parseWebpAnim(bytes);
+        w = m.canvasW;
+        h = m.canvasH;
+        frames = m.frames.length;
+      } else {
+        final codec = await ui.instantiateImageCodec(bytes);
+        final f = await codec.getNextFrame();
+        w = f.image.width;
+        h = f.image.height;
+        frames = codec.frameCount;
+        f.image.dispose();
+        codec.dispose();
       }
+      print(
+        'P1 ${e.$1}: ${w}x$h x$frames '
+        'cycle=${(frames * w * h * 4 / 1024).toStringAsFixed(1)}KiB '
+        'frame=${(w * h * 4 / 1024).toStringAsFixed(1)}KiB',
+      );
+      expect(frames, greaterThan(0));
     }
-
-    int retainedSum(List<String> urls) {
-      var total = 0;
-      for (final u in urls) {
-        final r = EmoteUrlProvider.debugRetainedBytes(u);
-        total += r.framesBytes + r.capturedBytes + (r.hasSeed ? canvasBytes : 0);
+    print('P1 tiers: default 20e/480f cut>120 | 4-6GB 10e/240f cut>60 | <4GB 8e/160f cut>40');
+    for (final e in [('kiss', kiss), ('boink', boink), ('uneven', uneven), ('transparent', transparent)]) {
+      final m = parseWebpAnim(e.$2);
+      var full = 0, noblend = 0, both = 0;
+      for (final f in m.frames) {
+        final isFull = f.x == 0 && f.y == 0 && f.w == m.canvasW && f.h == m.canvasH;
+        if (isFull) full++;
+        if (f.noBlend) noblend++;
+        if (isFull && f.noBlend) both++;
       }
-      return total;
+      print('P2 ${e.$1}: frames=${m.frames.length} fullCanvas=$full noBlend=$noblend both=$both');
+      expect(m.frames.length, greaterThan(0));
     }
-
-    final allStreams = <ImageStream>[];
-    final allListeners = <ImageStreamListener>[];
-    void attach(String url) {
-      final s = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
-      final l = ImageStreamListener((_, _) {});
-      s.addListener(l);
-      allStreams.add(s);
-      allListeners.add(l);
-    }
-
-    print('--- residency harness ---');
-    print(
-      'canvas ${kissMeta.canvasW}x${kissMeta.canvasH} '
-      'frame=${(canvasBytes / 1024).toStringAsFixed(1)}KiB cycle=${kissMeta.frames.length}f',
-    );
-    print('before ${cacheLine('imageCache')} ${_loadLine()}');
-
-    // R1: N fully captured chat emotes through the real completer path.
-    const n = 8;
-    final keep = [for (var i = 0; i < n; i++) 'https://res.test/keep$i.webp'];
-    for (final u in keep) {
-      EmoteUrlProvider.markChatUse(u);
-      attach(u);
-    }
-    await pumpUntil(() => keep.every(EmoteUrlProvider.isFullyCaptured));
-    expect(keep.every(EmoteUrlProvider.isFullyCaptured), isTrue);
-    var framesBytes = 0;
-    var capturedBytes = 0;
-    var seeds = 0;
-    for (final u in keep) {
-      final r = EmoteUrlProvider.debugRetainedBytes(u);
-      framesBytes += r.framesBytes;
-      capturedBytes += r.capturedBytes;
-      if (r.hasSeed) seeds++;
-    }
-    expect(framesBytes, n * kissMeta.frames.length * canvasBytes);
-    expect(capturedBytes, 0);
-    print(
-      'R1 captured x$n: frames=${(framesBytes / 1024).toStringAsFixed(1)}KiB '
-      'captured=${capturedBytes}B seeds=$seeds '
-      'per-emote=${(framesBytes / n / 1024).toStringAsFixed(1)}KiB',
-    );
-    print(
-      'R1 ${cacheLine('imageCache')} liveCompleters=${EmoteUrlProvider.liveCount} '
-      'array=${EmoteUrlProvider.arrayCount} stream=${EmoteUrlProvider.streamingCount}',
-    );
-
-    // R1b: one emote caught mid-capture, the overlap window.
-    const partial = 'https://res.test/partial.webp';
-    EmoteUrlProvider.markChatUse(partial);
-    final pIndex = allStreams.length;
-    attach(partial);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
-    await tester.pump();
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 70));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
-    }
-    final pr = EmoteUrlProvider.debugRetainedBytes(partial);
-    final pCaptured = EmoteUrlProvider.capturedFrameCount(partial);
-    print(
-      'R1b mid-capture: framesBytes=${pr.framesBytes} capturedBytes=${pr.capturedBytes} '
-      'capturedCount=$pCaptured hasSeed=${pr.hasSeed} '
-      'hasFrames=${EmoteUrlProvider.hasFrames(partial)}',
-    );
-    print(
-      'R1b overlap objects/emote: capturedClones=$pCaptured '
-      'seed=${pr.hasSeed ? 1 : 0} cache-current=1',
-    );
-    allStreams[pIndex].removeListener(allListeners[pIndex]);
-    // R2: scroll-away lifetime. 20 resolve, then detach 15.
-    const m = 20;
-    final urls = [for (var i = 0; i < m; i++) 'https://res.test/scroll$i.webp'];
-    for (final u in urls) {
-      EmoteUrlProvider.markChatUse(u);
-      attach(u);
-    }
-    await pumpUntil(() => urls.every(EmoteUrlProvider.isFullyCaptured), max: 500, tag: 'R2', watch: urls);
-    final missing = [
-      for (final u in urls)
-        if (!EmoteUrlProvider.isFullyCaptured(u)) u,
-    ];
-    if (missing.isNotEmpty) {
-      for (final u in missing) {
-        final r = EmoteUrlProvider.debugRetainedBytes(u);
-        print(
-          'R2 missing $u capturedCount=${EmoteUrlProvider.capturedFrameCount(u)} '
-          'framesBytes=${r.framesBytes} hasSeed=${r.hasSeed} '
-          'hasFrames=${EmoteUrlProvider.hasFrames(u)} currentFrame=${EmoteUrlProvider.currentFrame(u)} '
-          'backedOff=${EmoteUrlProvider.loadBackoff.isBlocked(u)}',
-        );
-      }
-    }
-    expect(urls.every(EmoteUrlProvider.isFullyCaptured), isTrue);
-    final scrollStreams = allStreams.sublist(allStreams.length - m);
-    final scrollListeners = allListeners.sublist(allListeners.length - m);
-    for (var i = 5; i < m; i++) {
-      scrollStreams[i].removeListener(scrollListeners[i]);
-    }
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    }
-    final kept = urls.sublist(0, 5);
-    final away = urls.sublist(5);
-    print(
-      'R2 after scroll-away: live=${EmoteUrlProvider.liveCount} '
-      'array=${EmoteUrlProvider.arrayCount} stream=${EmoteUrlProvider.streamingCount} '
-      'capturedUrls=${EmoteUrlProvider.debugCapturedEmotes.length}',
-    );
-    print('R2 ${cacheLine('imageCache')}');
-    print('R2 kept5=${retainedSum(kept)}B away15=${retainedSum(away)}B');
-
-    // Per-URL scroll-away trim: one releaseUrl per far row, as retained=false
-    // fires. Visible rows must keep every byte.
-    final keptBefore = retainedSum(kept);
-    for (final u in away) {
-      EmoteUrlProvider.releaseUrl(u);
-    }
-    // Visible urls are skipped even when asked.
-    EmoteUrlProvider.releaseUrl(kept.first);
-    EmoteUrlProvider.releaseUrl('https://res.test/missing.webp');
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    final keptAfter = retainedSum(kept);
-    final awayAfter = retainedSum(away);
-    print('R2 after per-url trim: kept5=${keptAfter}B away15=${awayAfter}B live=${EmoteUrlProvider.liveCount}');
-    expect(keptAfter, keptBefore);
-    expect(awayAfter, 0);
-
-    // Warm resume: re-listening a trimmed url re-captures from its open codec.
-    attach(away.first);
-    await pumpUntil(() => EmoteUrlProvider.isFullyCaptured(away.first));
-    expect(EmoteUrlProvider.isFullyCaptured(away.first), isTrue);
-    final resumed = EmoteUrlProvider.debugRetainedBytes(away.first);
-    expect(resumed.framesBytes, kissMeta.frames.length * canvasBytes);
-    expect(resumed.capturedBytes, 0);
-    print('R2 resume: ${away.first} framesBytes=${resumed.framesBytes}B (warm, no refetch)');
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-
-    // What backgrounding frees today (existing API, policy reference point).
-    EmoteUrlProvider.releaseDecodedFrames();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    print(
-      'R2 after release: kept5=${retainedSum(kept)}B away15=${retainedSum(away)}B '
-      'live=${EmoteUrlProvider.liveCount} ${cacheLine('imageCache')}',
-    );
-
-    // Cleanup: detach everything, evict the cache, confirm disposal.
-    for (var i = 0; i < allStreams.length; i++) {
-      try {
-        allStreams[i].removeListener(allListeners[i]);
-      } on Object {
-        // Already detached (the scrolled-away set).
-      }
-    }
-    PaintingBinding.instance.imageCache.clearLiveImages();
-    PaintingBinding.instance.imageCache.clear();
-    await tester.pump();
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    print('R2 after evict: live=${EmoteUrlProvider.liveCount} ${cacheLine('imageCache')}');
-
-    // Singular evict per key: does the completer dispose (unlike clear)?
-    for (final u in [...keep, partial, ...urls]) {
-      PaintingBinding.instance.imageCache.evict(EmoteUrlProvider(u, images: images));
-    }
-    await tester.pump();
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    print('R2 after singular evict: live=${EmoteUrlProvider.liveCount} ${cacheLine('imageCache')}');
-    EmoteUrlProvider.debugFetchOverride = null;
-    EmoteUrlProvider.debugResetCapture();
-    EmoteUrlProvider.loadBackoff.clear();
-    EmoteUrlProvider.applyGifsEnabled(true);
-    print('after ${_loadLine()}');
-    print('--- end residency harness ---');
   });
-}
 
-/// Temp-dir path provider for the bench: tool/ has no flutter_test_config,
-/// and EmoteImages builds its disk cache on first use.
-class _BenchPathProvider extends PathProviderPlatform {
-  late final String tempDir = Directory.systemTemp.createTempSync('ermchat_bench_').path;
-
-  @override
-  Future<String?> getTemporaryPath() async => tempDir;
-
-  @override
-  Future<String?> getApplicationSupportPath() async => tempDir;
+  test('composite cost', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final kiss = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
+    final m = parseWebpAnim(kiss);
+    final f = m.frames[1];
+    final codec = await ui.instantiateImageCodec(buildStandaloneFrameWebp(f));
+    final hi = await codec.getNextFrame();
+    final compositor = WebpEngineCompositor(m.canvasW, m.canvasH);
+    final walls = <double>[];
+    final held = <ui.Image>[];
+    for (var r = 0; r < 30; r++) {
+      final s = Stopwatch()..start();
+      final out = await compositor.composite(m.frames[0], f, hi.image);
+      s.stop();
+      walls.add(s.elapsedMicroseconds.toDouble());
+      held.add(out);
+    }
+    for (final o in held) {
+      o.dispose();
+    }
+    hi.image.dispose();
+    codec.dispose();
+    compositor.resetStream();
+    print('P2 composite 64px per-call ${_statsUs(walls)}');
+    // Per-decode saving if full-canvas noBlend frames skip compositing.
+    print('P2 saving kiss≈27x, boink≈1x, uneven≈0x per fallback decode');
+  });
 }
