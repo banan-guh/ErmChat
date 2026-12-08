@@ -246,20 +246,6 @@ class _AccountScreenState extends State<AccountScreen> {
     return active.webCookies;
   }
 
-  /// Saves [left]'s live jar over its snapshot after the flip. The jar still
-  /// holds the leaving account: the swap runs after. Split from
-  /// [_captureActiveSession] so the pre-flip path only reads the jar.
-  Future<void> _captureLeavingSession(String left) async {
-    try {
-      final live = await TwitchLoginPage.captureSession().timeout(const Duration(seconds: 3), onTimeout: () => null);
-      if (live != null) {
-        await widget.twitchAuth.setWebCookies(left, live);
-      }
-    } catch (e) {
-      logDebug('[Account] web session capture failed: $e');
-    }
-  }
-
   // Puts the active account's web session in the WebView jar once the
   // active account changed from [left]. An account without a saved one gets
   // an empty jar rather than the previous account's session.
@@ -380,6 +366,9 @@ class _AccountScreenState extends State<AccountScreen> {
   // is in progress.
   Future<void> _switchAccount(Future<void> Function() switchOp) async {
     final left = widget.twitchAuth.activeAccount?.login;
+    // Keep the leaving account's session current, so switching back restores
+    // the live one instead of the snapshot taken at login.
+    if (left != null) await _captureActiveSession();
     try {
       await switchOp();
     } catch (_) {
@@ -396,13 +385,8 @@ class _AccountScreenState extends State<AccountScreen> {
     }
     if (!mounted) return;
     // The tap changed nothing (already-active account): skip the session
-    // capture, swap and the re-resolve below.
+    // swap and the re-resolve below.
     if (widget.twitchAuth.activeAccount?.login == left) return;
-    // Keep the leaving account's session current, so switching back restores
-    // the live one instead of the snapshot taken at login. The jar still
-    // holds it: the swap below runs after. Saving under [left] (not the now
-    // active account) keeps the cookies with their owner.
-    if (left != null) await _captureLeavingSession(left);
     await _followSession(left);
     if (!mounted) return;
     if (_settled) {
