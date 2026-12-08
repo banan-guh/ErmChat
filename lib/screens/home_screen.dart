@@ -1918,11 +1918,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// pre-placed clearance.
   double _statusHeightFor(String channel) {
     final hidden = composerStatusHidden(_search);
-    if (!_statusInIsland) {
-      return composerStatusHeight(context, _composer, channel, modeRow: _modeRow, hidden: hidden);
-    }
-    return composerStatusHeight(context, _composer, channel, modeRow: _modeRow, hidden: hidden, showFailed: false) +
-        composerStatusHeight(context, _composer, channel, modeRow: _modeRow, hidden: hidden, showStatus: false);
+    return composerStatusHeight(context, _composer, channel, modeRow: _modeRow, hidden: hidden);
   }
 
   /// Whether room modes may ride the island's button row: the row shows.
@@ -2462,7 +2458,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             dragTick: _panelDragTick,
                             modeRow: modeRow,
                             classic: true,
-                            showFailed: false,
                           )
                         : null,
                     islandFooter: hasBottomBar

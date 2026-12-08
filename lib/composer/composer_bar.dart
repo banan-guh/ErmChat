@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show OverflowBoxFit;
@@ -440,7 +438,7 @@ class _ChannelListener extends StatelessWidget {
   );
 }
 
-/// Channel status and failed-emote retry lines for the island slots.
+/// Channel status line for the island slots.
 class ComposerStatusRow extends StatelessWidget {
   const ComposerStatusRow({
     super.key,
@@ -452,7 +450,6 @@ class ComposerStatusRow extends StatelessWidget {
     this.modeRow = false,
     this.classic = false,
     this.showStatus = true,
-    this.showFailed = true,
   });
 
   final ComposerController controller;
@@ -470,9 +467,6 @@ class ComposerStatusRow extends StatelessWidget {
   /// Hides the stream status when a theme floats it elsewhere.
   final bool showStatus;
 
-  /// Hides the failed-emote retry line when it belongs in another slot.
-  final bool showFailed;
-
   @override
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
@@ -486,7 +480,6 @@ class ComposerStatusRow extends StatelessWidget {
           modeRow: modeRow,
           classic: classic,
           showStatus: showStatus,
-          showFailed: showFailed,
         );
       },
     ),
@@ -514,36 +507,22 @@ double composerStatusHeight(
   bool modeRow = false,
   bool hidden = false,
   bool showStatus = true,
-  bool showFailed = true,
 }) {
   if (hidden) return 0;
-  final lines = _statusLines(
-    context,
-    controller,
-    channel,
-    modeRow: modeRow,
-    showStatus: showStatus,
-    showFailed: showFailed,
-  );
+  final lines = _statusLines(context, controller, channel, modeRow: modeRow, showStatus: showStatus);
   return _statusRowHeight(lines, _statusLineHeight(context));
 }
 
-/// What the status row shows for [channel]: portrait status line plus the
-/// failed-emote and join-retry flags.
-({String status, bool failed, bool joinFailed}) _statusLines(
+/// What the status row shows for [channel]: portrait status line.
+String _statusLines(
   BuildContext context,
   ComposerController controller,
   String channel, {
   required bool modeRow,
   bool showStatus = true,
-  bool showFailed = true,
 }) {
   final portrait = MediaQuery.orientationOf(context) != Orientation.landscape;
-  return (
-    status: showStatus && portrait ? _footerStatus(context, controller, channel, modeRow: modeRow) : '',
-    failed: showFailed && controller.chat.loadFailedChannels.value.contains(channel),
-    joinFailed: showFailed && controller.chatConn.isChannelJoinFailed(channel),
-  );
+  return showStatus && portrait ? _footerStatus(context, controller, channel, modeRow: modeRow) : '';
 }
 
 /// One status line's height: its text and the gap under it.
@@ -559,9 +538,9 @@ double _statusLineHeight(BuildContext context) {
   return h;
 }
 
-double _statusRowHeight(({String status, bool failed, bool joinFailed}) lines, double lineH) {
-  if (lines.status.isEmpty && !lines.failed && !lines.joinFailed) return 0;
-  return (lines.status.isEmpty ? 0 : lineH) + (lines.failed ? lineH : 0) + (lines.joinFailed ? lineH : 0) + _statusFoot;
+double _statusRowHeight(String status, double lineH) {
+  if (status.isEmpty) return 0;
+  return lineH + _statusFoot;
 }
 
 /// Status line text: the stream part alone when room modes ride the row.
@@ -574,7 +553,7 @@ String _footerStatus(BuildContext context, ComposerController controller, String
 /// Room under the status lines clearing the island's rounded edge.
 const double _statusFoot = 4;
 
-/// Channel status plus the failed-emote retry link.
+/// Channel status line.
 class _StatusRow extends StatelessWidget {
   const _StatusRow({
     required this.controller,
@@ -582,7 +561,6 @@ class _StatusRow extends StatelessWidget {
     required this.modeRow,
     required this.classic,
     required this.showStatus,
-    required this.showFailed,
   });
 
   final ComposerController controller;
@@ -590,7 +568,6 @@ class _StatusRow extends StatelessWidget {
   final bool modeRow;
   final bool classic;
   final bool showStatus;
-  final bool showFailed;
 
   @override
   Widget build(BuildContext context) => _ChannelListener(
@@ -608,70 +585,26 @@ class _StatusRow extends StatelessWidget {
   );
 
   Widget _lines(BuildContext context, String channel) {
-    final lines = _statusLines(
-      context,
-      controller,
-      channel,
-      modeRow: modeRow,
-      showStatus: showStatus,
-      showFailed: showFailed,
-    );
+    final status = _statusLines(context, controller, channel, modeRow: modeRow, showStatus: showStatus);
     final lineH = _statusLineHeight(context);
     // Sized by the same numbers [composerStatusHeight] predicts.
     return SizedBox(
-      height: _statusRowHeight(lines, lineH),
+      height: _statusRowHeight(status, lineH),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: classic ? CrossAxisAlignment.start : CrossAxisAlignment.center,
         children: [
-          if (lines.status.isNotEmpty)
+          if (status.isNotEmpty)
             SizedBox(
               height: lineH,
               child: Padding(
                 padding: EdgeInsets.only(left: classic ? 20 : 12, right: 12, bottom: 4),
                 child: Text(
-                  lines.status,
+                  status,
                   style: _statusStyle(context),
                   textAlign: classic ? TextAlign.left : TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-          if (lines.failed)
-            SizedBox(
-              height: lineH,
-              child: Padding(
-                padding: EdgeInsets.only(left: classic ? 20 : 0, bottom: 4),
-                child: InkWell(
-                  onTap: () => controller.chatConn.retryChannelData(channel),
-                  child: Text(
-                    context.l10n.retryFailedEmotes,
-                    style: _statusStyle(
-                      context,
-                      color: Theme.of(context).colorScheme.primary,
-                    ).copyWith(decoration: TextDecoration.underline),
-                    maxLines: 1,
-                  ),
-                ),
-              ),
-            ),
-          if (lines.joinFailed)
-            SizedBox(
-              height: lineH,
-              child: Padding(
-                padding: EdgeInsets.only(left: classic ? 20 : 0, bottom: 4),
-                child: InkWell(
-                  // Re-runs the join now instead of waiting for the sweep.
-                  onTap: () => unawaited(controller.chatConn.subscribeChannel(channel)),
-                  child: Text(
-                    context.l10n.joinFailedRetry,
-                    style: _statusStyle(
-                      context,
-                      color: Theme.of(context).colorScheme.primary,
-                    ).copyWith(decoration: TextDecoration.underline),
-                    maxLines: 1,
-                  ),
                 ),
               ),
             ),
