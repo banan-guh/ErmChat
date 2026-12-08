@@ -25,6 +25,10 @@ class CacheDb {
   static const _schemaVersion = 1;
   static const _walLimit = 1024 * 1024;
 
+  /// Lock wait budget, matching the archive store: maintenance can briefly
+  /// hold the write lock while emote rows land.
+  static const _busyTimeoutMs = 30000;
+
   static const _legacyKeys = ['emote_usage', 'seventv_paints_catalog', 'seventv_paints_users'];
 
   Future<Database?>? _db;
@@ -75,6 +79,7 @@ class CacheDb {
               await db.rawQuery('PRAGMA journal_mode=WAL');
               await db.execute('PRAGMA synchronous=NORMAL');
               await db.rawQuery('PRAGMA journal_size_limit=$_walLimit');
+              await db.rawQuery('PRAGMA busy_timeout=$_busyTimeoutMs');
             },
             onCreate: (db, _) async {
               created = true;

@@ -77,7 +77,7 @@ class Archive {
         ArchiveStore.channelCapBytes = capBytes(Settings.archiveChannelCapMb.value);
         final path = await defaultPath();
         final pathMs = sw.elapsedMilliseconds;
-        final store = await ArchiveStore.open(path);
+        final store = await openShared(path, () => ArchiveStore.open(path));
         final total = sw.elapsedMilliseconds;
         logDebug(
           '[Archive] opened in ${total}ms '
@@ -93,6 +93,33 @@ class Archive {
 
     final opening = open();
     return withOpenTimeout(opening);
+  }
+
+  /// In-flight opens by path. Two engines racing open (activity recreated
+  /// while the first setup still runs) share one setup instead of holding
+  /// the write lock against each other. Cleared on completion so a later
+  /// legitimate re-open starts fresh.
+  static final Map<String, Future<ArchiveStore?>> _opening = {};
+
+  /// Coalesces concurrent opens of [path] onto one setup. Exposed for tests.
+  @visibleForTesting
+  static Future<ArchiveStore?> openShared(String path, Future<ArchiveStore> Function() open) {
+    final existing = _opening[path];
+    if (existing != null) return existing;
+    final future = open();
+    _opening[path] = future;
+    // Block bodies (not =>): returning the removed future would adopt its
+    // error into this derived future, which nobody listens to. Identical
+    // check so a newer setup is never unregistered from under itself.
+    future.then(
+      (_) {
+        if (identical(_opening[path], future)) _opening.remove(path);
+      },
+      onError: (_) {
+        if (identical(_opening[path], future)) _opening.remove(path);
+      },
+    );
+    return future;
   }
 
   /// [opening] with [timeout] applied; null means the archive stays off.

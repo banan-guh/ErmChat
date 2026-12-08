@@ -277,6 +277,15 @@ void main() {
 
   tearDownAll(() => _dir.deleteSync(recursive: true));
 
+  test('write lock waits out maintenance instead of failing busy', () async {
+    // Seals queue behind prune/backfill for seconds on a big archive; the
+    // timeout must cover that instead of dropping writes as busy.
+    final store = await _open(_newPath());
+    expect(await store.journalMode(), 'wal');
+    expect(await store.busyTimeout(), 30000);
+    await store.close();
+  });
+
   test('a half-applied upgrade finishes on the next open', () async {
     final path = _newPath();
     final store = await _open(path);

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:ui' show FramePhase, FrameTiming;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1261,6 +1261,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       final archive = ref.read(archiveProvider);
       if (archive != null) unawaited(archive.writer.flush());
       unawaited(AppLog.I.flush());
+    }
+    if (state == AppLifecycleState.detached) {
+      // Engine teardown strands the archive connection with any open write
+      // lock held; close now while cleanups can still run.
+      try {
+        final archive = ref.read(archiveProvider);
+        if (archive != null) unawaited(archive.dispose());
+      } catch (_) {
+        // Providers already gone; nothing left to close.
+      }
     }
     // Inactive is still on screen (notification shade, system dialog), so
     // only a hidden app counts as backgrounded for notifications.

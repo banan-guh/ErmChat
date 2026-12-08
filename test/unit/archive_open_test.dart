@@ -49,6 +49,38 @@ void main() {
     expect(stuck.attempts, 3, reason: 'a lock that never clears is bounded');
     expect(stuck.endedAt, isNull);
   });
+
+  test('concurrent opens of one path share a single setup', () async {
+    // Two engines racing open (activity recreated mid-setup) must not run
+    // two write-heavy setups against each other and wedge on the lock.
+    var calls = 0;
+    final gates = <Completer<ArchiveStore>>[];
+    Future<ArchiveStore> open() {
+      calls++;
+      final gate = Completer<ArchiveStore>();
+      gates.add(gate);
+      return gate.future;
+    }
+
+    final a = Archive.openShared('p', open);
+    final b = Archive.openShared('p', open);
+    expect(calls, 1, reason: 'second open attaches instead of reopening');
+    final c = Archive.openShared('q', open);
+    expect(calls, 2, reason: 'a different path opens separately');
+    for (final gate in gates) {
+      gate.completeError(StateError('nope'));
+    }
+    Future<Object?> guard(Future<ArchiveStore?> f) => f.then<Object?>((_) => null, onError: (Object e) => e);
+    expect(await guard(a), isStateError);
+    expect(await guard(b), isStateError);
+    expect(await guard(c), isStateError);
+
+    // Settled: the next open starts fresh instead of reusing a dead setup.
+    final d = Archive.openShared('p', open);
+    expect(calls, 3);
+    gates.last.completeError(StateError('nope'));
+    expect(await guard(d), isStateError);
+  });
 }
 
 /// A database exception that reads as SQLite refusing a locked write.
