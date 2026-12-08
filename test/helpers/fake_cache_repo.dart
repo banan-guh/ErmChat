@@ -1,9 +1,11 @@
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 /// In-memory [CacheInfoRepository] for cache tests. Seeded entries are
-/// directly observable via [keys].
+/// directly observable via [keys]. Inserts assign row ids like sqflite, so
+/// package deletes (which key off the id) behave like production.
 class FakeCacheRepo implements CacheInfoRepository {
   final Map<String, CacheObject> _byKey = {};
+  int _nextId = 1;
 
   /// Full-table reads, so idle-cleanup tests can prove a scan was skipped.
   int scans = 0;
@@ -11,6 +13,7 @@ class FakeCacheRepo implements CacheInfoRepository {
   void seed(List<CacheObject> objects) {
     for (final o in objects) {
       _byKey[o.key] = o;
+      if (o.id != null && o.id! >= _nextId) _nextId = o.id! + 1;
     }
   }
 
@@ -33,8 +36,21 @@ class FakeCacheRepo implements CacheInfoRepository {
 
   @override
   Future<CacheObject> insert(CacheObject cacheObject, {bool setTouchedToNow = true}) async {
-    // Mirrors sqflite stamping so read-bump tests observe real behavior.
-    final stored = setTouchedToNow ? _touchedNow(cacheObject) : cacheObject;
+    // Mirrors sqflite stamping so read-bump tests observe real behavior, and
+    // assigns a row id so package deletes work like production.
+    final stamped = setTouchedToNow ? _touchedNow(cacheObject) : cacheObject;
+    final stored = stamped.id == null
+        ? CacheObject(
+            stamped.url,
+            key: stamped.key,
+            id: _nextId++,
+            relativePath: stamped.relativePath,
+            validTill: stamped.validTill,
+            eTag: stamped.eTag,
+            length: stamped.length,
+            touched: stamped.touched,
+          )
+        : stamped;
     _byKey[stored.key] = stored;
     return stored;
   }

@@ -150,6 +150,43 @@ class _TestSevenTv extends SevenTvEventClient {
   }
 }
 
+class _FakeFileService extends FileService {
+  _FakeFileService(this.bodies);
+
+  final Map<String, List<int>> bodies;
+
+  @override
+  Future<FileServiceResponse> get(String url, {Map<String, String>? headers}) async {
+    final body = bodies[url];
+    if (body == null) throw HttpExceptionWithStatus(404, 'unknown url $url');
+    return _FakeResponse(body);
+  }
+}
+
+class _FakeResponse implements FileServiceResponse {
+  _FakeResponse(this.body);
+
+  final List<int> body;
+
+  @override
+  Stream<List<int>> get content => Stream.value(body);
+
+  @override
+  int? get contentLength => body.length;
+
+  @override
+  int get statusCode => 200;
+
+  @override
+  DateTime get validTill => DateTime.now().add(const Duration(days: 30));
+
+  @override
+  String? get eTag => null;
+
+  @override
+  String get fileExtension => '.webp';
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -331,6 +368,119 @@ void main() {
       expect(db.existsSync(), isTrue, reason: 'never touch the database');
       expect(wal.existsSync(), isTrue, reason: 'never touch the WAL');
       expect(shm.existsSync(), isTrue, reason: 'never touch the WAL index');
+    });
+  });
+
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    EmoteUrlProvider.loadBackoff.clear();
+    EmoteUrlProvider.debugFetchOverride = null;
+    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
+  });
+
+  tearDown(() async {
+    EmoteUrlProvider.debugFetchOverride = null;
+    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
+    PaintingBinding.instance.imageCache.clearLiveImages();
+    PaintingBinding.instance.imageCache.clear();
+  });
+
+  group('content-hash dedupe', () {
+    late FakeCacheRepo repo;
+    late Map<String, List<int>> bodies;
+    late EmoteCacheManager manager;
+
+    setUp(() {
+      repo = FakeCacheRepo();
+      bodies = {};
+      manager = EmoteCacheManager.forTesting(
+        Config('dedupe', repo: repo, fileSystem: MemoryCacheSystem(), fileService: _FakeFileService(bodies)),
+      );
+      manager.maxBytes = 256 * 1024 * 1024;
+    });
+
+    Future<FileInfo> fetch(String url) async =>
+        await manager.getFileStream(url).firstWhere((r) => r is FileInfo) as FileInfo;
+
+    test('identical bytes under distinct urls share one stored file', () async {
+      bodies['https://cdn.example.com/a.webp'] = List.filled(8192, 7);
+      bodies['https://alias.example.com/a.webp'] = List.filled(8192, 7);
+      final first = await fetch('https://cdn.example.com/a.webp');
+      final second = await fetch('https://alias.example.com/a.webp');
+      expect(first.source, FileSource.Online);
+      expect(second.source, FileSource.Online);
+
+      final rows = await repo.getAllObjects();
+      expect(rows, hasLength(2));
+      final paths = {for (final r in rows) r.relativePath};
+      expect(paths, hasLength(1), reason: 'alias row shares the canonical file');
+      final alias = await repo.get('https://alias.example.com/a.webp');
+      expect(alias!.length, 0, reason: 'shared bytes are budgeted once');
+      expect(manager.dedupeAliases, 1);
+      expect(manager.dedupeSavedBytes, 8192);
+
+      // Both urls resolve to identical bytes through the cache.
+      final reread = await fetch('https://alias.example.com/a.webp');
+      expect(reread.source, FileSource.Cache);
+      expect(await reread.file.readAsBytes(), await first.file.readAsBytes());
+      expect(await manager.getFileFromCache('https://alias.example.com/a.webp'), isNotNull);
+    });
+
+    test('same length but different bytes store separately', () async {
+      bodies['https://cdn.example.com/a.webp'] = List.filled(4096, 1);
+      bodies['https://cdn.example.com/b.webp'] = List.filled(4096, 2);
+      await fetch('https://cdn.example.com/a.webp');
+      await fetch('https://cdn.example.com/b.webp');
+
+      final rows = await repo.getAllObjects();
+      expect({for (final r in rows) r.relativePath}, hasLength(2), reason: 'a hash match still byte-compares');
+      expect(manager.dedupeAliases, 0);
+      expect(manager.dedupeSavedBytes, 0);
+    });
+
+    test('removing a shared file keeps the surviving row readable', () async {
+      bodies['https://cdn.example.com/a.webp'] = List.filled(4096, 9);
+      bodies['https://alias.example.com/a.webp'] = List.filled(4096, 9);
+      await fetch('https://cdn.example.com/a.webp');
+      await fetch('https://alias.example.com/a.webp');
+
+      await manager.removeFile('https://cdn.example.com/a.webp');
+      final survivor = await manager.getFileFromCache('https://alias.example.com/a.webp');
+      expect(survivor, isNotNull, reason: 'evicting one sharer never strands the other');
+      expect(await survivor!.file.readAsBytes(), List.filled(4096, 9));
+
+      await manager.removeFile('https://alias.example.com/a.webp');
+      expect(await manager.getFileFromCache('https://alias.example.com/a.webp'), isNull);
+      expect(await manager.getFileFromCache('https://cdn.example.com/a.webp'), isNull);
+    });
+
+    test('background cleanup evicts path sharers together', () async {
+      final now = DateTime.now();
+      repo.seed([
+        _obj('https://example.com/c.png', now, id: 1, length: 2000),
+        CacheObject(
+          'https://example.com/c-alias.png',
+          relativePath: 'file_${'https://example.com/c.png'.hashCode}.png',
+          validTill: DateTime(2030),
+          id: 2,
+          length: 0,
+        ),
+        _obj('https://example.com/keep.png', now, id: 3, length: 2000),
+      ]);
+      final wrapper = manager.config.repo as EmoteCacheRepository;
+      manager.maxBytes = 2000;
+      manager.policy = _FixedPolicy(scoreOf: (url) => url.contains('c.png') && !url.contains('alias') ? 0.0 : 1.0);
+
+      final victims = await wrapper.getObjectsOverCapacity(20000);
+      final keys = victims.map((o) => o.key).toSet();
+      expect(keys, contains('https://example.com/c.png'));
+      expect(
+        keys,
+        contains('https://example.com/c-alias.png'),
+        reason: 'a left-behind row would point at a deleted file',
+      );
+      expect(keys, isNot(contains('https://example.com/keep.png')));
     });
   });
 

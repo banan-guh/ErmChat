@@ -540,10 +540,44 @@ Future<void> _runDuplicationCensus() async {
     }
   }
 
+  // Stored-dup accounting: rows folded onto a shared file carry length 0,
+  // so the ledger already counts shared bytes once. Every zero-length row
+  // must share its path with a full-length row, and every alias url must
+  // still resolve to its full body.
+  final rows = await repo.getAllObjects();
   var ledger = 0;
-  for (final o in await repo.getAllObjects()) {
+  for (final o in rows) {
     ledger += o.length ?? bodies[o.key]?.sizeBytes ?? 0;
   }
+  final byPath = <String, List<CacheObject>>{};
+  for (final o in rows) {
+    (byPath[o.relativePath] ??= []).add(o);
+  }
+  final aliasRows = [
+    for (final o in rows)
+      if ((o.length ?? -1) == 0) o,
+  ];
+  final sharedGroups = [
+    for (final g in byPath.values)
+      if (g.length > 1) g,
+  ];
+  for (final a in aliasRows) {
+    final group = byPath[a.relativePath]!;
+    expect(group.any((o) => (o.length ?? 0) > 0), isTrue, reason: 'dup: alias ${a.key} shares a full-length row');
+    final info = await manager.getFileFromCache(a.key);
+    expect(info, isNotNull, reason: 'dup: alias ${a.key} resolves');
+    expect(await info!.file.length(), bodies[a.key]!.sizeBytes, reason: 'dup: alias ${a.key} keeps its full body');
+    // A hash match never aliases alone: the shared file must hold the exact
+    // expected bytes, so a false positive fails loudly here.
+    expect(await info.file.readAsBytes(), bodies[a.key]!.bytes, reason: 'dup: alias ${a.key} serves identical bytes');
+  }
+  // ignore: avoid_print, bench output is the deliverable
+  print(
+    'dupStore: ledger=${_mb(ledger.toDouble())} aliasRows=${aliasRows.length} '
+    'sharedPaths=${sharedGroups.length} saved=${_mb(manager.dedupeSavedBytes.toDouble())} '
+    'aliases=${manager.dedupeAliases} verifyReads=${manager.dedupeVerifyReads} '
+    '(${(manager.dedupeVerifyReads / manager.dedupeDownloads).toStringAsFixed(2)}/download)',
+  );
 
   // Attribute every stored URL: first per emote is useful, the rest split by
   // mechanism. Identical bytes under a distinct URL are alias waste even

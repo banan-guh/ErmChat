@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import '../models/emote_fetch_tier.dart';
 import '../util/data_usage.dart';
 import '../util/log.dart';
+import '../util/semaphore.dart';
 import 'emote_usage_registry.dart';
 
 /// Shared HTTP client for every emote image download. Process lifetime by
@@ -113,6 +114,17 @@ class EmoteCacheBudget {
   }
 }
 
+/// One dedupe-index entry: where [key]'s bytes live, how many there are,
+/// and their hash once a download has observed it.
+class _IndexedFile {
+  const _IndexedFile(this.key, this.path, this.length, this.hash);
+
+  final String key;
+  final String path;
+  final int length;
+  final int? hash;
+}
+
 /// Repository decorator that makes flutter_cache_manager's own cleanup
 /// byte-aware. The store asks [getObjectsOverCapacity] after cache activity
 /// (at most every 10s); this answers from [budget] instead of an entry count,
@@ -140,6 +152,87 @@ class EmoteCacheRepository implements CacheInfoRepository {
   int _fitMaxBytes = -1;
 
   void _noteContentMutation() => _contentMutations++;
+
+  /// Content-hash dedupe index: every row write records length and path, and
+  /// a fresh download adds its hash. A new body then only reads the files
+  /// whose recorded length matches, instead of every cached file.
+  final Map<String, _IndexedFile> _dedupeIndex = {};
+  bool _dedupeIndexed = false;
+
+  Future<void> _ensureDedupeIndexed() async {
+    if (_dedupeIndexed) return;
+    final seen = <String, _IndexedFile>{};
+    for (final o in await _inner.getAllObjects()) {
+      seen[o.key] = _IndexedFile(o.key, o.relativePath, o.length ?? -1, null);
+    }
+    _dedupeIndex
+      ..clear()
+      ..addAll(seen);
+    _dedupeIndexed = true;
+  }
+
+  void _noteRow(CacheObject o) {
+    final prev = _dedupeIndex[o.key];
+    final length = o.length ?? -1;
+    _dedupeIndex[o.key] = (prev != null && prev.hash != null && prev.path == o.relativePath && prev.length == length)
+        ? prev
+        : _IndexedFile(o.key, o.relativePath, length, null);
+  }
+
+  /// Records a freshly hashed download, so later bodies compare against it
+  /// without rereading its file.
+  Future<void> _dedupeNoteStored(String key, String relativePath, int length, int hash) async {
+    await _ensureDedupeIndexed();
+    _dedupeIndex[key] = _IndexedFile(key, relativePath, length, hash);
+  }
+
+  /// Rows whose file could hold [length] bytes: exact matches plus rows with
+  /// no recorded length. The caller byte-compares before trusting a match.
+  Future<List<_IndexedFile>> _dedupeSiblingsOf(String key, int length) async {
+    await _ensureDedupeIndexed();
+    return [
+      for (final e in _dedupeIndex.entries)
+        if (e.key != key && (e.value.length == length || e.value.length < 0)) e.value,
+    ];
+  }
+
+  /// Whether another row points at [key]'s file. A lone row owns its file.
+  Future<bool> _dedupeSharesPath(String key) async {
+    await _ensureDedupeIndexed();
+    var own = _dedupeIndex[key];
+    if (own == null) {
+      final row = await _inner.get(key);
+      if (row == null) return false;
+      own = _IndexedFile(key, row.relativePath, row.length ?? -1, null);
+      _dedupeIndex[key] = own;
+    }
+    return _dedupeIndex.values.any((o) => o.key != key && o.path == own!.path);
+  }
+
+  /// Points [key]'s row at [canonicalPath] with no recorded length, so the
+  /// shared file is budgeted once. Returns false when the row is gone.
+  Future<bool> _dedupeAliasRow(String key, String canonicalPath) async {
+    final current = await _inner.get(key);
+    if (current == null) return false;
+    _noteContentMutation();
+    await _inner.update(current.copyWith(relativePath: canonicalPath, length: 0), setTouchedToNow: true);
+    final prev = _dedupeIndex[key];
+    _dedupeIndex[key] = _IndexedFile(key, canonicalPath, 0, prev?.hash);
+    return true;
+  }
+
+  /// Moves [key]'s row to [relativePath], keeping its length. A trim-time
+  /// repoint pins touched like the other trim writes.
+  Future<bool> _dedupeRepoint(String key, String relativePath) async {
+    final current = await _inner.get(key);
+    if (current == null) return false;
+    _noteContentMutation();
+    await _inner.update(current.copyWith(relativePath: relativePath), setTouchedToNow: false);
+    final prev = _dedupeIndex[key];
+    final length = current.length ?? -1;
+    _dedupeIndex[key] = _IndexedFile(key, relativePath, length, prev?.hash);
+    return true;
+  }
 
   /// Sum of cached file sizes: one SQL aggregate on the default sqflite
   /// repository, a full row read on any other.
@@ -222,6 +315,20 @@ class EmoteCacheRepository implements CacheInfoRepository {
         evict(victim.key);
       }
     }
+    if (victims.isNotEmpty && victims.length < objects.length) {
+      // Rows sharing a victim's file go together: the package deletes the
+      // file with the first victim row, so a left-behind row would point at
+      // a missing file. Scoring is untouched; this only keeps shared rows
+      // coherent. No-op when nothing is shared.
+      final victimPaths = {for (final v in victims) v.relativePath};
+      final victimKeys = {for (final v in victims) v.key};
+      for (final o in objects) {
+        if (!victimKeys.contains(o.key) && victimPaths.contains(o.relativePath)) {
+          victims.add(o);
+          evict?.call(o.key);
+        }
+      }
+    }
     return victims;
   }
 
@@ -237,6 +344,7 @@ class EmoteCacheRepository implements CacheInfoRepository {
     // and a cheap extra scan beats a stale skip. Read bumps also land here
     // but only on cold caches, so the skip still holds in steady state.
     _noteContentMutation();
+    _noteRow(cacheObject);
     if (cacheObject.id == null) {
       return _inner.updateOrInsert(cacheObject);
     }
@@ -250,6 +358,7 @@ class EmoteCacheRepository implements CacheInfoRepository {
   @override
   Future<CacheObject> insert(CacheObject cacheObject, {bool setTouchedToNow = true}) {
     _noteContentMutation();
+    _noteRow(cacheObject);
     return _inner.insert(cacheObject, setTouchedToNow: setTouchedToNow);
   }
 
@@ -259,12 +368,19 @@ class EmoteCacheRepository implements CacheInfoRepository {
   @override
   Future<int> delete(int id) {
     _noteContentMutation();
+    // The repo deletes by id while the index keys by url; resync on the
+    // next lookup instead of guessing the mapping. A stale entry only
+    // costs an existence check, never a wrong alias.
+    _dedupeIndexed = false;
+    _dedupeIndex.clear();
     return _inner.delete(id);
   }
 
   @override
   Future<int> deleteAll(Iterable<int> ids) {
     _noteContentMutation();
+    _dedupeIndexed = false;
+    _dedupeIndex.clear();
     return _inner.deleteAll(ids);
   }
 
@@ -272,6 +388,7 @@ class EmoteCacheRepository implements CacheInfoRepository {
   Future<int> update(CacheObject cacheObject, {bool setTouchedToNow = true}) {
     // The package never calls this directly; keep the pin in one place.
     _noteContentMutation();
+    _noteRow(cacheObject);
     return _inner.update(cacheObject, setTouchedToNow: false);
   }
 
@@ -410,6 +527,172 @@ class EmoteCacheManager extends CacheManager {
 
   set onEvict(void Function(String key)? value) => _repo.onEvict = value;
 
+  /// Content-hash dedupe gauges (bench/tests). [dedupeDownloads] counts fresh
+  /// downloads passing the post-hoc check, [dedupeVerifyReads] the file reads
+  /// that check performs, [dedupeAliases] the rows folded onto a shared file,
+  /// and [dedupeSavedBytes] the bytes those rows would have stored twice.
+  int dedupeDownloads = 0;
+  int dedupeVerifyReads = 0;
+  int dedupeAliases = 0;
+  int dedupeSavedBytes = 0;
+
+  final Semaphore _dedupeGate = Semaphore(1);
+  int _privCounter = 0;
+
+  /// Streams a cached file, downloading on a miss like the package. A fresh
+  /// download whose bytes already sit under another url aliases that file
+  /// instead of storing twice; distinct bodies flow through untouched.
+  @override
+  Stream<FileResponse> getFileStream(
+    String url, {
+    String? key,
+    Map<String, String>? headers,
+    bool withProgress = false,
+  }) {
+    final effectiveKey = key ?? url;
+    final controller = StreamController<FileResponse>();
+    unawaited(_pushDeduped(controller, url, effectiveKey, headers, withProgress));
+    return controller.stream;
+  }
+
+  Future<void> _pushDeduped(
+    StreamController<FileResponse> controller,
+    String url,
+    String key,
+    Map<String, String>? headers,
+    bool withProgress,
+  ) async {
+    try {
+      await for (final response in super.getFileStream(url, key: key, headers: headers, withProgress: withProgress)) {
+        if (response is FileInfo && response.source == FileSource.Online) {
+          controller.add(await _dedupeGate.withPermit(() => _aliasIfDuplicate(key, response)));
+        } else {
+          controller.add(response);
+        }
+      }
+      await controller.close();
+    } catch (e, s) {
+      if (!controller.isClosed) {
+        controller.addError(e, s);
+        await controller.close();
+      }
+    }
+  }
+
+  /// Folds [key]'s fresh download onto a byte-identical cached file, or keeps
+  /// it when nothing matches. Hash equality alone never aliases: candidates
+  /// with the same length hash-match first, then byte-compare.
+  Future<FileInfo> _aliasIfDuplicate(String key, FileInfo info) async {
+    List<int> bytes;
+    try {
+      bytes = await info.file.readAsBytes();
+    } catch (_) {
+      return info;
+    }
+    if (bytes.isEmpty) return info;
+    dedupeDownloads++;
+    dedupeVerifyReads++;
+    final hash = _contentHash(bytes);
+    final fresh = await _repo.get(key);
+    if (fresh == null) return info;
+    await _repo._dedupeNoteStored(key, fresh.relativePath, bytes.length, hash);
+    for (final candidate in await _repo._dedupeSiblingsOf(key, bytes.length)) {
+      if (candidate.hash != null && candidate.hash != hash) continue;
+      final file = await config.fileSystem.createFile(candidate.path);
+      bool exists;
+      try {
+        exists = await file.exists();
+      } catch (_) {
+        continue;
+      }
+      if (!exists) continue;
+      List<int> other;
+      try {
+        other = await file.readAsBytes();
+      } catch (_) {
+        continue;
+      }
+      dedupeVerifyReads++;
+      final otherHash = candidate.hash ?? _contentHash(other);
+      if (candidate.hash == null) {
+        await _repo._dedupeNoteStored(candidate.key, candidate.path, other.length, otherHash);
+      }
+      if (otherHash != hash || other.length != bytes.length || !_bytesEqual(other, bytes)) continue;
+      if (candidate.path == fresh.relativePath) return info;
+      // The target can vanish under a racing trim; recheck before committing.
+      try {
+        if (!await (await config.fileSystem.createFile(candidate.path)).exists()) continue;
+      } catch (_) {
+        continue;
+      }
+      if (!await _repo._dedupeAliasRow(key, candidate.path)) return info;
+      dedupeAliases++;
+      dedupeSavedBytes += bytes.length;
+      try {
+        await info.file.delete();
+      } catch (_) {
+        // An orphan sweep reclaims a file whose row is already gone.
+      }
+      final canonical = await config.fileSystem.createFile(candidate.path);
+      return FileInfo(canonical, FileSource.Online, info.validTill, info.originalUrl, statusCode: info.statusCode);
+    }
+    return info;
+  }
+
+  /// Removes [key]. A row sharing its file with survivors first moves to a
+  /// private copy, so the package delete behind this call cannot strand them.
+  @override
+  Future<void> removeFile(String key) async {
+    if (await _repo._dedupeSharesPath(key)) {
+      await _privatize(key);
+    }
+    await super.removeFile(key);
+  }
+
+  /// Copies [key]'s shared file to a private path and repoints its row, then
+  /// refreshes the package mem-cache past the stale entry. The following
+  /// package delete then removes only the copy and the row.
+  Future<void> _privatize(String key) async {
+    final current = await _repo.get(key);
+    if (current == null) return;
+    if (!await _repo._dedupeSharesPath(key)) return;
+    final file = await config.fileSystem.createFile(current.relativePath);
+    bool exists;
+    try {
+      exists = await file.exists();
+    } catch (_) {
+      return;
+    }
+    if (!exists) return;
+    List<int> bytes;
+    try {
+      bytes = await file.readAsBytes();
+    } catch (_) {
+      return;
+    }
+    final path = current.relativePath;
+    final dot = path.lastIndexOf('.');
+    final fresh = dot < 0
+        ? '$path-priv${_privCounter++}'
+        : '${path.substring(0, dot)}-priv${_privCounter++}${path.substring(dot)}';
+    try {
+      await (await config.fileSystem.createFile(fresh)).writeAsBytes(bytes);
+    } catch (_) {
+      return;
+    }
+    if (!await _repo._dedupeRepoint(key, fresh)) {
+      try {
+        await (await config.fileSystem.createFile(fresh)).delete();
+      } catch (_) {}
+      return;
+    }
+    // The mem-cache still maps the key to the shared file; reread the row
+    // past it so the delete below targets the copy.
+    try {
+      await super.getFileFromCache(key, ignoreMemCache: true);
+    } catch (_) {}
+  }
+
   /// Trims to [maxBytes] now instead of on the next cleanup (settings Apply
   /// and startup, after the cap may have dropped).
   Future<void> enforceNow() async {
@@ -494,6 +777,26 @@ class EmoteCacheManager extends CacheManager {
       return const EmoteCacheStats(fileCount: 0, totalBytes: 0);
     }
   }
+}
+
+/// FNV-1a 64-bit hash of [bytes]. Buckets same-length candidates; a match
+/// still byte-compares before aliasing, so collisions only cost a read.
+int _contentHash(List<int> bytes) {
+  var hash = 0xcbf29ce484222325;
+  for (final b in bytes) {
+    hash ^= b;
+    hash = (hash * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF;
+  }
+  return hash;
+}
+
+/// Byte equality without allocating. Lengths are checked by the caller.
+bool _bytesEqual(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 /// Deletes files under [directory] that are neither tracked nor a cache
