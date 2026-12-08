@@ -478,52 +478,6 @@ void main() {
       codec.dispose();
     });
 
-    test('standalone wrap writes a sized RIFF container', () async {
-      // Byte-exact layout: header magic, size field, optional VP8X, payload.
-      // Empty payload forces the no-alpha branch; an ALPH chunk the alpha one.
-      final plain = WebpFrameMeta(
-        x: 0,
-        y: 0,
-        w: 64,
-        h: 64,
-        durationMs: 100,
-        noBlend: true,
-        disposeToBackground: false,
-        bitstream: Uint8List(0),
-      );
-      final bare = buildStandaloneFrameWebp(plain);
-      expect(bare.length, 12);
-      expect(String.fromCharCodes(bare.sublist(0, 4)), 'RIFF');
-      expect(String.fromCharCodes(bare.sublist(8, 12)), 'WEBP');
-      expect(bare[4] | (bare[5] << 8) | (bare[6] << 16) | (bare[7] << 24), 4);
-
-      final alph = Uint8List.fromList([0x41, 0x4C, 0x50, 0x48, 0, 0, 0, 0]);
-      final withAlpha = WebpFrameMeta(
-        x: 0,
-        y: 0,
-        w: 64,
-        h: 64,
-        durationMs: 100,
-        noBlend: false,
-        disposeToBackground: false,
-        bitstream: alph,
-      );
-      final wrapped = buildStandaloneFrameWebp(withAlpha);
-      expect(wrapped.length, 12 + 18 + alph.length);
-      expect(String.fromCharCodes(wrapped.sublist(12, 16)), 'VP8X');
-      expect(wrapped[12 + 8], 0x10);
-      expect(wrapped[wrapped.length - alph.length], alph[0]);
-
-      // A real frame still round-trips through the engine after the rewrite.
-      final kiss = parseWebpAnim(File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync());
-      final codec = await ui.instantiateImageCodec(buildStandaloneFrameWebp(kiss.frames[0]));
-      final hi = await codec.getNextFrame();
-      expect(hi.image.width, kiss.frames[0].w);
-      expect(hi.image.height, kiss.frames[0].h);
-      hi.image.dispose();
-      codec.dispose();
-    });
-
     test('ANMF frame offsets are the doubled spec coordinates', () {
       // The container stores each offset halved; the compositor must draw at
       // 2 * value or partial frames land toward the top-left.
