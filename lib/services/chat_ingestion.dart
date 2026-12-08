@@ -243,9 +243,17 @@ class ChatIngestion {
 
   // ---- PRIVMSG ------------------------------------------------------------
 
+  // Burst state: arrivals inside one microtask window insert together and
+  // notify once, through one [Chat.receiveAll] per channel. Late arrivals
+  // join the next window; per-row sinks still run in arrival order.
+  final _pendingLive = <TwitchMessage>[];
+  bool _liveFlushScheduled = false;
+
   /// Translates one live chat message under the pipeline policies (keyword
-  /// rules, pings) and hands it to the channel. Rows the chat filter hides
-  /// are kept and archived but cause nothing else.
+  /// rules, pings) and queues it for the burst flush. State lands once per
+  /// window, so a socket chunk costs one notify per owner instead of one
+  /// per message. The flush runs before the next frame, so visible latency
+  /// stays under one frame.
   void onMessage(TwitchMessage msg) {
     if (_disposed) return;
 
@@ -285,31 +293,64 @@ class ChatIngestion {
       }
     }
 
+    _pendingLive.add(msg);
+    if (_liveFlushScheduled) return;
+    _liveFlushScheduled = true;
+    scheduleMicrotask(_flushLive);
+  }
+
+  /// Inserts the pending burst and runs its per-row sinks in arrival order.
+  /// Grouped by channel in first-seen order; sinks then walk the original
+  /// order, so archive, mentions, TTS and emote usage see rows exactly as
+  /// the per-message path showed them.
+  void _flushLive() {
+    _liveFlushScheduled = false;
+    if (_disposed) {
+      _pendingLive.clear();
+      return;
+    }
+    if (_pendingLive.isEmpty) return;
+    final pending = List.of(_pendingLive);
+    _pendingLive.clear();
+    final maxMessages = getMaxMessagesPerChannel();
     final selected = getSelectedChannel();
-    final result = chat.receive(
-      channel,
-      msg,
-      maxMessages: getMaxMessagesPerChannel(),
-      isSelected: channel == selected,
-      ownLogin: session.login,
-    );
-    if (!result.inserted) return;
-    if (PerfProbe.enabled) PerfProbe.messages++;
-
-    onArchiveMessage?.call(channel, msg);
-    if (hidden) return;
-
-    final sharedChannelId = msg.sharedChatChannelId;
-    if (sharedChannelId != null && !msg.isHistory) {
-      unawaited(_ensureSourceChannelData(sharedChannelId));
+    final ownLogin = session.login;
+    final groups = <String, List<TwitchMessage>>{};
+    for (final msg in pending) {
+      (groups[msg.channel!] ??= []).add(msg);
     }
-
-    if (result.mentioned) {
-      onMention?.call(channel, msg);
+    final inserted = Set<TwitchMessage>.identity();
+    final mentioned = Set<TwitchMessage>.identity();
+    for (final entry in groups.entries) {
+      final result = chat.receiveAll(
+        entry.key,
+        entry.value,
+        maxMessages: maxMessages,
+        isSelected: entry.key == selected,
+        ownLogin: ownLogin,
+      );
+      inserted.addAll(result.inserted);
+      mentioned.addAll(result.mentioned);
     }
+    for (final msg in pending) {
+      if (!inserted.contains(msg)) continue;
+      if (PerfProbe.enabled) PerfProbe.messages++;
 
-    _noteMessageEmotes(msg);
-    onChatMessage?.call(channel, msg);
+      onArchiveMessage?.call(msg.channel!, msg);
+      if (chat.filter.hides(msg)) continue;
+
+      final sharedChannelId = msg.sharedChatChannelId;
+      if (sharedChannelId != null && !msg.isHistory) {
+        unawaited(_ensureSourceChannelData(sharedChannelId));
+      }
+
+      if (mentioned.contains(msg)) {
+        onMention?.call(msg.channel!, msg);
+      }
+
+      _noteMessageEmotes(msg);
+      onChatMessage?.call(msg.channel!, msg);
+    }
   }
 
   /// Resolves a shared-chat source channel's identity and lazily loads its

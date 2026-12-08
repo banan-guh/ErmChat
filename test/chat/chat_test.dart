@@ -161,32 +161,42 @@ void main() {
     test('receiveAll mirrors and counts a burst with one bell bump', () {
       final at = DateTime(2026, 1, 1);
       final chat = _chat(now: () => at);
-      chat.ensure('test');
+      final channel = chat.ensure('test');
       final bump = chat.mentionsBump.value;
       final unread = chat.unreadVersion.value;
       final mirrored = chat.mentions.version.value;
+      final buffered = channel.messages.version.value;
+      final indexed = channel.threads.version.value;
       final batch = [for (var i = 0; i < 3; i++) _live('m$i', channel: 'test', highlight: _mention)];
 
       final result = chat.receiveAll('test', batch, maxMessages: 100, isSelected: false, ownLogin: null);
 
-      expect(result.inserted, 3);
-      expect(result.mentioned, 3);
+      expect(result.inserted.map((m) => m.messageId), ['m0', 'm1', 'm2']);
+      expect(result.mentioned.map((m) => m.messageId), ['m0', 'm1', 'm2']);
       expect(result.counted, 3);
       expect(chat.unreadMentions, 3);
       expect(chat.mentions.items.map((m) => m.messageId), ['m2', 'm1', 'm0']);
       expect(chat.mentionsBump.value, bump + 1, reason: 'one bell bump per burst, not one per row');
       expect(chat.unreadVersion.value, unread + 1, reason: 'one tab rebuild per burst, not one per row');
       expect(chat.mentions.version.value, mirrored + 1, reason: 'one inbox mirror per burst, not one per row');
+      expect(channel.messages.version.value, buffered + 1, reason: 'one row-list bump per burst, not one per row');
+      expect(channel.threads.version.value, indexed, reason: 'no thread rows in the burst, no index bump');
     });
 
     test('receiveAll on a missing channel or empty batch inserts nothing', () {
       final chat = _chat(now: () => DateTime(2026, 1, 1));
-      const empty = (inserted: 0, mentioned: 0, counted: 0);
+      final empty = (inserted: const <TwitchMessage>[], mentioned: const <TwitchMessage>[], counted: 0);
       expect(chat.receiveAll('missing', [_live('m1')], maxMessages: 100, isSelected: false, ownLogin: null), empty);
       chat.ensure('test');
       final bump = chat.mentionsBump.value;
+      final buffered = chat.channelFor('test')!.messages.version.value;
       expect(chat.receiveAll('test', const [], maxMessages: 100, isSelected: false, ownLogin: null), empty);
       expect(chat.mentionsBump.value, bump);
+      expect(
+        chat.channelFor('test')!.messages.version.value,
+        buffered,
+        reason: 'an empty batch never bumps the row list',
+      );
     });
 
     test('a channel delete or edit touches the mirrored mention row', () {
@@ -222,6 +232,92 @@ void main() {
       expect(chat.mentions.version.value, before + 1, reason: 'the inbox tile rebuilds on a channel edit');
       expect(emitted, ['m1', 'm2']);
       expect(chat.mentions.items.singleWhere((m) => m.messageId == 'm2').text, 'edited');
+    });
+
+    test('receiveAll matches per-row receive exactly', () {
+      final base = DateTime(2026, 1, 1);
+      TwitchMessage row(int i, String id, {String login = 'alice', HighlightState? highlight, String? replyTo}) =>
+          TwitchMessage(
+            login: login,
+            text: 'hello $id',
+            messageId: id,
+            channel: 'test',
+            timestamp: base.add(Duration(milliseconds: i)),
+            highlight: highlight,
+            replyToParentId: replyTo,
+            replyThreadRootId: replyTo,
+          );
+      List<TwitchMessage> traffic() => [
+        row(0, 'k0'),
+        row(1, 'k8', login: 'bob', highlight: _mention, replyTo: 'k0'),
+        row(2, 'k1'),
+        row(3, 'k2'),
+        row(4, 'k2', login: 'bob'),
+        row(5, 'k3', highlight: _mention),
+        row(6, 'k4', login: 'spammer'),
+        row(7, 'k5', login: 'me'),
+        row(8, 'k6', highlight: _mention),
+        row(9, 'k9', login: 'bob', highlight: _mention, replyTo: 'k1'),
+        row(10, 'k10', login: 'bob', replyTo: 'k9'),
+        row(11, 'k7', highlight: _mention),
+        for (var i = 11; i < 24; i++) row(12 + i, 'k$i', login: 'user$i'),
+      ];
+
+      ({List<String?> ids, int unread, int mentions, List<String?> mirror, List<String?> thread, int msgVer}) run(
+        bool batched,
+      ) {
+        final chat = _chat(now: () => DateTime(2026, 1, 1));
+        final channel = chat.ensure('test');
+        var blocked = {'spammer'};
+        chat.filter.rule = (m) => blocked.contains(m.login);
+        channel.threads.syncSavedKeys('test', {'test:k0'});
+        channel.threads.pin('k9');
+        const max = 12;
+        if (batched) {
+          chat.receiveAll('test', traffic(), maxMessages: max, isSelected: false, ownLogin: 'me');
+        } else {
+          for (final msg in traffic()) {
+            chat.receive('test', msg, maxMessages: max, isSelected: false, ownLogin: 'me');
+          }
+        }
+        // A deleted mention re-added stays dropped, with the same totals.
+        // k8 is exempt, so it survives the trim in both modes.
+        expect(chat.markDeleted('test', 'k8'), isTrue);
+        final relive = _live('k8', highlight: _mention);
+        if (batched) {
+          final again = chat.receiveAll('test', [relive], maxMessages: max, isSelected: false, ownLogin: 'me');
+          expect(again.inserted, isEmpty, reason: 'a deleted row never reinserts');
+        } else {
+          expect(chat.receive('test', relive, maxMessages: max, isSelected: false, ownLogin: 'me').inserted, isFalse);
+        }
+        blocked = {};
+        chat.filter.invalidate();
+        return (
+          ids: [for (final m in channel.messages.items) m.messageId],
+          unread: chat.unreadMentions,
+          mentions: channel.unread.mentionCount,
+          mirror: [for (final m in chat.mentions.items) m.messageId],
+          thread: [for (final m in channel.threads.threadFor('k1') ?? const <TwitchMessage>[]) m.messageId],
+          msgVer: channel.messages.version.value,
+        );
+      }
+
+      final single = run(false);
+      final burst = run(true);
+
+      expect(burst.ids, single.ids, reason: 'same buffer order under batching');
+      expect(burst.unread, single.unread, reason: 'same root total under batching');
+      expect(burst.mentions, single.mentions, reason: 'same channel count under batching');
+      expect(burst.mirror, single.mirror, reason: 'same mention mirror under batching');
+      expect(burst.thread, single.thread, reason: 'same thread index under batching');
+      expect(burst.ids, contains('k0'), reason: 'saved root survives the trim either way');
+      expect(burst.ids, contains('k9'), reason: 'pinned reply survives the trim either way');
+      expect(
+        burst.unread,
+        greaterThanOrEqualTo(1),
+        reason: 'the exempt surviving mention still counts after the delete',
+      );
+      expect(burst.msgVer, lessThan(single.msgVer), reason: 'one row-list bump per burst, not one per row');
     });
 
     test('a bell clear consumes stale whisper counts without eating mentions', () {

@@ -73,6 +73,23 @@ class Threads {
   /// observe this instead of reading the index too early.
   final ValueNotifier<int> version = ValueNotifier(0);
 
+  int _batchDepth = 0;
+  bool _batchDirty = false;
+
+  /// Runs [work] while holding [version]: per-row index laws still run in
+  /// order, but listeners hear a single bump for the burst.
+  void batch(void Function() work) {
+    _batchDepth++;
+    try {
+      work();
+    } finally {
+      if (--_batchDepth == 0 && _batchDirty) {
+        _batchDirty = false;
+        version.value++;
+      }
+    }
+  }
+
   int get length => _threads.length;
 
   TruncateExemptions get exemptions =>
@@ -285,7 +302,13 @@ class Threads {
     if (changed) _bump();
   }
 
-  void _bump() => version.value++;
+  void _bump() {
+    if (_batchDepth > 0) {
+      _batchDirty = true;
+    } else {
+      version.value++;
+    }
+  }
 
   void dispose() {
     version.dispose();

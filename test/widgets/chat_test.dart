@@ -605,6 +605,7 @@ void main() {
     await tapNamed('a');
     emitMention('m3');
     await tester.pump();
+    await tester.pump();
     expect(find.byKey(const Key('unread_mention_dot')), findsOneWidget);
     await tapNamed('b');
     expect(find.byKey(const Key('unread_mention_dot')), findsNothing);
@@ -619,6 +620,7 @@ void main() {
     // equals the selection so onSelectedIndexChanged is skipped, which is
     // exactly the path that used to leave the bell stale.
     emitMention('m6');
+    await tester.pump();
     await tester.pump();
     expect(tester.widget<Icon>(find.byIcon(Icons.notifications_active)).color, isNotNull);
     final barSize = tester.getSize(find.byType(PageView));
@@ -638,6 +640,7 @@ void main() {
     // Panel open path: a new mention clears when the bell panel opens.
     await tapNamed('a');
     emitMention('m4');
+    await tester.pump();
     await tester.pump();
     expect(find.byKey(const Key('unread_mention_dot')), findsOneWidget);
     await tester.tap(find.byIcon(Icons.notifications_active));
@@ -1412,6 +1415,9 @@ void main() {
       fakeIrcRead.emitMessage(
         TwitchMessage(login: 'carol', text: 'live after reconnect', channel: 'xqc', messageId: 'c1', timestamp: now),
       );
+      // The burst flushes on a microtask and the live window syncs on the
+      // next frame callback, so the row needs two frames to paint.
+      await tester.pump();
       await tester.pump();
       expect(find.textContaining('live after reconnect', skipOffstage: false), findsOneWidget);
 
@@ -2144,6 +2150,7 @@ void main() {
 
       ircRead.emitMessage(TwitchMessage(login: 'alice', text: 'alpha first', channel: 'alpha', messageId: 'a1'));
       await tester.pump();
+      await tester.pump();
       expect(find.textContaining('alpha first', skipOffstage: false), findsOneWidget);
 
       // Join beta and focus it; alpha stays mounted as the adjacent page.
@@ -2154,6 +2161,8 @@ void main() {
 
       ircRead.emitMessage(TwitchMessage(login: 'bob', text: 'alpha second', channel: 'alpha', messageId: 'a2'));
       ircRead.emitMessage(TwitchMessage(login: 'carol', text: 'beta first', channel: 'beta', messageId: 'b1'));
+      // Both rows flush together, then the windows sync on the next frame.
+      await tester.pump();
       await tester.pump();
 
       // The focused channel updates; the background one holds its last frame.
