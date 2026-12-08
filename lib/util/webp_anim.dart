@@ -41,7 +41,18 @@ class WebpAnimInfo {
 
 int _u24(Uint8List b, int o) => (b[o] & 0xff) | ((b[o + 1] & 0xff) << 8) | ((b[o + 2] & 0xff) << 16);
 
-List<int> _u32(int v) => [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff];
+void _writeU24(Uint8List b, int o, int v) {
+  b[o] = v & 0xff;
+  b[o + 1] = (v >> 8) & 0xff;
+  b[o + 2] = (v >> 16) & 0xff;
+}
+
+void _writeU32(Uint8List b, int o, int v) {
+  b[o] = v & 0xff;
+  b[o + 1] = (v >> 8) & 0xff;
+  b[o + 2] = (v >> 16) & 0xff;
+  b[o + 3] = (v >> 24) & 0xff;
+}
 
 /// Parses WebP RIFF for animation metadata. Returns non-animated info if not WebP or no ANMF chunks.
 WebpAnimInfo parseWebpAnim(Uint8List bytes) {
@@ -139,24 +150,36 @@ bool _frameHasAlpha(Uint8List b) {
 
 /// Wraps a frame's ALPH+VP8/VP8L payload in a standalone single-frame WebP for independent decode.
 Uint8List buildStandaloneFrameWebp(WebpFrameMeta f) {
+  // One buffer sized up front; setRange copies are memcpy without int boxing.
   final fa = _frameHasAlpha(f.bitstream);
-  final inner = <int>[];
+  final innerLen = (fa ? 18 : 0) + f.bitstream.length;
+  final out = Uint8List(12 + innerLen);
+  out[0] = 0x52; // R
+  out[1] = 0x49; // I
+  out[2] = 0x46; // F
+  out[3] = 0x46; // F
+  _writeU32(out, 4, 4 + innerLen);
+  out[8] = 0x57; // W
+  out[9] = 0x45; // E
+  out[10] = 0x42; // B
+  out[11] = 0x50; // P
+  var p = 12;
   if (fa) {
-    inner.addAll([0x56, 0x50, 0x38, 0x58]); // 'VP8X'
-    inner.addAll(_u32(10));
-    inner.add(0x10); // alpha flag
-    inner.add(0);
-    inner.add(0);
-    inner.add(0);
-    inner.addAll([(f.w - 1) & 0xff, ((f.w - 1) >> 8) & 0xff, ((f.w - 1) >> 16) & 0xff]);
-    inner.addAll([(f.h - 1) & 0xff, ((f.h - 1) >> 8) & 0xff, ((f.h - 1) >> 16) & 0xff]);
+    out[p] = 0x56; // V
+    out[p + 1] = 0x50; // P
+    out[p + 2] = 0x38; // 8
+    out[p + 3] = 0x58; // X
+    _writeU32(out, p + 4, 10);
+    out[p + 8] = 0x10; // alpha flag
+    out[p + 9] = 0;
+    out[p + 10] = 0;
+    out[p + 11] = 0;
+    _writeU24(out, p + 12, f.w - 1);
+    _writeU24(out, p + 15, f.h - 1);
+    p += 18;
   }
-  inner.addAll(f.bitstream);
-  final riff = <int>[0x52, 0x49, 0x46, 0x46];
-  riff.addAll(_u32(4 + inner.length));
-  riff.addAll([0x57, 0x45, 0x42, 0x50]);
-  riff.addAll(inner);
-  return Uint8List.fromList(riff);
+  out.setRange(p, p + f.bitstream.length, f.bitstream);
+  return out;
 }
 
 /// Composites WebP frames into full-canvas ui.Images using Flutter canvas, implementing blend/dispose rules. Feeds the crash-only fallback when the engine cannot decode animated WebP.

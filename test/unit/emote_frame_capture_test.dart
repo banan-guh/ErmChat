@@ -5,7 +5,9 @@ import 'dart:ui' as ui;
 
 import 'package:ermchat/services/emote_images.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
-import 'package:flutter/painting.dart';
+import 'package:ermchat/widgets/inline_emote_view.dart';
+import 'package:ermchat/widgets/row_gate.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -347,5 +349,63 @@ void main() {
       reason: 'frames the live completer holds must stay on the budget',
     );
     fresh.removeListener(listener);
+  });
+
+  testWidgets('a far row trims decoded frames past the retain margin', (tester) async {
+    // Full scroll-away cycle at widget level: visible capture, TickerMode
+    // pause off-viewport, trim past the margin, warm resume on return.
+    final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (url) async => webp;
+
+    const url = 'https://capture.test/trimmed-row.webp';
+    final gates = <RowGateState>{};
+    Widget build(bool enabled) => MaterialApp(
+      home: Scaffold(
+        body: TickerMode(
+          enabled: enabled,
+          child: RowGate(
+            gates: gates,
+            child: InlineEmoteView(url: url, width: 32, height: 32, images: images),
+          ),
+        ),
+      ),
+    );
+    Future<void> pumpUntilCaptured() async {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+      for (var i = 0; i < 250 && !EmoteUrlProvider.isFullyCaptured(url); i++) {
+        await tester.pump(const Duration(milliseconds: 70));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
+      }
+    }
+
+    await tester.pumpWidget(build(true));
+    await pumpUntilCaptured();
+    expect(EmoteUrlProvider.isFullyCaptured(url), isTrue);
+    final fullBytes = EmoteUrlProvider.debugRetainedBytes(url).framesBytes;
+    expect(fullBytes, greaterThan(0));
+
+    // Off viewport: the view pauses and keeps the completer alive, frames stay.
+    await tester.pumpWidget(build(false));
+    await tester.pump();
+    expect(EmoteUrlProvider.debugRetainedBytes(url).framesBytes, fullBytes);
+
+    // Past the retain margin: the row's trim drops the decoded cycle.
+    tester.state<RowGateState>(find.byType(RowGate)).retained.value = false;
+    await tester.pump();
+    final trimmed = EmoteUrlProvider.debugRetainedBytes(url);
+    expect(trimmed.framesBytes, 0);
+    expect(trimmed.capturedBytes, 0);
+
+    // Back in view: the open codec resumes warm and re-captures the cycle.
+    tester.state<RowGateState>(find.byType(RowGate)).retained.value = true;
+    await tester.pumpWidget(build(true));
+    await pumpUntilCaptured();
+    expect(EmoteUrlProvider.isFullyCaptured(url), isTrue);
+    expect(EmoteUrlProvider.debugRetainedBytes(url).framesBytes, fullBytes);
+
+    // Unmount so no playback loop outlives the test.
+    await tester.pumpWidget(Container());
+    await tester.pump();
   });
 }
