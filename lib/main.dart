@@ -361,8 +361,17 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
   }
 
   Future<void> _loadPreferences() async {
+    // The prefs store and the account registry are independent, so loading
+    // them together holds the splash for the slower, not the sum. The
+    // account load never throws: failure falls back to anonymous below.
+    final accountsFuture = _twitchAuth.load().then(
+      (_) {},
+      onError: (Object e) {
+        logDebug('Failed to load accounts: $e');
+      },
+    );
     try {
-      await Prefs.load();
+      await Future.wait([Prefs.load(), accountsFuture]);
     } catch (e) {
       logDebug('Failed to load preferences: $e');
       // Never build the shell without a store. A failed plugin bind can be
@@ -381,12 +390,6 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
     }
     _applyKeepScreenOn();
     _applyEmoteFps();
-    try {
-      await _twitchAuth.load();
-    } catch (e) {
-      // Fall back to anonymous so storage failure doesn't block startup.
-      logDebug('Failed to load accounts: $e');
-    }
     if (mounted) setState(() => _loaded = true);
   }
 

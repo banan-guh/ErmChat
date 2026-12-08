@@ -162,8 +162,6 @@ class TwitchAuth extends ChangeNotifier {
     return result;
   }
 
-  Future<String?> _readKey(String key) => _enqueue(() => _storage.read(key: key));
-
   Future<void> _writeKey(String key, String value) => _enqueue(() => _storage.write(key: key, value: value));
 
   Future<void> _deleteKey(String key) => _enqueue(() => _storage.delete(key: key));
@@ -222,10 +220,18 @@ class TwitchAuth extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    accounts = _decodeAccounts(await _readKey(_kAccounts));
+    // The three reads are independent, so one batch costs one round trip
+    // instead of two. Earlier writes drain first; a fresh boot has none.
+    await _storageQueue;
+    final results = await Future.wait([
+      _storage.read(key: _kAccounts),
+      _storage.read(key: _kActiveLogin),
+      _storage.read(key: _kPendingToken),
+    ]);
+    accounts = _decodeAccounts(results[0]);
 
     if (accounts.isNotEmpty) {
-      final activeLogin = await _readKey(_kActiveLogin);
+      final activeLogin = results[1];
       if (activeLogin == _kAnonymousLogin) {
         // Explicit anonymous choice: stay logged out, keep the registry.
         _clearActive();
@@ -239,7 +245,7 @@ class TwitchAuth extends ChangeNotifier {
 
     // Apply pending credential if waiting for user lookup.
     if (accessToken == null) {
-      final pending = await _readKey(_kPendingToken);
+      final pending = results[2];
       if (pending != null && pending.isNotEmpty) {
         accessToken = pending;
         login = null;
