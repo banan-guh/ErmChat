@@ -429,8 +429,12 @@ void main() {
       sealCount: 2,
       createTimer: (d, cb) {
         final t = _ManualTimer(cb);
-        timers.add(t);
-        if (!retry.isCompleted) retry.complete();
+        // Only the failed write's backoff is short; the idle pause is 30s,
+        // and releasing the lock on that one races the still-running write.
+        if (d < const Duration(seconds: 1)) {
+          timers.add(t);
+          if (!retry.isCompleted) retry.complete();
+        }
         return t;
       },
       encode: (rows) async => ArchiveBlock.encode(rows),
