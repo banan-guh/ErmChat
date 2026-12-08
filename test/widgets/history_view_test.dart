@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:ermchat/chat/channel/messages.dart';
@@ -183,6 +184,46 @@ class _BlockSource extends _ListSource {
         if (!r.timestamp.isAfter(time)) r,
     ];
   }
+}
+
+
+/// Defers older-block reads on [gate], like archive blocks still loading while
+/// the reader scrolls.
+class _GatedOlder implements HistorySource {
+  _GatedOlder(this.inner, this.gate);
+
+  final HistorySource inner;
+  Future<void> gate;
+
+  @override
+  DateTime now() => inner.now();
+
+  @override
+  Future<List<TwitchMessage>> older(DateTime time) async {
+    await gate;
+    return inner.older(time);
+  }
+
+  @override
+  Future<List<TwitchMessage>> newer(DateTime time) => inner.newer(time);
+
+  @override
+  Future<List<TwitchMessage>> around(DateTime time) => inner.around(time);
+
+  @override
+  Future<List<TwitchMessage>> newest() => inner.newest();
+
+  @override
+  Future<List<HistoryStream>> streams() => inner.streams();
+
+  @override
+  Future<ActivityRail?> rail(List<HistoryStream> streams) => inner.rail(streams);
+
+  @override
+  void Function() watchClears(void Function(HistoryClear p1) onClear) => inner.watchClears(onClear);
+
+  @override
+  void Function() watchStreams(void Function() onChange) => inner.watchStreams(onChange);
 }
 
 /// Has no rail on the first read, like an archive with nothing sealed yet.
@@ -1352,5 +1393,77 @@ void main() {
     await tester.pump();
 
     expect(tiles.built, lessThan(5), reason: 'only the arriving row should be baked');
+  });
+
+  testWidgets('a late archive restore into a small window holds the reading row', (tester) async {
+    final rows = [
+      for (var i = 0; i < 1024; i++)
+        TwitchMessage(
+          login: 'b',
+          text: 'block row $i',
+          messageId: 'b-$i',
+          channel: _ch,
+          timestamp: _ListSource.t0.add(Duration(minutes: i)),
+        ),
+    ];
+    TwitchMessage copyOf(TwitchMessage m) => TwitchMessage(
+      login: m.login,
+      text: m.text,
+      messageId: m.messageId,
+      channel: m.channel,
+      timestamp: m.timestamp,
+    );
+    // The archive reads stay gated, so the window is still live-only when the
+    // restore lands: scrolling up before the blocks finish loading.
+    final gate = Completer<void>();
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    final version = ValueNotifier(0);
+    addTearDown(version.dispose);
+    final buffer = [for (var i = 1023; i >= 964; i--) copyOf(rows[i])];
+    await _pumpView(
+      tester,
+      source: _GatedOlder(_BlockSource(rows), gate.future),
+      live: () => buffer,
+      liveVersion: version,
+    );
+    await _scrollRowToBottomEdge(tester, 'b-1000');
+    // Landing via jumpTo never pauses; a real drag does.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -60));
+    await tester.pump();
+    await tester.pump();
+    // The row at the viewport bottom edge is the hold row.
+    final view = tester.getRect(find.byType(CustomScrollView));
+    var holdId = 'b-1000';
+    var best = double.infinity;
+    for (final e in find.byWidgetPredicate((w) => w is ChatMessageTile).evaluate()) {
+      final m = (e.widget as ChatMessageTile).message;
+      if (m.messageId == null) continue;
+      final d = (view.bottom - kOpaqueComposerGap - tester.getBottomLeft(find.byWidget(e.widget)).dy).abs();
+      if (d < best) {
+        best = d;
+        holdId = m.messageId!;
+      }
+    }
+    final before = tester.getTopLeft(_tile(holdId)).dy;
+    // The late restore: 200 archived rows older than the whole window.
+    buffer.addAll([for (var i = 963; i >= 764; i--) copyOf(rows[i])]);
+    version.value++;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester.getTopLeft(_tile(holdId)).dy,
+      moreOrLessEquals(before, epsilon: 1),
+      reason: 'the restore jumped the paused reader into older history',
+    );
+    gate.complete();
+    await _settle(tester);
+    // The restored rows are still in the window, reachable above.
+    for (var i = 0; i < 20 && _tile('b-800').evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
+      await _settle(tester);
+    }
+    expect(_tile('b-800'), findsOneWidget, reason: 'the restore dropped its rows');
   });
 }

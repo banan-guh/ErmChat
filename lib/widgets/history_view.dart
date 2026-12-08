@@ -1533,9 +1533,15 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
   void _replaceFrom(int from, List<TwitchMessage> rows, int j) {
     final w = _window;
     if (!_follow) _captureHold();
+    final oldEnd = w.end;
     w.trimFrom(from);
     w.append([for (var i = j; i >= 0; i--) rows[i]]);
     w.atNewest = true;
+    // Kept rows at or after [from] shift by the replaced range's row-count
+    // delta; move the anchor with them so it still sits at the same row.
+    if (_anchor >= from) {
+      _anchor += (j + 1) - (oldEnd - from);
+    }
     _anchor = _anchor.clamp(w.first, w.end);
     _followAnchorFar(batch: j + 1);
     _rebuildItems();
