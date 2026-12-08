@@ -1,3 +1,4 @@
 - general significant cpu / memory optimization
 - fixed some jumps when scrolling
 - reduced archive storage space
+- revamped emote backend
