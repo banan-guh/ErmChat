@@ -59,6 +59,16 @@ class JoinRateLimiter {
   // Completed units: prevents re-joining on socket bounce.
   final _completed = <String, DateTime>{};
 
+  /// Bypassed roles drain immediately only up to this queue length; past it
+  /// they pace through tokens like everyone else, so a 20-channel bulk join
+  /// doesn't thunder-herd the app. Priority still jumps first either way.
+  static const _immediateDrainLimit = 20;
+
+  /// When true, bypassed roles pace through tokens even for small bursts:
+  /// the user joined more channels than one window covers, so nothing bulks.
+  /// Set by the connection owner; null (or false) keeps burst behavior.
+  bool Function()? forcePaced;
+
   /// Channel that jumps the queue on every pump tick (the visible one).
   /// Set by the connection owner; null disables. Tokens and batching still
   /// apply, so priority only reorders, never sends extra.
@@ -203,28 +213,36 @@ class JoinRateLimiter {
       _queue.removeAt(0);
       return;
     }
-    if (_tokens < 1 && !_bypassRoles.contains(head.role)) {
+    // The active channel bypasses the token wait: one free join per tick,
+    // so it goes immediately even on an empty bucket.
+    var freeJoin = preferred != null && head.channel == preferred;
+    if (_tokens < 1 && !_bypassRoles.contains(head.role) && !freeJoin) {
       return; // wait for the bucket to refill
     }
     // Up to [_burstsPerTick] batched JOIN lines per tick while the bucket
     // affords them. Bypassed roles skip the token check: their traffic
     // costs no budget.
-    final bypass = _bypassRoles.contains(head.role);
+    // A burst past one window's budget paces even bypassed roles, as does
+    // a bulk user past it; the active channel still jumps first via
+    // [priority] below, immediately when tokens allow.
+    final bypass =
+        _bypassRoles.contains(head.role) && _queue.length <= _immediateDrainLimit && !(forcePaced?.call() ?? false);
     var batches = 0;
-    while (batches < _burstsPerTick &&
-        _queue.isNotEmpty &&
-        _queue.first.role == head.role &&
-        (_tokens >= 1 || bypass)) {
+    bool affordable() => _tokens >= 1 || bypass || (freeJoin && _queue.isNotEmpty && _queue.first.channel == preferred);
+    while (batches < _burstsPerTick && _queue.isNotEmpty && _queue.first.role == head.role && affordable()) {
       final batch = <String>[];
       final taken = <({String channel, IrcSocketRole role})>[];
-      while (batch.length < batchSize &&
-          _queue.isNotEmpty &&
-          _queue.first.role == head.role &&
-          (_tokens >= 1 || bypass)) {
+      var freeTaken = 0;
+      while (batch.length < batchSize && _queue.isNotEmpty && _queue.first.role == head.role && affordable()) {
         final unit = _queue.removeAt(0);
         taken.add(unit);
         batch.add(unit.channel);
-        if (!bypass) _tokens -= 1;
+        if (freeJoin && unit.channel == preferred) {
+          freeJoin = false;
+          freeTaken++;
+        } else if (!bypass) {
+          _tokens -= 1;
+        }
       }
       if (batch.isEmpty) break;
       final sent = handler(batch);
@@ -239,7 +257,7 @@ class JoinRateLimiter {
         for (var k = taken.length - 1; k >= 0; k--) {
           _queue.insert(0, taken[k]);
         }
-        if (!bypass) _tokens += taken.length;
+        if (!bypass) _tokens += taken.length - freeTaken;
         break;
       }
     }

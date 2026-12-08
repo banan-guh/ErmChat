@@ -1064,6 +1064,98 @@ void main() {
       expect(sent.single.toSet(), {'a', 'b', 'c', 'd'});
       limiter.clear();
     });
+
+    test('a bulk user paces even small bursts, priority still first', () {
+      fakeAsync((async) {
+        var fakeNow = DateTime(2026, 1, 1);
+        final limiter = JoinRateLimiter(now: () => fakeNow);
+        final sent = <List<String>>[];
+        limiter.registerHandler(IrcSocketRole.read, (batch) {
+          sent.add(batch);
+          return true;
+        });
+        limiter.setBypass(IrcSocketRole.read, true);
+        limiter.forcePaced = () => true;
+        limiter.priority = () => 'vip';
+        for (var i = 0; i < 10; i++) {
+          limiter.enqueue('c$i', IrcSocketRole.read);
+        }
+        limiter.enqueue('vip', IrcSocketRole.read);
+        async.flushMicrotasks();
+        final first = sent.expand((batch) => batch).toList();
+        expect(first.length, 6, reason: 'budgeted first batch still goes at once');
+        expect(first.first, 'vip', reason: 'active channel jumps first, budget allowing');
+        for (var step = 0; step < 30; step++) {
+          fakeNow = fakeNow.add(const Duration(milliseconds: 500));
+          async.elapse(const Duration(milliseconds: 500));
+          async.flushMicrotasks();
+        }
+        expect(sent.expand((batch) => batch).length, 11, reason: 'the rest paces out, nothing bulks');
+        limiter.clear();
+      });
+    });
+
+    test('the priority channel bypasses an empty bucket, once', () {
+      fakeAsync((async) {
+        var fakeNow = DateTime(2026, 1, 1);
+        final limiter = JoinRateLimiter(capacity: 2, batchSize: 6, now: () => fakeNow);
+        final sent = <List<String>>[];
+        limiter.registerHandler(IrcSocketRole.read, (batch) {
+          sent.add(batch);
+          return true;
+        });
+        for (final c in ['a', 'b']) {
+          limiter.enqueue(c, IrcSocketRole.read);
+        }
+        async.flushMicrotasks();
+        expect(sent.expand((e) => e), ['a', 'b'], reason: 'bucket drains to zero');
+        limiter.priority = () => 'vip';
+        limiter.enqueue('vip', IrcSocketRole.read);
+        limiter.enqueue('c', IrcSocketRole.read);
+        async.flushMicrotasks();
+        expect(sent.length, 2, reason: 'no extra batch beyond the free join');
+        expect(sent.last, ['vip'], reason: 'active channel goes now, tokens or not');
+        for (var step = 0; step < 30; step++) {
+          fakeNow = fakeNow.add(const Duration(milliseconds: 500));
+          async.elapse(const Duration(milliseconds: 500));
+          async.flushMicrotasks();
+        }
+        expect(sent.expand((e) => e).toSet(), {'a', 'b', 'vip', 'c'});
+        limiter.clear();
+      });
+    });
+
+    test('a burst past one window paces even bypassed roles, priority first', () {
+      fakeAsync((async) {
+        var fakeNow = DateTime(2026, 1, 1);
+        final limiter = JoinRateLimiter(now: () => fakeNow);
+        final sent = <List<String>>[];
+        limiter.registerHandler(IrcSocketRole.read, (batch) {
+          sent.add(batch);
+          return true;
+        });
+        limiter.setBypass(IrcSocketRole.read, true);
+        limiter.priority = () => 'last';
+        for (var i = 0; i < 21; i++) {
+          limiter.enqueue('c$i', IrcSocketRole.read);
+        }
+        limiter.enqueue('last', IrcSocketRole.read);
+        async.flushMicrotasks();
+        final first = sent.expand((batch) => batch).toList();
+        expect(first.length, 6, reason: 'first tick spends one batch, not the burst');
+        expect(first.first, 'last', reason: 'active channel jumps first, budget allowing');
+        for (var step = 0; step < 30; step++) {
+          fakeNow = fakeNow.add(const Duration(milliseconds: 500));
+          async.elapse(const Duration(milliseconds: 500));
+          async.flushMicrotasks();
+        }
+        expect(sent.expand((batch) => batch).toSet(), {
+          ...[for (var i = 0; i < 21; i++) 'c$i'],
+          'last',
+        }, reason: 'the rest paces out instead of stalling');
+        limiter.clear();
+      });
+    });
     test('only bypass roles skip token waits', () async {
       for (final (bypass, expected) in [
         (true, ['a', 'b', 'c']),

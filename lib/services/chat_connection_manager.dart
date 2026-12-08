@@ -178,6 +178,10 @@ class ChatConnectionManager {
     // The visible channel jumps the JOIN queue on every pump tick, so boot,
     // reconnect, and bulk adds all serve what the user is looking at first.
     config.services.joinBudget?.priority = config.bridge.getSelectedChannel;
+    // Past one window of channels nothing bulks: even bypassed roles pace
+    // through tokens, and the active channel still jumps first when tokens
+    // allow, else waits for refill.
+    config.services.joinBudget?.forcePaced = () => config.chat.names.length > 20;
   }
 
   final ChatConnectionConfig config;
