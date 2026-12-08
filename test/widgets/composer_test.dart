@@ -206,8 +206,11 @@ void main() {
     c.composer.recallLastSent();
     expect(c.composer.messageController.text, 'old');
     c.composer.undoRecall();
-    expect(c.composer.messageController.text, 'typed draft',
-        reason: 'spam starts on the draft, not the recalled message');
+    expect(
+      c.composer.messageController.text,
+      'typed draft',
+      reason: 'spam starts on the draft, not the recalled message',
+    );
     c.composer.dispose();
   });
 
@@ -219,8 +222,7 @@ void main() {
     c.composer.recallLastSent();
     c.composer.messageController.text = 'old plus more';
     c.composer.undoRecall();
-    expect(c.composer.messageController.text, 'old plus more',
-        reason: 'a recall the user edited is theirs now');
+    expect(c.composer.messageController.text, 'old plus more', reason: 'a recall the user edited is theirs now');
     c.composer.dispose();
   });
 
