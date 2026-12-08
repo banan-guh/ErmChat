@@ -143,11 +143,13 @@ class Chat {
     return merge;
   }
 
-  /// A live batch: the channel verb per row plus the root-owned cross-channel
-  /// writes once. Mention rows mirror in one call and the totals move once,
-  /// so a burst rebuilds the bell and the inbox a single time. [receive]
-  /// stays the single-row wrapper.
-  ({int inserted, int mentioned, int counted}) receiveAll(
+  /// A live burst: one channel verb per burst plus the root-owned
+  /// cross-channel writes once. Mention rows mirror in one call and the
+  /// totals move once, so a burst rebuilds the bell and the inbox a single
+  /// time. [receive] stays the single-row wrapper. Returns the inserted and
+  /// mirrored rows in arrival order, so burst callers can run per-row sinks
+  /// without re-deciding kernel rules.
+  ({List<TwitchMessage> inserted, List<TwitchMessage> mentioned, int counted}) receiveAll(
     String channel,
     List<TwitchMessage> msgs, {
     required int maxMessages,
@@ -156,42 +158,28 @@ class Chat {
   }) {
     final target = _channels[channel];
     if (target == null || msgs.isEmpty) {
-      return (inserted: 0, mentioned: 0, counted: 0);
+      return (inserted: const [], mentioned: const [], counted: 0);
     }
-    final mirrored = <TwitchMessage>[];
-    var inserted = 0;
-    var counted = 0;
-    var dropped = 0;
-    var flipped = false;
-    for (final msg in msgs) {
-      final result = target.receive(
-        msg,
-        maxMessages: maxMessages,
-        isSelected: isSelected,
-        ownLogin: ownLogin,
-        hidden: filter.hides(msg),
-        hides: filter.hides,
-      );
-      if (!result.inserted) continue;
-      inserted++;
-      if (result.mentioned) mirrored.add(msg);
-      if (result.countMention) {
-        counted++;
-      } else if (result.unreadFlipped) {
-        flipped = true;
-      }
-      dropped += result.evictedMentions;
+    final result = target.receiveAll(
+      msgs,
+      maxMessages: maxMessages,
+      isSelected: isSelected,
+      ownLogin: ownLogin,
+      hides: filter.hides,
+    );
+    if (result.inserted.isEmpty) {
+      return (inserted: const [], mentioned: const [], counted: 0);
     }
-    if (mirrored.isNotEmpty) {
-      mirrorMentions(mirrored, maxMessages: maxMessages);
+    if (result.mentioned.isNotEmpty) {
+      mirrorMentions(result.mentioned, maxMessages: maxMessages);
     }
-    if (counted > 0 || dropped > 0) {
-      _setUnreadMentions(_unreadMentions + counted - dropped);
+    if (result.counted > 0 || result.evictedMentions > 0) {
+      _setUnreadMentions(_unreadMentions + result.counted - result.evictedMentions);
       unreadVersion.value++;
-    } else if (flipped) {
+    } else if (result.unreadFlipped) {
       noteUnread();
     }
-    return (inserted: inserted, mentioned: mirrored.length, counted: counted);
+    return (inserted: result.inserted, mentioned: result.mentioned, counted: result.counted);
   }
 
   /// A held AutoMod row: channel-local inline review only. Deliberately not

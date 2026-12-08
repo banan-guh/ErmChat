@@ -2051,11 +2051,12 @@ void main() {
       expect(thread.map((m) => m.messageId), ['r1', 'c1']);
     });
 
-    test('live ingestion indexes threads through the message pipeline', () {
+    test('live ingestion indexes threads through the message pipeline', () async {
       final msgs = <String, List<TwitchMessage>>{'test': <TwitchMessage>[]};
       final conn = _makeConn(channelMessages: msgs, maxMessages: 100);
       conn.onMessage(_msg('r1', 'root'));
       conn.onMessage(_taggedMsg('c1', 'child', rootId: 'r1'));
+      await pumpEventQueue();
 
       expect(conn.chat.channelFor('test')!.threads.threadFor('r1')!.map((m) => m.messageId), ['r1', 'c1']);
 
@@ -2112,7 +2113,7 @@ void main() {
   });
 
   group('truncate slack', () {
-    test('live messages trim to the cap only once past the slack', () {
+    test('live messages trim to the cap only once past the slack', () async {
       final conn = _makeConn(
         channelMessages: <String, List<TwitchMessage>>{
           'test': List.generate(11, (i) => _msg('m${10 - i}', 'msg ${10 - i}')),
@@ -2126,10 +2127,12 @@ void main() {
       // Cap 10 gives slack 2: the buffer may hold 12 before a trim runs.
       conn.onMessage(_msg('b1', 'burst 1'));
       conn.onMessage(_msg('b2', 'burst 2'));
+      await pumpEventQueue();
       expect(messages.length, 12, reason: 'inside the slack, live messages do not trim per message');
       expect(messages.chatRows.length, 10, reason: 'chat never shows past cap');
 
       conn.onMessage(_msg('b3', 'burst 3'));
+      await pumpEventQueue();
       expect(messages.length, 10, reason: 'past the slack, trim back to cap');
     });
   });
@@ -2853,7 +2856,9 @@ void main() {
       expect(systemMessages[0].$3, const Color(0xFF1F69FF));
 
       // Child message rendered as a normal chat message on the same accent,
-      // carrying the emotes parsed from the USERNOTICE line.
+      // carrying the emotes parsed from the USERNOTICE line. The child rides
+      // the live burst, so it lands on the window flush.
+      await pumpEventQueue();
       final child = conn.chat.channelFor('test')!.messages.items.first;
       expect(child.isSystem, isFalse);
       expect(child.text, 'hello world');
@@ -2940,6 +2945,8 @@ void main() {
         expect(systemMessages, hasLength(1), reason: name);
         expect(systemMessages.single.$2, text, reason: name);
         expect(systemMessages.single.$3, accent, reason: name);
+        // USERNOTICE bodies ride the live burst, landing on the flush.
+        await pumpEventQueue();
         final channel = conn.chat.channelFor('test');
         if (childText == null) {
           expect(channel!.messages.items, isEmpty, reason: name);
@@ -3557,7 +3564,7 @@ void main() {
   });
 
   group('message emote usage', () {
-    test('live messages feed the usage registry once per emote id', () {
+    test('live messages feed the usage registry once per emote id', () async {
       final emoteManager = _SpyEmoteManager(tier: EmoteFetchTier.high);
       final msgs = <String, List<TwitchMessage>>{'test': []};
       final conn = _makeConn(channelMessages: msgs, maxMessages: 100, emoteManager: emoteManager);
@@ -3573,13 +3580,14 @@ void main() {
         ],
       );
       conn.onMessage(msg);
+      await pumpEventQueue();
 
       // Batched by id: repeats of one emote touch the registry once.
       expect(emoteManager.viewedIds, ['e1']);
       conn.dispose();
     });
 
-    test('history messages do not feed the usage registry', () {
+    test('history messages do not feed the usage registry', () async {
       final emoteManager = _SpyEmoteManager(tier: EmoteFetchTier.high);
       final msgs = <String, List<TwitchMessage>>{'test': []};
       final conn = _makeConn(channelMessages: msgs, maxMessages: 100, emoteManager: emoteManager);
@@ -3594,6 +3602,7 @@ void main() {
           emotePositions: const [EmotePosition(emoteId: 'e1', startIndex: 0, endIndex: 2, emoteCode: 'E1')],
         ),
       );
+      await pumpEventQueue();
 
       expect(emoteManager.viewedIds, isEmpty);
       conn.dispose();

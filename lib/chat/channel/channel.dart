@@ -112,15 +112,18 @@ class Channel {
     );
   }
 
-  /// A live batch with uniform flags. Loops [receive] so the single-row laws
-  /// stay in one place; the root mirrors and counts once afterwards.
+  /// A live burst with uniform flags. Loops [receive] so the single-row laws
+  /// stay in one place; the buffer and the index each bump once for the
+  /// whole burst instead of once per row, so a burst rebuilds its views a
+  /// single time. Hidden rows evaluate [hides] per row, like [receive].
+  /// Returns the inserted and mentioned rows in arrival order, so burst
+  /// callers can run per-row sinks without re-deciding kernel rules.
   ({List<TwitchMessage> inserted, List<TwitchMessage> mentioned, int counted, bool unreadFlipped, int evictedMentions})
   receiveAll(
     List<TwitchMessage> msgs, {
     required int maxMessages,
     required bool isSelected,
     required String? ownLogin,
-    bool hidden = false,
     bool Function(TwitchMessage)? hides,
   }) {
     final inserted = <TwitchMessage>[];
@@ -128,25 +131,29 @@ class Channel {
     var counted = 0;
     var flipped = false;
     var evicted = 0;
-    for (final msg in msgs) {
-      final result = receive(
-        msg,
-        maxMessages: maxMessages,
-        isSelected: isSelected,
-        ownLogin: ownLogin,
-        hidden: hidden,
-        hides: hides,
-      );
-      if (!result.inserted) continue;
-      inserted.add(msg);
-      if (result.mentioned) mentioned.add(msg);
-      if (result.countMention) {
-        counted++;
-      } else if (result.unreadFlipped) {
-        flipped = true;
-      }
-      evicted += result.evictedMentions;
-    }
+    messages.batch(() {
+      threads.batch(() {
+        for (final msg in msgs) {
+          final result = receive(
+            msg,
+            maxMessages: maxMessages,
+            isSelected: isSelected,
+            ownLogin: ownLogin,
+            hidden: hides?.call(msg) ?? false,
+            hides: hides,
+          );
+          if (!result.inserted) continue;
+          inserted.add(msg);
+          if (result.mentioned) mentioned.add(msg);
+          if (result.countMention) {
+            counted++;
+          } else if (result.unreadFlipped) {
+            flipped = true;
+          }
+          evicted += result.evictedMentions;
+        }
+      });
+    });
     return (
       inserted: inserted,
       mentioned: mentioned,

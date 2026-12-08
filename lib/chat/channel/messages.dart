@@ -108,6 +108,25 @@ class Messages {
   /// Bumped on any list change; drives row lists.
   final ValueNotifier<int> version = ValueNotifier(0);
 
+  int _batchDepth = 0;
+  bool _batchDirty = false;
+
+  /// Runs [work] while holding [version]: rows still insert, dedup and trim
+  /// one by one in order, but listeners hear a single bump for the burst.
+  /// Nested batches join the outer one. Reads mid-batch see unversioned
+  /// state, so only the ingest verbs use this; nothing observes inside.
+  void batch(void Function() work) {
+    _batchDepth++;
+    try {
+      work();
+    } finally {
+      if (--_batchDepth == 0 && _batchDirty) {
+        _batchDirty = false;
+        version.value++;
+      }
+    }
+  }
+
   /// Sync fan-out of mutation ids; a ValueNotifier would coalesce raid deletes.
   final MessageMutations mutations = MessageMutations();
 
@@ -997,7 +1016,13 @@ class Messages {
     return false;
   }
 
-  void _bump() => version.value++;
+  void _bump() {
+    if (_batchDepth > 0) {
+      _batchDirty = true;
+    } else {
+      version.value++;
+    }
+  }
 
   /// In-place change: rebuild the list and hand the exact id to tile-cache
   /// consumers. Both happen, so a mutation is never silently dropped.
