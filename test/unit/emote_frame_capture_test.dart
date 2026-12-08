@@ -110,10 +110,14 @@ void main() {
     expect(EmoteUrlProvider.isFullyCaptured(marked), isFalse);
     markedStream.removeListener(markedListener);
 
-    // A 47-frame cycle over a quarter of the frame budget streams instead.
+    // A 252-frame cycle over the frame budget streams instead: the floor
+    // keeps kiss-class cycles capturable on every tier, so the long-cycle
+    // case needs a genuinely long emote.
     EmoteUrlProvider.maxCapturedFrames = 100;
     addTearDown(() => EmoteUrlProvider.maxCapturedFrames = 480);
     const long = 'https://capture.test/long.webp';
+    EmoteUrlProvider.debugFetchOverride = (url) async =>
+        url == long ? File('test/fixtures/7tv_boink_2x.webp').readAsBytesSync() : webp;
     final (longStream, longListener) = await startStream(tester, long, iterations: 20, mark: true);
     expect(EmoteUrlProvider.capturedFrameCount(long), 0, reason: 'a long cycle would hold a texture per frame');
     longStream.removeListener(longListener);

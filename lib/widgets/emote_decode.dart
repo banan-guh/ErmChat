@@ -1,7 +1,9 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
+
+import '../util/decode_deadline.dart';
 import '../util/webp_anim.dart';
 
 /// Decoded emote frames with per-frame durations. Owned by the shared completer; renderers must not dispose.
@@ -93,6 +95,40 @@ bool webpIsAnimated(Uint8List bytes) {
   return false;
 }
 
+/// Awaits [frame] under the shared decode deadline instead of one timer per
+/// frame. On fire the caller sees a [TimeoutException]; a frame that lands
+/// late goes to [onLate] instead of the caller. Exposed for tests.
+@visibleForTesting
+Future<T> awaitFrameWithDecodeBudget<T>(
+  Future<T> frame, {
+  required void Function(T lateValue) onLate,
+  Duration budget = const Duration(seconds: 3),
+}) {
+  final done = Completer<T>();
+  var fired = false;
+  final handle = DecodeDeadlines.run(budget, () {
+    fired = true;
+    if (!done.isCompleted) {
+      done.completeError(TimeoutException('emote decode stalled', budget));
+    }
+  });
+  frame.then(
+    (value) {
+      handle.cancel();
+      if (fired) {
+        onLate(value);
+        return;
+      }
+      if (!done.isCompleted) done.complete(value);
+    },
+    onError: (Object e, StackTrace s) {
+      handle.cancel();
+      if (!done.isCompleted) done.completeError(e, s);
+    },
+  );
+  return done.future;
+}
+
 /// Engine-first: tries fast decode, falls back to per-frame on transparent-frame throws.
 Future<EmoteFrameData> _decodeAnimatedWebpEngineFirst(Uint8List bytes) async {
   try {
@@ -110,15 +146,9 @@ Future<EmoteFrameData> _decodeWithEngineCodecSafe(Uint8List bytes) async {
   final durations = <Duration>[];
   try {
     for (var i = 0; i < codec.frameCount; i++) {
-      final pending = codec.getNextFrame();
-      final ui.FrameInfo frame;
-      try {
-        frame = await pending.timeout(const Duration(seconds: 3));
-      } on TimeoutException {
-        // The stalled frame still completes later; free it then.
-        pending.then((f) => f.image.dispose(), onError: (_) {});
-        rethrow;
-      }
+      // The guard frees a late frame itself on timeout; TimeoutException
+      // below still converts into the stalled-engine StateError.
+      final frame = await awaitFrameWithDecodeBudget(codec.getNextFrame(), onLate: (f) => f.image.dispose());
       frames.add(frame.image);
       durations.add(frame.duration);
     }
