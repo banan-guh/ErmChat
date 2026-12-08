@@ -44,7 +44,9 @@ val buildCommit: String = run {
 
 android {
     namespace = "io.github.bananguh.ErmChat"
-    compileSdk = flutter.compileSdkVersion
+    // Pinned above the Flutter default: flutter_local_notifications 23.x
+    // requires compileSdk 37.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

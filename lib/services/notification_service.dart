@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../l10n/l10n.dart';
+import '../util/log.dart';
 
 class NotificationService {
   NotificationService({AppLocalizations Function()? strings}) : _strings = strings ?? englishStrings;
@@ -139,7 +140,13 @@ class NotificationService {
       _summaryLineById.remove(_summaryOrder.removeAt(0));
     }
 
-    await _plugin.show(id: id, title: title, body: body, notificationDetails: details, payload: payload);
+    try {
+      await _plugin.show(id: id, title: title, body: body, notificationDetails: details, payload: payload);
+    } on Object catch (e) {
+      // iOS 27 throws when notification permission is not granted; Android
+      // no-ops instead. Mentions are best-effort either way.
+      logDebug('[notif] show failed: $e');
+    }
     await _updateSummary();
   }
 
@@ -167,10 +174,14 @@ class NotificationService {
       playSound: false,
       enableVibration: false,
     );
-    await _plugin.show(
-      id: _summaryId,
-      notificationDetails: NotificationDetails(android: androidDetails),
-    );
+    try {
+      await _plugin.show(
+        id: _summaryId,
+        notificationDetails: NotificationDetails(android: androidDetails),
+      );
+    } on Object catch (e) {
+      logDebug('[notif] summary show failed: $e');
+    }
   }
 
   static String _truncate(String message) => message.length > 200 ? '${message.substring(0, 200)}...' : message;
