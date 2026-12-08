@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../l10n/l10n.dart';
 
 /// Confirmation dialog with cancel and confirm actions. Returns true only when

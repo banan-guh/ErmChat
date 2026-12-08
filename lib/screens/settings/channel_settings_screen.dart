@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../l10n/l10n.dart';
 import '../../util/constants.dart';
 import '../../widgets/join_channel_dialog.dart';

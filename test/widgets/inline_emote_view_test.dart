@@ -8,7 +8,7 @@ import 'package:ermchat/services/emote_images.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 import 'package:ermchat/widgets/emote_scale_resolver.dart';
 import 'package:ermchat/widgets/inline_emote_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 

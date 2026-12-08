@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// App accent presets, shared by theme builder and customization screen.
 const Map<String, Color> kAccentPresets = {

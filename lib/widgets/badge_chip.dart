@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A badge that shows its name on tap, with a circular splash.
 class BadgeChip extends StatefulWidget {

@@ -1,6 +1,6 @@
 import 'package:ermchat/models/twitch_message.dart';
 import 'package:ermchat/widgets/chat_message_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 TwitchMessage _message() =>

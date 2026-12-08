@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The chat page stack a spam button anchors under, following tabs and stream, not the app bar.
 class ChatPagesScope extends InheritedWidget {

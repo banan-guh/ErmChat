@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'emote_scale_resolver.dart';
 import '../emotes/emote.dart';
 import '../emotes/emote_picker.dart';

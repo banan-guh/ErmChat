@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// User choice for the chrome layout. [auto] resolves per device.
 enum LayoutDensity { auto, compact, full }

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../irc/proxy_config.dart';
 import '../../l10n/l10n.dart';
 import '../../util/settings.dart';

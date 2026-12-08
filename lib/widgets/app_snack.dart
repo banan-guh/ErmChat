@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Single style for overlay snackbars: floating, swipe-to-dismiss,
 // explicit duration, replace-by-default so rapid messages never queue.

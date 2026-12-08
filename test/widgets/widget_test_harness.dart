@@ -3,7 +3,7 @@
 
 export 'dart:async';
 export 'package:flutter/gestures.dart';
-export 'package:flutter/material.dart';
+export 'package:material_ui/material_ui.dart';
 export 'package:flutter/services.dart';
 export 'package:flutter_riverpod/flutter_riverpod.dart' hide AsyncError;
 export 'package:flutter_test/flutter_test.dart';
@@ -48,7 +48,7 @@ export 'package:ermchat/widgets/chrome_menu_button.dart';
 export 'package:ermchat/widgets/user_profile_sheet.dart';
 
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ermchat/eventsub/transport/connection.dart';
 import 'package:ermchat/eventsub/transport/events.dart';
 import 'package:ermchat/irc/transport/events.dart';

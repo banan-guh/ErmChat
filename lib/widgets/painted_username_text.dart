@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'seven_tv_paint_service.dart';
 
 /// Shadows are immutable and catalog paints are shared, so one list per paint

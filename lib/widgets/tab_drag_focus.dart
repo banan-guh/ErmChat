@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Half-drag tab focus for TabBarView panels, mirroring TabbedLayout's
 // channel pager: side effects fire when a drag crosses the 50% point

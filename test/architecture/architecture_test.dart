@@ -128,6 +128,7 @@ void main() {
       'package:flutter/scheduler.dart',
       'package:flutter/widgets.dart',
       'package:flutter/material.dart',
+      'package:material_ui/material_ui.dart',
     };
     _expectRawClean(
       rule: 'the pipeline does not import rendering',

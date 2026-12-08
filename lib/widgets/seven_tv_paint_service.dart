@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Color, Matrix4, Offset, Shader, Size;
+import 'package:material_ui/material_ui.dart' show Color, Matrix4, Offset, Shader, Size;
 import 'package:flutter/painting.dart'
     show ImageConfiguration, ImageInfo, ImageStream, ImageStreamCompleterHandle, ImageStreamListener;
 import 'package:http/http.dart' as http;

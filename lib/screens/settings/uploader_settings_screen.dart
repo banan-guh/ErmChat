@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../l10n/l10n.dart';
 import '../../services/media_uploader.dart';
 import '../../widgets/app_snack.dart';

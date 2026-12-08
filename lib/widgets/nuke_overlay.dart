@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Full-screen overlay that plays the nuke animation, then dismisses.
 class NukeOverlay extends StatefulWidget {

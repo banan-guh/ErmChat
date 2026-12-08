@@ -2,7 +2,7 @@ import 'package:ermchat/eventsub/decode/events.dart';
 import 'package:ermchat/l10n/app_localizations.dart';
 import 'package:ermchat/widgets/broadcast_widgets.dart';
 import 'package:ermchat/widgets/chat_widget_cutout.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

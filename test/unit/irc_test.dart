@@ -22,7 +22,7 @@ import 'package:ermchat/eventsub/topics.dart';
 import 'package:ermchat/eventsub/transport/connection.dart';
 import 'package:ermchat/eventsub/transport/events.dart';
 import 'package:ermchat/services/seven_tv_event_client.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:ermchat/models/emote_fetch_tier.dart';
 import 'package:ermchat/emotes/emote.dart';

@@ -11,7 +11,7 @@ import 'package:ermchat/sheets/message_menu.dart';
 import 'package:ermchat/sheets/user_sheet.dart';
 import 'package:ermchat/widgets/message_builder.dart';
 import 'package:ermchat/widgets/panel_manager.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _SlowArchive extends ArchiveReader {

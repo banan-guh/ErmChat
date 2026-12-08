@@ -19,7 +19,7 @@ import 'package:ermchat/services/third_party_badge_service.dart';
 import 'package:ermchat/util/settings.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -185,7 +185,6 @@ class _BlockSource extends _ListSource {
     ];
   }
 }
-
 
 /// Defers older-block reads on [gate], like archive blocks still loading while
 /// the reader scrolls.
@@ -1406,13 +1405,8 @@ void main() {
           timestamp: _ListSource.t0.add(Duration(minutes: i)),
         ),
     ];
-    TwitchMessage copyOf(TwitchMessage m) => TwitchMessage(
-      login: m.login,
-      text: m.text,
-      messageId: m.messageId,
-      channel: m.channel,
-      timestamp: m.timestamp,
-    );
+    TwitchMessage copyOf(TwitchMessage m) =>
+        TwitchMessage(login: m.login, text: m.text, messageId: m.messageId, channel: m.channel, timestamp: m.timestamp);
     // The archive reads stay gated, so the window is still live-only when the
     // restore lands: scrolling up before the blocks finish loading.
     final gate = Completer<void>();

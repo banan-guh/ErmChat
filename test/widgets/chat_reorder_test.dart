@@ -5,7 +5,7 @@ import 'package:ermchat/services/twitch_badge_service.dart';
 import 'package:ermchat/widgets/chat_view.dart';
 import 'package:ermchat/widgets/message_builder.dart';
 import 'package:ermchat/widgets/row_gate.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Variable-height rows so a mis-ordered child list shows up during layout.

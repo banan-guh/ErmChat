@@ -4,7 +4,7 @@ import 'package:ermchat/services/emote_manager.dart';
 import 'package:ermchat/services/third_party_badge_service.dart';
 import 'package:ermchat/services/twitch_badge_service.dart';
 import 'package:ermchat/widgets/message_builder.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

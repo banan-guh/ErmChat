@@ -9,7 +9,7 @@ import 'package:ermchat/services/twitch_badge_service.dart';
 import 'package:ermchat/widgets/badge_image.dart';
 import 'package:ermchat/widgets/message_builder.dart';
 import 'package:ermchat/widgets/user_profile_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
