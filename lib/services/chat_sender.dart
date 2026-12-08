@@ -30,7 +30,6 @@ class ChatSender {
     required this.selfBadges,
     this.getMacros,
     this.onBanner,
-    this.onSendNotDelivered,
     this.checkAlive,
     this.onFocusComposer,
     this.onSendStateChanged,
@@ -57,11 +56,6 @@ class ChatSender {
 
   final Map<String, String> Function()? getMacros;
   final void Function(String message)? onBanner;
-
-  /// Fires with the attempted text when a send provably never reached the
-  /// wire (offline socket, missing identity, Twitch rejection), so the shell
-  /// can put the draft back instead of losing it.
-  final void Function(String text)? onSendNotDelivered;
 
   /// Proves both IRC sockets still answer before a send warning is shown.
   /// Null skips the probe.
@@ -192,8 +186,8 @@ class ChatSender {
     );
   }
 
-  /// Drops the oldest send still waiting in [channel] after a Twitch NOTICE,
-  /// handing its text back so the draft survives the rejection. A rejection
+  /// Drops the oldest send still waiting in [channel] after a Twitch NOTICE.
+  /// The text stays out of the composer (sent history keeps it); a rejection
   /// must not also raise the notice.
   Duration? rejectSend(String channel) {
     String? oldest;
@@ -208,7 +202,6 @@ class ChatSender {
     if (oldest == null) return null;
     final pending = _pending.remove(oldest)!;
     pending.cancel();
-    onSendNotDelivered?.call(pending.text);
     return now().difference(pending.sentAt);
   }
 
@@ -329,7 +322,6 @@ class ChatSender {
     final userLogin = session.login;
     if (userLogin == null) {
       onBanner?.call(strings().connectAccountToChat);
-      onSendNotDelivered?.call(text);
       return;
     }
 
@@ -358,7 +350,6 @@ class ChatSender {
       onMessageSent?.call(channel);
     } else {
       onSystemMessage(channel, strings().notConnectedNotSent);
-      onSendNotDelivered?.call(text);
     }
   }
 

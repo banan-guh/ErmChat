@@ -106,7 +106,6 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
             chat.addConnStatus(channel, status, maxMessages: ref.read(maxMessagesPerChannelProvider)),
         onBanner: signals.banner.emit,
         onLoginExpired: signals.loginExpired.emit,
-        onSendNotDelivered: signals.sendNotDelivered.emit,
         onFocusComposer: signals.focusComposer.emit,
         strings: ref.read(stringsProvider),
       ),

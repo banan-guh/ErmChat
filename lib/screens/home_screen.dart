@@ -1457,7 +1457,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       signals.whisper.add(_mentions.onWhisper),
       signals.whisperSystem.add((s) => _mentions.addWhisperSystemMessage(s.channel, s.text)),
       signals.whisperSent.add((s) => _mentions.onWhisperSent(s.target, s.message)),
-      signals.sendNotDelivered.add(_restoreUnsent),
       emoteSignals.snack.add(_chatNotice.show),
       emoteSignals.busy.add((value) {
         _networkBusy.value = value;
@@ -1467,14 +1466,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _onFocusComposerSignal() => _composer.focus();
-
-  // A send provably never reached the wire; the draft comes back when the
-  // field is still empty, so newer typing is never clobbered.
-  void _restoreUnsent(String text) {
-    if (_composer.messageController.text.trim().isEmpty) {
-      _composer.loadFromHistory(text);
-    }
-  }
 
   void _onChannelContent(String channel) {
     if (channel == _selectedChannelCache) _composer.refreshCooldown();

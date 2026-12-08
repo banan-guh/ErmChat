@@ -19,9 +19,6 @@ class ChatUiSignals {
   final ChatSignal<WhisperSystemSignal> whisperSystem = ChatSignal<WhisperSystemSignal>();
   final ChatSignal<WhisperSentSignal> whisperSent = ChatSignal<WhisperSentSignal>();
 
-  /// A channel send provably never reached the wire, with its text.
-  final ChatSignal<String> sendNotDelivered = ChatSignal<String>();
-
   void dispose() {
     focusComposer.clear();
     banner.clear();
@@ -29,7 +26,6 @@ class ChatUiSignals {
     whisper.clear();
     whisperSystem.clear();
     whisperSent.clear();
-    sendNotDelivered.clear();
   }
 }
 
