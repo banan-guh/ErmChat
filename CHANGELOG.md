@@ -1,5 +1,3 @@
-- fixed and optimized 7tv paints
-- reorganized main settings page
-- removed analytics and redundant screens
-- added kappalol.com preset
-- cleanup and refactor
+- general significant cpu / memory optimization
+- fixed some jumps when scrolling
+- reduced archive storage space
