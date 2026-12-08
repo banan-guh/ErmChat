@@ -816,13 +816,14 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     if (_frames == null && _codec == null) return;
     if (!hasListeners) return;
     if (!_animating) {
-      if (_isPlaying) _stopPlayback();
+      if (_isPlaying) {
+        _stopPlayback();
+      }
     } else if (!_isPlaying) {
       _startPlayback();
     }
   }
 
-  /// Pauses playback. Clears timestamp for re-anchor on resume; keeps cycle position.
   void _stopPlayback() {
     _frameTimer?.cancel();
     _frameTimer = null;
@@ -849,9 +850,13 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     _frameCallbackId = null;
     if (_disposed || !hasListeners) return;
     final frames = _frames;
-    if (frames == null || frames.frames.isEmpty) return;
+    if (frames == null || frames.frames.isEmpty) {
+      return;
+    }
     final totalUs = frames.totalDuration.inMicroseconds;
-    if (totalUs <= 0) return;
+    if (totalUs <= 0) {
+      return;
+    }
 
     final shown = _shownTimestamp;
     var posUs = _cyclePosition.inMicroseconds;
@@ -860,7 +865,9 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       posUs = (posUs + (timeStamp - shown).inMicroseconds) % totalUs;
       _cyclePosition = Duration(microseconds: posUs);
       final index = _frameForOffset(frames, posUs);
-      if (index != _frameIndex && !_emitFrame(index)) return;
+      if (index != _frameIndex && !_emitFrame(index)) {
+        return;
+      }
     }
     _shownTimestamp = timeStamp;
 
@@ -919,56 +926,71 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
         _streamDecoding = false;
         return;
       }
-      if (!_animating && _hasStreamFrame) {
-        // Toggled off mid-decode with a frame showing: drop and hold.
+      try {
+        if (!_animating && _hasStreamFrame) {
+          // Toggled off mid-decode with a frame showing: drop and hold.
+          frame.image.dispose();
+          _streamEmitted++;
+          _streamDecoding = false;
+          return;
+        }
+        final duration = frame.duration;
+        final index = codec.frameCount > 0 ? _streamEmitted % codec.frameCount : _streamEmitted;
+        // A single frame has no loop to capture; the emitted frame is enough.
+        if (codec.frameCount > 1) _captureFrame(index, frame.image, duration);
+        // Drop frames whose window already elapsed so playback tracks the wall
+        // clock instead of the decode rate. Bounded to one cycle per tick so a
+        // background gap cannot burst-decode the whole animation.
+        final nowUs = DateTime.now().microsecondsSinceEpoch;
+        final windowUs = _safeStreamDuration(duration).inMicroseconds;
+        final stale =
+            !exactTiming &&
+            _hasStreamFrame &&
+            _streamDueUs >= 0 &&
+            nowUs >= _streamDueUs + windowUs &&
+            skipped < codec.frameCount;
+        if (stale) {
+          _streamDueUs += windowUs;
+          _streamEmitted++;
+          skipped++;
+          frame.image.dispose();
+          // A behind stream still fills capture slots above; complete as soon
+          // as they do instead of waiting for an on-time frame that may never
+          // come while decodes lag playback.
+          if (_completeCaptureIfReady()) return;
+          continue;
+        }
+        _frameIndex = index;
+        if (!_hasStreamFrame) JankLog.note('emote stream');
+        _hasStreamFrame = true;
+        _emitDecoded(frame.image.clone());
         frame.image.dispose();
         _streamEmitted++;
         _streamDecoding = false;
-        return;
-      }
-      final duration = frame.duration;
-      final index = codec.frameCount > 0 ? _streamEmitted % codec.frameCount : _streamEmitted;
-      // A single frame has no loop to capture; the emitted frame is enough.
-      if (codec.frameCount > 1) _captureFrame(index, frame.image, duration);
-      // Drop frames whose window already elapsed so playback tracks the wall
-      // clock instead of the decode rate. Bounded to one cycle per tick so a
-      // background gap cannot burst-decode the whole animation.
-      final nowUs = DateTime.now().microsecondsSinceEpoch;
-      final windowUs = _safeStreamDuration(duration).inMicroseconds;
-      final stale =
-          !exactTiming &&
-          _hasStreamFrame &&
-          _streamDueUs >= 0 &&
-          nowUs >= _streamDueUs + windowUs &&
-          skipped < codec.frameCount;
-      if (stale) {
-        _streamDueUs += windowUs;
-        _streamEmitted++;
-        skipped++;
-        frame.image.dispose();
-        // A behind stream still fills capture slots above; complete as soon
-        // as they do instead of waiting for an on-time frame that may never
-        // come while decodes lag playback.
+        // A single-frame codec emits once, like the materialized static path.
+        if (codec.frameCount <= 1) {
+          _codec = null;
+          codec.dispose();
+          return;
+        }
         if (_completeCaptureIfReady()) return;
-        continue;
-      }
-      _frameIndex = index;
-      if (!_hasStreamFrame) JankLog.note('emote stream');
-      _hasStreamFrame = true;
-      _emitDecoded(frame.image.clone());
-      frame.image.dispose();
-      _streamEmitted++;
-      _streamDecoding = false;
-      // A single-frame codec emits once, like the materialized static path.
-      if (codec.frameCount <= 1) {
-        _codec = null;
-        codec.dispose();
+        _scheduleNextStreamTick(duration);
+        return;
+      } on Object catch (error, stack) {
+        _failStream(error, stack);
         return;
       }
-      if (_completeCaptureIfReady()) return;
-      _scheduleNextStreamTick(duration);
-      return;
     }
+  }
+
+  /// Ends a streaming pass that threw mid-frame: resets the decoding flag
+  /// and stops cleanly instead of wedging with decoding held forever.
+  /// Reported quietly; the error is unexpected here, not user-facing.
+  void _failStream(Object error, StackTrace? stack) {
+    _streamDecoding = false;
+    if (_disposed || !hasListeners) return;
+    _reportQuietly(error, stack);
+    _stopPlayback();
   }
 
   /// Schedules the next streamed frame on the ideal grid: the window extends
@@ -978,7 +1000,9 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   void _scheduleNextStreamTick(Duration window) {
     // Animations off: hold the already-emitted frame and schedule nothing.
     // Resume re-anchors from _stopPlayback's invalidation.
-    if (!_animating) return;
+    if (!_animating) {
+      return;
+    }
     final windowUs = _safeStreamDuration(window).inMicroseconds;
     final nowUs = DateTime.now().microsecondsSinceEpoch;
     var dueUs = _streamDueUs < 0 ? nowUs + _emotesStartStaggerUs(url) : _streamDueUs;
