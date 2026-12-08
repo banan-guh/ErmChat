@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:ermchat/services/twitch_auth.dart';
@@ -83,6 +85,65 @@ class _FailingWriteStorage extends FlutterSecureStorage {
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
   }) async {}
+}
+
+/// Secure storage whose reads wait for release, for the boot batching test.
+/// Records every requested key and the deepest read overlap seen.
+class _GatedStorage extends FlutterSecureStorage {
+  _GatedStorage(this.values);
+
+  final Map<String, String> values;
+  final requested = <String>[];
+  final _gates = <String, Completer<String?>>{};
+  int _inFlight = 0;
+  int maxInFlight = 0;
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) {
+    requested.add(key);
+    _inFlight++;
+    if (_inFlight > maxInFlight) maxInFlight = _inFlight;
+    final gate = _gates.putIfAbsent(key, Completer<String?>.new);
+    return gate.future.whenComplete(() => _inFlight--);
+  }
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {}
+
+  @override
+  Future<void> delete({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {}
+
+  /// Completes every requested read with its canned value.
+  void release() {
+    for (final key in requested.toSet()) {
+      _gates[key]!.complete(values[key]);
+    }
+  }
 }
 
 void main() {
@@ -228,6 +289,69 @@ void main() {
       expect(auth.isAnonymous, isFalse);
       expect(auth.accessToken, 'token_b');
       expect((await reload()).login, 'bob');
+    });
+
+    test('load batches its storage reads, reason: splash pays one round trip', () async {
+      final registry = jsonEncode([
+        {'login': 'alice', 'user_id': '111', 'access_token': 'token_a'},
+        {'login': 'bob', 'user_id': '222', 'access_token': 'token_b'},
+      ]);
+      final storage = _GatedStorage({'accounts': registry, 'active_login': 'bob'});
+      final auth = TwitchAuth(storage: storage);
+      final pending = auth.load();
+      for (var i = 0; i < 10; i++) {
+        await Future.microtask(() {});
+      }
+      expect(storage.requested.toSet(), {
+        'accounts',
+        'active_login',
+        'pending_token',
+      }, reason: 'a serial load would not have asked for the later keys yet');
+      storage.release();
+      await pending;
+      expect(auth.login, 'bob');
+      expect(auth.accessToken, 'token_b');
+      expect(auth.userId, '222');
+      expect(storage.maxInFlight, greaterThan(1), reason: 'the batch overlaps');
+    });
+
+    test('batched load lands on the stored account in every registry shape', () async {
+      Future<TwitchAuth> loadWith(Map<String, String> values) async {
+        final storage = _GatedStorage(values);
+        final auth = TwitchAuth(storage: storage);
+        final pending = auth.load();
+        for (var i = 0; i < 10; i++) {
+          await Future.microtask(() {});
+        }
+        expect(storage.requested, hasLength(3), reason: 'one batch, never sequential');
+        storage.release();
+        await pending;
+        return auth;
+      }
+
+      final registry = jsonEncode([
+        {'login': 'alice', 'user_id': '111', 'access_token': 'token_a'},
+        {'login': 'bob', 'user_id': '222', 'access_token': 'token_b'},
+      ]);
+      final named = await loadWith({'accounts': registry, 'active_login': 'bob'});
+      expect(named.login, 'bob');
+
+      final unknown = await loadWith({'accounts': registry, 'active_login': 'mallory'});
+      expect(unknown.login, 'alice', reason: 'unknown marker falls back to first');
+
+      final unset = await loadWith({'accounts': registry});
+      expect(unset.login, 'alice', reason: 'missing marker falls back to first');
+
+      final anon = await loadWith({'accounts': registry, 'active_login': '__anonymous__'});
+      expect(anon.isAnonymous, isTrue);
+      expect(anon.accounts, hasLength(2), reason: 'anonymous keeps the registry');
+
+      final stalled = await loadWith({'pending_token': 'late_token'});
+      expect(stalled.accessToken, 'late_token', reason: 'unresolved login waits for Helix');
+      expect(stalled.login, isNull);
+
+      final fresh = await loadWith({});
+      expect(fresh.isAnonymous, isTrue);
     });
 
     for (final (name, superseded) in [
