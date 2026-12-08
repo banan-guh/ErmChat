@@ -355,6 +355,16 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
     }
   }
 
+  /// Drops one url's captured cycle after its row scrolls past the retain
+  /// margin. Visible completers keep their frames; the open codec resumes
+  /// warm on scroll-back, so nothing refetches.
+  static void releaseUrl(String url) {
+    final live = _liveByUrl[url];
+    if (live == null || live._disposed || live._visible) return;
+    _capturedOrder.remove(url);
+    live._dropCapture();
+  }
+
   /// Whether [url]'s completer has captured a full cycle. Exposed for tests.
   @visibleForTesting
   static bool isFullyCaptured(String url) {
@@ -423,6 +433,26 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
     final frames = live._frames;
     if (frames != null && frames.frames.isNotEmpty) return true;
     return live._hasStreamFrame;
+  }
+
+  /// Retained decoded bytes for [url] split by holder, for the residency
+  /// bench. Each image counts width*height*4 (one texture per image).
+  @visibleForTesting
+  static ({int framesBytes, int capturedBytes, bool hasSeed}) debugRetainedBytes(String url) {
+    final live = _liveByUrl[url];
+    if (live == null || live._disposed) return (framesBytes: 0, capturedBytes: 0, hasSeed: false);
+    var framesBytes = 0;
+    final frames = live._frames;
+    if (frames != null) {
+      for (final f in frames.frames) {
+        framesBytes += f.width * f.height * 4;
+      }
+    }
+    var capturedBytes = 0;
+    for (final c in live._captured) {
+      if (c != null) capturedBytes += c.width * c.height * 4;
+    }
+    return (framesBytes: framesBytes, capturedBytes: capturedBytes, hasSeed: live._engineSeed != null);
   }
 
   /// Shared completer for [url], created on demand.
@@ -1063,9 +1093,12 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       _hasStreamFrame = true;
       _seekingSeed = false;
       if (_streamIsWebp) {
-        // Retain the raw frame (one at a time) to seed a lazy fallback.
+        // A capture clone already holds these pixels, so keeping the raw
+        // frame too doubles it until a crash that may never come. Gated
+        // urls (no capture) keep the seed: it is their only canvas.
+        final dup = index < _captured.length && _captured[index] != null;
         _engineSeed?.dispose();
-        _engineSeed = frame.image;
+        _engineSeed = dup ? null : frame.image;
       }
       _emitDecoded(frame.image.clone());
       if (!_streamIsWebp) frame.image.dispose();
@@ -1276,8 +1309,20 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     final codec = _codec;
     _codec = null;
     codec?.dispose();
-    final seed = _engineSeed;
+    ui.Image? seed = _engineSeed;
     _engineSeed = null;
+    if (seed == null && _streamEmitted > 0 && _expectedFrameCount > 0) {
+      // Move the newest capture clone into the canvas: the same pixels the
+      // seed would hold. The lazy loop re-captures the slot on its wrap.
+      final at = (_streamEmitted - 1) % _expectedFrameCount;
+      if (at < _captured.length) {
+        seed = _captured[at];
+        if (seed != null) {
+          _captured[at] = null;
+          _capturedCount--;
+        }
+      }
+    }
     try {
       bytes ??= await _fetchBytes();
     } on Object catch (error, stack) {

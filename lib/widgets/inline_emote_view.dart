@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../services/emote_images.dart';
 import 'emote_url_provider.dart';
+import 'row_gate.dart';
 import '../util/constants.dart';
 
 /// Lean chat-span emote renderer. Subscribes to [EmoteUrlProvider] completer directly; animation tick = set field + markNeedsPaint.
@@ -36,6 +38,9 @@ class _InlineEmoteViewState extends State<InlineEmoteView> {
   /// so add/remove must be balanced.
   bool _subscribed = false;
 
+  /// Row-retain signal; past the margin the row already drops embeds.
+  ValueListenable<bool>? _rowRetained;
+
   /// Last TickerMode state. Chat pages in the background disable it so
   /// off-screen emotes freeze instead of animating.
   bool _tickerEnabled = true;
@@ -59,6 +64,12 @@ class _InlineEmoteViewState extends State<InlineEmoteView> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // First dependencies ready: start resolving (MediaQuery illegal in initState).
+    final gate = RowVisibility.maybeOf(context);
+    final retained = gate?.retained;
+    if (!identical(retained, _rowRetained)) {
+      _rowRetained?.removeListener(_onRowRetention);
+      _rowRetained = retained?..addListener(_onRowRetention);
+    }
     final enabled = TickerMode.valuesOf(context).enabled;
     _tickerEnabled = enabled;
     if (enabled == _subscribed) {
@@ -84,6 +95,8 @@ class _InlineEmoteViewState extends State<InlineEmoteView> {
 
   @override
   void dispose() {
+    _rowRetained?.removeListener(_onRowRetention);
+    _rowRetained = null;
     _release();
     _bufferedMain?.dispose();
     super.dispose();
@@ -129,6 +142,13 @@ class _InlineEmoteViewState extends State<InlineEmoteView> {
     }
     _keepAlive?.dispose();
     _keepAlive = null;
+  }
+
+  /// Past the retain margin the row already drops embeds; free this emote's
+  /// decoded cycle too. The codec stays open, so scroll-back resumes warm.
+  void _onRowRetention() {
+    if (_rowRetained?.value ?? true) return;
+    EmoteUrlProvider.releaseUrl(widget.url);
   }
 
   void _resetFrames() {
