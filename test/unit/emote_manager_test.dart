@@ -6,9 +6,8 @@ import '../helpers/fake_cache_repo.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ermchat/widgets/emote_image.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 import 'dart:convert';
@@ -376,12 +375,10 @@ void main() {
   setUp(() {
     EmoteUrlProvider.loadBackoff.clear();
     EmoteUrlProvider.debugFetchOverride = null;
-    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
   });
 
   tearDown(() async {
     EmoteUrlProvider.debugFetchOverride = null;
-    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
     PaintingBinding.instance.imageCache.clearLiveImages();
     PaintingBinding.instance.imageCache.clear();
   });
@@ -489,12 +486,10 @@ void main() {
   setUp(() {
     EmoteUrlProvider.loadBackoff.clear();
     EmoteUrlProvider.debugFetchOverride = null;
-    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
   });
 
   tearDown(() async {
     EmoteUrlProvider.debugFetchOverride = null;
-    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
     PaintingBinding.instance.imageCache.clearLiveImages();
     PaintingBinding.instance.imageCache.clear();
   });
@@ -505,10 +500,9 @@ void main() {
       return decodeEmoteBytes(bytes);
     }
 
-    test('transparent animated WebP falls back and composites the clear frame', () async {
+    test('transparent animated WebP decodes and composites the clear frame', () async {
       // 7TV 01HE9BETT0000CZHS2ZR11A3ZN: 47 frames ending in a fully clear one.
-      // The engine-first path throws mid-cycle, so the pure-Dart per-frame
-      // fallback owns the whole decode.
+      // The engine decodes the whole cycle, so production takes the fast path.
       for (final entry in [('7tv_transparent_2x.webp', 114, 64), ('7tv_transparent_4x.webp', 228, 128)]) {
         final (name, canvasW, canvasH) = entry;
         final bytes = File('test/fixtures/$name').readAsBytesSync();
@@ -517,39 +511,29 @@ void main() {
         expect(meta.canvasH, canvasH);
         expect(meta.frames.length, 47);
 
-        var threw = false;
         final codec = await ui.instantiateImageCodec(bytes);
+        var decoded = 0;
         try {
           for (var i = 0; i < codec.frameCount; i++) {
             final frame = await codec.getNextFrame();
             frame.image.dispose();
+            decoded++;
           }
-        } on Object {
-          threw = true;
         } finally {
           codec.dispose();
         }
-        expect(threw, isTrue, reason: '$name must take the compositor fallback');
+        expect(decoded, 47, reason: '$name engine-decodes every frame');
 
         final data = await decodeEmoteBytes(bytes);
         try {
           expect(data.frames.length, 47);
           expect(data.durations.length, 47);
 
-          // Frame 46 standalone-decodes to fully clear pixels: the file's
-          // known transparent frame (noBlend overwrite, no disposal).
+          // Frame 46 is the file's known transparent frame (noBlend
+          // overwrite, no disposal): the clear rect below must show alpha 0.
           final clear = meta.frames[46];
           expect(clear.noBlend, isTrue);
           expect(clear.disposeToBackground, isFalse);
-          final standalone = buildStandaloneFrameWebp(clear);
-          final sc = await ui.instantiateImageCodec(standalone);
-          final shi = await sc.getNextFrame();
-          expect(shi.image.width, clear.w);
-          expect(shi.image.height, clear.h);
-          final clearBytes = (await shi.image.toByteData())!.buffer.asUint8List();
-          shi.image.dispose();
-          sc.dispose();
-          expect(clearBytes.every((b) => b == 0), isTrue, reason: '$name frame 46 is fully clear');
 
           // Composited frame 46: the clear rect shows alpha 0 (src replace),
           // every pixel outside matches frame 45 (bounds kept, no smear).
@@ -582,52 +566,6 @@ void main() {
       }
     });
 
-    test('standalone wrap writes a sized RIFF container', () async {
-      // Byte-exact layout: header magic, size field, optional VP8X, payload.
-      // Empty payload forces the no-alpha branch; an ALPH chunk the alpha one.
-      final plain = WebpFrameMeta(
-        x: 0,
-        y: 0,
-        w: 64,
-        h: 64,
-        durationMs: 100,
-        noBlend: true,
-        disposeToBackground: false,
-        bitstream: Uint8List(0),
-      );
-      final bare = buildStandaloneFrameWebp(plain);
-      expect(bare.length, 12);
-      expect(String.fromCharCodes(bare.sublist(0, 4)), 'RIFF');
-      expect(String.fromCharCodes(bare.sublist(8, 12)), 'WEBP');
-      expect(bare[4] | (bare[5] << 8) | (bare[6] << 16) | (bare[7] << 24), 4);
-
-      final alph = Uint8List.fromList([0x41, 0x4C, 0x50, 0x48, 0, 0, 0, 0]);
-      final withAlpha = WebpFrameMeta(
-        x: 0,
-        y: 0,
-        w: 64,
-        h: 64,
-        durationMs: 100,
-        noBlend: false,
-        disposeToBackground: false,
-        bitstream: alph,
-      );
-      final wrapped = buildStandaloneFrameWebp(withAlpha);
-      expect(wrapped.length, 12 + 18 + alph.length);
-      expect(String.fromCharCodes(wrapped.sublist(12, 16)), 'VP8X');
-      expect(wrapped[12 + 8], 0x10);
-      expect(wrapped[wrapped.length - alph.length], alph[0]);
-
-      // A real frame still round-trips through the engine after the rewrite.
-      final kiss = parseWebpAnim(File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync());
-      final codec = await ui.instantiateImageCodec(buildStandaloneFrameWebp(kiss.frames[0]));
-      final hi = await codec.getNextFrame();
-      expect(hi.image.width, kiss.frames[0].w);
-      expect(hi.image.height, kiss.frames[0].h);
-      hi.image.dispose();
-      codec.dispose();
-    });
-
     test('ANMF frame offsets are the doubled spec coordinates', () {
       // The container stores each offset halved; the compositor must draw at
       // 2 * value or partial frames land toward the top-left.
@@ -641,9 +579,8 @@ void main() {
     });
 
     test('every decoded frame stays clone-able after the pipeline', () async {
-      // Regression: the fallback compositor disposed previous outputs, which
-      // the frames list still owned; playback clone() then threw "Cannot
-      // clone a disposed image".
+      // Regression: disposed outputs in the frames list made playback
+      // clone() throw "Cannot clone a disposed image".
       final frames = await decodeFile('7tv_kiss_2x.webp');
       for (final f in frames.frames) {
         final clone = f.clone();
@@ -651,63 +588,6 @@ void main() {
       }
       for (final f in frames.frames) {
         f.dispose();
-      }
-
-      final bytes = File('test/fixtures/7tv_boink_2x.webp').readAsBytesSync();
-      final meta = parseWebpAnim(bytes);
-      expect(meta.frames, isNotEmpty);
-      final compositor = WebpEngineCompositor(meta.canvasW, meta.canvasH);
-      final outputs = <ui.Image>[];
-      for (var i = 0; i < meta.frames.length && i < 5; i++) {
-        final f = meta.frames[i];
-        final codec = await ui.instantiateImageCodec(buildStandaloneFrameWebp(f));
-        final hi = await codec.getNextFrame();
-        final prev = i > 0 ? meta.frames[i - 1] : null;
-        outputs.add(await compositor.composite(prev, f, hi.image));
-        hi.image.dispose();
-        codec.dispose();
-      }
-      for (final out in outputs) {
-        final clone = out.clone();
-        clone.dispose();
-      }
-      for (final out in outputs) {
-        out.dispose();
-      }
-    });
-
-    test('lazy compositor source advances and keeps frames clone-able', () async {
-      for (final name in ['7tv_kiss_2x.webp', '7tv_boink_2x.webp']) {
-        final bytes = File('test/fixtures/$name').readAsBytesSync();
-        final meta = parseWebpAnim(bytes);
-        expect(meta.frames, isNotEmpty, reason: name);
-        // Scheduling uses the ANMF durations.
-        expect(meta.frames.every((f) => f.durationMs >= 0), isTrue, reason: name);
-
-        final compositor = WebpEngineCompositor(meta.canvasW, meta.canvasH);
-        final emitted = <ui.Image>[];
-        for (var i = 0; i < 8; i++) {
-          final f = meta.frames[i];
-          final codec = await ui.instantiateImageCodec(buildStandaloneFrameWebp(f));
-          final hi = await codec.getNextFrame();
-          final prev = i > 0 ? meta.frames[i - 1] : null;
-          final out = await compositor.compositeStream(prev, f, hi.image);
-          hi.image.dispose();
-          codec.dispose();
-          expect(out.width, meta.canvasW, reason: name);
-          expect(out.height, meta.canvasH, reason: name);
-          // Retain a clone: the compositor frees its canvas on the next tick.
-          emitted.add(out.clone());
-        }
-        // Every emitted frame stays clone-able (disposed-canvas regression).
-        for (final img in emitted) {
-          final clone = img.clone();
-          clone.dispose();
-        }
-        for (final img in emitted) {
-          img.dispose();
-        }
-        compositor.resetStream();
       }
     });
   });
@@ -738,27 +618,6 @@ void main() {
       );
       await tester.pump();
     }
-
-    testWidgets('engine WebP failure swaps to the lazy compositor', (tester) async {
-      final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
-      EmoteUrlProvider.debugFetchOverride = (url) async => webp;
-      // Force the engine stream to fail after three good frames, so the swap
-      // resumes from the engine seed rather than re-compositing from zero.
-      EmoteUrlProvider.debugWebpEngineFailAfter = 3;
-
-      await pumpEmote(tester, url: 'https://example.com/fallback.webp');
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
-      await tester.pump();
-
-      // Keep pumping: only the lazy compositor can advance past the forced
-      // engine stop point.
-      for (var i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 160));
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
-      }
-      expect(EmoteUrlProvider.currentFrame('https://example.com/fallback.webp'), greaterThan(3));
-      expect(find.byType(RawImage), findsOneWidget);
-    });
 
     testWidgets('engine-path images survive unmount/remount and eviction', (tester) async {
       final gif = File('test/fixtures/7tv_kiss_2x.gif').readAsBytesSync();

@@ -39,7 +39,6 @@ void main() {
     EmoteUrlProvider.debugFetchOverride = (url) async => url.endsWith('.gif') ? gif : png;
     addTearDown(() {
       EmoteUrlProvider.debugFetchOverride = null;
-      EmoteUrlProvider.debugWebpEngineFailAfter = -1;
       _cache.clear();
       _cache.clearLiveImages();
     });

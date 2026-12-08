@@ -97,11 +97,6 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
     return override?.call(bytes) ?? ui.instantiateImageCodec(bytes);
   }
 
-  /// Test hook: when non-negative, the animated WebP engine stream fails after
-  /// this many emitted frames, exercising the lazy compositor fallback.
-  @visibleForTesting
-  static int debugWebpEngineFailAfter = -1;
-
   final String url;
   final EmoteImages images;
 
@@ -431,9 +426,9 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   /// Retained decoded bytes for [url] split by holder, for the residency
   /// bench. Each image counts width*height*4 (one texture per image).
   @visibleForTesting
-  static ({int framesBytes, int capturedBytes, bool hasSeed}) debugRetainedBytes(String url) {
+  static ({int framesBytes, int capturedBytes}) debugRetainedBytes(String url) {
     final live = _liveByUrl[url];
-    if (live == null || live._disposed) return (framesBytes: 0, capturedBytes: 0, hasSeed: false);
+    if (live == null || live._disposed) return (framesBytes: 0, capturedBytes: 0);
     var framesBytes = 0;
     final frames = live._frames;
     if (frames != null) {
@@ -445,7 +440,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
     for (final c in live._captured) {
       if (c != null) capturedBytes += c.width * c.height * 4;
     }
-    return (framesBytes: framesBytes, capturedBytes: capturedBytes, hasSeed: live._engineSeed != null);
+    return (framesBytes: framesBytes, capturedBytes: capturedBytes);
   }
 
   /// Streaming loop position for [url], for wedge diagnosis in the bench.
@@ -549,14 +544,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   bool _streamDecoding = false;
   bool _streamIsWebp = false;
 
-  /// Last good engine frame, retained to seed the lazy fallback on a crash.
-  ui.Image? _engineSeed;
-
-  /// Lazy compositor fallback for animated WebP the engine cannot decode.
-  WebpAnimInfo? _webpMeta;
-  WebpEngineCompositor? _compositor;
-  int _lazyIndex = 0;
-
   /// Fires only to request the next app frame; never emits frames itself.
   Timer? _frameTimer;
   int? _frameCallbackId;
@@ -606,9 +593,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       _isAnimatedGif = format == EmoteFormat.gif;
       if (format == EmoteFormat.webp && webpIsAnimated(bytes)) {
         final meta = parseWebpAnim(bytes);
-        // Animated WebP streams from the engine, scheduled by the ANMF
-        // durations the engine reports wrongly. The pure-Dart compositor is a
-        // crash-only fallback installed mid-loop in _onStreamAppFrame.
+        // Animated WebP streams from the engine, scheduled by ANMF durations.
         await _startStreaming(
           bytes,
           durations: [for (final f in meta.frames) Duration(milliseconds: f.durationMs)],
@@ -674,18 +659,13 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   }
 
   /// Opens a codec and streams its frames one at a time. [durations] overrides
-  /// the engine frame durations (used for animated WebP, whose are unreliable).
+  /// the engine frame durations for animated WebP (kept in phase with ANMF).
   Future<void> _startStreaming(Uint8List bytes, {List<Duration>? durations, bool isWebp = false}) async {
     final ui.Codec codec;
     try {
       codec = await _withDecodeTimeout(EmoteUrlProvider._openCodec(bytes));
-    } on Object catch (error) {
+    } on Object {
       if (_disposed) return;
-      if (isWebp) {
-        logDebug('[emote] engine WebP open stall, lazy fallback: $url ($error)');
-        await _switchToLazyWebp(bytes: bytes);
-        return;
-      }
       rethrow;
     }
     if (_disposed) {
@@ -856,9 +836,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     // Pause the stream and hand the elapsed-time clock the materialized set.
     _frameTimer?.cancel();
     _frameTimer = null;
-    final seed = _engineSeed;
-    _engineSeed = null;
-    seed?.dispose();
     _streamDueUs = -1;
     _seedFromUrl = null;
     EmoteUrlProvider._pendingSeeds.remove(url);
@@ -884,7 +861,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// an LRU trim frees decoded frames without making [url] cold. Returns
   /// false when there is no stream to fall back to.
   bool _dropCapture() {
-    if (_codec == null && _compositor == null) return false;
+    if (_codec == null) return false;
     _stopPlayback();
     final frames = _frames;
     _frames = null;
@@ -899,7 +876,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     _captured = [];
     _capturedDurations = [];
     _capturedCount = 0;
-    _expectedFrameCount = _codec?.frameCount ?? _webpMeta?.frames.length ?? 0;
+    _expectedFrameCount = _codec?.frameCount ?? 0;
     return true;
   }
 
@@ -941,7 +918,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   void _startPlayback() {
     if (_disposed || !hasListeners) return;
     if (_isPlaying) return;
-    if (_frames == null && (_codec != null || _compositor != null)) {
+    if (_frames == null && _codec != null) {
       // Animations off: still emit the first frame, then hold it. The tick
       // scheduler below schedules nothing while off, so playback freezes.
       if (!_animating && _hasStreamFrame) return;
@@ -962,8 +939,8 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// only pauses/resumes live loops.
   void _refreshForAnimations() {
     if (_disposed) return;
-    if (!_isAnimatedGif && !_streamIsWebp && _compositor == null) return;
-    if (_frames == null && _codec == null && _compositor == null) return;
+    if (!_isAnimatedGif && !_streamIsWebp) return;
+    if (_frames == null && _codec == null) return;
     if (!hasListeners) return;
     if (!_animating) {
       if (_isPlaying) _stopPlayback();
@@ -1032,7 +1009,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   void _scheduleStreamAppFrame() {
     if (_disposed || !hasListeners) return;
     if (_frameCallbackId != null || _streamDecoding) return;
-    if (_frames != null || (_codec == null && _compositor == null)) return;
+    if (_frames != null || _codec == null) return;
     _frameCallbackId = SchedulerBinding.instance.scheduleFrameCallback(
       _animating ? _onStreamFrameRequest : _onStreamAppFrame,
     );
@@ -1047,16 +1024,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     _frameCallbackId = null;
     if (_disposed || !hasListeners) return;
     final codec = _codec;
-    if (codec == null) {
-      if (_compositor != null) await _onLazyAppFrame();
-      return;
-    }
-    if (_streamIsWebp &&
-        EmoteUrlProvider.debugWebpEngineFailAfter >= 0 &&
-        _streamEmitted >= EmoteUrlProvider.debugWebpEngineFailAfter) {
-      await _switchToLazyWebp();
-      return;
-    }
+    if (codec == null) return;
     _streamDecoding = true;
     if (!_hasStreamFrame) _alignStreamToSeed();
     var skipped = 0;
@@ -1067,13 +1035,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       } on Object catch (error, stack) {
         _streamDecoding = false;
         if (_disposed || !hasListeners) return;
-        if (_streamIsWebp) {
-          // The engine stalls or throws on some frames: swap to the pure-Dart
-          // compositor and keep the same playback loop.
-          logDebug('[emote] engine WebP stall, lazy fallback: $url ($error)');
-          await _switchToLazyWebp();
-          return;
-        }
         _reportQuietly(error, stack);
         _stopPlayback();
         return;
@@ -1127,16 +1088,8 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       if (!_hasStreamFrame) JankLog.note('emote stream');
       _hasStreamFrame = true;
       _seekingSeed = false;
-      if (_streamIsWebp) {
-        // A capture clone already holds these pixels, so keeping the raw
-        // frame too doubles it until a crash that may never come. Gated
-        // urls (no capture) keep the seed: it is their only canvas.
-        final dup = index < _captured.length && _captured[index] != null;
-        _engineSeed?.dispose();
-        _engineSeed = dup ? null : frame.image;
-      }
       _emitDecoded(frame.image.clone());
-      if (!_streamIsWebp) frame.image.dispose();
+      frame.image.dispose();
       _streamEmitted++;
       _streamDecoding = false;
       // A single-frame codec emits once, like the materialized static path.
@@ -1336,125 +1289,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     _streamTimeoutHandle = null;
   }
 
-  /// Replaces the failing engine WebP codec with the lazy pure-Dart compositor.
-  /// Re-fetches the bytes (disk cache is warm) unless the caller already holds
-  /// them, so steady-state streaming holds no file bytes. The engine's last
-  /// good frame seeds the accumulated canvas.
-  Future<void> _switchToLazyWebp({Uint8List? bytes}) async {
-    final codec = _codec;
-    _codec = null;
-    codec?.dispose();
-    ui.Image? seed = _engineSeed;
-    _engineSeed = null;
-    if (seed == null && _streamEmitted > 0 && _expectedFrameCount > 0) {
-      // Move the newest capture clone into the canvas: the same pixels the
-      // seed would hold. The lazy loop re-captures the slot on its wrap.
-      final at = (_streamEmitted - 1) % _expectedFrameCount;
-      if (at < _captured.length) {
-        seed = _captured[at];
-        if (seed != null) {
-          _captured[at] = null;
-          _capturedCount--;
-        }
-      }
-    }
-    try {
-      bytes ??= await _fetchBytes();
-    } on Object catch (error, stack) {
-      seed?.dispose();
-      if (!_disposed) {
-        _reportQuietly(error, stack);
-        _stopPlayback();
-      }
-      return;
-    }
-    if (_disposed) {
-      seed?.dispose();
-      return;
-    }
-    final meta = parseWebpAnim(bytes);
-    if (meta.frames.isEmpty) {
-      seed?.dispose();
-      _stopPlayback();
-      return;
-    }
-    final compositor = WebpEngineCompositor(meta.canvasW, meta.canvasH);
-    if (seed != null) compositor.seedStream(seed);
-    _webpMeta = meta;
-    _compositor = compositor;
-    _lazyIndex = _streamEmitted % meta.frames.length;
-    _expectedFrameCount = meta.frames.length;
-    _scheduleStreamAppFrame();
-  }
-
-  /// Composites one lazy frame onto the retained canvas and schedules the next
-  /// at the frame's ANMF duration. The canvas is retained; emitted clones own
-  /// their pixels, so a later composite never invalidates a displayed frame.
-  Future<void> _onLazyAppFrame() async {
-    final meta = _webpMeta;
-    final compositor = _compositor;
-    if (meta == null || compositor == null) return;
-    if (_disposed || !hasListeners) return;
-    _streamDecoding = true;
-    final i = _lazyIndex;
-    final frameMeta = meta.frames[i];
-    ui.Codec? codec;
-    ui.Image? bitmap;
-    try {
-      // A loop wrap starts from a blank canvas: frame 0 is not a delta over the
-      // previous frame. At a crash seed, i resumes where the engine stopped.
-      if (i == 0) compositor.resetStream();
-      final ui.Codec newCodec = await _withDecodeTimeout(
-        EmoteUrlProvider._openCodec(buildStandaloneFrameWebp(frameMeta)),
-      );
-      codec = newCodec;
-      final hi = await _withDecodeTimeout(newCodec.getNextFrame());
-      bitmap = hi.image;
-      final prevMeta = i > 0 ? meta.frames[i - 1] : null;
-      final out = await compositor.compositeStream(prevMeta, frameMeta, bitmap);
-      bitmap.dispose();
-      codec.dispose();
-      bitmap = null;
-      codec = null;
-      if (_disposed || _compositor != compositor || !hasListeners) {
-        // The compositor owns the canvas, so free it once the loop is gone.
-        if (_disposed || _compositor != compositor) compositor.resetStream();
-        _streamDecoding = false;
-        return;
-      }
-      if (!_animating && _hasStreamFrame) {
-        // Toggled off mid-decode with a frame showing: consume the frame
-        // without emitting it, mirroring the engine path's dropped decode.
-        // [out] is the compositor's retained canvas, which it frees itself.
-        _lazyIndex = (i + 1) % meta.frames.length;
-        _streamDecoding = false;
-        return;
-      }
-      _frameIndex = i;
-      if (!_hasStreamFrame) JankLog.note('emote stream');
-      _hasStreamFrame = true;
-      _captureFrame(i, out, Duration(milliseconds: frameMeta.durationMs));
-      _emitDecoded(out.clone());
-      // Counts toward a full cycle, so a captured set hands off to array
-      // playback instead of re-decoding every frame forever.
-      _streamEmitted++;
-    } on Object catch (error, stack) {
-      bitmap?.dispose();
-      codec?.dispose();
-      _streamDecoding = false;
-      if (!_disposed) {
-        logDebug('[emote] lazy compositor failed: $url ($error)');
-        _reportQuietly(error, stack);
-        _stopPlayback();
-      }
-      return;
-    }
-    _streamDecoding = false;
-    _lazyIndex = (i + 1) % meta.frames.length;
-    if (_completeCaptureIfReady()) return;
-    _scheduleNextStreamTick(Duration(milliseconds: frameMeta.durationMs));
-  }
-
   static Duration _safeStreamDuration(Duration duration) =>
       duration > Duration.zero ? duration : const Duration(microseconds: 16000);
 
@@ -1489,7 +1323,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     // Register only once a listener attaches: a completer created but never
     // rendered (seed lookup) must not be retained by the live map.
     EmoteUrlProvider._liveByUrl[url] = this;
-    if (_frames != null || _codec != null || _compositor != null) {
+    if (_frames != null || _codec != null) {
       // Resume animated playback when a listener returns.
       _startPlayback();
     }
@@ -1524,13 +1358,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     final codec = _codec;
     _codec = null;
     codec?.dispose();
-    final compositor = _compositor;
-    _compositor = null;
-    _webpMeta = null;
-    compositor?.resetStream();
-    final seed = _engineSeed;
-    _engineSeed = null;
-    seed?.dispose();
     final frames = _frames;
     _frames = null;
     if (frames != null) {

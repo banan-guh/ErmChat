@@ -3,11 +3,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:ermchat/services/emote_images.dart';
-import 'package:ermchat/widgets/emote_decode.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/painting.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeCodec implements ui.Codec {
@@ -31,21 +29,18 @@ void main() {
 
   late EmoteImages images;
   final gif = File('test/fixtures/7tv_kiss_2x.gif').readAsBytesSync();
-  final webp = File('test/fixtures/7tv_uneven_2x.webp').readAsBytesSync();
 
   setUp(() {
     images = EmoteImages();
     EmoteUrlProvider.loadBackoff.clear();
     EmoteUrlProvider.debugFetchOverride = (_) async => gif;
     EmoteUrlProvider.debugCodecOpenOverride = null;
-    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
     EmoteUrlProvider.applyGifsEnabled(true);
   });
 
   tearDown(() {
     EmoteUrlProvider.debugFetchOverride = null;
     EmoteUrlProvider.debugCodecOpenOverride = null;
-    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
     EmoteUrlProvider.loadBackoff.clear();
     EmoteUrlProvider.applyGifsEnabled(true);
     PaintingBinding.instance.imageCache.clearLiveImages();
@@ -198,85 +193,6 @@ void main() {
         reason: 'a non-timeout decode failure is permanent',
       );
       completer.maybeDispose();
-    });
-  });
-
-  test('a WebP open timeout still starts the lazy fallback', () {
-    fakeAsync((async) {
-      EmoteUrlProvider.debugFetchOverride = (_) async => webp;
-      final pending = Completer<ui.Codec>();
-      EmoteUrlProvider.debugCodecOpenOverride = (_) => pending.future;
-      final completer = load(async, 'webp-timeout');
-      final listener = ImageStreamListener((_, _) {});
-      completer.addListener(listener);
-      final callbacksBefore = SchedulerBinding.instance.transientCallbackCount;
-
-      async.elapse(const Duration(seconds: 1));
-      expect(async.pendingTimers, isEmpty);
-      expect(SchedulerBinding.instance.transientCallbackCount, callbacksBefore + 1);
-      expect(EmoteUrlProvider.loadBackoff.isBlocked('webp-timeout'), isFalse);
-
-      final codec = _FakeCodec();
-      pending.complete(codec);
-      async.flushMicrotasks();
-      expect(codec.disposeCount, 1);
-      completer.removeListener(listener);
-      expect(SchedulerBinding.instance.transientCallbackCount, callbacksBefore);
-      completer.maybeDispose();
-    });
-  });
-
-  test('stalled frames share one deadline timer and hand late values back', () {
-    // The per-frame TimeoutException arms moved into the shared queue: eight
-    // simultaneous stalls cost one timer, not eight.
-    fakeAsync((async) {
-      const budget = Duration(milliseconds: 50);
-      final pendings = List.generate(8, (_) => Completer<String>());
-      final lateValues = <String>[];
-      var timeouts = 0;
-      for (final p in pendings) {
-        awaitFrameWithDecodeBudget(p.future, onLate: lateValues.add, budget: budget).then(
-          (_) {},
-          onError: (Object e) {
-            if (e is TimeoutException) timeouts++;
-          },
-        );
-      }
-      async.flushMicrotasks();
-      expect(async.pendingTimers, hasLength(1));
-      async.elapse(const Duration(milliseconds: 49));
-      async.flushMicrotasks();
-      expect(timeouts, 0);
-      async.elapse(const Duration(milliseconds: 1));
-      async.flushMicrotasks();
-      expect(timeouts, 8);
-      expect(async.pendingTimers, isEmpty);
-
-      // A frame landing after the deadline goes to onLate, never the caller.
-      pendings[0].complete('late');
-      async.flushMicrotasks();
-      expect(lateValues, ['late']);
-    });
-  });
-
-  test('a completed frame cancels its deadline without firing', () {
-    fakeAsync((async) {
-      final pending = Completer<String>();
-      var errored = false;
-      var value = '';
-      awaitFrameWithDecodeBudget(pending.future, onLate: (_) {}, budget: const Duration(milliseconds: 50)).then(
-        (v) {
-          value = v;
-        },
-        onError: (_) {
-          errored = true;
-        },
-      );
-      pending.completeError(StateError('boom'), StackTrace.current);
-      async.flushMicrotasks();
-      expect(errored, isTrue);
-      expect(value, isEmpty);
-      expect(async.pendingTimers, isEmpty);
     });
   });
 }

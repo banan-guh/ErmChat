@@ -1,11 +1,9 @@
-// Emote decode cost bench: engine decode vs pure-Dart compositor fallback.
+// Emote decode cost bench: engine decode paths.
 //
 // Run: flutter test --no-pub -r expanded tool/emote_decode_bench_test.dart
 //
 // Uses the REAL fixtures in test/fixtures through the REAL production
-// path (decodeEmoteBytes). The fallback section drives the same public
-// pieces the private fallback uses (parseWebpAnim,
-// buildStandaloneFrameWebp, WebpEngineCompositor) frame by frame.
+// path (decodeEmoteBytes).
 // The fixture table also prints per-fixture cycle bytes for cap math.
 //
 // Method:
@@ -73,50 +71,12 @@ String _stats(String label, List<double> xs, String unit) {
       'max=${s.last.toStringAsFixed(2)} n=${xs.length}';
 }
 
-String _statsUs(List<double> xs) {
-  final med = _median(xs);
-  final mad = _mad(xs, med);
-  final s = List.of(xs)..sort();
-  return 'med=${med.toStringAsFixed(1)}us mad=${mad.toStringAsFixed(1)} '
-      'min=${s.first.toStringAsFixed(1)} max=${s.last.toStringAsFixed(1)} n=${xs.length}';
-}
-
 Future<EmoteFrameData> _decodeAndOwn(Uint8List bytes) => decodeEmoteBytes(bytes);
 
 void _disposeFrames(EmoteFrameData d) {
   for (final f in d.frames) {
     f.dispose();
   }
-}
-
-/// Mirrors _decodeAnimatedWebpPerFrame using only public pieces, so the
-/// bench measures the fallback without touching private production code.
-Future<EmoteFrameData> _fallbackDecode(Uint8List bytes) async {
-  final meta = parseWebpAnim(bytes);
-  if (meta.frames.isEmpty) throw StateError('no ANMF frames');
-  final compositor = WebpEngineCompositor(meta.canvasW, meta.canvasH);
-  final frames = <ui.Image>[];
-  final durations = <Duration>[];
-  try {
-    for (var i = 0; i < meta.frames.length; i++) {
-      final f = meta.frames[i];
-      final standalone = buildStandaloneFrameWebp(f);
-      final codec = await ui.instantiateImageCodec(standalone);
-      final hi = await codec.getNextFrame();
-      final prev = i > 0 ? meta.frames[i - 1] : null;
-      final out = await compositor.composite(prev, f, hi.image);
-      hi.image.dispose();
-      codec.dispose();
-      frames.add(out);
-      durations.add(Duration(milliseconds: f.durationMs));
-    }
-  } on Object {
-    for (final f in frames) {
-      f.dispose();
-    }
-    rethrow;
-  }
-  return EmoteFrameData(frames: frames, durations: durations);
 }
 
 void main() {
@@ -197,7 +157,7 @@ void main() {
     }
     // Breakdown: isolate pure-Dart overhead from engine decode. Each
     // component runs interleaved (round-robin) so drift hits all equally.
-    print('breakdown pure-Dart vs engine (boink 252f + kiss 47f):');
+    print('breakdown pure-Dart overhead (boink 252f + kiss 47f):');
     for (final path in ['test/fixtures/7tv_boink_2x.webp', 'test/fixtures/7tv_kiss_2x.webp']) {
       final bytes = bytesByFixture[path]!;
       // sniff + isAnimated + parse, no engine involved.
@@ -258,22 +218,6 @@ void main() {
         'wrapper-delta=${(wrapMed - bareMed).toStringAsFixed(2)}ms',
       );
     }
-    // Standalone-wrap build cost per frame (no decode): the fallback's copy.
-    {
-      final bytes = bytesByFixture['test/fixtures/7tv_boink_2x.webp']!;
-      final meta = parseWebpAnim(bytes);
-      final sw = Stopwatch()..start();
-      var totalLen = 0;
-      for (final f in meta.frames) {
-        totalLen += buildStandaloneFrameWebp(f).length;
-      }
-      sw.stop();
-      print(
-        '  boink buildStandalone x${meta.frames.length}: '
-        '${(sw.elapsedMicroseconds / 1000.0).toStringAsFixed(2)}ms '
-        'total-bytes=$totalLen',
-      );
-    }
     print('mid ${_loadLine()}');
 
     // Concurrent: K simultaneous decodes of the same bytes.
@@ -300,44 +244,6 @@ void main() {
       }
     }
     print('after-concurrent ${_loadLine()}');
-
-    // Fallback: pure-Dart compositor path, animated WebP only. Interleaved
-    // across fixtures so a load spike hits every fixture equally.
-    final animatedPaths = [
-      for (final path in _fixtures)
-        if (webpIsAnimated(bytesByFixture[path]!)) path,
-    ];
-    for (final path in _fixtures) {
-      if (!animatedPaths.contains(path)) {
-        print('  ${short(path)} fallback=n/a (not animated WebP)');
-      }
-    }
-    final fallbackWalls = <String, List<double>>{for (final p in animatedPaths) p: []};
-    final fallbackFrames = <String, int>{};
-    for (final path in animatedPaths) {
-      _disposeFrames(await _fallbackDecode(bytesByFixture[path]!));
-    }
-    for (var r = 0; r < 3; r++) {
-      for (final path in animatedPaths) {
-        final sw = Stopwatch()..start();
-        final data = await _fallbackDecode(bytesByFixture[path]!);
-        sw.stop();
-        fallbackWalls[path]!.add(sw.elapsedMicroseconds / 1000.0);
-        fallbackFrames[path] = data.frames.length;
-        _disposeFrames(data);
-      }
-    }
-    for (final path in animatedPaths) {
-      final walls = fallbackWalls[path]!;
-      final n = fallbackFrames[path]!;
-      final med = _median(walls);
-      final engineMed = _median(samples[path]!);
-      print(
-        '  ${_stats('${short(path)} fallback', walls, 'ms')} frames=$n '
-        'per-frame-med=${(med / n).toStringAsFixed(2)}ms '
-        'vs-engine=${(med / engineMed).toStringAsFixed(1)}x',
-      );
-    }
 
     // Memory: retain N animated emote decodes, then dispose.
     final retainPath = 'test/fixtures/7tv_kiss_2x.webp';
@@ -440,33 +346,5 @@ void main() {
       print('P2 ${e.$1}: frames=${m.frames.length} fullCanvas=$full noBlend=$noblend both=$both');
       expect(m.frames.length, greaterThan(0));
     }
-  });
-
-  test('composite cost', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    final kiss = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
-    final m = parseWebpAnim(kiss);
-    final f = m.frames[1];
-    final codec = await ui.instantiateImageCodec(buildStandaloneFrameWebp(f));
-    final hi = await codec.getNextFrame();
-    final compositor = WebpEngineCompositor(m.canvasW, m.canvasH);
-    final walls = <double>[];
-    final held = <ui.Image>[];
-    for (var r = 0; r < 30; r++) {
-      final s = Stopwatch()..start();
-      final out = await compositor.composite(m.frames[0], f, hi.image);
-      s.stop();
-      walls.add(s.elapsedMicroseconds.toDouble());
-      held.add(out);
-    }
-    for (final o in held) {
-      o.dispose();
-    }
-    hi.image.dispose();
-    codec.dispose();
-    compositor.resetStream();
-    print('P2 composite 64px per-call ${_statsUs(walls)}');
-    // Per-decode saving if full-canvas noBlend frames skip compositing.
-    print('P2 saving kiss≈27x, boink≈1x, uneven≈0x per fallback decode');
   });
 }

@@ -23,10 +23,9 @@ import 'package:ermchat/services/cache_db.dart';
 import 'package:ermchat/services/emote_images.dart';
 import 'package:ermchat/services/emote_usage_registry.dart';
 import 'package:ermchat/util/webp_anim.dart';
-import 'package:ermchat/widgets/emote_decode.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 import 'package:ermchat/widgets/inline_emote_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -86,7 +85,6 @@ void _schedulingBench() {
     EmoteUrlProvider.applyGifsEnabled(true);
     EmoteUrlProvider.frameRate = 60;
     EmoteUrlProvider.debugFetchOverride = null;
-    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
 
     final trackedStreams = <ImageStream>[];
     final trackedListeners = <ImageStreamListener>[];
@@ -406,24 +404,6 @@ void _schedulingBench() {
       print('P7 Isolate.run spawn roundtrip ${_statsUs(isoWalls)}');
     }
 
-    // P8: per-frame stall-guard cost, old TimeoutException timer vs shared queue.
-    {
-      final oldWalls = <double>[];
-      final newWalls = <double>[];
-      for (var r = 0; r < 200; r++) {
-        var t = Stopwatch()..start();
-        await Future.value(1).timeout(const Duration(seconds: 3));
-        t.stop();
-        oldWalls.add(t.elapsedMicroseconds.toDouble());
-        t = Stopwatch()..start();
-        await awaitFrameWithDecodeBudget(Future.value(1), onLate: (_) {}, budget: const Duration(seconds: 3));
-        t.stop();
-        newWalls.add(t.elapsedMicroseconds.toDouble());
-      }
-      print('P8 stall guard per-frame old-timeout ${_statsUs(oldWalls)}');
-      print('P8 stall guard per-frame shared-queue ${_statsUs(newWalls)}');
-    }
-
     print('P7 cleanup start ${_loadLine()}');
     for (var i = 0; i < trackedStreams.length; i++) {
       try {
@@ -469,7 +449,6 @@ void _dirtyRowsBench() {
     EmoteUrlProvider.applyGifsEnabled(true);
     EmoteUrlProvider.frameRate = 60;
     EmoteUrlProvider.debugFetchOverride = (url) async => byUrl[url] ?? kiss;
-    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
 
     print('--- dirty rows distribution ---');
     // Typical cadences from the captured fixtures.
@@ -561,7 +540,6 @@ void _boundaryBench() {
     EmoteUrlProvider.applyGifsEnabled(true);
     EmoteUrlProvider.frameRate = 60;
     EmoteUrlProvider.debugFetchOverride = (_) async => kiss;
-    EmoteUrlProvider.debugWebpEngineFailAfter = -1;
 
     print('--- boundary isolation and layer pricing ---');
     const url = 'https://bound.test/emote.webp';

@@ -1,10 +1,6 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
-
-import 'package:flutter/foundation.dart';
-
-import '../util/decode_deadline.dart';
-import '../util/webp_anim.dart';
 
 /// Decoded emote frames with per-frame durations. Owned by the shared completer; renderers must not dispose.
 class EmoteFrameData {
@@ -60,9 +56,9 @@ Future<EmoteFrameData> decodeEmoteBytes(Uint8List bytes) {
       // GIFs: engine codec handles them correctly. Route native to avoid isolate cost.
       return _decodeWithEngineCodec(bytes);
     case EmoteFormat.webp:
-      // Engine-first: fast path for most; fallback to reinforced decoder on transparent-frame throws.
+      // Animated WebP decodes correctly in the engine; transparency fallback removed.
       if (webpIsAnimated(bytes)) {
-        return _decodeAnimatedWebpEngineFirst(bytes);
+        return _decodeWithEngineCodec(bytes);
       }
       return _decodeStatic(bytes);
     case EmoteFormat.other:
@@ -95,113 +91,7 @@ bool webpIsAnimated(Uint8List bytes) {
   return false;
 }
 
-/// Awaits [frame] under the shared decode deadline instead of one timer per
-/// frame. On fire the caller sees a [TimeoutException]; a frame that lands
-/// late goes to [onLate] instead of the caller. Exposed for tests.
-@visibleForTesting
-Future<T> awaitFrameWithDecodeBudget<T>(
-  Future<T> frame, {
-  required void Function(T lateValue) onLate,
-  Duration budget = const Duration(seconds: 3),
-}) {
-  final done = Completer<T>();
-  var fired = false;
-  final handle = DecodeDeadlines.run(budget, () {
-    fired = true;
-    if (!done.isCompleted) {
-      done.completeError(TimeoutException('emote decode stalled', budget));
-    }
-  });
-  frame.then(
-    (value) {
-      handle.cancel();
-      if (fired) {
-        onLate(value);
-        return;
-      }
-      if (!done.isCompleted) done.complete(value);
-    },
-    onError: (Object e, StackTrace s) {
-      handle.cancel();
-      if (!done.isCompleted) done.completeError(e, s);
-    },
-  );
-  return done.future;
-}
-
-/// Engine-first: tries fast decode, falls back to per-frame on transparent-frame throws.
-Future<EmoteFrameData> _decodeAnimatedWebpEngineFirst(Uint8List bytes) async {
-  try {
-    return await _decodeWithEngineCodecSafe(bytes);
-  } catch (_) {
-    // Engine codec failed: decode frame by frame.
-    return _decodeAnimatedWebpPerFrame(bytes);
-  }
-}
-
-/// Eager engine decode with loud-failure detection. Throws on transparent frames; caller falls back.
-Future<EmoteFrameData> _decodeWithEngineCodecSafe(Uint8List bytes) async {
-  final codec = await ui.instantiateImageCodec(bytes);
-  final frames = <ui.Image>[];
-  final durations = <Duration>[];
-  try {
-    for (var i = 0; i < codec.frameCount; i++) {
-      // The guard frees a late frame itself on timeout; TimeoutException
-      // below still converts into the stalled-engine StateError.
-      final frame = await awaitFrameWithDecodeBudget(codec.getNextFrame(), onLate: (f) => f.image.dispose());
-      frames.add(frame.image);
-      durations.add(frame.duration);
-    }
-  } on TimeoutException {
-    for (final f in frames) {
-      f.dispose();
-    }
-    codec.dispose();
-    throw StateError('engine stalled on a frame');
-  } catch (e) {
-    for (final f in frames) {
-      f.dispose();
-    }
-    codec.dispose();
-    rethrow;
-  }
-  codec.dispose();
-  return EmoteFrameData(frames: frames, durations: durations);
-}
-
-/// Per-frame decode + spec compositing. Slower but correct; safety net for the engine's animated compositor.
-Future<EmoteFrameData> _decodeAnimatedWebpPerFrame(Uint8List bytes) async {
-  final meta = parseWebpAnim(bytes);
-  if (meta.frames.isEmpty) {
-    throw StateError('no ANMF frames found');
-  }
-  final compositor = WebpEngineCompositor(meta.canvasW, meta.canvasH);
-  final frames = <ui.Image>[];
-  final durations = <Duration>[];
-  try {
-    for (var i = 0; i < meta.frames.length; i++) {
-      final f = meta.frames[i];
-      final standalone = buildStandaloneFrameWebp(f);
-      final codec = await ui.instantiateImageCodec(standalone);
-      final hi = await codec.getNextFrame();
-      final prev = i > 0 ? meta.frames[i - 1] : null;
-      final out = await compositor.composite(prev, f, hi.image);
-      hi.image.dispose();
-      codec.dispose();
-      frames.add(out);
-      durations.add(Duration(milliseconds: f.durationMs));
-    }
-  } on Object {
-    // Partial decode: free frames completed so far before propagating.
-    for (final f in frames) {
-      f.dispose();
-    }
-    rethrow;
-  }
-  return EmoteFrameData(frames: frames, durations: durations);
-}
-
-/// Fallback decode via engine codec. Known transparency bugs for animated WebP.
+/// Decode via the engine codec.
 Future<EmoteFrameData> _decodeWithEngineCodec(Uint8List bytes) async {
   final codec = await ui.instantiateImageCodec(bytes);
   final frames = <ui.Image>[];
