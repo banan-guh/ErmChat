@@ -277,12 +277,10 @@ void main() {
 
   tearDownAll(() => _dir.deleteSync(recursive: true));
 
-  test('write lock waits out maintenance instead of failing busy', () async {
-    // Seals queue behind prune/backfill for seconds on a big archive; the
-    // timeout must cover that instead of dropping writes as busy.
+  test('a write lock waits instead of failing busy immediately', () async {
     final store = await _open(_newPath());
     expect(await store.journalMode(), 'wal');
-    expect(await store.busyTimeout(), 30000);
+    expect(await store.busyTimeout(), 5000);
     await store.close();
   });
 

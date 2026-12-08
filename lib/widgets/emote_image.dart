@@ -131,8 +131,6 @@ class _EmoteImageState extends State<EmoteImage> {
       // Keys follow the routing rule so stock cells hit chat's entries.
       if (PaintingBinding.instance.imageCache.containsKey(_providerFor(altUrl))) {
         _setPlaceholder(altUrl, token);
-        // Seed playback so the swap continues in phase (custom only).
-        if (_custom) EmoteUrlProvider.seedPlayback(widget.url, altUrl);
         return;
       }
       final bool cached;
@@ -145,7 +143,6 @@ class _EmoteImageState extends State<EmoteImage> {
       if (!mounted || _loadToken != token) return;
       if (cached) {
         _setPlaceholder(altUrl, token);
-        if (_custom) EmoteUrlProvider.seedPlayback(widget.url, altUrl);
         return;
       }
     }

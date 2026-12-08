@@ -13,13 +13,11 @@ import '../emotes/emote.dart';
 import '../util/decode_deadline.dart';
 import '../util/log.dart';
 import '../util/set_notifier.dart';
-import '../util/webp_anim.dart';
 import '../services/emote_images.dart';
 import 'emote_decode.dart';
 
-/// Engine decode timeout for animated WebP streaming. Per-frame engine decode
-/// costs milliseconds, so this only fires on a stalled engine, which then
-/// falls back to the pure-Dart compositor instead of sitting for seconds.
+/// Engine decode timeout for animated streaming. Per-frame engine decode
+/// costs milliseconds, so this only fires on a stalled engine.
 const Duration _streamFrameTimeout = Duration(seconds: 1);
 
 /// Deterministic start stagger per URL, 0 to 50ms. Survives restarts
@@ -123,19 +121,6 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
       return live;
     }
     return _EmoteImageCompleter(url: key.url, images: key.images, engineDecode: decode, exactTiming: key.exactTiming);
-  }
-
-  /// Seeds queued by target URL for the next completer.
-  static final Map<String, String> _pendingSeeds = {};
-
-  /// Bound on queued seeds; a target that never renders drops the oldest.
-  static const _maxPendingSeeds = 256;
-
-  static void _storeSeed(String url, String sourceUrl) {
-    _pendingSeeds[url] = sourceUrl;
-    while (_pendingSeeds.length > _maxPendingSeeds) {
-      _pendingSeeds.remove(_pendingSeeds.keys.first);
-    }
   }
 
   /// Whether animated emotes play. False freezes at current frame. Synced
@@ -383,25 +368,6 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
     _capturedOrder.clear();
   }
 
-  /// Seeds [url]'s playback from [sourceUrl]'s current frame for in-phase swap.
-  static void seedPlayback(String url, String sourceUrl) {
-    if (url == sourceUrl) return;
-    final live = _liveByUrl[url];
-    if (live != null && !live._disposed) {
-      // A stream that has not shown a frame yet can still align to a seed.
-      if (live._isPlaying && (live._frames != null || live._hasStreamFrame)) {
-        if (_pendingSeeds[url] == sourceUrl) _pendingSeeds.remove(url);
-        if (live._seedFromUrl == sourceUrl) live._seedFromUrl = null;
-        return;
-      }
-      if (_pendingSeeds[url] == sourceUrl && live._seedFromUrl == sourceUrl) {
-        return;
-      }
-    }
-    _storeSeed(url, sourceUrl);
-    _liveByUrl[url]?.seedFrom(sourceUrl);
-  }
-
   /// Current frame index for [url] (0 when not loaded). Exposed for tests.
   @visibleForTesting
   static int currentFrame(String url) {
@@ -468,18 +434,6 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
       if (!e.value._disposed && e.value._streamDecoding) e.key,
   ];
 
-  /// Shared completer for [url], created on demand.
-  static _EmoteImageCompleter? _completerFor(String url, EmoteImages images) {
-    final live = _liveByUrl[url];
-    if (live != null && !live._disposed) return live;
-    final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
-    final completer = stream.completer;
-    if (completer is _EmoteImageCompleter && !completer._disposed) {
-      return completer;
-    }
-    return null;
-  }
-
   @override
   bool operator ==(Object other) => other is EmoteUrlProvider && other.url == url && other.exactTiming == exactTiming;
 
@@ -499,9 +453,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     this.exactTiming = false,
   }) {
     EmoteUrlProvider.debugCompleterBuilds++;
-    // Pick up seed queued before this completer existed.
-    final queued = EmoteUrlProvider._pendingSeeds[url];
-    if (queued != null && queued != url) _seedFromUrl = queued;
     _load();
   }
 
@@ -537,12 +488,9 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// Streaming codec: animated WebP and playing GIFs. One live frame.
   ui.Codec? _codec;
 
-  /// Parsed ANMF durations for streaming WebP; null uses the engine durations.
-  List<Duration>? _streamDurations;
   int _streamEmitted = 0;
   bool _hasStreamFrame = false;
   bool _streamDecoding = false;
-  bool _streamIsWebp = false;
 
   /// Fires only to request the next app frame; never emits frames itself.
   Timer? _frameTimer;
@@ -568,9 +516,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// Last advanced timestamp. Null after stop (re-anchor on resume). Set during freeze (gap applied in one step).
   Duration? _shownTimestamp;
 
-  /// Source URL for playback seed (cached smaller scale).
-  String? _seedFromUrl;
-
   /// Bytes for [url]: the test override when set, else the owning image box.
   Future<Uint8List> _fetchBytes() {
     final override = EmoteUrlProvider.debugFetchOverride;
@@ -591,15 +536,9 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       if (_disposed) return;
       final format = sniffEmoteFormat(bytes);
       _isAnimatedGif = format == EmoteFormat.gif;
-      if (format == EmoteFormat.webp && webpIsAnimated(bytes)) {
-        final meta = parseWebpAnim(bytes);
-        // Animated WebP streams from the engine, scheduled by ANMF durations.
-        await _startStreaming(
-          bytes,
-          durations: [for (final f in meta.frames) Duration(milliseconds: f.durationMs)],
-          isWebp: true,
-        );
-      } else if (format == EmoteFormat.gif) {
+      final animated = format == EmoteFormat.gif || (format == EmoteFormat.webp && webpIsAnimated(bytes));
+      if (animated) {
+        // Animated GIF and WebP stream from the engine on its own durations.
         await _startStreaming(bytes);
       } else {
         // Statics: one first frame, no loop. Animated emotes always stream;
@@ -623,9 +562,9 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       if (EmoteUrlProvider._liveByUrl[url] == this) {
         EmoteUrlProvider._liveByUrl.remove(url);
       }
+      // Evict on error: ImageCache keeps stale errors forever otherwise, and
+      // the next mount would reuse this failed completer instead of refetching.
       PaintingBinding.instance.imageCache.evict(EmoteUrlProvider(url, images: images, exactTiming: exactTiming));
-      // Drop the seed too: a target that never loads must not pin the map.
-      EmoteUrlProvider._pendingSeeds.remove(url);
     }
   }
 
@@ -658,9 +597,8 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     _emitFrame(0);
   }
 
-  /// Opens a codec and streams its frames one at a time. [durations] overrides
-  /// the engine frame durations for animated WebP (kept in phase with ANMF).
-  Future<void> _startStreaming(Uint8List bytes, {List<Duration>? durations, bool isWebp = false}) async {
+  /// Opens a codec and streams its frames one at a time on engine durations.
+  Future<void> _startStreaming(Uint8List bytes) async {
     final ui.Codec codec;
     try {
       codec = await _withDecodeTimeout(EmoteUrlProvider._openCodec(bytes));
@@ -673,24 +611,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       return;
     }
     _codec = codec;
-    _streamDurations = durations;
-    _streamIsWebp = isWebp;
     if (codec.frameCount > 0) _expectedFrameCount = codec.frameCount;
-    if (isWebp && durations != null && codec.frameCount > 1 && durations.length != codec.frameCount) {
-      // Engine frame count disagrees with the ANMF count: scheduling stays on
-      // ANMF durations, but the mismatch is worth seeing in logs.
-      logDebug(
-        '[emote] WebP frame count mismatch: $url '
-        'engine=${codec.frameCount} anmf=${durations.length}',
-      );
-    }
-    // A sequential codec cannot seek; a WebP seed instead aligns the first
-    // decode's grid (see _alignStreamToSeed). Engine GIF durations are unknown
-    // up front, so their seed is dropped.
-    if (!isWebp) {
-      _seedFromUrl = null;
-      EmoteUrlProvider._pendingSeeds.remove(url);
-    }
     if (hasListeners) _startPlayback();
   }
 
@@ -698,51 +619,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// FlutterError.onError; late listeners still receive [_currentError].
   void _reportQuietly(Object error, StackTrace? stack) {
     reportError(exception: error, stack: stack, silent: true);
-  }
-
-  /// Seeds from [sourceUrl]'s current frame. Applied when frames land; ignored
-  /// if already playing or streaming (a sequential codec cannot seek).
-  void seedFrom(String? sourceUrl) {
-    if (_disposed || sourceUrl == null || sourceUrl == url) return;
-    if (_isPlaying && (_frames != null || _hasStreamFrame)) return;
-    if (_frames == null && _hasStreamFrame) return;
-    _seedFromUrl = sourceUrl;
-    if (_frames != null) _applySeed();
-  }
-
-  void _applySeed() {
-    if (_disposed) return;
-    if (_isPlaying) return;
-    final frames = _frames;
-    if (frames == null || frames.frames.isEmpty) return;
-    final sourceUrl = _seedFromUrl;
-    if (sourceUrl == null) return;
-    final source = EmoteUrlProvider._completerFor(sourceUrl, images);
-    if (source == null) return;
-    _seedFromUrl = null;
-    EmoteUrlProvider._pendingSeeds.remove(url);
-    // Copy the source's position inside its cycle so the swap happens in
-    // phase (the modulo also maps it correctly when frame durations differ).
-    final totalUs = frames.totalDuration.inMicroseconds;
-    if (totalUs <= 0) return;
-    if (source._frames != null) {
-      _cyclePosition = Duration(microseconds: source._cyclePosition.inMicroseconds % totalUs);
-      _frameIndex = _frameForOffset(frames, _cyclePosition.inMicroseconds);
-    } else {
-      // Streaming source: mirror its frame index. Seed at the END of that
-      // frame's window: the source is already part way through showing it and
-      // advances on its very next tick, which keeps the swap in phase.
-      final sourceIndex = source.currentFrameIndex;
-      if (sourceIndex <= 0) return;
-      var accumulated = 0;
-      for (var i = 0; i <= sourceIndex && i < frames.durations.length; i++) {
-        accumulated += _safeFrameDurationUs(frames, i);
-      }
-      final posUs = accumulated % totalUs;
-      _cyclePosition = Duration(microseconds: posUs);
-      _frameIndex = _frameForOffset(frames, posUs);
-    }
-    _emitFrame(_frameIndex);
   }
 
   /// Whether a listener is attached. Visibility proxy for capture eviction.
@@ -836,9 +712,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     // Pause the stream and hand the elapsed-time clock the materialized set.
     _frameTimer?.cancel();
     _frameTimer = null;
-    _streamDueUs = -1;
-    _seedFromUrl = null;
-    EmoteUrlProvider._pendingSeeds.remove(url);
     // Continue from the frame that was just shown, not the next one: the last
     // decoded frame is already on screen, so seek to its window start.
     final totalUs = _frames!.totalDuration.inMicroseconds;
@@ -939,7 +812,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// only pauses/resumes live loops.
   void _refreshForAnimations() {
     if (_disposed) return;
-    if (!_isAnimatedGif && !_streamIsWebp) return;
+    if (!_isAnimatedGif && _codec == null) return;
     if (_frames == null && _codec == null) return;
     if (!hasListeners) return;
     if (!_animating) {
@@ -963,7 +836,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     // Invalidate the stream grid so resume re-anchors instead of repaying
     // paused time as immediate back-to-back ticks.
     _streamDueUs = -1;
-    _seekingSeed = false;
   }
 
   void _scheduleAppFrame() {
@@ -1026,7 +898,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     final codec = _codec;
     if (codec == null) return;
     _streamDecoding = true;
-    if (!_hasStreamFrame) _alignStreamToSeed();
     var skipped = 0;
     while (true) {
       final ui.FrameInfo frame;
@@ -1055,10 +926,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
         _streamDecoding = false;
         return;
       }
-      final durations = _streamDurations;
-      final duration = durations == null || durations.isEmpty
-          ? frame.duration
-          : durations[_streamEmitted % durations.length];
+      final duration = frame.duration;
       final index = codec.frameCount > 0 ? _streamEmitted % codec.frameCount : _streamEmitted;
       // A single frame has no loop to capture; the emitted frame is enough.
       if (codec.frameCount > 1) _captureFrame(index, frame.image, duration);
@@ -1069,7 +937,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       final windowUs = _safeStreamDuration(duration).inMicroseconds;
       final stale =
           !exactTiming &&
-          (_hasStreamFrame || _seekingSeed) &&
+          _hasStreamFrame &&
           _streamDueUs >= 0 &&
           nowUs >= _streamDueUs + windowUs &&
           skipped < codec.frameCount;
@@ -1087,7 +955,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       _frameIndex = index;
       if (!_hasStreamFrame) JankLog.note('emote stream');
       _hasStreamFrame = true;
-      _seekingSeed = false;
       _emitDecoded(frame.image.clone());
       frame.image.dispose();
       _streamEmitted++;
@@ -1102,54 +969,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       _scheduleNextStreamTick(duration);
       return;
     }
-  }
-
-  /// True while the first decodes skip ahead to a seed source's phase.
-  bool _seekingSeed = false;
-
-  /// Starts a WebP stream in phase with [_seedFromUrl] (the scale it replaces).
-  /// A sequential codec cannot seek, so this anchors the grid at the start of
-  /// the source's current cycle and lets the stale-frame skip fast-forward:
-  /// at most one cycle of decodes, and the time they take is accounted for.
-  void _alignStreamToSeed() {
-    final sourceUrl = _seedFromUrl;
-    final durations = _streamDurations;
-    if (sourceUrl == null) return;
-    _seedFromUrl = null;
-    EmoteUrlProvider._pendingSeeds.remove(url);
-    if (!_streamIsWebp || durations == null || durations.isEmpty) return;
-    final source = EmoteUrlProvider._liveByUrl[sourceUrl];
-    if (source == null || source._disposed) return;
-    final cycleStartUs = source._cycleStartUs();
-    if (cycleStartUs == null) return;
-    var totalUs = 0;
-    for (final d in durations) {
-      totalUs += _safeStreamDuration(d).inMicroseconds;
-    }
-    if (totalUs <= 0) return;
-    final nowUs = DateTime.now().microsecondsSinceEpoch;
-    _streamDueUs = nowUs - (nowUs - cycleStartUs) % totalUs;
-    _seekingSeed = true;
-  }
-
-  /// Wall time (microseconds) the current cycle started, or null when not
-  /// playing on a known grid.
-  int? _cycleStartUs() {
-    final nowUs = DateTime.now().microsecondsSinceEpoch;
-    final frames = _frames;
-    if (frames != null) {
-      if (!_isPlaying) return null;
-      return nowUs - _cyclePosition.inMicroseconds;
-    }
-    final durations = _streamDurations;
-    if (!_hasStreamFrame || _streamDueUs < 0 || durations == null) return null;
-    if (durations.isEmpty) return null;
-    // _streamDueUs is when the frame after the shown one is due.
-    var endUs = 0;
-    for (var i = 0; i <= _frameIndex && i < durations.length; i++) {
-      endUs += _safeStreamDuration(durations[i]).inMicroseconds;
-    }
-    return _streamDueUs - endUs;
   }
 
   /// Schedules the next streamed frame on the ideal grid: the window extends
@@ -1352,9 +1171,6 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     _stopPlayback();
     _cancelStreamDecode();
     // A disposed completer must not stay queued for a decode slot.
-    _slotWaiters.remove(this);
-    _seedFromUrl = null;
-    EmoteUrlProvider._pendingSeeds.remove(url);
     final codec = _codec;
     _codec = null;
     codec?.dispose();

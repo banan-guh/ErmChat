@@ -17,12 +17,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:ermchat/emotes/emote.dart';
 import 'package:ermchat/services/cache_db.dart';
 import 'package:ermchat/services/emote_images.dart';
 import 'package:ermchat/services/emote_usage_registry.dart';
-import 'package:ermchat/util/webp_anim.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 import 'package:ermchat/widgets/inline_emote_view.dart';
 import 'package:material_ui/material_ui.dart';
@@ -451,11 +451,17 @@ void _dirtyRowsBench() {
     EmoteUrlProvider.debugFetchOverride = (url) async => byUrl[url] ?? kiss;
 
     print('--- dirty rows distribution ---');
-    // Typical cadences from the captured fixtures.
-    for (final name in ['kiss', 'uneven']) {
-      final m = parseWebpAnim(name == 'kiss' ? kiss : uneven);
-      final durs = [for (final f in m.frames) f.durationMs];
-      print('D cadence $name: frames=${m.frames.length} durationsMs=$durs');
+    // Typical cadences from the captured fixtures, straight off the engine.
+    for (final entry in [('kiss', kiss), ('uneven', uneven)]) {
+      final codec = await ui.instantiateImageCodec(entry.$2);
+      final durs = <int>[];
+      for (var i = 0; i < codec.frameCount; i++) {
+        final f = await codec.getNextFrame();
+        durs.add(f.duration.inMilliseconds);
+        f.image.dispose();
+      }
+      print('D cadence ${entry.$1}: frames=${durs.length} durationsMs=$durs');
+      codec.dispose();
     }
 
     final streams = <ImageStream>[];

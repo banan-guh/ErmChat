@@ -8,10 +8,10 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member, avoid_print
 
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:ermchat/services/cache_db.dart';
 import 'package:ermchat/services/emote_images.dart';
-import 'package:ermchat/util/webp_anim.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,8 +48,13 @@ void _residencyHarness() {
     CacheDb.I.overrideForTesting(databaseFactoryFfi, inMemoryDatabasePath);
     final images = EmoteImages();
     final kiss = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
-    final kissMeta = parseWebpAnim(kiss);
-    final canvasBytes = kissMeta.canvasW * kissMeta.canvasH * 4;
+    final kissCodec = await ui.instantiateImageCodec(kiss);
+    final kissFirst = await kissCodec.getNextFrame();
+    final canvasW = kissFirst.image.width, canvasH = kissFirst.image.height;
+    final canvasBytes = canvasW * canvasH * 4;
+    final kissFrames = kissCodec.frameCount;
+    kissFirst.image.dispose();
+    kissCodec.dispose();
     EmoteUrlProvider.debugResetCapture();
     EmoteUrlProvider.loadBackoff.clear();
     EmoteUrlProvider.applyGifsEnabled(true);
@@ -115,8 +120,8 @@ void _residencyHarness() {
 
     print('--- residency harness ---');
     print(
-      'canvas ${kissMeta.canvasW}x${kissMeta.canvasH} '
-      'frame=${(canvasBytes / 1024).toStringAsFixed(1)}KiB cycle=${kissMeta.frames.length}f',
+      'canvas ${canvasW}x$canvasH '
+      'frame=${(canvasBytes / 1024).toStringAsFixed(1)}KiB cycle=${kissFrames}f',
     );
     print('before ${cacheLine('imageCache')} ${_loadLine()}');
 
@@ -147,7 +152,7 @@ void _residencyHarness() {
       framesBytes += r.framesBytes;
       capturedBytes += r.capturedBytes;
     }
-    expect(framesBytes, n * kissMeta.frames.length * canvasBytes);
+    expect(framesBytes, n * kissFrames * canvasBytes);
     expect(capturedBytes, 0);
     print(
       'R1 captured x$n: frames=${(framesBytes / 1024).toStringAsFixed(1)}KiB '
@@ -213,7 +218,7 @@ void _residencyHarness() {
     // run honest instead of blessing a total stall.
     final wedged = [
       for (final u in missing)
-        if (EmoteUrlProvider.capturedFrameCount(u) >= kissMeta.frames.length) u,
+        if (EmoteUrlProvider.capturedFrameCount(u) >= kissFrames) u,
     ];
     expect(wedged, isEmpty, reason: 'capture ran full cycles without handing off');
     expect(
@@ -272,7 +277,7 @@ void _residencyHarness() {
     );
     expect(EmoteUrlProvider.isFullyCaptured(away.first), isTrue);
     final resumed = EmoteUrlProvider.debugRetainedBytes(away.first);
-    expect(resumed.framesBytes, kissMeta.frames.length * canvasBytes);
+    expect(resumed.framesBytes, kissFrames * canvasBytes);
     expect(resumed.capturedBytes, 0);
     print('R2 resume: ${away.first} framesBytes=${resumed.framesBytes}B (warm, no refetch)');
     for (var i = 0; i < 6; i++) {

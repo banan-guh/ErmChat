@@ -23,7 +23,6 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:ermchat/util/webp_anim.dart';
 import 'package:ermchat/widgets/emote_decode.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -160,9 +159,8 @@ void main() {
     print('breakdown pure-Dart overhead (boink 252f + kiss 47f):');
     for (final path in ['test/fixtures/7tv_boink_2x.webp', 'test/fixtures/7tv_kiss_2x.webp']) {
       final bytes = bytesByFixture[path]!;
-      // sniff + isAnimated + parse, no engine involved.
+      // sniff + isAnimated, no engine involved.
       final sniffWalls = <double>[];
-      final parseWalls = <double>[];
       for (var r = 0; r < 200; r++) {
         var sw = Stopwatch()..start();
         for (var i = 0; i < 10; i++) {
@@ -171,13 +169,8 @@ void main() {
         }
         sw.stop();
         sniffWalls.add(sw.elapsedMicroseconds / 10 / 1000.0);
-        sw = Stopwatch()..start();
-        parseWebpAnim(bytes);
-        sw.stop();
-        parseWalls.add(sw.elapsedMicroseconds / 1000.0);
       }
       print('  ${_stats('${short(path)} sniff+isAnimated', sniffWalls, 'ms')}');
-      print('  ${_stats('${short(path)} parseWebpAnim', parseWalls, 'ms')}');
     }
     // Per-frame .timeout() wrapper cost vs bare getNextFrame, same codec.
     for (final path in ['test/fixtures/7tv_kiss_2x.webp', 'test/fixtures/7tv_uneven_2x.webp']) {
@@ -311,21 +304,11 @@ void main() {
       ('transparent', transparent),
     ]) {
       final bytes = e.$2;
-      late final int w, h, frames;
-      if (sniffEmoteFormat(bytes) == EmoteFormat.webp) {
-        final m = parseWebpAnim(bytes);
-        w = m.canvasW;
-        h = m.canvasH;
-        frames = m.frames.length;
-      } else {
-        final codec = await ui.instantiateImageCodec(bytes);
-        final f = await codec.getNextFrame();
-        w = f.image.width;
-        h = f.image.height;
-        frames = codec.frameCount;
-        f.image.dispose();
-        codec.dispose();
-      }
+      final codec = await ui.instantiateImageCodec(bytes);
+      final f = await codec.getNextFrame();
+      final w = f.image.width, h = f.image.height, frames = codec.frameCount;
+      f.image.dispose();
+      codec.dispose();
       print(
         'P1 ${e.$1}: ${w}x$h x$frames '
         'cycle=${(frames * w * h * 4 / 1024).toStringAsFixed(1)}KiB '
@@ -334,17 +317,5 @@ void main() {
       expect(frames, greaterThan(0));
     }
     print('P1 tiers: default 20e/480f cut>120 | 4-6GB 10e/240f cut>60 | <4GB 8e/160f cut>40');
-    for (final e in [('kiss', kiss), ('boink', boink), ('uneven', uneven), ('transparent', transparent)]) {
-      final m = parseWebpAnim(e.$2);
-      var full = 0, noblend = 0, both = 0;
-      for (final f in m.frames) {
-        final isFull = f.x == 0 && f.y == 0 && f.w == m.canvasW && f.h == m.canvasH;
-        if (isFull) full++;
-        if (f.noBlend) noblend++;
-        if (isFull && f.noBlend) both++;
-      }
-      print('P2 ${e.$1}: frames=${m.frames.length} fullCanvas=$full noBlend=$noblend both=$both');
-      expect(m.frames.length, greaterThan(0));
-    }
   });
 }

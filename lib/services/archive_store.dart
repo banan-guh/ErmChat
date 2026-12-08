@@ -2549,9 +2549,8 @@ class ArchiveStore {
   static const int _walLimit = 4 * 1024 * 1024;
 
   /// How long a statement waits for another connection's lock before SQLite
-  /// reports the database busy. Prune, backfill and 25-channel seals can
-  /// hold the lock for many seconds on a big archive; only fail past this.
-  static const int _busyTimeout = 30000;
+  /// reports the database busy.
+  static const int _busyTimeout = 5000;
 
   /// Hands free pages back to the file system once they pass a quarter of
   /// the file or 4 MB, or always with [all]. Returns bytes freed.

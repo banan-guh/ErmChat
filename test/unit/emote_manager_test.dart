@@ -35,7 +35,6 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../helpers/fake_web_socket.dart';
 import 'package:ermchat/widgets/emote_text.dart';
 import 'package:ermchat/widgets/emote_effect.dart';
-import 'package:ermchat/util/webp_anim.dart';
 import 'package:ermchat/services/emote_images.dart';
 
 final _testImages = EmoteImages();
@@ -501,21 +500,23 @@ void main() {
     }
 
     test('transparent animated WebP decodes and composites the clear frame', () async {
-      // 7TV 01HE9BETT0000CZHS2ZR11A3ZN: 47 frames ending in a fully clear one.
-      // The engine decodes the whole cycle, so production takes the fast path.
-      for (final entry in [('7tv_transparent_2x.webp', 114, 64), ('7tv_transparent_4x.webp', 228, 128)]) {
-        final (name, canvasW, canvasH) = entry;
+      // 7TV 01HE9BETT0000CZHS2ZR11A3ZN: 47 frames ending in a fully clear one
+      // at the origin (2x: 35x15, 4x: 69x29). The engine decodes the whole
+      // cycle, so production takes the fast path.
+      for (final entry in [
+        ('7tv_transparent_2x.webp', 114, 64, 35, 15),
+        ('7tv_transparent_4x.webp', 228, 128, 69, 29),
+      ]) {
+        final (name, canvasW, canvasH, clearW, clearH) = entry;
         final bytes = File('test/fixtures/$name').readAsBytesSync();
-        final meta = parseWebpAnim(bytes);
-        expect(meta.canvasW, canvasW);
-        expect(meta.canvasH, canvasH);
-        expect(meta.frames.length, 47);
 
         final codec = await ui.instantiateImageCodec(bytes);
         var decoded = 0;
         try {
           for (var i = 0; i < codec.frameCount; i++) {
             final frame = await codec.getNextFrame();
+            expect(frame.image.width, canvasW);
+            expect(frame.image.height, canvasH);
             frame.image.dispose();
             decoded++;
           }
@@ -529,12 +530,6 @@ void main() {
           expect(data.frames.length, 47);
           expect(data.durations.length, 47);
 
-          // Frame 46 is the file's known transparent frame (noBlend
-          // overwrite, no disposal): the clear rect below must show alpha 0.
-          final clear = meta.frames[46];
-          expect(clear.noBlend, isTrue);
-          expect(clear.disposeToBackground, isFalse);
-
           // Composited frame 46: the clear rect shows alpha 0 (src replace),
           // every pixel outside matches frame 45 (bounds kept, no smear).
           final outBytes = (await data.frames[46].toByteData())!.buffer.asUint8List();
@@ -545,7 +540,7 @@ void main() {
           for (var y = 0; y < canvasH; y++) {
             for (var x = 0; x < canvasW; x++) {
               final o = (y * canvasW + x) * 4;
-              final inside = x >= clear.x && y >= clear.y && x < clear.x + clear.w && y < clear.y + clear.h;
+              final inside = x < clearW && y < clearH;
               if (inside) {
                 if (outBytes[o + 3] != 0) badAlpha++;
               } else if (outBytes[o] != prevBytes[o] ||
@@ -564,18 +559,6 @@ void main() {
           }
         }
       }
-    });
-
-    test('ANMF frame offsets are the doubled spec coordinates', () {
-      // The container stores each offset halved; the compositor must draw at
-      // 2 * value or partial frames land toward the top-left.
-      final kiss = parseWebpAnim(File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync());
-      expect(kiss.frames[0].x, 6); // stored 3
-      expect(kiss.frames[0].y, 0);
-
-      final boink = parseWebpAnim(File('test/fixtures/7tv_boink_2x.webp').readAsBytesSync());
-      expect(boink.frames[32].x, 0);
-      expect(boink.frames[32].y, 6); // stored 3
     });
 
     test('every decoded frame stays clone-able after the pipeline', () async {
