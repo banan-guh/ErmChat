@@ -111,6 +111,8 @@ Future<void> _boot() async {
   PerfProbe.gauge('live', () => EmoteUrlProvider.liveCount);
   PerfProbe.gauge('stream', () => EmoteUrlProvider.streamingCount);
   PerfProbe.gauge('array', () => EmoteUrlProvider.arrayCount);
+  PerfProbe.gauge('imgN', () => PaintingBinding.instance.imageCache.currentSize);
+  PerfProbe.gauge('imgMB', () => PaintingBinding.instance.imageCache.currentSizeBytes ~/ (1024 * 1024));
   runApp(const TwitchChatApp());
 }
 
