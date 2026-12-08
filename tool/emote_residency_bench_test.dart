@@ -261,8 +261,18 @@ void _residencyHarness() {
     expect(awayAfter, 0);
 
     // Warm resume: re-listening a trimmed url re-captures from its open codec.
+    // Evict the image-cache entry first: without eviction the live frame
+    // resolves straight from cache (instant resume, no re-capture needed),
+    // which is the common scroll-back path. Eviction forces the true resume
+    // path: re-decode from the still-open codec.
+    await PaintingBinding.instance.imageCache.evict(EmoteUrlProvider(away.first, images: images));
     attach(away.first);
-    await pumpUntil(() => EmoteUrlProvider.isFullyCaptured(away.first), max: 600, tag: 'R2-resume', watch: [away.first]);
+    await pumpUntil(
+      () => EmoteUrlProvider.isFullyCaptured(away.first),
+      max: 600,
+      tag: 'R2-resume',
+      watch: [away.first],
+    );
     expect(EmoteUrlProvider.isFullyCaptured(away.first), isTrue);
     final resumed = EmoteUrlProvider.debugRetainedBytes(away.first);
     expect(resumed.framesBytes, kissMeta.frames.length * canvasBytes);
