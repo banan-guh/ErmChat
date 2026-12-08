@@ -157,6 +157,8 @@ class ChatView extends StatefulWidget {
   State<ChatView> createState() => _ChatViewState();
 }
 
+typedef _SavedReading = ({String oldest, double distance, String anchor, double anchorDelta});
+
 /// Reading position held while scrolled away from the newest row; the physics calls
 /// [resolve] during layout, so the correction lands in the same frame as the content change.
 class _ChatHold {
@@ -167,8 +169,21 @@ class _ChatHold {
 
   String? anchorId;
 
+  /// Key of the newest row when the anchor was captured. Its old offset is 0,
+  /// so its new offset is the height added below every held row.
+  String? baseId;
+
+  /// Max scroll extent at capture, to size rows that fell out of the cache.
+  double? maxExtent;
+
+  /// Correction passes spent on this content change.
+  int tries = 0;
+
   /// The anchor's content-space layout offset at the last settled layout; dropped when rows change off-hold.
   double anchorOffset = 0;
+
+  /// Anchor offset minus pixels at capture: the screen slot to keep it in.
+  double anchorDelta = 0;
 
   List<TwitchMessage>? msgs;
 
@@ -180,8 +195,23 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
   /// Pixels from the newest row above which the reader counts as scrolled up.
   static const double _followEps = 0.5;
 
+  /// Longest run of estimate passes for a burst that pushed the anchor out of the cache.
+  static const int _holdPassLimit = 20;
+
+  /// PageStorage prefix for the reading position a swiped-away page restores.
+  static const String _readingKey = 'chat-reading:';
+
+  _SavedReading? _restore;
+  bool _restoreRead = false;
+  _SavedReading? _saved;
+  int _restoreTries = 0;
+  bool _restoreHold = false;
+
+  String get _readingId => '$_readingKey${widget.storageId ?? widget.channel}';
+
   @override
   bool get wantKeepAlive => widget.keepAlive;
+
   double _cachedSystemScale = 1.0;
   int _lastMsgLen = -1;
   Map<String, int> _idToIndex = {};
@@ -269,6 +299,17 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_restoreRead) {
+      _restoreRead = true;
+      if (!widget.keepAlive && !widget.atBottomNotifier.value) {
+        final saved = PageStorage.maybeOf(context)?.readState(context, identifier: _readingId);
+        if (saved is _SavedReading) {
+          _restore = saved;
+          _restoreTries = 0;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _applyRestore());
+        }
+      }
+    }
     final newScale = MediaQuery.textScalerOf(context).scale(1.0);
     if (newScale != _cachedSystemScale) {
       _cachedSystemScale = newScale;
@@ -596,6 +637,9 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
       _hold.paused = false;
       _hold.pending = false;
       _hold.anchorId = null;
+      // A restored page lays out after this build; capture its reading
+      // position so the first arrival already has a row to hold.
+      if (!_follow && widget.keepPosition) _scheduleAnchorRefresh();
       return;
     }
     if (_follow) {
@@ -615,6 +659,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
     }
     if (widget.keepPosition && _hold.anchorId != null) {
       _hold.pending = true;
+      _hold.tries = 0;
       // Equal-height churn leaves extents unchanged, so force the physics to evaluate even when min/max did not move.
       pos.correctBy(0);
     }
@@ -624,27 +669,168 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
   /// Physics hook: the pixels that keep the anchor at its captured position, or null with nothing to hold.
   double? _resolveCorrection(ScrollMetrics newPosition) {
     if (!_hold.paused || !_hold.pending || _hold.anchorId == null) return null;
-    _hold.pending = false;
     final sliver = _findSliver();
     final msgs = _hold.msgs;
-    if (sliver == null || msgs == null) return null;
-    double? newOffset;
+    if (sliver == null || msgs == null) {
+      _hold.pending = false;
+      return null;
+    }
+
+    // The common path: hold the anchor, or the newest row that started at 0.
+    double? baseOffset;
     for (RenderBox? child = sliver.firstChild; child != null; child = sliver.childAfter(child)) {
       final pd = child.parentData as SliverMultiBoxAdaptorParentData?;
       final index = pd?.index;
       final offset = pd?.layoutOffset;
-      if (index == null || offset == null || index < 0 || index >= msgs.length) {
-        continue;
+      if (index == null || offset == null || index < 0 || index >= msgs.length) continue;
+      final key = _rowKey(msgs[index]);
+      if (key == _hold.anchorId) {
+        _hold.pending = false;
+        return _clampPixels(newPosition, offset - _hold.anchorDelta);
       }
-      if (_rowKey(msgs[index]) == _hold.anchorId) {
-        newOffset = offset;
+      if (key == _hold.baseId) baseOffset = offset;
+    }
+    if (baseOffset != null) {
+      _hold.pending = false;
+      return _clampPixels(newPosition, _hold.anchorOffset + baseOffset - _hold.anchorDelta);
+    }
+    if (_restoreHold) {
+      // A restore estimate missed the anchor; the post-frame pass re-aims it.
+      _hold.pending = false;
+      return null;
+    }
+
+    // The anchor fell out of the cache. Rows added at the head move every held
+    // row by the newest row's new offset; measure that from the built rows.
+    final baseId = _hold.baseId;
+    final baseIndex = baseId == null ? -1 : msgs.indexWhere((m) => _rowKey(m) == baseId);
+    final children = <({int index, double offset})>[];
+    for (RenderBox? child = sliver.firstChild; child != null; child = sliver.childAfter(child)) {
+      final pd = child.parentData as SliverMultiBoxAdaptorParentData?;
+      final index = pd?.index;
+      final offset = pd?.layoutOffset;
+      if (index == null || offset == null || index < 0 || index >= msgs.length) continue;
+      children.add((index: index, offset: offset));
+    }
+    if (baseIndex > 0 && children.isNotEmpty) {
+      final first = children.first;
+      var shift = 0.0;
+      if (first.index < baseIndex) {
+        var last = 0;
+        for (var i = 0; i < children.length; i++) {
+          if (children[i].index >= baseIndex) break;
+          last = i;
+        }
+        final tail = children[last];
+        final next = last + 1 < children.length ? children[last + 1] : null;
+        final heights = last == 0 ? 0.0 : (tail.offset - first.offset) / last;
+        final lastHeight = next != null && next.index == tail.index + 1 ? next.offset - tail.offset : heights;
+        // Crawl most of the way, but never all the way on an average that may
+        // not match the rows still unbuilt.
+        shift = tail.offset + lastHeight + (baseIndex - 1 - tail.index) * heights * 0.3;
+      } else {
+        // The viewport sits inside the old rows: rows added below it push it
+        // up by the extent growth, which is the closest measure left.
+        shift = newPosition.maxScrollExtent - (_hold.maxExtent ?? newPosition.maxScrollExtent);
+      }
+      if (shift > 0 && _hold.tries++ < _holdPassLimit) {
+        // Keep an estimate of one pass from reaching the paint: mark the
+        // offset as corrected so the viewport lays out once more at it.
+        _position?.correctBy(0);
+        return _clampPixels(newPosition, _hold.anchorOffset - _hold.anchorDelta + shift);
+      }
+    }
+    _hold.pending = false;
+    return null;
+  }
+
+  /// Restores a page that unmounted off screen. Runs after the first layout
+  /// because the saved distance is measured from the new oldest end.
+  void _applyRestore() {
+    final saved = _restore;
+    if (!mounted || saved == null) return;
+    final pos = _position;
+    final msgs = widget.messages;
+    if (pos == null || !pos.hasPixels || msgs.isEmpty) {
+      _restore = null;
+      return;
+    }
+    if (_rowKey(msgs.last) != saved.oldest && !msgs.any((m) => _rowKey(m) == saved.anchor)) {
+      // The reading row itself left the buffer, so there is nothing to hold.
+      _restoreNewest(pos);
+      return;
+    }
+    // The anchor is still here. If the oldest row did not move, the distance
+    // from it is exact. If it did, the distance is an estimate that the
+    // anchor snap below corrects.
+    final target = (pos.maxScrollExtent - saved.distance).clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    if ((pos.pixels - target).abs() > 0.5) pos.jumpTo(target);
+    _restore = null;
+    // Let the layout that follows the jump land the anchor exactly before it
+    // paints. The distance estimate can be off by the sliver's extent guess.
+    _hold.anchorId = saved.anchor;
+    _hold.anchorDelta = saved.anchorDelta;
+    _hold.paused = true;
+    _hold.pending = true;
+    _restoreHold = true;
+    pos.correctBy(0);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refineRestore(saved));
+    _scheduleAnchorRefresh();
+  }
+
+  void _restoreNewest(ScrollPosition pos) {
+    pos.jumpTo(pos.minScrollExtent);
+    _restore = null;
+    _restoreTries = 0;
+    _restoreHold = false;
+    _follow = true;
+    _hold.paused = false;
+    _hold.pending = false;
+    _hold.anchorId = null;
+    widget.atBottomNotifier.value = true;
+    widget.onScrollActivity?.call(widget.channel);
+  }
+
+  /// Lands the saved anchor exactly after the distance estimate, which can be
+  /// off by the sliver's extent estimate.
+  void _refineRestore(_SavedReading saved) {
+    if (!mounted) return;
+    final pos = _position;
+    final sliver = _findSliver();
+    if (pos == null || sliver == null) return;
+    double? offset;
+    for (RenderBox? child = sliver.firstChild; child != null; child = sliver.childAfter(child)) {
+      final pd = child.parentData as SliverMultiBoxAdaptorParentData?;
+      final index = pd?.index;
+      final at = pd?.layoutOffset;
+      if (index == null || at == null) continue;
+      final msgs = widget.messages;
+      if (index < 0 || index >= msgs.length) continue;
+      if (_rowKey(msgs[index]) == saved.anchor) {
+        offset = at;
         break;
       }
     }
-    if (newOffset == null) return null;
-    final target = newPosition.pixels + (newOffset - _hold.anchorOffset);
-    return target.clamp(newPosition.minScrollExtent, newPosition.maxScrollExtent);
+    if (offset != null) {
+      final target = (offset - saved.anchorDelta).clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      if ((pos.pixels - target).abs() > 0.5) pos.jumpTo(target);
+      _hold.anchorId = saved.anchor;
+      _hold.anchorDelta = saved.anchorDelta;
+      _hold.paused = true;
+      _restoreHold = false;
+      _scheduleAnchorRefresh();
+    } else if (_restoreTries++ < 2) {
+      // The estimate landed outside the anchor's cache. Re-aim once the
+      // sliver's extent estimate settles.
+      _restore = saved;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _applyRestore());
+    } else {
+      _restoreNewest(pos);
+    }
   }
+
+  double _clampPixels(ScrollMetrics position, double pixels) =>
+      pixels.clamp(position.minScrollExtent, position.maxScrollExtent);
 
   /// The list's sliver, so child offsets can be read during layout.
   RenderSliverMultiBoxAdaptor? _findSliver() {
@@ -677,7 +863,17 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
     _refreshScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshScheduled = false;
-      if (!mounted || !_hold.paused || !widget.keepPosition) return;
+      if (!mounted || !widget.keepPosition) return;
+      final pos = _position;
+      if (pos == null || !pos.hasPixels || pos.pixels <= _followEps) {
+        _hold.paused = false;
+        return;
+      }
+      if (_follow) {
+        _hold.paused = false;
+        return;
+      }
+      _hold.paused = true;
       _refreshAnchor();
     });
   }
@@ -708,6 +904,30 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
     final pd = first.parentData! as SliverMultiBoxAdaptorParentData;
     _hold.anchorId = _rowKey(msgs[pd.index!]);
     _hold.anchorOffset = pd.layoutOffset!;
+    _hold.anchorDelta = pd.layoutOffset! - pos.pixels;
+    _hold.baseId = _rowKey(msgs.first);
+    _hold.maxExtent = pos.maxScrollExtent;
+    _hold.tries = 0;
+    _saveReading();
+  }
+
+  /// Remembers the reading position in PageStorage so a page that unmounts
+  /// off screen can restore the row, not just the pixels.
+  void _saveReading() {
+    if (widget.keepAlive) return;
+    final pos = _position;
+    final msgs = widget.messages;
+    final saved = pos == null || !pos.hasPixels || msgs.isEmpty || _hold.anchorId == null
+        ? null
+        : (
+            oldest: _rowKey(msgs.last),
+            distance: pos.maxScrollExtent - pos.pixels,
+            anchor: _hold.anchorId!,
+            anchorDelta: _hold.anchorDelta,
+          );
+    if (saved == _saved) return;
+    _saved = saved;
+    PageStorage.maybeOf(context)?.writeState(context, saved, identifier: _readingId);
   }
 
   Widget _buildTile(

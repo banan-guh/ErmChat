@@ -4,6 +4,7 @@ import 'package:ermchat/services/third_party_badge_service.dart';
 import 'package:ermchat/services/twitch_badge_service.dart';
 import 'package:ermchat/widgets/chat_view.dart';
 import 'package:ermchat/widgets/message_builder.dart';
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,18 +27,24 @@ class _Harness {
   final List<TwitchMessage> messages;
   final ValueNotifier<int> notifier;
   late final ScrollController controller;
+  late final PageController pages;
   final tileCache = <String, Map<String?, Widget>>{};
   final _em = EmoteManager();
 
-  Future<void> pump({bool keepAlive = true, bool keepPosition = true}) async {
+  Future<void> pump({
+    bool keepAlive = true,
+    bool keepPosition = true,
+    double initialOffset = 0,
+    bool atBottomInitial = true,
+  }) async {
     final builder = MessageBuilder(
       emoteSource: _em,
       badgeService: TwitchBadgeService(),
       thirdPartyBadgeService: ThirdPartyBadgeService(),
       onShowEmoteSheet: (_) {},
     );
-    final atBottom = ValueNotifier(true);
-    controller = ScrollController();
+    final atBottom = ValueNotifier(atBottomInitial);
+    controller = ScrollController(initialScrollOffset: initialOffset);
     addTearDown(_em.dispose);
     addTearDown(controller.dispose);
     addTearDown(atBottom.dispose);
@@ -56,6 +63,47 @@ class _Harness {
             keepAlive: keepAlive,
             keepPosition: keepPosition,
             onShowUserProfile: (_, _, _, {displayName}) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  Future<void> pumpPager() async {
+    final builder = MessageBuilder(
+      emoteSource: _em,
+      badgeService: TwitchBadgeService(),
+      thirdPartyBadgeService: ThirdPartyBadgeService(),
+      onShowEmoteSheet: (_) {},
+    );
+    final atBottom = ValueNotifier(true);
+    controller = ScrollController();
+    pages = PageController();
+    addTearDown(_em.dispose);
+    addTearDown(controller.dispose);
+    addTearDown(atBottom.dispose);
+    addTearDown(pages.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: Scaffold(
+          body: PageView.builder(
+            controller: pages,
+            itemCount: 3,
+            itemBuilder: (_, i) => i == 0
+                ? ChatView(
+                    channel: 'test',
+                    messages: messages,
+                    tileCache: tileCache,
+                    atBottomNotifier: atBottom,
+                    messageNotifier: notifier,
+                    scrollController: controller,
+                    messageBuilder: builder,
+                    keepAlive: false,
+                    onShowUserProfile: (_, _, _, {displayName}) {},
+                  )
+                : const SizedBox(),
           ),
         ),
       ),
@@ -157,6 +205,147 @@ void main() {
       if (scenario == 'sequential' || scenario == 'cap') {
         expect(h.controller.offset, greaterThan(offsetBefore), reason: '$scenario did not compensate for the new head');
       }
+    }
+  });
+
+  testWidgets('a burst larger than the cache holds the reading position on iOS', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final h = await pumpDeep(tester);
+    final tracked = h.visibleRows().keys.take(6).toList();
+    final before = h.visibleRows();
+    final offsetBefore = h.controller.offset;
+
+    // A single socket read can deliver dozens of rows, enough to push the
+    // anchor out of the cache before the next frame lays it out.
+    h.insertHead([for (var k = 0; k < 40; k++) _msg(81 + k)]);
+    await tester.pump();
+    await tester.pump();
+
+    final after = h.visibleRows();
+    for (final key in tracked) {
+      expect(after[key], isNotNull, reason: '$key left the viewport');
+      expect(
+        after[key],
+        moreOrLessEquals(before[key]!, epsilon: 0.5),
+        reason: '$key moved while the reader was scrolled up',
+      );
+    }
+    expect(h.controller.offset, greaterThan(offsetBefore), reason: 'the hold did not compensate for the burst');
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a paused page keeps its reading position across arrivals while away', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final notifier = ValueNotifier(0);
+    addTearDown(notifier.dispose);
+    final messages = <TwitchMessage>[for (var i = 80; i >= 1; i--) _msg(i)];
+    final h = _Harness(tester: tester, messages: messages, notifier: notifier);
+    await h.pumpPager();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    final tracked = h.visibleRows().keys.take(6).toList();
+    final before = h.visibleRows();
+
+    h.pages.jumpToPage(2);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatView, skipOffstage: false), findsNothing, reason: 'the page should unmount');
+    h.insertHead([for (var k = 0; k < 10; k++) _msg(81 + k)]);
+    await tester.pump();
+
+    h.pages.jumpToPage(0);
+    await tester.pumpAndSettle();
+    final after = h.visibleRows();
+    for (final key in tracked) {
+      expect(after[key], isNotNull, reason: '$key left the viewport');
+      expect(after[key], moreOrLessEquals(before[key]!, epsilon: 0.5), reason: '$key moved while the page was away');
+    }
+  });
+
+  testWidgets('a paused page holds through tail evictions while its row survives', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final notifier = ValueNotifier(0);
+    addTearDown(notifier.dispose);
+    final messages = <TwitchMessage>[for (var i = 80; i >= 1; i--) _msg(i)];
+    final h = _Harness(tester: tester, messages: messages, notifier: notifier);
+    await h.pumpPager();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    final tracked = h.visibleRows().keys.take(6).toList();
+    final before = h.visibleRows();
+
+    h.pages.jumpToPage(2);
+    await tester.pumpAndSettle();
+    for (var k = 0; k < 10; k++) {
+      h.messages.insert(0, _msg(81 + k));
+      h.messages.removeLast();
+    }
+    h.notifier.value++;
+    await tester.pump();
+
+    h.pages.jumpToPage(0);
+    await tester.pumpAndSettle();
+    final after = h.visibleRows();
+    for (final key in tracked) {
+      expect(after[key], isNotNull, reason: '$key left the viewport');
+      expect(after[key], moreOrLessEquals(before[key]!, epsilon: 0.5), reason: '$key moved while the tail was evicted');
+    }
+  });
+
+  testWidgets('a paused page goes newest when its reading row is evicted while away', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final notifier = ValueNotifier(0);
+    addTearDown(notifier.dispose);
+    final messages = <TwitchMessage>[for (var i = 80; i >= 1; i--) _msg(i)];
+    final h = _Harness(tester: tester, messages: messages, notifier: notifier);
+    await h.pumpPager();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
+    await tester.pumpAndSettle();
+
+    h.pages.jumpToPage(2);
+    await tester.pumpAndSettle();
+    // Drop the whole older range, including the row the reader was on.
+    h.messages.removeRange(5, h.messages.length);
+    h.insertHead([for (var k = 0; k < 3; k++) _msg(81 + k)]);
+    await tester.pump();
+
+    h.pages.jumpToPage(0);
+    await tester.pumpAndSettle();
+    expect(h.controller.offset, lessThanOrEqualTo(0.5), reason: 'an evicted reading row should open the newest');
+  });
+
+  testWidgets('a restored reading position holds its first arrival', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    final notifier = ValueNotifier(0);
+    addTearDown(notifier.dispose);
+    final messages = <TwitchMessage>[for (var i = 80; i >= 1; i--) _msg(i)];
+    final h = _Harness(tester: tester, messages: messages, notifier: notifier);
+    // A channel page unmounts off screen and restores its offset with no
+    // scroll event, so the first arrival is the one that must hold.
+    await h.pump(keepAlive: false, initialOffset: 500, atBottomInitial: false);
+    final tracked = h.visibleRows().keys.take(6).toList();
+    final before = h.visibleRows();
+
+    h.insertHead([_msg(81)]);
+    await tester.pump();
+    await tester.pump();
+
+    final after = h.visibleRows();
+    for (final key in tracked) {
+      expect(after[key], isNotNull, reason: '$key left the viewport');
+      expect(
+        after[key],
+        moreOrLessEquals(before[key]!, epsilon: 0.5),
+        reason: '$key moved on the first arrival after a restore',
+      );
     }
   });
 
