@@ -1675,8 +1675,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // not confirmed its JOIN: the join button spins through first load, a
   // reconnect, and until the channel on screen is ready. A background
   // channel still joining does not hold the spinner; opening it brings
-  // the spinner back. Recomputed on every connectionStateNotifier bump
-  // (phase change + per-channel readiness) and on selection changes.
+  // the spinner back. Failed channels keep it while slow retries are still
+  // scheduled, and drop it only once the retry gives up for good.
+  // Recomputed on every connectionStateNotifier bump (phase change +
+  // per-channel readiness) and on selection changes.
   bool get _chatLoading {
     if (_chatConn.connectPhase != ChatPhase.online) return true;
     final selected = selectedChannel;
@@ -1685,9 +1687,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (selected != null) visible.add(selected);
     if (split != null) visible.addAll([split.first, split.second]);
     for (final channel in visible) {
-      if (!_chatConn.isChannelChatReady(channel) && !_chatConn.isChannelJoinFailed(channel)) {
-        return true;
-      }
+      if (_chatConn.isChannelChatReady(channel)) continue;
+      if (_chatConn.isChannelJoinFailed(channel) && !_chatConn.isChannelJoinRetrying(channel)) continue;
+      return true;
     }
     return false;
   }

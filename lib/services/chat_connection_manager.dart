@@ -582,6 +582,10 @@ class ChatConnectionManager {
   /// Whether the JOIN failed and is retrying; the view stops spinning.
   bool isChannelJoinFailed(String channel) => _readiness.isJoinFailed(channel);
 
+  /// Whether a failed JOIN still has slow retries scheduled. Visible
+  /// channels keep spinning through the retry window instead of going dark.
+  bool isChannelJoinRetrying(String channel) => config.services.ircRead.isChannelJoinRetrying(channel);
+
   Future<void> connect() => _lifecycle.connect();
 
   void _setupSubscriptions() {

@@ -100,6 +100,11 @@ abstract class IrcConnection {
   final _joinFailed = <String>{};
   // Slow retry after the fast sweep gives up; bounded window, then silent.
   Timer? _joinRetryTimer;
+
+  /// Channels the slow retry still probes. Failed ones keep the join
+  /// spinner until this empties, so a visible channel never goes dark
+  /// while a rejoin is still scheduled.
+  final Set<String> _retryPending = {};
   static const _joinRetryInterval = Duration(seconds: 60);
   static const _joinRetryMaxAttempts = 5;
   int _joinRetryAttempt = 0;
@@ -533,6 +538,7 @@ abstract class IrcConnection {
     _joinBudget.removeEntry(channel);
     _joinBudget.forget(channel);
     _joinFailed.remove(channel);
+    _retryPending.remove(channel);
     _joinTimeoutTimers.remove(channel)?.cancel();
     _joinTimedOut.remove(channel);
     // The write socket never JOINs, so a PART there is an error NOTICE.
@@ -540,6 +546,9 @@ abstract class IrcConnection {
       sendLine('PART #$channel');
     }
   }
+
+  /// Whether [channel] failed but the slow retry still probes it.
+  bool isChannelJoinRetrying(String channel) => _retryPending.contains(channel);
 
   /// Queues this socket's JOIN behind the shared limiter; no-op while down.
   void _queueJoin(String channel, {bool force = false}) {
@@ -552,6 +561,7 @@ abstract class IrcConnection {
   @visibleForTesting
   bool sendJoinNowBatch(List<String> channels) {
     if (channel == null) return false;
+    logDebug('[$debugPrefix] JOIN ${channels.map((c) => '#$c').join(',')}');
     sendLine('JOIN ${channels.map((c) => '#$c').join(',')}');
     _joinPending.addAll(channels);
     for (final c in channels) {
@@ -621,12 +631,14 @@ abstract class IrcConnection {
   /// Slow-probes sweep leftovers via [_queueJoin]; stops on confirm, fail, or part.
   void _startJoinRetry(List<String> channels) {
     if (channels.isEmpty) return;
-    final pending = Set<String>.of(channels);
+    _retryPending
+      ..clear()
+      ..addAll(channels);
     _joinRetryAttempt = 0;
     _joinRetryTimer?.cancel();
     _joinRetryTimer = Timer.periodic(_joinRetryInterval, (_) {
-      pending.removeWhere((c) => _joinConfirmed.contains(c) || _joinFailed.contains(c) || !_channels.contains(c));
-      if (pending.isEmpty) {
+      _retryPending.removeWhere((c) => _joinConfirmed.contains(c) || _joinFailed.contains(c) || !_channels.contains(c));
+      if (_retryPending.isEmpty) {
         _stopJoinRetry();
         return;
       }
@@ -637,18 +649,19 @@ abstract class IrcConnection {
         // Capped out; a fresh socket restarts the cycle anyway.
         logDebug(
           '[$debugPrefix] join retry gave up after '
-          '$_joinRetryMaxAttempts attempts: $pending',
+          '$_joinRetryMaxAttempts attempts: $_retryPending',
         );
         _stopJoinRetry();
         return;
       }
-      for (final ch in pending) {
+      for (final ch in _retryPending) {
         _queueJoin(ch, force: true);
       }
     });
   }
 
   void _stopJoinRetry() {
+    _retryPending.clear();
     _joinRetryTimer?.cancel();
     _joinRetryTimer = null;
   }
