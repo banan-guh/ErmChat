@@ -5,6 +5,9 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 class FakeCacheRepo implements CacheInfoRepository {
   final Map<String, CacheObject> _byKey = {};
 
+  /// Full-table reads, so idle-cleanup tests can prove a scan was skipped.
+  int scans = 0;
+
   void seed(List<CacheObject> objects) {
     for (final o in objects) {
       _byKey[o.key] = o;
@@ -21,13 +24,19 @@ class FakeCacheRepo implements CacheInfoRepository {
 
   @override
   Future<dynamic> updateOrInsert(CacheObject cacheObject) async {
-    _byKey[cacheObject.key] = cacheObject;
+    // Mirrors the package routing: new rows insert, existing rows update.
+    if (cacheObject.id == null) {
+      return insert(cacheObject);
+    }
+    return update(cacheObject);
   }
 
   @override
   Future<CacheObject> insert(CacheObject cacheObject, {bool setTouchedToNow = true}) async {
-    _byKey[cacheObject.key] = cacheObject;
-    return cacheObject;
+    // Mirrors sqflite stamping so read-bump tests observe real behavior.
+    final stored = setTouchedToNow ? _touchedNow(cacheObject) : cacheObject;
+    _byKey[stored.key] = stored;
+    return stored;
   }
 
   @override
@@ -50,22 +59,45 @@ class FakeCacheRepo implements CacheInfoRepository {
 
   @override
   Future<int> update(CacheObject cacheObject, {bool setTouchedToNow = true}) async {
-    _byKey[cacheObject.key] = cacheObject;
+    // Mirrors sqflite stamping so read-bump tests observe real behavior.
+    final stored = setTouchedToNow ? _touchedNow(cacheObject) : cacheObject;
+    _byKey[stored.key] = stored;
     return 1;
   }
 
   @override
-  Future<List<CacheObject>> getAllObjects() async => _byKey.values.toList();
+  Future<List<CacheObject>> getAllObjects() async {
+    scans++;
+    return _byKey.values.toList();
+  }
 
   @override
   Future<List<CacheObject>> getObjectsOverCapacity(int capacity) async => [];
 
   @override
-  Future<List<CacheObject>> getOldObjects(Duration maxAge) async => [];
+  Future<List<CacheObject>> getOldObjects(Duration maxAge) async {
+    // Mirrors the package age filter so stale-pass tests observe behavior.
+    final cutoff = DateTime.now().subtract(maxAge);
+    return [
+      for (final o in _byKey.values)
+        if (o.touched != null && o.touched!.isBefore(cutoff)) o,
+    ];
+  }
 
   @override
   Future<bool> close() async => true;
 
   @override
   Future<void> deleteDataFile() async {}
+
+  static CacheObject _touchedNow(CacheObject o) => CacheObject(
+    o.url,
+    key: o.key,
+    id: o.id,
+    relativePath: o.relativePath,
+    validTill: o.validTill,
+    eTag: o.eTag,
+    length: o.length,
+    touched: DateTime.now(),
+  );
 }
