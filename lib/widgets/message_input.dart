@@ -17,6 +17,10 @@ class MessageInput extends StatelessWidget {
   final VoidCallback onSend;
   final VoidCallback? onSendLongPress;
 
+  /// Reverts the [onSendLongPress] recall when spam starts, so it spams the
+  /// typed draft instead of the recalled text.
+  final VoidCallback? onRecallUndo;
+
   // The send button's hold spam action; see [SendHold].
   final VoidCallback? onSpamStart;
   final VoidCallback? onSpamStop;
@@ -66,6 +70,7 @@ class MessageInput extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.onSendLongPress,
+    this.onRecallUndo,
     this.onSpamStart,
     this.onSpamStop,
     this.onEmoteToggle,
@@ -163,6 +168,7 @@ class MessageInput extends StatelessWidget {
               child: SendHold(
                 enabled: enabled,
                 onRecall: onSendLongPress,
+                onRecallUndo: onRecallUndo,
                 onSpamStart: onSpamStart,
                 onSpamStop: onSpamStop,
                 child: InkWell(

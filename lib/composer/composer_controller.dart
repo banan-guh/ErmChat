@@ -426,7 +426,23 @@ class ComposerController {
   void recallLastSent() {
     final last = _lastSentText;
     if (last == null || last.isEmpty) return;
+    _draftBeforeRecall = messageController.text;
     _loadText(last);
+  }
+
+  // The field's text before the last recall, for [undoRecall].
+  String? _draftBeforeRecall;
+
+  /// Puts back the draft a recall replaced, while the field still holds the
+  /// recalled text: starting spam after the hold sends the draft, not the
+  /// old message.
+  void undoRecall() {
+    final draft = _draftBeforeRecall;
+    _draftBeforeRecall = null;
+    if (draft == null || messageController.text != _lastSentText) return;
+    autocompleteRevert.clear();
+    messageController.text = draft;
+    messageController.selection = TextSelection.collapsed(offset: draft.length);
   }
 
   /// Loads a history entry into the field for editing. Nothing is sent.

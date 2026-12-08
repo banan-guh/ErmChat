@@ -198,6 +198,32 @@ void main() {
     c.composer.dispose();
   });
 
+  test('recall then undo restores the typed draft instead of the old message', () {
+    final c = _spamComposer({});
+    c.composer.messageController.text = 'old';
+    c.composer.send();
+    c.composer.messageController.text = 'typed draft';
+    c.composer.recallLastSent();
+    expect(c.composer.messageController.text, 'old');
+    c.composer.undoRecall();
+    expect(c.composer.messageController.text, 'typed draft',
+        reason: 'spam starts on the draft, not the recalled message');
+    c.composer.dispose();
+  });
+
+  test('undo leaves an edited recall alone', () {
+    final c = _spamComposer({});
+    c.composer.messageController.text = 'old';
+    c.composer.send();
+    c.composer.messageController.text = 'typed draft';
+    c.composer.recallLastSent();
+    c.composer.messageController.text = 'old plus more';
+    c.composer.undoRecall();
+    expect(c.composer.messageController.text, 'old plus more',
+        reason: 'a recall the user edited is theirs now');
+    c.composer.dispose();
+  });
+
   // Bare ChatBody harness: geometry and hit-testing without the whole app.
   Future<void> pumpBody(
     WidgetTester tester, {
