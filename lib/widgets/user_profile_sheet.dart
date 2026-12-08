@@ -645,6 +645,7 @@ class UserProfileSheetState extends State<UserProfileSheet> {
                   ? _avatarSlot(theme)
                   : CachedNetworkImage(
                       imageUrl: _profile!['profile_image_url'] as String? ?? '',
+                      cacheManager: BadgeDiskCache.instance,
                       width: 96,
                       height: 96,
                       fit: BoxFit.cover,

@@ -11,6 +11,7 @@ import 'seven_tv_paint_service.dart';
 import '../util/constants.dart';
 import '../util/log.dart';
 import '../util/timestamp_formatter.dart';
+import 'badge_image.dart';
 import 'design_tokens.dart';
 import 'emote_text.dart';
 import 'image_embed_preview.dart';
@@ -540,6 +541,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     final image = redemptionImage != null && redemptionImage.isNotEmpty
         ? CachedNetworkImage(
             imageUrl: redemptionImage,
+            cacheManager: BadgeDiskCache.instance,
             width: size,
             height: size,
             fit: BoxFit.contain,

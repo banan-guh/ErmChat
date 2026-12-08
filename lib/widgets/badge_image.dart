@@ -4,10 +4,28 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart' show HttpExceptionWithStatus;
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' show ClientException;
 
 import '../util/log.dart';
+
+/// Disk cache for badges, avatars, and thumbnails. Their URLs are stable,
+/// so staleness evicts and nothing else does: the package default would
+/// cap objects at 200 and churn hot badges to save disk nobody misses.
+/// Same key as the default, so existing files stay valid.
+class BadgeDiskCache {
+  BadgeDiskCache._();
+
+  static const stalePeriod = Duration(days: 30);
+
+  /// No object cap: 200 hot badges would evict each other daily.
+  static const maxNrOfCacheObjects = 1 << 30;
+
+  static Config get config =>
+      Config('libCachedImageData', stalePeriod: stalePeriod, maxNrOfCacheObjects: maxNrOfCacheObjects);
+
+  static final CacheManager instance = CacheManager(config);
+}
 
 /// Per-URL memory of failed badge loads, so a dead URL is not refetched by
 /// every row that builds it. A permanent failure (404, 410, undecodable bytes)
@@ -78,6 +96,7 @@ class BadgeImage extends StatelessWidget {
     if (BadgeLoadBackoff.instance.isBlocked(url)) return blank;
     return CachedNetworkImage(
       imageUrl: url,
+      cacheManager: BadgeDiskCache.instance,
       width: size,
       height: size,
       fit: circular ? BoxFit.cover : BoxFit.contain,

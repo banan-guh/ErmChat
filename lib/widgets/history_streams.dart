@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../l10n/l10n.dart';
 import '../util/history_timeline.dart';
+import 'badge_image.dart';
 import 'design_tokens.dart';
 
 /// Every archived stream of a channel, newest first, with thumbnail, title, date and
@@ -115,6 +116,7 @@ class _HistoryStreamsPageState extends State<HistoryStreamsPage> {
                     ? placeholder
                     : CachedNetworkImage(
                         imageUrl: thumb,
+                        cacheManager: BadgeDiskCache.instance,
                         fit: BoxFit.cover,
                         placeholder: (_, _) => placeholder,
                         errorWidget: (_, _, _) => placeholder,
