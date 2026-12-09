@@ -26,12 +26,14 @@ void main() {
   setUp(() {
     images = EmoteImages();
     EmoteUrlProvider.debugFetchOverride = null;
+    EmoteUrlProvider.debugCodecOpenOverride = null;
     EmoteUrlProvider.debugResetCapture();
     EmoteUrlProvider.applyGifsEnabled(true);
   });
 
   tearDown(() {
     EmoteUrlProvider.debugFetchOverride = null;
+    EmoteUrlProvider.debugCodecOpenOverride = null;
     EmoteUrlProvider.debugResetCapture();
     EmoteUrlProvider.applyGifsEnabled(true);
     PaintingBinding.instance.imageCache.clearLiveImages();
@@ -363,4 +365,202 @@ void main() {
     await tester.pumpWidget(Container());
     await tester.pump();
   });
+
+  testWidgets('a stale capture handoff starts the array clock', (tester) async {
+    // A decode slower than the frame window makes the pass stale. The
+    // handoff then happens mid-decode; it must clear the decoding flag or the
+    // first array frame is never scheduled and the emote freezes for good.
+    final webp = File('test/fixtures/7tv_transparent_2x.webp').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (_) async => webp;
+    // Report four frames so the cycle finishes in four decodes; the fixture
+    // has 47 and every one is a real transparent frame.
+    EmoteUrlProvider.debugCodecOpenOverride = (bytes) async =>
+        _SlowCodec(await ui.instantiateImageCodec(bytes), const Duration(milliseconds: 120), frameCount: 4);
+
+    const url = 'https://capture.test/stale-handoff.webp';
+    EmoteUrlProvider.markChatUse(url);
+    final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener((_, _) {});
+    stream.addListener(listener);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+
+    for (var i = 0; i < 14 && !EmoteUrlProvider.isFullyCaptured(url); i++) {
+      await tester.pump(const Duration(milliseconds: 130));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 130)));
+      await tester.pump();
+    }
+    expect(EmoteUrlProvider.isFullyCaptured(url), isTrue);
+    expect(
+      EmoteUrlProvider.debugStreamState(url)!.decoding,
+      isFalse,
+      reason: 'the stale pass left the handoff looking like an in-flight decode',
+    );
+
+    final start = EmoteUrlProvider.currentFrame(url);
+    var advanced = false;
+    for (var i = 0; i < 10 && !advanced; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+      advanced = EmoteUrlProvider.currentFrame(url) != start;
+    }
+    expect(advanced, isTrue, reason: 'the captured cycle never started');
+    stream.removeListener(listener);
+  });
+
+  testWidgets('a rejected frame retries instead of stopping the loop', (tester) async {
+    final webp = File('test/fixtures/7tv_transparent_2x.webp').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (_) async => webp;
+    var calls = 0;
+    EmoteUrlProvider.debugCodecOpenOverride = (bytes) async =>
+        _FlakyCodec(await ui.instantiateImageCodec(bytes), () => calls++ == 0);
+
+    // Unmarked: no capture, so the loop keeps streaming after the retry.
+    const url = 'https://capture.test/flaky-frame.webp';
+    final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
+    // Chat swallows failed frames; the loop must recover on its own.
+    final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
+    stream.addListener(listener);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    expect(EmoteUrlProvider.debugStreamState(url)!.emitted, 0);
+
+    for (var i = 0; i < 8 && EmoteUrlProvider.debugStreamState(url)!.emitted == 0; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump();
+    }
+    expect(
+      EmoteUrlProvider.debugStreamState(url)!.emitted,
+      greaterThan(0),
+      reason: 'one rejected frame stopped playback for good',
+    );
+    stream.removeListener(listener);
+  });
+
+  testWidgets('a stalled codec reopens and resumes', (tester) async {
+    // A decode that never returns burns its watchdog, three retries, and then
+    // one codec reopen. The reopened codec must emit again.
+    final webp = File('test/fixtures/7tv_transparent_2x.webp').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (_) async => webp;
+    var opens = 0;
+    EmoteUrlProvider.debugCodecOpenOverride = (bytes) async {
+      opens++;
+      final inner = await ui.instantiateImageCodec(bytes);
+      return opens == 1 ? _StuckCodec() : inner;
+    };
+
+    const url = 'https://capture.test/reopen.webp';
+    final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
+    stream.addListener(listener);
+    await tester.pump();
+
+    // Four 1s timeouts: retries 1..3, then the reopen.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    for (var i = 0; i < 10 && (EmoteUrlProvider.debugStreamState(url)?.emitted ?? 0) == 0; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+    }
+    expect(opens, greaterThanOrEqualTo(2), reason: 'the stalled codec was never reopened');
+    expect(
+      EmoteUrlProvider.debugStreamState(url)!.emitted,
+      greaterThan(0),
+      reason: 'the reopened stream stayed frozen',
+    );
+    stream.removeListener(listener);
+  });
+
+  testWidgets('a decode abandoned by dispose frees its slot', (tester) async {
+    // A row can be disposed while its next frame is decoding. Cancelling the
+    // watchdog then leaves the engine future pending forever, so the slot
+    // must be handed back or three rows stall every emote's tick.
+    final gif = File('test/fixtures/7tv_kiss_2x.gif').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (_) async => gif;
+    EmoteUrlProvider.debugCodecOpenOverride = (_) async => _StuckCodec();
+
+    const url = 'https://capture.test/stuck-decode.gif';
+    final provider = EmoteUrlProvider(url, images: images);
+    final completer = provider.loadImage(provider, (_, {getTargetSize}) => throw UnimplementedError());
+    final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
+    completer.addListener(listener);
+    await tester.pump();
+    await tester.pump();
+    expect(EmoteUrlProvider.debugDecodeSlots, (1, 0));
+
+    completer.removeListener(listener);
+    completer.maybeDispose();
+    await tester.pump();
+    expect(EmoteUrlProvider.debugDecodeSlots, (
+      0,
+      0,
+    ), reason: 'the abandoned decode kept its slot, so three of them stop the tick');
+    expect(EmoteUrlProvider.debugDecodingUrls, isEmpty);
+  });
+}
+
+/// Real codec whose frame never lands, like a stalled engine decode.
+class _StuckCodec implements ui.Codec {
+  @override
+  int get frameCount => 2;
+
+  @override
+  int get repetitionCount => -1;
+
+  @override
+  Future<ui.FrameInfo> getNextFrame() => Completer<ui.FrameInfo>().future;
+
+  @override
+  void dispose() {}
+}
+
+/// Real codec whose frames land late, so the stream grid falls behind.
+class _SlowCodec implements ui.Codec {
+  _SlowCodec(this._inner, this._delay, {required this.frameCount});
+
+  final ui.Codec _inner;
+  final Duration _delay;
+
+  @override
+  final int frameCount;
+
+  @override
+  int get repetitionCount => -1;
+
+  @override
+  Future<ui.FrameInfo> getNextFrame() async {
+    await Future<void>.delayed(_delay);
+    return _inner.getNextFrame();
+  }
+
+  @override
+  void dispose() => _inner.dispose();
+}
+
+/// Real codec that rejects the frames [failWhen] selects.
+class _FlakyCodec implements ui.Codec {
+  _FlakyCodec(this._inner, this.failWhen);
+
+  final ui.Codec _inner;
+  final bool Function() failWhen;
+
+  @override
+  int get frameCount => _inner.frameCount;
+
+  @override
+  int get repetitionCount => _inner.repetitionCount;
+
+  @override
+  Future<ui.FrameInfo> getNextFrame() async {
+    if (failWhen()) throw StateError('engine rejected the frame');
+    return _inner.getNextFrame();
+  }
+
+  @override
+  void dispose() => _inner.dispose();
 }

@@ -78,7 +78,7 @@ class _BackedOff implements Exception {
   const _BackedOff();
 }
 
-/// ImageProvider for emote URLs. Keyed by [url] for shared decode/playback. Animated WebP streams from the engine; the pure-Dart compositor is a crash-only fallback.
+/// ImageProvider for emote URLs. Keyed by [url] for shared decode/playback. Animated WebP streams from the engine; a failed or stalled frame is retried and the codec reopened once.
 class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   EmoteUrlProvider(this.url, {required this.images, this.exactTiming = false});
 
@@ -129,11 +129,14 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
 
   /// Toggles emote animation, freezing/resuming live completers.
   static void applyGifsEnabled(bool enabled) {
+    final changed = gifsEnabled != enabled;
     gifsEnabled = enabled;
     playing.value = animating;
     for (final completer in List.of(_liveByUrl.values)) {
       completer._refreshForAnimations();
     }
+    if (changed) logDebug('[emote] animations=$enabled');
+    _syncStallWatchdog();
   }
 
   /// Emote frame rate cap. Every animated emote wakes on the same tick grid,
@@ -159,6 +162,8 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
     for (final completer in List.of(_liveByUrl.values)) {
       completer._refreshForAnimations();
     }
+    logDebug('[emote] paints frozen=$frozen', persist: false);
+    _syncStallWatchdog();
   }
 
   /// [animating] as a listenable, for stock-provider emotes (playing Twitch
@@ -170,9 +175,14 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
     final was = animating;
     frameRate = fps;
     playing.value = animating;
-    if (animating == was) return;
-    for (final completer in List.of(_liveByUrl.values)) {
-      completer._refreshForAnimations();
+    if (animating != was) {
+      // Console only: the idle transition is frequent and adds nothing to the
+      // on-disk trail.
+      logDebug('[emote] fps=$fps animating=$animating', persist: false);
+      for (final completer in List.of(_liveByUrl.values)) {
+        completer._refreshForAnimations();
+      }
+      _syncStallWatchdog();
     }
   }
 
@@ -234,6 +244,38 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
 
   /// Live completer count, for the growth probe.
   static int get liveCount => _liveByUrl.length;
+
+  /// One shared stall check for live completers: a stream can stop emitting
+  /// without an error. Armed only while something plays, so a long session
+  /// pays one low-frequency timer, never one per emote.
+  static Timer? _stallWatchdog;
+
+  /// No emitted frame for this long while playing counts as stalled.
+  static const Duration _stallAfter = Duration(seconds: 4);
+
+  /// How often the shared stall check runs.
+  static const Duration _stallCheck = Duration(seconds: 2);
+
+  /// Arms or stops [EmoteUrlProvider._stallWatchdog] for the current listeners.
+  static void _syncStallWatchdog() {
+    final watch = _liveByUrl.values.any((c) => !c._disposed && c._visible && c._wantsFrames);
+    if (!watch) {
+      _stallWatchdog?.cancel();
+      _stallWatchdog = null;
+      return;
+    }
+    _stallWatchdog ??= Timer.periodic(_stallCheck, (_) => _checkStalls());
+  }
+
+  static void _checkStalls() {
+    // Nothing renders while backgrounded; a parked stream is not stalled.
+    if (!SchedulerBinding.instance.framesEnabled) return;
+    final nowUs = DateTime.now().microsecondsSinceEpoch;
+    for (final completer in List.of(_liveByUrl.values)) {
+      if (completer._disposed || !completer._visible || !completer._wantsFrames) continue;
+      completer._noteStall(nowUs);
+    }
+  }
 
   /// Visible completers decoding per tick, for the perf probe.
   static int get streamingCount =>
@@ -444,7 +486,14 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   String toString() => 'EmoteUrlProvider($url)';
 }
 
-/// Streams emote frames to listeners (one completer per URL, shared via ImageCache). Custom loop only: animated WebP, playing GIFs, frozen GIFs (still), and stray statics (still). Animated WebP streams from the engine codec; frames the engine stalls or throws on swap to the pure-Dart compositor mid-loop. Engine-routable bytes (Twitch PNG/GIF, static WebP) resolve through the stock provider at call sites and never reach this completer; if they do (probe alts, tests), they render as a single static frame with no loop, no wrapper, no extra completer.
+/// Streams emote frames to listeners (one completer per URL, shared via
+/// ImageCache). Custom loop only: animated WebP, playing GIFs, frozen GIFs
+/// (still), and stray statics (still). Animated WebP streams from the engine
+/// codec; a failed or stalled frame retries, then reopens the codec once
+/// instead of falling back to a pure-Dart compositor. Engine-routable bytes
+/// (Twitch PNG/GIF, static WebP) resolve through the stock provider at call
+/// sites and never reach this completer; if they do (probe alts, tests), they
+/// render as a single static frame with no loop, no wrapper, no completer.
 class _EmoteImageCompleter extends ImageStreamCompleter {
   _EmoteImageCompleter({
     required this.url,
@@ -496,6 +545,118 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   Timer? _frameTimer;
   int? _frameCallbackId;
   bool _disposed = false;
+
+  /// Attached listeners, for the stall report only.
+  int _listenerCount = 0;
+
+  /// Wall time of the last emitted frame, and whether its stall was logged.
+  int _lastEmitUs = 0;
+  bool _stallLogged = false;
+
+  /// Codec reopens for this attach; a stuck engine gets one fresh codec.
+  int _restarts = 0;
+
+  /// Short URL id so logs stay one line and never dump the full URL.
+  String get _id => url.hashCode.toRadixString(16);
+
+  /// Whether this completer is expected to advance frames right now. A
+  /// single-frame still is never stalled.
+  bool get _wantsFrames => _animating && (_codec != null || (_frames?.isAnimated ?? false));
+
+  /// Records an emitted frame, logging recovery from a logged stall once.
+  void _noteEmit() {
+    final nowUs = DateTime.now().microsecondsSinceEpoch;
+    if (_stallLogged) {
+      _stallLogged = false;
+      logDebug('[emote] recovered #$_id after=${_lastEmitUs == 0 ? 0 : (nowUs - _lastEmitUs) ~/ 1000}ms');
+    }
+    _lastEmitUs = nowUs;
+  }
+
+  /// Logs a silent stall once, then nudges playback back to life once.
+  void _noteStall(int nowUs) {
+    if (_stallLogged || _lastEmitUs == 0) return;
+    final sinceMs = (nowUs - _lastEmitUs) ~/ 1000;
+    if (sinceMs < EmoteUrlProvider._stallAfter.inMilliseconds) return;
+    _stallLogged = true;
+    logDebug(
+      '[emote] stall #$_id ${sinceMs}ms ${_state()} '
+      'format=${_isAnimatedGif ? 'gif' : 'webp'}',
+    );
+    _recoverStall();
+  }
+
+  String _state() =>
+      'decoding=$_streamDecoding codec=${_codec != null} '
+      'frames=${_frames?.frames.length} playing=$_isPlaying '
+      'hasFrame=$_hasStreamFrame listeners=$_listenerCount '
+      'retries=$_streamRetries restarts=$_restarts';
+
+  /// Last resort for a silent stall: re-anchor array playback, or reopen a
+  /// streaming codec whose decode never returned. Bounded to once per attach.
+  void _recoverStall() {
+    if (_restarts >= 1 || _disposed || !hasListeners) return;
+    if (_frames != null) {
+      _restarts++;
+      logDebug('[emote] reanchor #$_id');
+      _stopPlayback();
+      _startPlayback();
+      return;
+    }
+    if (_codec == null) return;
+    _restarts++;
+    logDebug('[emote] reopen #$_id');
+    _reopenCodec();
+  }
+
+  /// Drops the codec and starts decoding again from the cached bytes.
+  void _reopenCodec() {
+    final codec = _codec;
+    _codec = null;
+    codec?.dispose();
+    _cancelStreamDecode();
+    _streamDecoding = false;
+    _streamRetries = 0;
+    _streamDueUs = -1;
+    _streamEmitted = 0;
+    _hasStreamFrame = false;
+    _expectedFrameCount = 0;
+    _dropCaptured();
+    _stopPlayback();
+    unawaited(_reopenStream());
+  }
+
+  void _dropCaptured() {
+    for (final frame in _captured) {
+      frame?.dispose();
+    }
+    _captured = [];
+    _capturedDurations = [];
+    _capturedCount = 0;
+  }
+
+  Future<void> _reopenStream() async {
+    try {
+      final bytes = await _fetchBytes();
+      if (_disposed || _codec != null) return;
+      // Open even with no listeners, so a later attach resumes this completer.
+      await _startStreaming(bytes);
+      EmoteUrlProvider.loadBackoff.forget(url);
+    } on Object catch (error, stack) {
+      if (_disposed) return;
+      _reportQuietly(error, stack);
+      logDebug('[emote] reopen failed #$_id ${_brief(error)}');
+      _stopPlayback();
+      // Let the next mount build a fresh completer instead of this dead one.
+      if (EmoteUrlProvider._liveByUrl[url] == this) EmoteUrlProvider._liveByUrl.remove(url);
+      PaintingBinding.instance.imageCache.evict(EmoteUrlProvider(url, images: images, exactTiming: exactTiming));
+    }
+  }
+
+  static String _brief(Object error) {
+    final text = '$error'.split('\n').first;
+    return text.length <= 80 ? text : '${text.substring(0, 80)}...';
+  }
 
   /// Guards one engine frame decode; cancelled on dispose so a stalled
   /// engine never holds a live deadline past the completer.
@@ -651,6 +812,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       return false;
     }
     setImage(ImageInfo(image: clone, scale: 1.0, debugLabel: 'emote-$url'));
+    _noteEmit();
     return true;
   }
 
@@ -725,6 +887,10 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     }
     _shownTimestamp = null;
     _hasStreamFrame = true;
+    // The stale-frame branch hands off mid-pass with a decode still in flight.
+    // Leaving the flag set makes [_scheduleAppFrame] read as playing and skip
+    // the first array frame, so the emote freezes on its last streamed frame.
+    _streamDecoding = false;
     _scheduleAppFrame();
     JankLog.note('emote captured');
     return true;
@@ -785,12 +951,16 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       return;
     }
     setImage(ImageInfo(image: image, scale: 1.0, debugLabel: 'emote-$url'));
+    _noteEmit();
   }
 
   /// Starts the playback loop. App frames drive emission; timer requests next frame.
   void _startPlayback() {
     if (_disposed || !hasListeners) return;
+    EmoteUrlProvider._syncStallWatchdog();
     if (_isPlaying) return;
+    // A fresh attach or resend gets its retries back.
+    _streamRetries = 0;
     if (_frames == null && _codec != null) {
       // Animations off: still emit the first frame, then hold it. The tick
       // scheduler below schedules nothing while off, so playback freezes.
@@ -911,10 +1081,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       try {
         frame = await _nextStreamFrame(codec);
       } on Object catch (error, stack) {
-        _streamDecoding = false;
-        if (_disposed || !hasListeners) return;
-        _reportQuietly(error, stack);
-        _stopPlayback();
+        _handleStreamFailure(error, stack);
         return;
       }
       // A dropped frame still advanced the codec, so it still counts: the
@@ -922,8 +1089,11 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       // count pairs every later frame with its neighbour's duration.
       if (_disposed || _codec != codec || !hasListeners) {
         frame.image.dispose();
-        if (_codec == codec) _streamEmitted++;
-        _streamDecoding = false;
+        // A frame from a replaced codec must not clear the new codec's flag.
+        if (_codec == codec) {
+          _streamEmitted++;
+          _streamDecoding = false;
+        }
         return;
       }
       try {
@@ -967,6 +1137,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
         frame.image.dispose();
         _streamEmitted++;
         _streamDecoding = false;
+        _streamRetries = 0;
         // A single-frame codec emits once, like the materialized static path.
         if (codec.frameCount <= 1) {
           _codec = null;
@@ -983,14 +1154,49 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     }
   }
 
-  /// Ends a streaming pass that threw mid-frame: resets the decoding flag
-  /// and stops cleanly instead of wedging with decoding held forever.
-  /// Reported quietly; the error is unexpected here, not user-facing.
-  void _failStream(Object error, StackTrace? stack) {
+  /// Ends a streaming pass that threw mid-frame. Resets the decoding flag,
+  /// retries a bounded number of frames, then reopens the codec once before
+  /// giving up. Logged once per failure, never per frame.
+  void _failStream(Object error, StackTrace? stack) => _handleStreamFailure(error, stack);
+
+  void _handleStreamFailure(Object error, StackTrace? stack) {
     _streamDecoding = false;
     if (_disposed || !hasListeners) return;
     _reportQuietly(error, stack);
+    final kind = error is TimeoutException ? 'timeout' : 'error';
+    final detail = 'emitted=$_streamEmitted/$_expectedFrameCount ${_brief(error)}';
+    if (_retryStream()) {
+      logDebug('[emote] frame $kind #$_id retry=$_streamRetries/$_maxStreamRetries $detail');
+      return;
+    }
+    if (_restarts < 1) {
+      _restarts++;
+      logDebug('[emote] frame $kind #$_id reopen after=$_streamRetries retries $detail');
+      _reopenCodec();
+      return;
+    }
+    logDebug('[emote] frame $kind #$_id stop restarts=$_restarts $detail');
     _stopPlayback();
+  }
+
+  /// Consecutive failed frames for this open codec, reset by a good frame.
+  int _streamRetries = 0;
+
+  static const _maxStreamRetries = 3;
+
+  /// Retry delay after a failed or stalled frame. The engine advances its
+  /// frame index even when a decode fails, so the next attempt usually lands.
+  static const _streamRetryDelay = Duration(milliseconds: 250);
+
+  /// Reschedules one bounded retry after an engine failure. A stall or a
+  /// frame the engine rejects freezes the last frame otherwise. Gives up
+  /// after a few tries so a dead codec does not decode forever.
+  bool _retryStream() {
+    if (_streamRetries >= _maxStreamRetries) return false;
+    _streamRetries++;
+    _frameTimer?.cancel();
+    _frameTimer = EmoteUrlProvider.runOnTick(_streamRetryDelay.inMicroseconds, _onStreamTick);
+    return true;
   }
 
   /// Schedules the next streamed frame on the ideal grid: the window extends
@@ -1057,13 +1263,20 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   static final Queue<_EmoteImageCompleter> _slotWaiters = Queue();
   bool _awaitingSlot = false;
 
+  /// True while this completer holds one of the shared decode slots.
+  bool _holdsDecodeSlot = false;
+
   Future<void> _countedDecode() async {
     _inFlightDecodes++;
+    _holdsDecodeSlot = true;
     try {
       await _onStreamAppFrame(Duration.zero);
     } finally {
-      _inFlightDecodes--;
-      _wakeSlotWaiter();
+      if (_holdsDecodeSlot) {
+        _holdsDecodeSlot = false;
+        _inFlightDecodes--;
+        _wakeSlotWaiter();
+      }
     }
   }
 
@@ -1161,11 +1374,15 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
 
   @override
   void addListener(ImageStreamListener listener) {
+    final first = !hasListeners;
     super.addListener(listener);
+    _listenerCount++;
     if (_disposed || !hasListeners) return;
+    if (first) _restarts = 0;
     // Register only once a listener attaches: a completer created but never
     // rendered (seed lookup) must not be retained by the live map.
     EmoteUrlProvider._liveByUrl[url] = this;
+    EmoteUrlProvider._syncStallWatchdog();
     if (_frames != null || _codec != null) {
       // Resume animated playback when a listener returns.
       _startPlayback();
@@ -1177,8 +1394,10 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     // Pause only when the last listener leaves. The decode watchdog keeps
     // running: a stalled decode must still time out and free its slot.
     super.removeListener(listener);
+    if (_listenerCount > 0) _listenerCount--;
     if (hasListeners) return;
     _stopPlayback();
+    EmoteUrlProvider._syncStallWatchdog();
   }
 
   @override
@@ -1194,6 +1413,13 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     if (live) EmoteUrlProvider._liveByUrl.remove(url);
     _stopPlayback();
     _cancelStreamDecode();
+    // An abandoned decode never returns (its watchdog is cancelled above), so
+    // hand its shared slot back or three of them stall every emote's tick.
+    if (_holdsDecodeSlot) {
+      _holdsDecodeSlot = false;
+      _inFlightDecodes--;
+      scheduleMicrotask(_wakeSlotWaiter);
+    }
     // A disposed completer must not stay queued for a decode slot.
     final codec = _codec;
     _codec = null;
@@ -1213,6 +1439,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     _capturedCount = 0;
     _expectedFrameCount = 0;
     if (live) EmoteUrlProvider._capturedOrder.remove(url);
+    EmoteUrlProvider._syncStallWatchdog();
     super.onDisposed();
   }
 }
