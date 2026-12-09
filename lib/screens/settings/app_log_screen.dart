@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert' show utf8;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:flutter/services.dart';
 
+import '../../l10n/l10n.dart';
 import '../../util/log.dart';
 import '../../widgets/app_snack.dart';
 import 'settings_page.dart';
@@ -39,6 +42,23 @@ class _AppLogScreenState extends State<AppLogScreen> {
     );
   }
 
+  /// Writes the whole log, newest first, as a .txt file. A cancelled dialog
+  /// returns a null path and shows nothing.
+  Future<void> _save() async {
+    final entries = _entries;
+    if (entries == null) return;
+    final stamp = DateTime.now().toIso8601String().substring(0, 19).replaceFirst('T', '-').replaceAll(':', '');
+    try {
+      final path = await FlutterFileDialog.saveFile(
+        params: SaveFileDialogParams(data: utf8.encode('${entries.join('\n')}\n'), fileName: 'ermchat-log-$stamp.txt'),
+      );
+      if (path == null || !mounted) return;
+      AppSnack.show(context, 'Log saved');
+    } catch (_) {
+      if (mounted) AppSnack.show(context, 'Could not save the log');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -50,6 +70,7 @@ class _AppLogScreenState extends State<AppLogScreen> {
       actions: [
         IconButton(icon: const Icon(Icons.refresh), tooltip: 'Reload', onPressed: _load),
         IconButton(icon: const Icon(Icons.copy), tooltip: 'Copy newest first', onPressed: _copy),
+        IconButton(icon: const Icon(Icons.save_alt), tooltip: context.l10n.exportFile, onPressed: _save),
       ],
       body: Column(
         children: [
