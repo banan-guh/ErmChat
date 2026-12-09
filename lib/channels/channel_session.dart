@@ -44,6 +44,7 @@ class ChannelSession extends ChangeNotifier {
     required this.maxMessages,
     required this.recentMessagesLimit,
     this.archiveGrace = const Duration(seconds: 4),
+    this.startupBackfillStagger = const Duration(milliseconds: 250),
     this.strings = englishStrings,
   });
 
@@ -67,6 +68,9 @@ class ChannelSession extends ChangeNotifier {
   /// How long a history fetch waits for the archive restore before showing
   /// network rows without it. A stuck archive open otherwise holds them.
   final Duration archiveGrace;
+
+  /// Gap between saved-channel backfill starts after the launch channel.
+  final Duration startupBackfillStagger;
 
   bool _disposed = false;
   bool _channelsLoaded = false;
@@ -100,6 +104,8 @@ class ChannelSession extends ChangeNotifier {
     _disposed = true;
     _removeRecentNotices?.call();
     _removeRecentRecovery?.call();
+    _startupBackfillTimer?.cancel();
+    _startupBackfillQueue.clear();
     super.dispose();
   }
 
@@ -146,12 +152,19 @@ class ChannelSession extends ChangeNotifier {
         subscribeChannel(name);
       }
     }
-    _startBackfill(launch);
+    _startBackfills(saved, launch);
   }
 
   /// Channels whose history backfill started, so a page's restore and network
-  /// history run once, on launch or its first selection.
+  /// history run once, on its first selection.
   final _backfilled = <String>{};
+
+  /// Saved channels waiting to backfill after the launch channel. Two reads
+  /// may overlap, with a gap between starts so their merges do not stack.
+  static const _startupBackfillConcurrency = 2;
+  final _startupBackfillQueue = <String>[];
+  int _startupBackfillsRunning = 0;
+  Timer? _startupBackfillTimer;
 
   /// Channels this session joined. In lazy mode that happens when a page is
   /// first opened rather than for every saved channel at launch.
@@ -175,10 +188,65 @@ class ChannelSession extends ChangeNotifier {
     if (chat.contains(channel)) unawaited(_startBackfillOnce(channel));
   }
 
-  /// Starts the launch channel's history. The other saved channels wait for
-  /// their page: restoring every archive at launch stalls the UI.
-  void _startBackfill(String? launch) {
+  /// Starts the launch channel's history first. Lazy mode stops there until a
+  /// page opens. Otherwise every saved channel follows in a small staggered
+  /// queue: its gap fill is what recovers chat from while the app was closed,
+  /// so skipping it leaves a hole.
+  void _startBackfills(List<String> saved, String? first) {
+    final launch = first ?? (saved.isEmpty ? null : saved.first);
     if (launch != null) unawaited(_startBackfillOnce(launch));
+    if (_lazy) return;
+    if (launch == null) {
+      for (final name in saved) {
+        unawaited(_startBackfillOnce(name));
+      }
+      return;
+    }
+    unawaited(
+      history.restoreOnce(launch).then((_) {
+        if (_disposed) return;
+        for (final name in saved) {
+          if (name != launch && chat.contains(name)) {
+            _startupBackfillQueue.add(name);
+          }
+        }
+        _scheduleStartupBackfill();
+      }),
+    );
+  }
+
+  void _scheduleStartupBackfill() {
+    if (_disposed || _startupBackfillQueue.isEmpty || _startupBackfillTimer != null) {
+      return;
+    }
+    _startupBackfillTimer = Timer(startupBackfillStagger, () {
+      _startupBackfillTimer = null;
+      _pumpStartupBackfills();
+    });
+  }
+
+  void _pumpStartupBackfills() {
+    if (_disposed) return;
+    while (_startupBackfillsRunning < _startupBackfillConcurrency && _startupBackfillQueue.isNotEmpty) {
+      final name = _startupBackfillQueue.removeAt(0);
+      if (!chat.contains(name) || _leaving.contains(name)) continue;
+      _startupBackfillTimer?.cancel();
+      _startupBackfillTimer = null;
+      _startupBackfillsRunning++;
+      final run = _startBackfillOnce(name);
+      unawaited(
+        run.whenComplete(() {
+          _startupBackfillsRunning--;
+          _pumpStartupBackfills();
+        }),
+      );
+      _scheduleStartupBackfill();
+      return;
+    }
+    if (_startupBackfillQueue.isEmpty) {
+      _startupBackfillTimer?.cancel();
+      _startupBackfillTimer = null;
+    }
   }
 
   /// Archived rows first (when an archive is wired), then the network history, which
@@ -352,6 +420,11 @@ class ChannelSession extends ChangeNotifier {
     userStore.removeChannel(channel);
     history.forgetChannel(channel);
     _backfilled.remove(channel);
+    _startupBackfillQueue.remove(channel);
+    if (_startupBackfillQueue.isEmpty) {
+      _startupBackfillTimer?.cancel();
+      _startupBackfillTimer = null;
+    }
     notifyListeners();
     saveChannels();
     return generation;

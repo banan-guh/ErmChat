@@ -89,7 +89,6 @@ class HistoryView extends StatefulWidget {
     this.compact = false,
     this.ownLogin,
     this.active = true,
-    this.preload = false,
     this.keepAlive = false,
     this.atBottomNotifier,
     this.onScrollActivity,
@@ -159,9 +158,6 @@ class HistoryView extends StatefulWidget {
 
   /// Whether this page is focused; a jump waits until it is (offstage lists have no layout).
   final bool active;
-
-  /// Whether this page sits next to the focused one; it reads early so a swipe lands on rows.
-  final bool preload;
 
   /// Keeps state while off screen, so a tab switch skips the archive query.
   final bool keepAlive;
@@ -516,9 +512,8 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
         });
       }
     }
-    // Offstage pages wait for focus, except to attach a live buffer they
-    // already hold; that costs no archive read. Neighbors read early.
-    if (!_readingStarted && (widget.active || widget.preload || (widget.live?.call().isNotEmpty ?? false))) {
+    // Quiet pages preload offstage; live pages attach their buffer without the archive.
+    if (!_readingStarted) {
       _readingStarted = true;
       _start();
     }
@@ -529,22 +524,12 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
     super.didUpdateWidget(old);
     // A jump that arrived while this page was offstage lands now.
     if (!old.active && widget.active) {
-      if (_readingStarted) {
-        _onJumpRequest();
-        _loadStreams();
-        _scheduleMaintain();
-      } else {
-        _readingStarted = true;
-        _start();
-      }
+      _onJumpRequest();
+      _loadStreams();
+      _scheduleMaintain();
     } else if (old.active != widget.active) {
       // Only the page on screen ticks the idle hook.
       _armIdle();
-    }
-    if (!old.preload && widget.preload && !_readingStarted) {
-      // A neighbor that became adjacent reads before it is focused.
-      _readingStarted = true;
-      _start();
     }
     if (old.compact != widget.compact) {
       if (old.compact) {

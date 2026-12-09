@@ -219,8 +219,9 @@ class ChatHistoryController {
     return rows / (counts.length * 60);
   }
 
-  /// Rows a cold start restores per channel; the list reads older from archive.
-  static const int restoreRows = 200;
+  /// Rows a cold start restores per channel, one archive block; the list
+  /// reads older from the archive.
+  static const int restoreRows = 256;
 
   /// Restores in flight, by channel.
   final _restores = <String, Future<void>>{};
@@ -248,6 +249,8 @@ class ChatHistoryController {
       final rows = await reader.newestRows(channel, restoreRows);
       final readMs = sw.elapsedMilliseconds;
       if (rows.isEmpty || !chat.contains(channel)) return;
+      // Let a frame land before the merge and its rebuild touch the UI.
+      await Future<void>.delayed(Duration.zero);
       final prepared = _prepare(channel, rows);
       final prepMs = sw.elapsedMilliseconds - readMs;
       chat.receiveHistory(channel, prepared, rawHistory: rows, maxMessages: maxMessages(), ownLogin: session.login);

@@ -151,6 +151,7 @@ ChannelSession _channelSession(
   RecentMessagesService? recent,
   ChatConnectionManager? conn,
   Duration archiveGrace = const Duration(seconds: 4),
+  Duration startupBackfillStagger = Duration.zero,
 }) {
   final session = Session();
   final userStore = UserStore();
@@ -185,6 +186,7 @@ ChannelSession _channelSession(
     maxMessages: () => 500,
     recentMessagesLimit: () => 100,
     archiveGrace: archiveGrace,
+    startupBackfillStagger: startupBackfillStagger,
   );
 }
 
@@ -195,6 +197,7 @@ void main() {
     ({ChannelSession session, _GatedHistory history, _FakeConn conn}) boot(
       Map<String, Object> prefs, {
       Duration archiveGrace = const Duration(seconds: 4),
+      Duration startupBackfillStagger = Duration.zero,
       RecentMessagesService? recent,
       Map<String, List<TwitchMessage>> restoreRows = const {},
     }) {
@@ -217,7 +220,14 @@ void main() {
         archive: Archive(Future<ArchiveStore?>.value(null)),
         restoreRows: restoreRows,
       );
-      final session = _channelSession(chat, history: history, recent: service, conn: conn, archiveGrace: archiveGrace);
+      final session = _channelSession(
+        chat,
+        history: history,
+        recent: service,
+        conn: conn,
+        archiveGrace: archiveGrace,
+        startupBackfillStagger: startupBackfillStagger,
+      );
       return (session: session, history: history, conn: conn);
     }
 
@@ -233,7 +243,7 @@ void main() {
       async.flushMicrotasks();
     }
 
-    test('only the launch channel restores at startup', () async {
+    test('launch joins and restores every channel unless lazy holds them', () async {
       for (final (name, archive, lazy) in [
         ('eager launch', false, false),
         ('the archive overrides lazy mode', true, true),
@@ -252,21 +262,7 @@ void main() {
 
         booted.history.gates['two']!.complete();
         await pumpEventQueue();
-        expect(booted.history.started, ['two'], reason: '$name: unopened channels wait for their page');
-
-        booted.session.selectChannel('one');
-        await pumpEventQueue();
-        expect(booted.history.started, ['two', 'one'], reason: '$name: a page starts its history when shown');
-
-        booted.session.selectChannel('one');
-        await pumpEventQueue();
-        expect(booted.history.started, ['two', 'one'], reason: '$name: a page restores once');
-
-        // A split pane shows a channel without taking the selection.
-        booted.session.ensureBackfill('three');
-        booted.session.ensureBackfill('three');
-        await pumpEventQueue();
-        expect(booted.history.started, ['two', 'one', 'three'], reason: '$name: a split pane starts too');
+        expect(booted.history.started, ['two', 'one', 'three'], reason: name);
 
         drain(booted.history);
         await pumpEventQueue();
@@ -296,6 +292,59 @@ void main() {
       }
       drain(booted.history);
       await pumpEventQueue();
+    });
+
+    test('saved backfills start in a staggered pair and stop on dispose', () {
+      fakeAsync((async) {
+        const stagger = Duration(milliseconds: 250);
+        final booted = boot({
+          'channels': ['launch', 'one', 'two', 'three', 'four', 'five', 'six'],
+          'reopen_last_channel': true,
+          'last_channel': 'launch',
+          'archive_enabled': false,
+        }, startupBackfillStagger: stagger);
+        kickOff(booted, async);
+        expect(booted.history.started, ['launch'], reason: 'the launch channel starts before the saved-channel queue');
+
+        booted.history.gates['launch']!.complete();
+        async.flushMicrotasks();
+        async.elapse(const Duration(milliseconds: 249));
+        expect(booted.history.started, ['launch']);
+
+        async.elapse(const Duration(milliseconds: 1));
+        expect(booted.history.started, ['launch', 'one']);
+        async.elapse(stagger - const Duration(milliseconds: 1));
+        expect(booted.history.started, ['launch', 'one']);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(booted.history.started, ['launch', 'one', 'two']);
+
+        async.elapse(const Duration(seconds: 1));
+        expect(booted.history.started, [
+          'launch',
+          'one',
+          'two',
+        ], reason: 'held restores must not let more than two backfills overlap');
+
+        booted.history.gates['one']!.complete();
+        async.flushMicrotasks();
+        expect(booted.history.started, ['launch', 'one', 'two', 'three']);
+        booted.history.gates['two']!.complete();
+        async.flushMicrotasks();
+        expect(booted.history.started, ['launch', 'one', 'two', 'three', 'four']);
+
+        // Disposing mid-queue never starts the pending saved-channel reads.
+        booted.session.dispose();
+        drain(booted.history);
+        async.elapse(const Duration(seconds: 1));
+        async.flushMicrotasks();
+        expect(booted.history.started, [
+          'launch',
+          'one',
+          'two',
+          'three',
+          'four',
+        ], reason: 'disposed sessions never start pending saved-channel reads');
+      });
     });
 
     test('a stalled archive restore does not hold the rows', () {
