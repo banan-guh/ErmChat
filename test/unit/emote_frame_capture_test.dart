@@ -476,6 +476,49 @@ void main() {
     stream.removeListener(listener);
   });
 
+  testWidgets('a stream that stalls again after a reopen reopens again', (tester) async {
+    // The first stall burns its retries and one reopen. The reopened codec
+    // emits a frame, then stalls. A permanent freeze here would leave the
+    // emote stuck until the app restarts.
+    final webp = File('test/fixtures/7tv_transparent_2x.webp').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (_) async => webp;
+    var opens = 0;
+    EmoteUrlProvider.debugCodecOpenOverride = (bytes) async {
+      opens++;
+      if (opens == 1) return _StuckCodec();
+      final inner = await ui.instantiateImageCodec(bytes);
+      if (opens == 2) return _OneThenStallCodec(inner);
+      return inner;
+    };
+
+    const url = 'https://capture.test/reopen-twice.webp';
+    final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
+    stream.addListener(listener);
+    await tester.pump();
+
+    // First stall: timeout, retries, then the one reopen.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    // The reopened codec emits one frame, then stalls. Let the second stall
+    // exhaust its retries and the stall watchdog pass.
+    for (var i = 0; i < 14; i++) {
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+
+    expect(opens, greaterThanOrEqualTo(3), reason: 'a second stall after one reopen froze for good');
+    expect(
+      EmoteUrlProvider.debugStreamState(url)?.emitted ?? 0,
+      greaterThan(0),
+      reason: 'the second reopen never emitted',
+    );
+    stream.removeListener(listener);
+  });
+
   testWidgets('a decode abandoned by dispose frees its slot', (tester) async {
     // A row can be disposed while its next frame is decoding. Cancelling the
     // watchdog then leaves the engine future pending forever, so the slot
@@ -502,6 +545,79 @@ void main() {
     ), reason: 'the abandoned decode kept its slot, so three of them stop the tick');
     expect(EmoteUrlProvider.debugDecodingUrls, isEmpty);
   });
+
+  testWidgets('a reopen while a decode is in flight frees its slot', (tester) async {
+    // Reopening a stuck codec cancels its decode watchdog. The abandoned
+    // decode must hand its slot back, or three of them stall every waiting
+    // emote and they stay loading until the app restarts.
+    final gif = File('test/fixtures/7tv_kiss_2x.gif').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (_) async => gif;
+    var opens = 0;
+    EmoteUrlProvider.debugCodecOpenOverride = (_) {
+      opens++;
+      return opens == 1 ? Future<ui.Codec>.value(_StuckCodec()) : Completer<ui.Codec>().future;
+    };
+
+    const url = 'https://capture.test/reopen-slot.gif';
+    final provider = EmoteUrlProvider(url, images: images);
+    final completer = provider.loadImage(provider, (_, {getTargetSize}) => throw UnimplementedError());
+    final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
+    completer.addListener(listener);
+    await tester.pump();
+    await tester.pump();
+    expect(EmoteUrlProvider.debugDecodeSlots, (1, 0));
+
+    EmoteUrlProvider.debugReopen(url);
+    await tester.pump();
+    expect(EmoteUrlProvider.debugDecodeSlots, (0, 0), reason: 'the reopen abandoned a decode without freeing its slot');
+
+    completer.removeListener(listener);
+    completer.maybeDispose();
+  });
+
+  testWidgets('a full decode pool logs the stuck emote and its holders', (tester) async {
+    // An emote that never emitted a frame is invisible to the stall watchdog.
+    // A full pool with one waiting must still leave a diagnostic naming the
+    // slot count, the waiter count and the codecs holding the slots.
+    final gif = File('test/fixtures/7tv_kiss_2x.gif').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (_) async => gif;
+    EmoteUrlProvider.debugCodecOpenOverride = (_) async => _StuckCodec();
+    EmoteUrlProvider.debugNoFrameLog = null;
+    EmoteUrlProvider.debugPoolLog = null;
+
+    final completers = <ImageStreamCompleter>[];
+    final listeners = <ImageStreamListener>[];
+    for (var i = 0; i < 4; i++) {
+      final provider = EmoteUrlProvider('https://capture.test/pool-$i.gif', images: images);
+      final completer = provider.loadImage(provider, (_, {getTargetSize}) => throw UnimplementedError());
+      final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
+      completer.addListener(listener);
+      completers.add(completer);
+      listeners.add(listener);
+    }
+    for (var i = 0; i < 10 && EmoteUrlProvider.debugDecodeSlots != (3, 1); i++) {
+      await tester.pump();
+    }
+    expect(EmoteUrlProvider.debugDecodeSlots, (3, 1), reason: 'three decodes hold the pool and one waits');
+
+    final nowUs = DateTime.now().microsecondsSinceEpoch;
+    EmoteUrlProvider.debugCheckStalls(nowUs + 6000000);
+    EmoteUrlProvider.debugCheckStalls(nowUs + 11000000);
+
+    expect(EmoteUrlProvider.debugNoFrameLog, contains('noframe'));
+    expect(EmoteUrlProvider.debugNoFrameLog, contains('inflight=3'));
+    expect(EmoteUrlProvider.debugNoFrameLog, contains('waiters=1'));
+    expect(EmoteUrlProvider.debugPoolLog, contains('pool stuck'));
+    expect(EmoteUrlProvider.debugPoolLog, contains('inflight=3'));
+    expect(EmoteUrlProvider.debugPoolLog, contains('waiters=1'));
+    expect(EmoteUrlProvider.debugPoolLog, contains('holders='));
+
+    for (var i = 0; i < completers.length; i++) {
+      completers[i].removeListener(listeners[i]);
+      completers[i].maybeDispose();
+    }
+    await tester.pump();
+  });
 }
 
 /// Real codec whose frame never lands, like a stalled engine decode.
@@ -517,6 +633,29 @@ class _StuckCodec implements ui.Codec {
 
   @override
   void dispose() {}
+}
+
+/// Real codec that emits one frame, then never returns another.
+class _OneThenStallCodec implements ui.Codec {
+  _OneThenStallCodec(this._inner);
+
+  final ui.Codec _inner;
+  int _calls = 0;
+
+  @override
+  int get frameCount => _inner.frameCount;
+
+  @override
+  int get repetitionCount => _inner.repetitionCount;
+
+  @override
+  Future<ui.FrameInfo> getNextFrame() {
+    if (_calls++ == 0) return _inner.getNextFrame();
+    return Completer<ui.FrameInfo>().future;
+  }
+
+  @override
+  void dispose() => _inner.dispose();
 }
 
 /// Real codec whose frames land late, so the stream grid falls behind.

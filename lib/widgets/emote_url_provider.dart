@@ -270,11 +270,78 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   static void _checkStalls() {
     // Nothing renders while backgrounded; a parked stream is not stalled.
     if (!SchedulerBinding.instance.framesEnabled) return;
-    final nowUs = DateTime.now().microsecondsSinceEpoch;
+    _checkStallsAt(DateTime.now().microsecondsSinceEpoch);
+  }
+
+  /// Stall check at [nowUs], split out so a test can drive the clock.
+  static void _checkStallsAt(int nowUs) {
     for (final completer in List.of(_liveByUrl.values)) {
       if (completer._disposed || !completer._visible || !completer._wantsFrames) continue;
       completer._noteStall(nowUs);
     }
+    _notePool(nowUs);
+  }
+
+  /// Runs the stall check at [nowUs], for tests.
+  @visibleForTesting
+  static void debugCheckStalls(int nowUs) => _checkStallsAt(nowUs);
+
+  /// A pool that stays full with waiters queued is the wedge that freezes every
+  /// emote. Log it once, and once when it drains, so the app log names the
+  /// cause even when a stuck emote never emitted a frame to stall on.
+  static const Duration _poolStuckAfter = Duration(seconds: 4);
+  static int _poolStuckSinceUs = 0;
+  static bool _poolLogged = false;
+
+  /// Last pool diagnostic line, for tests.
+  @visibleForTesting
+  static String? debugPoolLog;
+
+  /// Last never-emitted diagnostic line, for tests.
+  @visibleForTesting
+  static String? debugNoFrameLog;
+
+  static void _notePool(int nowUs) {
+    final inflight = _EmoteImageCompleter._inFlightDecodes;
+    final waiters = _EmoteImageCompleter._slotWaiters;
+    final full = inflight >= _EmoteImageCompleter._maxConcurrentDecodes && waiters.isNotEmpty;
+    if (!full) {
+      if (_poolLogged) {
+        debugPoolLog =
+            '[emote] pool ok after=${(nowUs - _poolStuckSinceUs) ~/ 1000}ms '
+            'inflight=$inflight waiters=${waiters.length}';
+        logDebug(debugPoolLog!);
+      }
+      _poolLogged = false;
+      _poolStuckSinceUs = 0;
+      return;
+    }
+    if (_poolStuckSinceUs == 0) {
+      _poolStuckSinceUs = nowUs;
+      return;
+    }
+    if (_poolLogged || nowUs - _poolStuckSinceUs < _poolStuckAfter.inMicroseconds) return;
+    _poolLogged = true;
+    var oldestUs = 0;
+    for (final c in waiters) {
+      if (c._awaitingSinceUs == 0) continue;
+      if (oldestUs == 0 || c._awaitingSinceUs < oldestUs) oldestUs = c._awaitingSinceUs;
+    }
+    debugPoolLog =
+        '[emote] pool stuck inflight=$inflight '
+        'waiters=${waiters.length} '
+        'oldest=${oldestUs == 0 ? 0 : (nowUs - oldestUs) ~/ 1000}ms '
+        'holders=${_holderIds()}';
+    logDebug(debugPoolLog!);
+  }
+
+  /// Ids of completers holding a decode slot, so a leaked slot names its codec.
+  static String _holderIds() {
+    final ids = [
+      for (final c in _liveByUrl.values)
+        if (!c._disposed && c._holdsDecodeSlot) c._id,
+    ];
+    return ids.isEmpty ? 'none' : ids.join(',');
   }
 
   /// Visible completers decoding per tick, for the perf probe.
@@ -476,6 +543,10 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
       if (!e.value._disposed && e.value._streamDecoding) e.key,
   ];
 
+  /// Forces the codec reopen path on [url], for wedge tests.
+  @visibleForTesting
+  static void debugReopen(String url) => _liveByUrl[url]?._reopenCodec();
+
   @override
   bool operator ==(Object other) => other is EmoteUrlProvider && other.url == url && other.exactTiming == exactTiming;
 
@@ -553,6 +624,9 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   int _lastEmitUs = 0;
   bool _stallLogged = false;
 
+  /// When this attach started waiting for its first frame, for the noframe log.
+  int _firstFrameSinceUs = 0;
+
   /// Codec reopens for this attach; a stuck engine gets one fresh codec.
   int _restarts = 0;
 
@@ -571,11 +645,19 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       logDebug('[emote] recovered #$_id after=${_lastEmitUs == 0 ? 0 : (nowUs - _lastEmitUs) ~/ 1000}ms');
     }
     _lastEmitUs = nowUs;
+    _firstFrameSinceUs = 0;
+    // A healthy frame restores the reopen budget; only a reopen that never
+    // emits should stay exhausted.
+    _restarts = 0;
   }
 
   /// Logs a silent stall once, then nudges playback back to life once.
   void _noteStall(int nowUs) {
-    if (_stallLogged || _lastEmitUs == 0) return;
+    if (_stallLogged) return;
+    if (_lastEmitUs == 0) {
+      _noteNoFrame(nowUs);
+      return;
+    }
     final sinceMs = (nowUs - _lastEmitUs) ~/ 1000;
     if (sinceMs < EmoteUrlProvider._stallAfter.inMilliseconds) return;
     _stallLogged = true;
@@ -586,9 +668,25 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     _recoverStall();
   }
 
+  /// Logs an emote that never produced a first frame, which [_noteStall]
+  /// otherwise skips. An emote loading behind a full decode pool leaves this
+  /// line and nothing else.
+  void _noteNoFrame(int nowUs) {
+    if (_firstFrameSinceUs == 0) return;
+    final sinceMs = (nowUs - _firstFrameSinceUs) ~/ 1000;
+    if (sinceMs < EmoteUrlProvider._stallAfter.inMilliseconds) return;
+    _stallLogged = true;
+    EmoteUrlProvider.debugNoFrameLog =
+        '[emote] noframe #$_id ${sinceMs}ms ${_state()} '
+        'format=${_isAnimatedGif ? 'gif' : 'webp'}';
+    logDebug(EmoteUrlProvider.debugNoFrameLog!);
+  }
+
   String _state() =>
       'decoding=$_streamDecoding codec=${_codec != null} '
       'frames=${_frames?.frames.length} playing=$_isPlaying '
+      'timer=${_frameTimer?.isActive ?? false} callback=${_frameCallbackId != null} '
+      'awaiting=$_awaitingSlot inflight=$_inFlightDecodes waiters=${_slotWaiters.length} '
       'hasFrame=$_hasStreamFrame listeners=$_listenerCount '
       'retries=$_streamRetries restarts=$_restarts';
 
@@ -615,6 +713,13 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     _codec = null;
     codec?.dispose();
     _cancelStreamDecode();
+    // The abandoned decode may never return now that its watchdog is gone.
+    // Hand its shared slot back or three of them stall every waiting emote.
+    if (_holdsDecodeSlot) {
+      _holdsDecodeSlot = false;
+      _inFlightDecodes--;
+      scheduleMicrotask(_wakeSlotWaiter);
+    }
     _streamDecoding = false;
     _streamRetries = 0;
     _streamDueUs = -1;
@@ -958,6 +1063,9 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   void _startPlayback() {
     if (_disposed || !hasListeners) return;
     EmoteUrlProvider._syncStallWatchdog();
+    if (_lastEmitUs == 0 && _firstFrameSinceUs == 0) {
+      _firstFrameSinceUs = DateTime.now().microsecondsSinceEpoch;
+    }
     if (_isPlaying) return;
     // A fresh attach or resend gets its retries back.
     _streamRetries = 0;
@@ -997,7 +1105,11 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   void _stopPlayback() {
     _frameTimer?.cancel();
     _frameTimer = null;
-    _awaitingSlot = false;
+    if (_awaitingSlot) {
+      _awaitingSlot = false;
+      _awaitingSinceUs = 0;
+      _slotWaiters.remove(this);
+    }
     final id = _frameCallbackId;
     if (id != null) {
       SchedulerBinding.instance.cancelFrameCallbackWithId(id);
@@ -1247,6 +1359,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     if (_inFlightDecodes >= _maxConcurrentDecodes) {
       if (!_awaitingSlot) {
         _awaitingSlot = true;
+        _awaitingSinceUs = DateTime.now().microsecondsSinceEpoch;
         _slotWaiters.add(this);
       }
       return;
@@ -1262,6 +1375,9 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// in order as slots free up.
   static final Queue<_EmoteImageCompleter> _slotWaiters = Queue();
   bool _awaitingSlot = false;
+
+  /// When this completer joined [_slotWaiters], for the pool diagnostic.
+  int _awaitingSinceUs = 0;
 
   /// True while this completer holds one of the shared decode slots.
   bool _holdsDecodeSlot = false;
@@ -1287,6 +1403,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       final next = _slotWaiters.removeFirst();
       if (!next._awaitingSlot) continue;
       next._awaitingSlot = false;
+      next._awaitingSinceUs = 0;
       next._onStreamTick();
     }
   }
@@ -1378,7 +1495,10 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     super.addListener(listener);
     _listenerCount++;
     if (_disposed || !hasListeners) return;
-    if (first) _restarts = 0;
+    if (first) {
+      _restarts = 0;
+      _firstFrameSinceUs = 0;
+    }
     // Register only once a listener attaches: a completer created but never
     // rendered (seed lookup) must not be retained by the live map.
     EmoteUrlProvider._liveByUrl[url] = this;
