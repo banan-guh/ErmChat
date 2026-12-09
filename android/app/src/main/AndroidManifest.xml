@@ -41,6 +41,9 @@
             android:foregroundServiceType="dataSync"
             android:stopWithTask="true"
             android:exported="false" />
+        <meta-data
+            android:name="io.github.bananguh.ErmChat.NOTIFICATION_ICON"
+            android:resource="@drawable/ic_notification" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

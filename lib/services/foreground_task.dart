@@ -3,6 +3,8 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import '../l10n/l10n.dart';
 
+const _notificationIcon = NotificationIcon(metaDataName: 'io.github.bananguh.ErmChat.NOTIFICATION_ICON');
+
 Future<void> requestForegroundPermissions() async {
   if (!Platform.isAndroid) return;
 
@@ -50,14 +52,18 @@ Future<ServiceRequestResult> startForegroundService(List<String> channelNames, [
   final text = (l ?? englishStrings()).fgAliasOf('glorpKaraoke');
 
   if (await FlutterForegroundTask.isRunningService) {
-    return FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text);
+    return FlutterForegroundTask.updateService(
+      notificationTitle: title,
+      notificationText: text,
+      notificationIcon: _notificationIcon,
+    );
   }
 
   return FlutterForegroundTask.startService(
     serviceId: 256,
     notificationTitle: title,
     notificationText: text,
-    notificationIcon: null,
+    notificationIcon: _notificationIcon,
   );
 }
 
