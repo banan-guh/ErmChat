@@ -242,6 +242,11 @@ class ArchiveReader {
         return out;
       });
 
+  /// The archived name color of [login] in [channel], or null when the
+  /// archive holds none.
+  Future<String?> colorForLogin(String channel, String login) =>
+      _with(null, (store) => store.colorForLogin(channel, login));
+
   /// Blocks around [time]: [before] older, the anchor, [after] newer.
   Future<List<ArchiveWindowBlock>> blocksAround(
     String channel,

@@ -396,12 +396,13 @@ class ThreadPanels {
     if (token != _archivedThreadLoad || !isMounted()) return;
     _archivedThreadKey = key;
     _archivedThreadRows = rows;
-    _adoptArchivedRoot(rows);
+    await _adoptArchivedRoot(rows);
+    if (token != _archivedThreadLoad || !isMounted()) return;
     _showThreadRows(key);
   }
 
   /// Open on the archive's root row when no buffer or saved row holds it.
-  void _adoptArchivedRoot(List<TwitchMessage> rows) {
+  Future<void> _adoptArchivedRoot(List<TwitchMessage> rows) async {
     final open = panelManager.openThreadRoot;
     final channel = open?.channel;
     final rootId = open?.replyThreadRootId ?? open?.messageId;
@@ -413,12 +414,29 @@ class ThreadPanels {
       _lastThreadRoot = real;
       return;
     }
-    // A stub already carries the root id, so keep it over a reply header.
-    if (open.messageId == rootId) return;
+    // A stub already carries the root id, so keep it over a reply header and
+    // borrow the archived color when it has none.
+    if (open.messageId == rootId) {
+      open.color ??= await _archivedColor(channel, open.login);
+      return;
+    }
     final header = _archivedRoot(channel, rootId, rows);
     if (header == null) return;
+    header.color = await _archivedColor(channel, header.login);
     panelManager.openThreadRoot = header;
     _lastThreadRoot = header;
+  }
+
+  /// The archived name color of [login], when the archive opened and knows it.
+  Future<String?> _archivedColor(String channel, String login) async {
+    final reader = archiveReader;
+    if (reader == null || login.isEmpty) return null;
+    try {
+      return await reader.colorForLogin(channel, login);
+    } catch (e) {
+      logDebug('[Threads] archive color failed: $e');
+      return null;
+    }
   }
 
   /// ChatView keeps its built list, so new rows go into it, not a copy.

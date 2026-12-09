@@ -7,6 +7,7 @@ import 'package:ermchat/models/twitch_message.dart';
 import 'package:ermchat/panels/threads.dart';
 import 'package:ermchat/services/archive_reader.dart';
 import 'package:ermchat/services/archive_store.dart';
+import 'package:ermchat/services/saved_threads_store.dart';
 import 'package:ermchat/sheets/message_menu.dart';
 import 'package:ermchat/sheets/user_sheet.dart';
 import 'package:ermchat/widgets/message_builder.dart';
@@ -24,12 +25,24 @@ class _SlowArchive extends ArchiveReader {
 }
 
 class _RowsArchive extends ArchiveReader {
-  _RowsArchive(this.rows) : super(Future<ArchiveStore?>.value(null));
+  _RowsArchive(this.rows, {this.colors = const {}}) : super(Future<ArchiveStore?>.value(null));
 
   final List<TwitchMessage> rows;
 
+  /// Archived name colors by login, as the store reports them.
+  final Map<String, String> colors;
+
+  /// Color lookups, so a real root row costs none.
+  var colorLookups = 0;
+
   @override
   Future<List<TwitchMessage>> threadRows(String channel, String rootId) async => rows;
+
+  @override
+  Future<String?> colorForLogin(String channel, String login) async {
+    colorLookups++;
+    return colors[login];
+  }
 }
 
 class _FakeComposer implements ComposerController {
@@ -47,15 +60,17 @@ class _FakeUserSheets implements UserSheets {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-TwitchMessage _msg(String id, {String? parent, String? root, String text = '', String? color}) => TwitchMessage(
-  login: 'x',
-  text: text.isEmpty ? id : text,
-  messageId: id,
-  channel: 'test',
-  replyToParentId: parent,
-  replyThreadRootId: root,
-  color: color,
-);
+TwitchMessage _msg(String id, {String? parent, String? root, String text = '', String? color, String? replyToUser}) =>
+    TwitchMessage(
+      login: 'x',
+      text: text.isEmpty ? id : text,
+      messageId: id,
+      channel: 'test',
+      replyToParentId: parent,
+      replyThreadRootId: root,
+      replyToUser: replyToUser,
+      color: color,
+    );
 
 Future<(ThreadPanels, PanelManager)> _panels(Chat chat, ArchiveReader archive) async {
   final panelManager = PanelManager(vsync: const TestVSync(), markDirty: () {}, isMounted: () => true);
@@ -172,6 +187,48 @@ void main() {
 
     final rootRow = panelManager.threadMessages.where((m) => m.messageId == 'r1').single;
     expect(rootRow.color, '#FF0000', reason: 'the archive root row carries the sender color');
+    expect(archive.colorLookups, 0, reason: 'a real root row needs no color lookup');
+  });
+
+  test('a root known only from a reply takes the archived sender color', () async {
+    final chat = Chat();
+    addTearDown(chat.dispose);
+    final channel = chat.ensure('test');
+    final reply = _msg('c1', parent: 'r1', root: 'r1', text: 'reply', replyToUser: 'rootuser');
+    channel.receive(reply, maxMessages: 100, isSelected: true, ownLogin: 'me');
+
+    final archive = _RowsArchive([reply], colors: {'rootuser': '#123456'});
+    final (panels, panelManager) = await _panels(chat, archive);
+    await panels.showThreadView(reply);
+    await Future<void>.delayed(Duration.zero);
+
+    final rootRow = panelManager.threadMessages.where((m) => m.messageId == 'r1').single;
+    expect(rootRow.color, '#123456', reason: 'the header borrows the root sender\'s archived color');
+  });
+
+  test('a saved thread stub takes the archived sender color', () async {
+    final chat = Chat();
+    addTearDown(chat.dispose);
+    final archive = _RowsArchive(
+      [_msg('c1', parent: 'r1', root: 'r1', text: 'reply')],
+      colors: {'rootuser': '#654321'},
+    );
+    final (panels, panelManager) = await _panels(chat, archive);
+    panels.openSavedThread(
+      SavedThread(
+        channel: 'test',
+        rootId: 'r1',
+        login: 'rootuser',
+        author: 'RootUser',
+        preview: 'root',
+        savedAt: DateTime.utc(2026),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+
+    final rootRow = panelManager.threadMessages.where((m) => m.messageId == 'r1').single;
+    expect(rootRow.color, '#654321', reason: 'the saved stub borrows the root sender\'s archived color');
   });
 
   test('a root known only from a reply keeps the default color', () async {

@@ -3019,6 +3019,21 @@ void main() {
       expect(rows.first.color, '#FF4500', reason: 'the root keeps its sender color');
       await store.close();
     });
+
+    test('a login color comes from its newest archived state', () async {
+      final store = await _open(_newPath());
+      final writer = _writer(store, sealCount: 4);
+      writer.add(_channel, _msg(1, login: 'alice')..color = '#111111');
+      writer.add(_channel, _msg(2, login: 'alice')..color = '#222222');
+      writer.add(_channel, _msg(3, login: 'bob')..color = null);
+      await writer.flush();
+
+      expect(await store.colorForLogin(_channel, 'ALICE'), '#222222', reason: 'the newest state wins');
+      expect(await store.colorForLogin(_channel, 'bob'), isNull, reason: 'a colorless state yields none');
+      expect(await store.colorForLogin(_channel, 'carol'), isNull);
+      expect(await store.colorForLogin('elsewhere', 'alice'), isNull);
+      await store.close();
+    });
   });
 
   test('observations store definitions compressed and read old text', () async {

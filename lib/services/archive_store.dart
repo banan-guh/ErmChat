@@ -206,6 +206,9 @@ class ArchiveStore {
       // Covers the widest-block query a read runs first; without it SQLite
       // reads every block row and holds the connection for over a second.
       await _createSpanIndex(db);
+      // A thread root known only from its replies looks its color up by
+      // login, so the users table gets a login index too.
+      await _createLoginIndex(db);
       await store._ensureMeta();
       if (!store._observationsPacked) {
         final packed = await store._packObservations();
@@ -484,6 +487,13 @@ class ArchiveStore {
     'CREATE INDEX IF NOT EXISTS blocks_by_span ON blocks(channel, start_ts, '
     'end_ts)',
   );
+
+  /// Per channel, the login a thread root color lookup seeks. The collation
+  /// matches the query's comparison, so SQLite can seek the login instead of
+  /// scanning users. Created on every open, so an older database gains it
+  /// without a schema-version bump.
+  static Future<void> _createLoginIndex(Database db) =>
+      db.execute('CREATE INDEX IF NOT EXISTS users_by_login ON users(channel, login COLLATE NOCASE)');
 
   /// Set history (see [SetLog]): what each fetch of a set returned, by
   /// kind (`emote`, `badge`), scope (a channel, or '' for global sets) and
@@ -1008,6 +1018,20 @@ class ArchiveStore {
     }
     t.end('whos=${out.whos.count} looks=${out.looks.count}');
     return out;
+  }
+
+  /// The archived name color of [login] in [channel], from the newest state
+  /// that holds one. Null when the archive has no colored state for it.
+  Future<String?> colorForLogin(String channel, String login) async {
+    final rows = await _db.rawQuery(
+      'SELECT l.color AS color FROM users u '
+      'JOIN user_states s ON s.channel = u.channel AND s.who = u.id '
+      'JOIN looks l ON l.channel = u.channel AND l.id = s.look '
+      'WHERE u.channel = ? AND u.login = ? COLLATE NOCASE AND l.color IS NOT NULL '
+      'ORDER BY s.id DESC LIMIT 1',
+      [channel, login],
+    );
+    return rows.isEmpty ? null : rows.first['color'] as String?;
   }
 
   /// [ids] in groups that stay under SQLite's bound-parameter limit.
