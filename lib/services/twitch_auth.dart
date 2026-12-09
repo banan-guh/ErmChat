@@ -142,6 +142,16 @@ class TwitchAuth extends ChangeNotifier {
   // Serialized storage queue to prevent read/write races.
   Future<void> _storageQueue = Future<void>.value();
 
+  /// Whether [load] has finished, successfully or not. The shell can paint
+  /// before the secure-storage read; the pipeline waits for [ready].
+  bool get isLoaded => _loaded;
+  bool _loaded = false;
+
+  final Completer<void> _ready = Completer<void>();
+
+  /// Completes once [load] has applied the registry (or failed). One-shot.
+  Future<void> get ready => _ready.future;
+
   TwitchAuth({FlutterSecureStorage? storage}) : _storage = storage ?? const FlutterSecureStorage();
 
   bool get isConfigured => TwitchConfig.isConfigured && accessToken != null;
@@ -221,45 +231,55 @@ class TwitchAuth extends ChangeNotifier {
 
   Future<void> load() async {
     final sw = Stopwatch()..start();
-    // The three reads are independent, so one batch costs one round trip
-    // instead of two. Earlier writes drain first; a fresh boot has none.
-    await _storageQueue;
-    final queuedMs = sw.elapsedMilliseconds;
-    final results = await Future.wait([
-      _storage.read(key: _kAccounts),
-      _storage.read(key: _kActiveLogin),
-      _storage.read(key: _kPendingToken),
-    ]);
-    final readMs = sw.elapsedMilliseconds - queuedMs;
-    accounts = _decodeAccounts(results[0]);
+    try {
+      // The three reads are independent, so one batch costs one round trip
+      // instead of two. Earlier writes drain first; a fresh boot has none.
+      await _storageQueue;
+      final queuedMs = sw.elapsedMilliseconds;
+      final results = await Future.wait([
+        _storage.read(key: _kAccounts),
+        _storage.read(key: _kActiveLogin),
+        _storage.read(key: _kPendingToken),
+      ]);
+      final readMs = sw.elapsedMilliseconds - queuedMs;
+      accounts = _decodeAccounts(results[0]);
 
-    if (accounts.isNotEmpty) {
-      final activeLogin = results[1];
-      if (activeLogin == _kAnonymousLogin) {
-        // Explicit anonymous choice: stay logged out, keep the registry.
-        _clearActive();
-        debugPrint('[account] load anonymous queue=${queuedMs}ms reads=${readMs}ms total=${sw.elapsedMilliseconds}ms');
+      if (accounts.isNotEmpty) {
+        final activeLogin = results[1];
+        if (activeLogin == _kAnonymousLogin) {
+          // Explicit anonymous choice: stay logged out, keep the registry.
+          _clearActive();
+          debugPrint(
+            '[account] load anonymous queue=${queuedMs}ms reads=${readMs}ms total=${sw.elapsedMilliseconds}ms',
+          );
+          return;
+        }
+        var active = (activeLogin != null && activeLogin.isNotEmpty) ? _byLogin(activeLogin) : null;
+        active ??= accounts.first;
+        _applyAccount(active);
+        debugPrint(
+          '[account] load queue=${queuedMs}ms reads=${readMs}ms decode+apply=${sw.elapsedMilliseconds - queuedMs - readMs}ms total=${sw.elapsedMilliseconds}ms accounts=${accounts.length}',
+        );
         return;
       }
-      var active = (activeLogin != null && activeLogin.isNotEmpty) ? _byLogin(activeLogin) : null;
-      active ??= accounts.first;
-      _applyAccount(active);
-      debugPrint(
-        '[account] load queue=${queuedMs}ms reads=${readMs}ms decode+apply=${sw.elapsedMilliseconds - queuedMs - readMs}ms total=${sw.elapsedMilliseconds}ms accounts=${accounts.length}',
-      );
-      return;
-    }
 
-    // Apply pending credential if waiting for user lookup.
-    if (accessToken == null) {
-      final pending = results[2];
-      if (pending != null && pending.isNotEmpty) {
-        accessToken = pending;
-        login = null;
-        userId = null;
+      // Apply pending credential if waiting for user lookup.
+      if (accessToken == null) {
+        final pending = results[2];
+        if (pending != null && pending.isNotEmpty) {
+          accessToken = pending;
+          login = null;
+          userId = null;
+        }
       }
+      debugPrint('[account] load no-accounts queue=${queuedMs}ms reads=${readMs}ms total=${sw.elapsedMilliseconds}ms');
+    } finally {
+      // A failed read still starts the shell, so the pipeline must not wait
+      // on it: every path reports ready and announces the loaded identity.
+      _loaded = true;
+      if (!_ready.isCompleted) _ready.complete();
+      notifyListeners();
     }
-    debugPrint('[account] load no-accounts queue=${queuedMs}ms reads=${readMs}ms total=${sw.elapsedMilliseconds}ms');
   }
 
   /// Web session captured with a login, held until [setUser] names its

@@ -316,6 +316,7 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
   ]);
   final _twitchAuth = TwitchAuth();
   bool _loaded = false;
+  Future<void>? _accountsLoad;
 
   /// The shell needs a store, so the splash retries a failing bind; after
   /// [maxPrefAttempts] it stops and says so instead of spinning forever.
@@ -363,17 +364,13 @@ class _TwitchChatAppState extends State<TwitchChatApp> {
   }
 
   Future<void> _loadPreferences() async {
-    // The prefs store and the account registry are independent, so loading
-    // them together holds the splash for the slower, not the sum. The
-    // account load never throws: failure falls back to anonymous below.
-    final accountsFuture = _twitchAuth.load().then(
-      (_) {},
-      onError: (Object e) {
-        logDebug('Failed to load accounts: $e');
-      },
-    );
+    // The account registry reads secure storage, which can take a few hundred
+    // milliseconds on a cold keystore. The shell paints without it; the
+    // pipeline waits for TwitchAuth.ready. A failed load still reports ready
+    // and falls back to anonymous.
+    _accountsLoad ??= _twitchAuth.load().then((_) {}, onError: (Object e) => logDebug('Failed to load accounts: $e'));
     try {
-      await Future.wait([Prefs.load(), accountsFuture]);
+      await Prefs.load();
     } catch (e) {
       logDebug('Failed to load preferences: $e');
       // Never build the shell without a store. A failed plugin bind can be

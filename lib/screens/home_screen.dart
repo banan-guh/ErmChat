@@ -130,12 +130,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   late final TwitchAuth _twitchAuth = ref.read(twitchAuthProvider);
 
+  // The pipeline starts once the account registry lands. The shell paints
+  // before the secure-storage read; this gate keeps the connect, badges and
+  // emotes on the loaded identity.
+  bool _authStartHandled = false;
+
+  void _startSession() {
+    if (_authStartHandled || !mounted) return;
+    _authStartHandled = true;
+    _emotes.start();
+    _badgeService.fetchGlobalBadges(_twitchAuth);
+    _connectChat();
+  }
+
   // Session announces pipeline-resolved identity; the app refreshes the
   // account-scoped data it owns.
   void _onSessionApplied() {
     final login = _session.login;
     _pingManager.setAccount(login);
-    _channelManager.scanHistoryForMentions();
+    // The scan walks every buffered row; run it after this frame so a switch
+    // paints before it lands.
+    _afterBuild(() {
+      if (mounted) _channelManager.scanHistoryForMentions();
+    });
+    SchedulerBinding.instance.scheduleFrame();
     unawaited(_ensureBlockedUsersLoaded());
     // Warm the macro cache so sends can read it synchronously.
     if (login != null) {
@@ -1007,10 +1025,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _chat.mentions.version.addListener(_onMentionsContent);
     _syncChannelSubs();
     _subscribeSignals();
-    _connectChat();
-    _emotes.start();
+    if (_twitchAuth.isLoaded) {
+      _startSession();
+    } else {
+      unawaited(
+        _twitchAuth.ready.then((_) {
+          if (mounted) _startSession();
+        }),
+      );
+    }
     _connectivityService.init();
-    _badgeService.fetchGlobalBadges(_twitchAuth);
     _thirdPartyBadgeService.bindSevenTvEvents(_sevenTvClient);
     _sevenTvPaintService.bindSevenTvEvents(_sevenTvClient);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2212,7 +2236,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     ref.listen(blockedLoginsProvider, (prev, next) {
       if (next.length > (prev?.length ?? 0)) _tileCache.clear();
     });
-    ref.listen(twitchAuthTickProvider, (_, _) => _onAuthChanged());
+    ref.listen(twitchAuthTickProvider, (_, _) {
+      // The first tick is the account registry landing; it starts the
+      // pipeline. Later ticks are real identity changes.
+      if (!_authStartHandled) {
+        if (_twitchAuth.isLoaded) _startSession();
+        return;
+      }
+      _onAuthChanged();
+    });
     ref.listen(connectivityTickProvider, (_, _) => _onConnectivityChanged());
     ref.listen(connectionStateProvider, (_, _) => _onConnectionChanged());
     ref.listen(reconnectedTickProvider, (_, _) => unawaited(_emotes.refreshSubEmoteOwners()));

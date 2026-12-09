@@ -522,7 +522,9 @@ class ChannelPanels {
         live: messages == null ? null : () => messages.chatRows,
         liveVersion: active ? messages?.version : null,
         emotesVersion: emotesVersion,
-        accountVersion: accountVersion,
+        // Offstage pages hear no account change; a focus rebuild regroups
+        // through didUpdateWidget instead.
+        accountVersion: active ? accountVersion : null,
         active: active,
         jumpRequest: _jumpFor(channel),
         calendarRequest: _calendarFor(channel),

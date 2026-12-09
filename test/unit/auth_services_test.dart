@@ -146,6 +146,24 @@ class _GatedStorage extends FlutterSecureStorage {
   }
 }
 
+/// Secure storage whose reads always fail, for the boot fallback test.
+class _FailingReadStorage extends FlutterSecureStorage {
+  const _FailingReadStorage();
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) {
+    throw StateError('no keystore');
+  }
+}
+
 void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
@@ -166,6 +184,27 @@ void main() {
       await auth.load();
       return auth;
     }
+
+    test('load completes ready after applying or failing', () async {
+      final auth = TwitchAuth();
+      expect(auth.isLoaded, isFalse);
+      var ready = false;
+      unawaited(auth.ready.then((_) => ready = true));
+      final pending = auth.load();
+      expect(auth.isLoaded, isFalse, reason: 'the shell can paint while the read runs');
+      await pending;
+      await Future.microtask(() {});
+      expect(auth.isLoaded, isTrue);
+      expect(ready, isTrue, reason: 'the pipeline waits on ready, not load');
+
+      final broken = TwitchAuth(storage: const _FailingReadStorage());
+      var brokenReady = false;
+      unawaited(broken.ready.then((_) => brokenReady = true));
+      await expectLater(broken.load(), throwsStateError);
+      await Future.microtask(() {});
+      expect(broken.isLoaded, isTrue, reason: 'a failed read still starts the shell');
+      expect(brokenReady, isTrue);
+    });
 
     test('tokens, user and profile image persist through load', () async {
       final auth = TwitchAuth();
