@@ -102,26 +102,20 @@ class _ImageEmbedViewerState extends State<_ImageEmbedViewer> with SingleTickerP
                     builder: (context, constraints) {
                       // Decode to the screen box: the full-size photo would
                       // otherwise hold its native resolution in the cache.
-                      final bytes = widget.bytes;
+                      // Fit keeps the photo aspect, exact would force the
+                      // box aspect and stretch anything that does not match.
                       final width = embedDecodePixels(context, constraints.maxWidth);
                       final height = embedDecodePixels(context, constraints.maxHeight);
-                      return bytes == null
-                          ? Image.network(
-                              widget.url,
-                              fit: BoxFit.contain,
-                              cacheWidth: width,
-                              cacheHeight: height,
-                              errorBuilder: (_, _, _) =>
-                                  const Icon(Icons.broken_image, size: 48, color: Colors.white70),
-                            )
-                          : Image.memory(
-                              bytes,
-                              fit: BoxFit.contain,
-                              cacheWidth: width,
-                              cacheHeight: height,
-                              errorBuilder: (_, _, _) =>
-                                  const Icon(Icons.broken_image, size: 48, color: Colors.white70),
-                            );
+                      final bytes = widget.bytes;
+                      ImageProvider<Object> provider = bytes == null ? NetworkImage(widget.url) : MemoryImage(bytes);
+                      if (width != null || height != null) {
+                        provider = ResizeImage(provider, width: width, height: height, policy: ResizeImagePolicy.fit);
+                      }
+                      return Image(
+                        image: provider,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(Icons.broken_image, size: 48, color: Colors.white70),
+                      );
                     },
                   ),
                 ),

@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:ermchat/models/twitch_message.dart';
 import 'package:ermchat/widgets/chat_message_tile.dart';
 import 'package:ermchat/widgets/image_embed_preview.dart';
 import 'package:ermchat/widgets/row_gate.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -19,6 +22,21 @@ final _png = Uint8List.fromList([
   0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
   0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 ]);
+
+// A real PNG of [width]x[height], encoded by the engine.
+Future<Uint8List> _encodedPng(WidgetTester tester, int width, int height) async {
+  final bytes = await tester.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    Canvas(
+      recorder,
+    ).drawRect(Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()), Paint()..color = const Color(0xFF3366CC));
+    final image = await recorder.endRecording().toImage(width, height);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    return data!.buffer.asUint8List();
+  });
+  return bytes!;
+}
 
 // First bytes of an MP4: size, then 'ftyp'.
 final _mp4Head = Uint8List.fromList([
@@ -79,6 +97,34 @@ void main() {
     await settle(tester);
     expect(ImageEmbedPreview.debugHasRecent(url), isTrue);
     await tester.pumpWidget(const SizedBox());
+  }
+
+  // Shows [bytes] and waits for the engine to decode them, so the test can
+  // measure the painted image instead of the loading box.
+  Future<ResizeImage> pumpEmbedBytes(WidgetTester tester, Uint8List bytes, String url) async {
+    final body = StreamController<List<int>>();
+    // Not awaited: a cancelled stream's close never completes.
+    addTearDown(() => unawaited(body.close()));
+    final client = MockClient.streaming(
+      (_, _) async => http.StreamedResponse(body.stream, 200, headers: {'content-type': 'image/png'}),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: ImageEmbedPreview(url: url, maxWidth: 300, maxHeight: 120, client: client),
+          ),
+        ),
+      ),
+    );
+    body.add(bytes);
+    unawaited(body.close());
+    await tester.pump();
+    await tester.pump();
+    final image = tester.widget<Image>(find.byType(Image)).image as ResizeImage;
+    await tester.runAsync(() => precacheImage(image, tester.element(find.byType(Image))));
+    await tester.pump();
+    return image;
   }
 
   Future<ScrollController> pumpRetainedRow(
@@ -163,6 +209,30 @@ void main() {
 
     ImageEmbedPreview.forget(url);
     expect(ImageEmbedPreview.debugHasRecent(url), isFalse);
+  });
+
+  testWidgets('the preview keeps the source aspect at any shape', (tester) async {
+    // Shape of the source, and the shape the preview must paint.
+    final shapes = <(String, Uint8List, double)>[
+      for (final (w, h) in [(100, 100), (300, 200), (320, 180), (200, 300), (900, 1800), (2400, 1600), (2400, 480)])
+        ('$w x $h', await _encodedPng(tester, w, h), w / h),
+      // Orientation 6 rotates the stored 1200x800 into 800x1200.
+      ('exif 6', File('test/fixtures/exif6.jpg').readAsBytesSync(), 800 / 1200),
+    ];
+
+    var index = 0;
+    for (final (label, bytes, aspect) in shapes) {
+      ImageEmbedPreview.debugClearRecent();
+      final url = 'https://kappa.lol/aspect-${index++}';
+      final provider = await pumpEmbedBytes(tester, bytes, url);
+      expect(provider.height, isNull, reason: '$label decodes by width only');
+
+      final decoded = tester.widget<RawImage>(find.byType(RawImage)).image!;
+      expect(decoded.width / decoded.height, closeTo(aspect, 0.01), reason: '$label decoded');
+      final render = tester.renderObject<RenderImage>(find.byType(RawImage));
+      expect(render.size.width / render.size.height, closeTo(aspect, 0.01), reason: '$label rendered');
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('an open preview stays open when new chat rebuilds its row', (tester) async {

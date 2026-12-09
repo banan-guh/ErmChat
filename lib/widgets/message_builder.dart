@@ -309,7 +309,14 @@ class MessageBuilder {
           builder: (_, on, child) => TickerMode(enabled: on, child: child!),
           child: Image(
             key: ValueKey(url),
-            image: ResizeImage(NetworkImage(url), width: width.round(), height: height.round()),
+            // Fit keeps the source aspect in the decoded bitmap; exact would
+            // force every GIF into the 3:2 box, which contain cannot undo.
+            image: ResizeImage(
+              NetworkImage(url),
+              width: width.round(),
+              height: height.round(),
+              policy: ResizeImagePolicy.fit,
+            ),
             width: width,
             height: height,
             fit: BoxFit.contain,
