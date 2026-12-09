@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
@@ -426,8 +425,8 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   /// Frames held across every captured emote. Each frame is its own GPU
   /// texture, and some drivers round even a 64px frame up to 64KB, so the
   /// frame count bounds memory better than the emote count. An emote whose
-  /// cycle exceeds a quarter of this streams instead.
-  static int maxCapturedFrames = 480;
+  /// cycle exceeds this streams instead.
+  static int maxCapturedFrames = 2048;
 
   static int _capturedFrameTotal() {
     var total = 0;
@@ -968,11 +967,9 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   void _captureFrame(int index, ui.Image image, Duration duration) {
     if (_frames != null) return;
     if (!EmoteUrlProvider._isChatUrl(url)) return;
-    // Cycles past a quarter of the cap stream instead of capturing. The cut
-    // never drops below 80 frames, so the populated 60-80 band captures on
-    // every tier: a third of real-world animated emotes sat above the old
-    // 40-frame phone cut and streamed forever.
-    final cut = math.max(EmoteUrlProvider.maxCapturedFrames ~/ 4, 80);
+    // Cycles past the cap stream instead of capturing. The budget now covers
+    // the large animated emotes that used to stream forever.
+    final cut = EmoteUrlProvider.maxCapturedFrames;
     if (_expectedFrameCount > cut) return;
     while (_captured.length <= index) {
       _captured.add(null);
