@@ -356,12 +356,17 @@ class ChannelPanels {
 
   Widget _cachedPage(BuildContext context, String channel, {bool clearsIsland = true, int? slot}) {
     // The split flag changes which island spacer the page uses, so it joins
-    // the token. The clearance itself sizes in layout.
-    final token = '${_pageToken()}|${_menuFloats()}|$clearsIsland|$slot';
+    // the token. The clearance itself sizes in layout. The preload flag joins
+    // too, so a neighbor that becomes adjacent reads before it is focused.
+    final names = chat.names;
+    final here = names.indexOf(channel);
+    final selected = names.indexOf(selectedChannel() ?? '');
+    final preload = slot == null && here >= 0 && selected >= 0 && (here - selected).abs() <= 1;
+    final token = '${_pageToken()}|${_menuFloats()}|$clearsIsland|$slot|$preload';
     final key = _paneKey(channel, slot);
     final cached = _pageCache[key];
     if (cached != null && cached.token == token) return cached.widget;
-    final page = _buildPage(context, channel, clearsIsland: clearsIsland, slot: slot);
+    final page = _buildPage(context, channel, clearsIsland: clearsIsland, slot: slot, preload: preload);
     _pageCache[key] = _CachedPage(page, token);
     return page;
   }
@@ -378,10 +383,10 @@ class ChannelPanels {
   /// Everything live inside is listenable-driven, so a cached instance
   /// still shows fresh rows, edits and search filtering. The captured
   /// [context] is channelStack's own long-lived build context.
-  Widget _buildPage(BuildContext context, String channel, {bool clearsIsland = true, int? slot}) {
+  Widget _buildPage(BuildContext context, String channel, {bool clearsIsland = true, int? slot, bool preload = false}) {
     final history = _historySource(channel);
     if (history != null && !search.open) {
-      return _historyPage(context, channel, history, clearsIsland: clearsIsland, slot: slot);
+      return _historyPage(context, channel, history, clearsIsland: clearsIsland, slot: slot, preload: preload);
     }
     final infoVersion = chat.channelFor(channel)?.info.version ?? _emptyNotifier;
     final messageVersion = chat.channelFor(channel)?.messages.version ?? _emptyNotifier;
@@ -501,6 +506,7 @@ class ChannelPanels {
     HistorySource source, {
     bool clearsIsland = true,
     int? slot,
+    bool preload = false,
   }) {
     final fake = FakeHistory.isFake(channel);
     final state = chat.channelFor(channel);
@@ -526,6 +532,7 @@ class ChannelPanels {
         // through didUpdateWidget instead.
         accountVersion: active ? accountVersion : null,
         active: active,
+        preload: slot == null && preload,
         jumpRequest: _jumpFor(channel),
         calendarRequest: _calendarFor(channel),
         actions: _actionsFor(channel),

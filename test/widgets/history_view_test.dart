@@ -267,6 +267,8 @@ Future<void> _pumpView(
   bool settle = true,
   bool compact = false,
   ValueListenable<bool>? activeListenable,
+  bool preload = false,
+  ValueListenable<bool>? preloadListenable,
   String? Function()? ownLogin,
   IslandMetrics? metrics,
 }) async {
@@ -277,10 +279,11 @@ Future<void> _pumpView(
   final em = EmoteManager();
   addTearDown(em.dispose);
   final builder = _historyBuilder(em);
-  HistoryView view({bool active = true}) => HistoryView(
+  HistoryView view({bool active = true, bool preloadValue = false}) => HistoryView(
     channel: _ch,
     source: source ?? FakeHistorySource(_ch),
     active: active,
+    preload: preloadValue,
     rows: ChatRows(channel: _ch, messageBuilder: builder, onShowUserProfile: (_, _, _, {displayName}) {}),
     debugControls: true,
     tileCache: tileCache,
@@ -304,11 +307,24 @@ Future<void> _pumpView(
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: activeListenable == null
-            ? host(view())
-            : ValueListenableBuilder<bool>(
-                valueListenable: activeListenable,
-                builder: (_, active, _) => host(view(active: active)),
-              ),
+            ? (preloadListenable == null
+                  ? host(view(preloadValue: preload))
+                  : ValueListenableBuilder<bool>(
+                      valueListenable: preloadListenable,
+                      builder: (_, pre, _) => host(view(preloadValue: pre)),
+                    ))
+            : (preloadListenable == null
+                  ? ValueListenableBuilder<bool>(
+                      valueListenable: activeListenable,
+                      builder: (_, active, _) => host(view(active: active, preloadValue: preload)),
+                    )
+                  : ValueListenableBuilder<bool>(
+                      valueListenable: activeListenable,
+                      builder: (_, active, _) => ValueListenableBuilder<bool>(
+                        valueListenable: preloadListenable,
+                        builder: (_, pre, _) => host(view(active: active, preloadValue: pre)),
+                      ),
+                    )),
       ),
     ),
   );
@@ -1083,6 +1099,39 @@ void main() {
       expect(source.newestReads, withLive ? 0 : 1, reason: 'the focused page reads its rows');
       expect(source.streamReads, 1);
     }
+  });
+
+  testWidgets('neighbors preload archive reads while offstage', (tester) async {
+    for (final preload in [false, true]) {
+      final source = _ListSource.small(6);
+      final active = ValueNotifier(false);
+      addTearDown(active.dispose);
+      await _pumpView(tester, source: source, activeListenable: active, preload: preload);
+
+      expect(
+        _tile('small-5'),
+        preload ? findsOneWidget : findsNothing,
+        reason: preload ? 'a neighbor reads before focus' : 'a far page waits for focus',
+      );
+      expect(
+        source.newestReads,
+        preload ? 1 : 0,
+        reason: preload ? 'a neighbor reads its rows' : 'a far page read the archive',
+      );
+      expect(source.streamReads, 0, reason: 'an offstage page read streams');
+    }
+
+    final source = _ListSource.small(6);
+    final active = ValueNotifier(false);
+    final pre = ValueNotifier(false);
+    addTearDown(active.dispose);
+    addTearDown(pre.dispose);
+    await _pumpView(tester, source: source, activeListenable: active, preloadListenable: pre);
+    expect(source.newestReads, 0, reason: 'a far page waits for focus');
+    pre.value = true;
+    await _settle(tester);
+    expect(_tile('small-5'), findsOneWidget, reason: 'becoming a neighbor reads before focus');
+    expect(source.newestReads, 1, reason: 'becoming a neighbor reads its rows');
   });
 
   testWidgets('a jump request shows that message, on open or later', (tester) async {
