@@ -400,15 +400,21 @@ class ThreadPanels {
     _showThreadRows(key);
   }
 
-  /// Open on an archive header when no buffer or saved row holds the root.
+  /// Open on the archive's root row when no buffer or saved row holds it.
   void _adoptArchivedRoot(List<TwitchMessage> rows) {
     final open = panelManager.openThreadRoot;
     final channel = open?.channel;
     final rootId = open?.replyThreadRootId ?? open?.messageId;
     if (open == null || channel == null || rootId == null) return;
-    if (open.messageId == rootId) return;
-    if (rows.any((m) => m.messageId == rootId)) return;
     if (resolveThreadRootMessage(channel, rootId) != null) return;
+    final real = rows.where((m) => m.messageId == rootId).firstOrNull;
+    if (real != null) {
+      panelManager.openThreadRoot = real;
+      _lastThreadRoot = real;
+      return;
+    }
+    // A stub already carries the root id, so keep it over a reply header.
+    if (open.messageId == rootId) return;
     final header = _archivedRoot(channel, rootId, rows);
     if (header == null) return;
     panelManager.openThreadRoot = header;
@@ -432,8 +438,11 @@ class ThreadPanels {
     threadsListVersion.value++;
   }
 
-  /// Root header from the first archived reply, for roots lost to eviction.
+  /// Root row from the archive when its block holds a reply, else a header
+  /// from the first reply for roots lost to eviction.
   TwitchMessage? _archivedRoot(String channel, String rootId, List<TwitchMessage> rows) {
+    final real = rows.where((m) => m.messageId == rootId).firstOrNull;
+    if (real != null) return real;
     if (rows.isEmpty) return null;
     final first = rows.first;
     return TwitchMessage(

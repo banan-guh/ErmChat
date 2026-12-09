@@ -23,6 +23,15 @@ class _SlowArchive extends ArchiveReader {
   Future<List<TwitchMessage>> threadRows(String channel, String rootId) => rows.future;
 }
 
+class _RowsArchive extends ArchiveReader {
+  _RowsArchive(this.rows) : super(Future<ArchiveStore?>.value(null));
+
+  final List<TwitchMessage> rows;
+
+  @override
+  Future<List<TwitchMessage>> threadRows(String channel, String rootId) async => rows;
+}
+
 class _FakeComposer implements ComposerController {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -38,14 +47,56 @@ class _FakeUserSheets implements UserSheets {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-TwitchMessage _msg(String id, {String? parent, String? root, String text = ''}) => TwitchMessage(
+TwitchMessage _msg(String id, {String? parent, String? root, String text = '', String? color}) => TwitchMessage(
   login: 'x',
   text: text.isEmpty ? id : text,
   messageId: id,
   channel: 'test',
   replyToParentId: parent,
   replyThreadRootId: root,
+  color: color,
 );
+
+Future<(ThreadPanels, PanelManager)> _panels(Chat chat, ArchiveReader archive) async {
+  final panelManager = PanelManager(vsync: const TestVSync(), markDirty: () {}, isMounted: () => true);
+  addTearDown(panelManager.dispose);
+  final tab = TabController(length: 3, vsync: const TestVSync());
+  addTearDown(tab.dispose);
+  final panels = ThreadPanels(
+    panelManager: panelManager,
+    chat: chat,
+    threadsTab: () => tab,
+    composer: _FakeComposer(),
+    messageBuilder: _FakeBuilder(),
+    userSheets: _FakeUserSheets(),
+    menus: MessageMenus(
+      findThreadRoot: (_) => null,
+      showThreadView: (_) async {},
+      startReply: (_) {},
+      canModerate: (_) => false,
+      pinMessage: (_, _) {},
+      deleteMessage: (_, _) {},
+    ),
+    selectedChannel: () => 'test',
+    isMounted: () => true,
+    markDirty: () {},
+    switchChannelTo: (_) {},
+    showNotice: (_) {},
+    showTimestamps: () => false,
+    timestampFormat: () => 'HH:mm',
+    chatFontSize: () => 14,
+    checkeredMessages: () => false,
+    highlightOpacity: () => 0.6,
+    lineSeparator: () => false,
+    sharedChatMode: () => 'spotlight',
+    namePaintService: () => null,
+    copyMessage: (_) {},
+    strings: () => lookupAppLocalizations(const Locale('en')),
+    archiveReader: archive,
+  );
+  addTearDown(panels.dispose);
+  return (panels, panelManager);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -58,44 +109,8 @@ void main() {
     final reply = _msg('c1', parent: 'r1', root: 'r1', text: 'reply');
     channel.threads.index([root, reply], lookupRoot: channel.messages.byId);
 
-    final panelManager = PanelManager(vsync: const TestVSync(), markDirty: () {}, isMounted: () => true);
-    addTearDown(panelManager.dispose);
-    final tab = TabController(length: 3, vsync: const TestVSync());
-    addTearDown(tab.dispose);
     final archive = _SlowArchive();
-    final panels = ThreadPanels(
-      panelManager: panelManager,
-      chat: chat,
-      threadsTab: () => tab,
-      composer: _FakeComposer(),
-      messageBuilder: _FakeBuilder(),
-      userSheets: _FakeUserSheets(),
-      menus: MessageMenus(
-        findThreadRoot: (_) => null,
-        showThreadView: (_) async {},
-        startReply: (_) {},
-        canModerate: (_) => false,
-        pinMessage: (_, _) {},
-        deleteMessage: (_, _) {},
-      ),
-      selectedChannel: () => 'test',
-      isMounted: () => true,
-      markDirty: () {},
-      switchChannelTo: (_) {},
-      showNotice: (_) {},
-      showTimestamps: () => false,
-      timestampFormat: () => 'HH:mm',
-      chatFontSize: () => 14,
-      checkeredMessages: () => false,
-      highlightOpacity: () => 0.6,
-      lineSeparator: () => false,
-      sharedChatMode: () => 'spotlight',
-      namePaintService: () => null,
-      copyMessage: (_) {},
-      strings: () => lookupAppLocalizations(const Locale('en')),
-      archiveReader: archive,
-    );
-    addTearDown(panels.dispose);
+    final (panels, panelManager) = await _panels(chat, archive);
 
     // A reply landing while the panel is closed waits for the open: a closed
     // panel takes no live rows.
@@ -138,5 +153,40 @@ void main() {
     panels.refreshOnData('test');
 
     expect(openList.map((m) => m.messageId), contains('c2'), reason: 'a live reply must reach the list the view holds');
+  });
+
+  test('a root restored from the archive keeps its color', () async {
+    final chat = Chat();
+    addTearDown(chat.dispose);
+    final channel = chat.ensure('test');
+    final reply = _msg('c1', parent: 'r1', root: 'r1', text: 'reply');
+    channel.receive(reply, maxMessages: 100, isSelected: true, ownLogin: 'me');
+
+    final archive = _RowsArchive([
+      _msg('r1', text: 'root', color: '#FF0000'),
+      _msg('c1', parent: 'r1', root: 'r1', text: 'reply'),
+    ]);
+    final (panels, panelManager) = await _panels(chat, archive);
+    await panels.showThreadView(reply);
+    await Future<void>.delayed(Duration.zero);
+
+    final rootRow = panelManager.threadMessages.where((m) => m.messageId == 'r1').single;
+    expect(rootRow.color, '#FF0000', reason: 'the archive root row carries the sender color');
+  });
+
+  test('a root known only from a reply keeps the default color', () async {
+    final chat = Chat();
+    addTearDown(chat.dispose);
+    final channel = chat.ensure('test');
+    final reply = _msg('c1', parent: 'r1', root: 'r1', text: 'reply');
+    channel.receive(reply, maxMessages: 100, isSelected: true, ownLogin: 'me');
+
+    final archive = _RowsArchive([_msg('c1', parent: 'r1', root: 'r1', text: 'reply')]);
+    final (panels, panelManager) = await _panels(chat, archive);
+    await panels.showThreadView(reply);
+    await Future<void>.delayed(Duration.zero);
+
+    final rootRow = panelManager.threadMessages.where((m) => m.messageId == 'r1').single;
+    expect(rootRow.color, isNull, reason: 'no invented color for an unknown sender');
   });
 }

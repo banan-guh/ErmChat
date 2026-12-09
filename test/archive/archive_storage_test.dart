@@ -2444,8 +2444,8 @@ void main() {
       expect(hits, 2, reason: 'a rewritten location names the wrong row');
       expect(
         [for (final m in await _reader(store).threadRows(_channel, _id(10))) m.messageId],
-        [_id(11), _id(12), _id(13)],
-        reason: 'the merged thread lost replies',
+        [_id(10), _id(11), _id(12), _id(13)],
+        reason: 'the merged thread lost its root or replies',
       );
       await store.close();
     });
@@ -2591,7 +2591,8 @@ void main() {
       expect(await store.threadBlocks(_channel, _id(9)), isEmpty);
       expect(
         [for (final m in await _reader(store).threadRows(_channel, _id(0))) m.messageId],
-        [for (var i = 1; i <= 7; i++) _id(i)],
+        [for (var i = 0; i <= 7; i++) _id(i)],
+        reason: 'the rekeyed thread keeps its root row and replies',
       );
       // Every recorded location names a referenced row.
       final kept = await databaseFactoryFfi.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
@@ -2993,8 +2994,13 @@ void main() {
       expect(roots, hasLength(2), reason: 'a swept database scanned again');
     });
 
-    test('a thread reads back its replies, oldest first', () async {
-      final (store, writer) = await _sealedReplies(_newPath());
+    test('a thread reads back its root and replies, oldest first', () async {
+      final store = await _open(_newPath());
+      final writer = _writer(store, sealCount: 4);
+      writer.add(_channel, _msg(0, login: 'root'));
+      for (var i = 1; i <= 8; i++) {
+        writer.add(_channel, _reply(i));
+      }
       writer.add(_channel, _msg(30, login: 'carol'));
       writer.add(
         _channel,
@@ -3007,9 +3013,10 @@ void main() {
       final rows = await _reader(store).threadRows(_channel, _id(0));
       expect(
         [for (final m in rows) m.messageId],
-        [for (var i = 1; i <= 8; i++) _id(i)],
-        reason: 'only this root, across both blocks, oldest first',
+        [_id(0), for (var i = 1; i <= 8; i++) _id(i)],
+        reason: 'the root row joins its replies, across blocks, oldest first',
       );
+      expect(rows.first.color, '#FF4500', reason: 'the root keeps its sender color');
       await store.close();
     });
   });

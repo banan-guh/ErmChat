@@ -82,7 +82,8 @@ List<List<ArchiveRow>?> decodeBlocks(List<Uint8List> blocks, [ArchiveRowFilter? 
 
 bool _rowMatches(ArchiveRow r, ArchiveRowFilter f) {
   if (f.threadRoot != null) {
-    return (r.threadRootId ?? r.replyParentId) == f.threadRoot;
+    // The root row rides along so its color and badges reach the panel.
+    return r.messageId == f.threadRoot || (r.threadRootId ?? r.replyParentId) == f.threadRoot;
   }
   if (f.fromMs != null && r.timestampMs < f.fromMs!) return false;
   if (f.toMs != null && r.timestampMs > f.toMs!) return false;
@@ -212,7 +213,8 @@ class ArchiveReader {
       });
 
   /// Replies to [rootId] in [channel] from the blocks the thread index
-  /// lists, oldest first. Damaged blocks are skipped.
+  /// lists, oldest first. The root row joins when its block holds a reply.
+  /// Damaged blocks are skipped.
   Future<List<TwitchMessage>> threadRows(String channel, String rootId) =>
       _with(const <TwitchMessage>[], (store) async {
         final keys = await store.threadBlocks(channel, rootId);
