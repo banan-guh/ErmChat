@@ -62,6 +62,14 @@ Spawn one when the search is open-ended and multi-round, when only a broad answe
 
 ## Good practice
 
+Do local, reversible edits the user clearly asks for. If intent is unclear, ask. Get permission only for remote, destructive or expensive actions.
+
+Run anything over 10 seconds in the background and keep working. Most calls take under a second.
+
+`flutter test` prints one line per test and ends with `MM:SS +N: All tests passed!` or `Some tests failed.` Keep it out of context: pipe through `tail -20`, grep `\[E\]` or `failed` for errors, and read `tail -1` for the time.
+
+For deep searches, long sleeps or heavy actions, find a cheaper path first. Size the timeout to the job: 5-10 seconds for a fast command, about 90 seconds for a test, never a blanket 5 minutes.
+
 Before claiming done: `dart format` the changed files (never `.`), `flutter analyze`, and run the tests that cover the change. Do not run `flutter run` unless the user explicitly asks. `flutter test` takes about a minute. Minimal diffs, match surrounding style, no drive-by refactors. Keep TODO.md markers current (`x` finished, `+` finished untested, `-` skip, `*` pay attention).
 
 ## Notes
