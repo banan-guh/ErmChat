@@ -66,7 +66,7 @@ class TwitchLoginPage extends StatefulWidget {
   static Future<void> clearSession() => WebViewCookieManager().clearCookies();
 
   /// The shared jar's twitch.tv cookies, or null when it holds none. Read
-  /// before a switch to keep the leaving account's session current.
+  /// before the jar swap to keep the leaving account's session current.
   static Future<String?> captureSession() async {
     final pairs = await _readJar();
     return pairs.isEmpty ? null : _join(pairs);

@@ -235,25 +235,25 @@ class _AccountScreenState extends State<AccountScreen> {
     });
   }
 
-  /// Saves the active account's live jar over its snapshot. Returns the
-  /// session to put back after a cancelled add, or the saved one when the jar
-  /// is empty.
-  Future<String?> _captureActiveSession() async {
+  /// Saves the live jar over [account]'s snapshot (the active account by
+  /// default). Returns the session to put back after a cancelled add, or that
+  /// account's saved one when the jar is empty.
+  Future<String?> _captureActiveSession([TwitchAccount? account]) async {
     final sw = Stopwatch()..start();
-    final active = widget.twitchAuth.activeAccount;
-    if (active == null) return null;
+    final target = account ?? widget.twitchAuth.activeAccount;
+    if (target == null) return null;
     try {
       final live = await TwitchLoginPage.captureSession().timeout(const Duration(seconds: 3), onTimeout: () => null);
       debugPrint('[account] capture session=${sw.elapsedMilliseconds}ms hit=${live != null}');
       if (live != null) {
-        await widget.twitchAuth.setWebCookies(active.login, live);
+        await widget.twitchAuth.setWebCookies(target.login, live);
         debugPrint('[account] capture save total=${sw.elapsedMilliseconds}ms');
         return live;
       }
     } catch (e) {
       logDebug('[Account] web session capture failed: $e');
     }
-    return active.webCookies;
+    return target.webCookies;
   }
 
   // Puts the active account's web session in the WebView jar once the
@@ -375,15 +375,15 @@ class _AccountScreenState extends State<AccountScreen> {
   // while anonymous), so sync it back to the auth state when no login flow
   // is in progress.
   Future<void> _switchAccount(Future<void> Function() switchOp) async {
-    final left = widget.twitchAuth.activeAccount?.login;
-    // Keep the leaving account's session current, so switching back restores
-    // the live one instead of the snapshot taken at login.
-    if (left != null) await _captureActiveSession();
+    // Capture the leaving account up front: the active account is the new one
+    // once the optimistic switch lands.
+    final left = widget.twitchAuth.activeAccount;
     try {
       await switchOp();
     } catch (_) {
       // The save failed after the optimistic apply; auth already reverted
-      // to the stored account, so re-sync the screen and say so.
+      // to the stored account, so re-sync the screen and say so. The jar is
+      // left alone, the leaving account keeps its saved session.
       if (!mounted) return;
       if (_settled) {
         _syncToAuth();
@@ -394,10 +394,17 @@ class _AccountScreenState extends State<AccountScreen> {
       return;
     }
     if (!mounted) return;
+    final target = widget.twitchAuth.activeAccount?.login;
     // The tap changed nothing (already-active account): skip the session
     // swap and the re-resolve below.
-    if (widget.twitchAuth.activeAccount?.login == left) return;
-    await _followSession(left);
+    if (target == left?.login) return;
+    // Let the new account paint before the jar reads block the main thread.
+    // The shared jar still holds the leaving account's cookies here.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || widget.twitchAuth.activeAccount?.login != target) return;
+    if (left != null) await _captureActiveSession(left);
+    if (!mounted) return;
+    await _followSession(left?.login);
     if (!mounted) return;
     if (_settled) {
       _syncToAuth();

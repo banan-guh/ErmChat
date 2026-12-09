@@ -1,6 +1,41 @@
 import 'package:http/http.dart' as http;
+import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
 import 'widget_test_harness.dart';
+
+/// Records the shared WebView jar calls and serves [_liveJar] as its content.
+class _FakeCookieJar extends PlatformWebViewCookieManager {
+  _FakeCookieJar(super.params) : super.implementation();
+
+  @override
+  Future<List<WebViewCookie>> getCookies(Uri url) async {
+    _jarCalls.add('get ${url.host}');
+    final jar = _liveJar;
+    if (jar == null) return const [];
+    final at = jar.indexOf('=');
+    return [WebViewCookie(name: jar.substring(0, at), value: jar.substring(at + 1), domain: '.twitch.tv')];
+  }
+
+  @override
+  Future<bool> clearCookies() async {
+    _jarCalls.add('clear');
+    return true;
+  }
+
+  @override
+  Future<void> setCookie(WebViewCookie cookie) async {
+    _jarCalls.add('set ${cookie.name}=${cookie.value}');
+  }
+}
+
+class _FakeWebViewPlatform extends WebViewPlatform {
+  @override
+  PlatformWebViewCookieManager createPlatformCookieManager(PlatformWebViewCookieManagerCreationParams params) =>
+      _FakeCookieJar(params);
+}
+
+final _jarCalls = <String>[];
+String? _liveJar;
 
 /// Secure storage whose writes always fail, for the failed-switch test.
 /// Reads see nothing; deletes succeed.
@@ -114,6 +149,9 @@ void main() {
 
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
+    WebViewPlatform.instance = _FakeWebViewPlatform();
+    _liveJar = null;
+    _jarCalls.clear();
   });
 
   Widget wrapAccountScreen(TwitchAuth auth) {
@@ -187,11 +225,62 @@ void main() {
     }
   }
 
+  testWidgets('a switch notifies before it touches the cookie jar', (tester) async {
+    final auth = TwitchAuth();
+    auth.setCredentials(accessToken: 'token_a', webCookies: 'auth-token=alice_saved');
+    auth.setUser('alice', '111');
+    auth.setCredentials(accessToken: 'token_b', webCookies: 'auth-token=bob_saved');
+    auth.setUser('bob', '222');
+    _liveJar = 'auth-token=bob_live';
+
+    var notifies = 0;
+    var jarCallsAtNotify = -1;
+    auth.addListener(() {
+      notifies++;
+      jarCallsAtNotify = _jarCalls.length;
+    });
+
+    await tester.pumpWidget(wrapAccountScreen(auth));
+    await tester.pump();
+    _jarCalls.clear();
+    notifies = 0;
+
+    await tester.tap(find.text('alice', skipOffstage: false));
+    // The switch painted nothing yet, but it must have notified with the jar
+    // untouched: the cookie work waits for the frame.
+    expect(notifies, 1, reason: 'the switch did not notify synchronously');
+    expect(jarCallsAtNotify, 0, reason: 'the jar was read before the switch notified');
+    expect(_jarCalls, isEmpty, reason: 'the jar was read before the switch frame');
+
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    expect(auth.login, 'alice');
+    expect(
+      auth.accounts.firstWhere((a) => a.login == 'bob').webCookies,
+      'auth-token=bob_live',
+      reason: 'the live jar was not saved to the leaving account',
+    );
+    expect(
+      auth.accounts.firstWhere((a) => a.login == 'alice').webCookies,
+      'auth-token=alice_saved',
+      reason: 'the captured jar was saved to the new account',
+    );
+    expect(_jarCalls, contains('set auth-token=alice_saved'));
+  });
+
   testWidgets('saved and anonymous account switches preserve isolation', (WidgetTester tester) async {
     final auth = twoAccounts();
     await tester.pumpWidget(wrapAccountScreen(auth));
     await tester.pump();
     expect(auth.login, 'bob');
+
+    // Re-tapping the active account is a no-op: no jar reads or swaps.
+    await tester.tap(find.text('bob', skipOffstage: false));
+    await tester.pump();
+    await tester.pump();
+    expect(_jarCalls, isEmpty, reason: 'an active-account tap touched the jar');
 
     await tester.tap(find.text('alice', skipOffstage: false));
     await tester.pump();
@@ -239,6 +328,7 @@ void main() {
     await tester.pump();
     expect(auth.login, 'alice', reason: 'failed save restores the account');
     expect(auth.accessToken, 'token_a');
+    expect(_jarCalls, isEmpty, reason: 'a failed switch touched the leaving cookie jar');
     expect(find.text('Active', skipOffstage: false), findsOneWidget);
     expect(find.text("Couldn't switch accounts. Reverted.", skipOffstage: false), findsOneWidget);
   });
