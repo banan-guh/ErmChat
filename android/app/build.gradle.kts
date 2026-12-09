@@ -1,4 +1,4 @@
-import com.android.build.gradle.internal.api.ApkVariantOutputImpl
+import com.android.build.api.variant.FilterConfiguration
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -124,15 +124,19 @@ android {
 }
 
 // F-Droid version code scheme for split APKs: build number * 10 + ABI, so
-// every release outranks every ABI of the one before. Overrides Flutter's
-// ABI * 1000 + build number, which registers first.
+// every release outranks every ABI of the one before. Flutter 3.50 sets
+// abiOffset * 1000 + build in its own onVariants callback, so set ours in
+// onVariants too, from the un-offset flutter.versionCode.
 val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
-android.applicationVariants.configureEach {
-    val variant = this
-    variant.outputs.forEach { output ->
-        val abiVersionCode = abiCodes[output.filters.find { it.filterType == "ABI" }?.identifier]
-        if (abiVersionCode != null) {
-            (output as ApkVariantOutputImpl).versionCodeOverride = variant.versionCode * 10 + abiVersionCode
+androidComponents {
+    onVariants { variant ->
+        val baseVersionCode = flutter.versionCode
+        variant.outputs.forEach { output ->
+            val abi = output.filters.find {
+                it.filterType == FilterConfiguration.FilterType.ABI
+            }?.identifier
+            val abiVersionCode = abiCodes[abi] ?: return@forEach
+            output.versionCode.set(baseVersionCode * 10 + abiVersionCode)
         }
     }
 }
