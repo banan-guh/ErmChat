@@ -689,17 +689,12 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     return rowColor;
   }
 
-  /// The row's opacity: deleted rows fade, backfill stays lighter, and shared-chat fade dims
-  /// foreign messages on top.
+  /// The row's opacity: deleted rows fade, and shared-chat fade dims foreign
+  /// messages on top.
   double _rowFade(bool deleted) {
     final msg = widget.message;
     var fade = 1.0;
-    if (deleted) {
-      if (widget.fadeDeleted) fade = 0.35;
-    } else if (msg.isBackfill) {
-      // Backfill: less faded than deletion so catch-up messages stay distinct.
-      fade = 0.5;
-    }
+    if (deleted && widget.fadeDeleted) fade = 0.35;
     // Shared-chat fade mode: dim foreign messages.
     if (widget.sharedChatMode == 'fade' && msg.sourceBroadcasterId != null && !msg.isSystem) {
       fade *= 0.55;

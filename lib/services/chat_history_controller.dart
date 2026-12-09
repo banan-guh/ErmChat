@@ -424,7 +424,7 @@ class ChatHistoryController {
       if (!chat.contains(channel)) return;
       final existing = chat.channelFor(channel)?.messages;
       if (existing == null || history.isEmpty) return;
-      // Reconnect backfill renders greyed out, distinct from live chat.
+      // Reconnect backfill stays marked, so TTS skips it.
       for (final msg in history) {
         msg.isBackfill = true;
       }

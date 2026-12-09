@@ -70,7 +70,8 @@ class TwitchMessage {
   DateTime? deletedAt;
   final bool isHistory;
 
-  /// Backfilled from history after a reconnect gap; UI greys these out.
+  /// Backfilled from history after a reconnect gap. Persisted with the row and
+  /// skipped by TTS.
   bool isBackfill;
   String? replyToParentId;
   final String? replyToUser;
