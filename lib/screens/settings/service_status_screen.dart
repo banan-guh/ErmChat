@@ -85,21 +85,16 @@ class _ServiceStatusScreenState extends ConsumerState<ServiceStatusScreen> {
     if (mounted) setState(() => _probing = false);
   }
 
-  /// Acked/sent subscription counts plus how long ago the last event arrived.
-  /// A gap between intended and sent shows a capped or dead write.
+  /// Last event age while healthy, otherwise the subscription counts.
+  /// Acked below sent means a capped or dead subscription write.
   String _sevenTvDetail(AppLocalizations l, SevenTvEventClient client) {
     final acked = client.subscriptionAckCount;
     final sent = client.subscriptionSentCount;
-    if (client.isConnected) {
-      final missing = client.missingSubscriptionCount;
-      if (missing > 0) {
-        return l.serviceSubsMissing(acked, sent, missing);
-      }
-    }
-    final subs = l.serviceSubs(acked, sent);
+    if (!client.isConnected) return l.serviceSubs(acked, sent);
+    final missing = client.missingSubscriptionCount;
+    if (missing > 0) return l.serviceSubsMissing(acked, sent, missing);
     final last = client.lastDispatch;
-    final event = last == null ? l.serviceNoEvents : l.serviceLastEvent(_compactAge(DateTime.now().difference(last)));
-    return '$subs - $event';
+    return last == null ? l.serviceNoEvents : l.serviceLastEvent(_compactAge(DateTime.now().difference(last)));
   }
 
   String _compactAge(Duration age) {
@@ -110,18 +105,64 @@ class _ServiceStatusScreenState extends ConsumerState<ServiceStatusScreen> {
     return '${age.inDays}d';
   }
 
+  /// Rows that matter to this user. EventSub needs an account, and PubSub
+  /// stays quiet until a channel asks for it.
+  List<Widget> _connectionRows(AppLocalizations l, ChatConnectionManager manager, bool signedIn) {
+    final services = manager.config.services;
+    final eventSub = services.eventSub;
+    final pubSub = services.pubSub;
+    final sevenTv = services.sevenTvClient;
+    return [
+      _StatusRow(
+        name: 'Chat',
+        status: _connectionState(
+          l,
+          connected: manager.isChatPipeConnected,
+          connecting: manager.connectPhase == ChatPhase.connecting,
+          reconnecting: manager.connectPhase == ChatPhase.reconnecting,
+        ),
+        detail: l.serviceChannels(manager.config.chat.names.length),
+      ),
+      if (signedIn)
+        _StatusRow(
+          name: 'EventSub',
+          status: _connectionState(
+            l,
+            connected: eventSub.isConnected,
+            reconnecting: eventSub.isReconnecting,
+            stale: eventSub.isStale,
+          ),
+        ),
+      if (pubSub != null && (pubSub.isConnected || pubSub.isReconnecting))
+        _StatusRow(
+          name: 'PubSub',
+          status: _connectionState(
+            l,
+            connected: pubSub.isConnected,
+            reconnecting: pubSub.isReconnecting,
+            stale: pubSub.isStale,
+          ),
+        ),
+      if (sevenTv != null && sevenTv.enabled)
+        _StatusRow(
+          name: '7TV events',
+          status: _connectionState(
+            l,
+            connected: sevenTv.isConnected,
+            reconnecting: sevenTv.isReconnecting,
+            stale: sevenTv.isStale,
+          ),
+          detail: _sevenTvDetail(l, sevenTv),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(twitchAuthTickProvider);
     final signedIn = ref.read(twitchAuthProvider).accessToken != null;
     final manager = ref.watch(chatPipelineProvider);
-    final services = manager.config.services;
     final l = context.l10n;
-    final irc = services.irc;
-    final read = services.ircRead;
-    final eventSub = services.eventSub;
-    final pubSub = services.pubSub;
-    final sevenTv = services.sevenTvClient;
 
     return SettingsPage(
       title: Text(l.serviceStatus),
@@ -137,56 +178,43 @@ class _ServiceStatusScreenState extends ConsumerState<ServiceStatusScreen> {
       body: ListView(
         children: [
           SettingsSectionHeader(l.serviceConnections),
-          _ConnectionRow(
-            name: 'Chat',
-            detail: l.serviceChannels(manager.config.chat.names.length),
-            connected: manager.isChatPipeConnected,
-            reconnecting: manager.connectPhase == ChatPhase.reconnecting,
-          ),
-          _ConnectionRow(
-            name: 'Chat read',
-            connected: read.isConnected,
-            reconnecting: read.isReconnecting || read.isDialing,
-          ),
-          _ConnectionRow(
-            name: 'Chat write',
-            connected: irc.isConnected,
-            reconnecting: irc.isReconnecting || irc.isDialing,
-          ),
-          _ConnectionRow(
-            name: 'EventSub',
-            connected: eventSub.isConnected,
-            reconnecting: eventSub.isReconnecting,
-            stale: eventSub.isStale,
-          ),
-          _ConnectionRow(
-            name: 'PubSub',
-            connected: pubSub?.isConnected ?? false,
-            reconnecting: pubSub?.isReconnecting ?? false,
-            stale: pubSub?.isStale ?? false,
-            enabled: pubSub != null,
-          ),
-          _ConnectionRow(
-            name: '7TV events',
-            detail: sevenTv != null && sevenTv.enabled ? _sevenTvDetail(l, sevenTv) : null,
-            connected: sevenTv?.isConnected ?? false,
-            reconnecting: sevenTv?.isReconnecting ?? false,
-            stale: sevenTv?.isStale ?? false,
-            enabled: sevenTv != null && sevenTv.enabled,
-          ),
+          ..._connectionRows(l, manager, signedIn),
           SettingsSectionHeader(l.serviceServers),
           for (final endpoint in _endpoints)
-            _ProbeRow(
-              endpoint: endpoint,
-              result: _results[endpoint.name],
-              probing: _probing,
-              enabled: !endpoint.auth || signedIn,
-              onProbe: () => _probe(endpoint),
+            _StatusRow(
+              name: endpoint.name,
+              status: _probeState(l, _results[endpoint.name], enabled: !endpoint.auth || signedIn),
             ),
         ],
       ),
     );
   }
+}
+
+enum _Tone { good, warn, bad, idle }
+
+typedef _Status = ({_Tone tone, String label});
+
+_Status _connectionState(
+  AppLocalizations l, {
+  required bool connected,
+  required bool reconnecting,
+  bool connecting = false,
+  bool stale = false,
+}) {
+  if (connected && stale) return (tone: _Tone.warn, label: l.serviceStale);
+  if (connected) return (tone: _Tone.good, label: l.connected);
+  if (connecting) return (tone: _Tone.warn, label: l.connectingHint);
+  if (reconnecting) return (tone: _Tone.warn, label: l.reconnectingHint);
+  return (tone: _Tone.bad, label: l.statusDisconnected);
+}
+
+_Status _probeState(AppLocalizations l, _ProbeResult? result, {required bool enabled}) {
+  if (!enabled) return (tone: _Tone.idle, label: l.serviceSignInRequired);
+  if (result == null) return (tone: _Tone.idle, label: '');
+  if (!result.ok) return (tone: _Tone.bad, label: '${l.servicePingFailed} · ${result.ms}ms');
+  final tone = result.status! < 400 ? _Tone.good : _Tone.warn;
+  return (tone: tone, label: 'HTTP ${result.status} · ${result.ms}ms');
 }
 
 class _Endpoint {
@@ -206,105 +234,28 @@ class _ProbeResult {
   bool get ok => status != null;
 }
 
-class _ConnectionRow extends StatelessWidget {
-  const _ConnectionRow({
-    required this.name,
-    required this.connected,
-    required this.reconnecting,
-    this.stale = false,
-    this.enabled = true,
-    this.detail,
-  });
+class _StatusRow extends StatelessWidget {
+  const _StatusRow({required this.name, required this.status, this.detail});
 
   final String name;
-  final bool connected;
-  final bool reconnecting;
-  final bool stale;
-  final bool enabled;
+  final _Status status;
   final String? detail;
 
   @override
   Widget build(BuildContext context) {
-    final l = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
-    final state = !enabled
-        ? l.serviceOffline
-        : connected
-        ? stale
-              ? '${l.connected} · ${l.serviceStale}'
-              : l.connected
-        : reconnecting
-        ? l.statusReconnecting
-        : l.statusDisconnected;
-    final color = !enabled
-        ? scheme.onSurfaceVariant
-        : connected
-        ? (stale ? Colors.orange : Colors.green)
-        : reconnecting
-        ? Colors.orange
-        : scheme.error;
+    final theme = Theme.of(context);
+    final color = switch (status.tone) {
+      _Tone.good => Colors.green,
+      _Tone.warn => Colors.orange,
+      _Tone.bad => theme.colorScheme.error,
+      _Tone.idle => theme.colorScheme.onSurfaceVariant,
+    };
     return ListTile(
-      leading: Icon(Icons.circle, size: 12, color: color),
+      dense: true,
+      leading: Icon(Icons.circle, size: 10, color: color),
       title: Text(name),
       subtitle: detail == null ? null : Text(detail!, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Text(state, style: TextStyle(color: color)),
-    );
-  }
-}
-
-class _ProbeRow extends StatelessWidget {
-  const _ProbeRow({
-    required this.endpoint,
-    required this.result,
-    required this.probing,
-    required this.enabled,
-    required this.onProbe,
-  });
-
-  final _Endpoint endpoint;
-  final _ProbeResult? result;
-  final bool probing;
-  final bool enabled;
-  final VoidCallback onProbe;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final theme = Theme.of(context);
-    final status = result?.status;
-    final failed = result != null && !result!.ok;
-    final color = !enabled
-        ? theme.colorScheme.onSurfaceVariant
-        : status == null
-        ? failed
-              ? theme.colorScheme.error
-              : theme.colorScheme.onSurfaceVariant
-        : status < 400
-        ? Colors.green
-        : Colors.orange;
-    final detail = !enabled
-        ? l.serviceSignInRequired
-        : result == null
-        ? null
-        : failed
-        ? '${l.servicePingFailed} · ${result!.ms}ms'
-        : 'HTTP $status · ${result!.ms}ms';
-    return ListTile(
-      leading: Icon(Icons.dns_outlined, color: color),
-      title: Text(endpoint.name),
-      subtitle: Text(endpoint.url, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (detail != null) Text(detail, style: theme.textTheme.bodySmall),
-          if (enabled)
-            IconButton(
-              icon: const Icon(Icons.network_ping),
-              tooltip: l.servicePing,
-              onPressed: probing ? null : onProbe,
-            ),
-        ],
-      ),
+      trailing: status.label.isEmpty ? null : Text(status.label, style: theme.textTheme.bodySmall),
     );
   }
 }
