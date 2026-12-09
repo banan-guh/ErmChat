@@ -368,6 +368,41 @@ void main() {
     );
   });
 
+  testWidgets('a slow identity lookup cannot name the old account', (tester) async {
+    final auth = TwitchAuth();
+    auth.setCredentials(accessToken: 'token_a');
+    auth.setUser('alice', '111');
+    final pending = Completer<http.Response>();
+    final api = TwitchApi(
+      client: MockClient((request) async {
+        if (request.url.path == '/helix/users') return pending.future;
+        return http.Response('{}', 200);
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: AccountScreen(twitchAuth: auth, twitchApi: api),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Connected as alice', skipOffstage: false), findsOneWidget);
+
+    // A new credential lands while the old lookup is still in flight.
+    auth.setCredentials(accessToken: 'token_b');
+    await tester.pump();
+    pending.complete(http.Response('{"data":[{"id":"111","login":"alice"}]}', 200));
+    await tester.pump();
+
+    expect(
+      find.text('Connected as alice', skipOffstage: false),
+      findsNothing,
+      reason: 'a lookup for the replaced token named the old account',
+    );
+    expect(find.text('Connected', skipOffstage: false), findsOneWidget);
+    expect(auth.login, isNull, reason: 'the stale lookup was applied to the active account');
+  });
+
   testWidgets('Disconnect asks for confirmation and falls back to login', (WidgetTester tester) async {
     {
       final auth = twoAccounts();

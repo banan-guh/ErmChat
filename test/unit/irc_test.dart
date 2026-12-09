@@ -2251,6 +2251,48 @@ void main() {
       });
     });
 
+    test('a connect corrects a stale session login before announcing', () async {
+      final irc = _RecordingIrc();
+      final readConn = _NoopIrcRead();
+      final auth = TwitchAuth();
+      auth.setCredentials(accessToken: 'token_a');
+      auth.setUser('alice', '111');
+      auth.setCredentials(accessToken: 'token_b');
+      auth.setUser('bob', '222');
+
+      late final ChatConnectionManager conn;
+      final chat = Chat(
+        systemText: (line) => line == SystemLine.signedIn ? 'as ${conn.config.session.login}' : line.name,
+      );
+      addTearDown(chat.dispose);
+      conn = _makeReconnectConn(
+        eventSub: _NoopEventSub(),
+        irc: irc,
+        ircRead: readConn,
+        auth: auth,
+        chat: chat,
+        channels: const ['test'],
+        // Pipeline identity left on the previous account.
+        currentUserLogin: 'alice',
+        onReconnected: () {},
+        onConnStatus: (c, s) => chat.addConnStatus(c, s, maxMessages: 100),
+        client: http_testing.MockClient((request) async => stub(request)),
+      );
+      await conn.connect();
+
+      expect(conn.config.session.login, 'bob', reason: 'the stale session overrode the active account');
+      expect(irc.username, 'bob', reason: 'sockets dialed the old login');
+      readConn.confirmJoin('test');
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        chat.channelFor('test')!.messages.items.first.text,
+        'as bob',
+        reason: 'the connect row named the stale session login',
+      );
+
+      conn.dispose();
+    });
+
     test('hourly validation ignores a concurrent Helix 401', () {
       fakeAsync((async) {
         var validations = 0;

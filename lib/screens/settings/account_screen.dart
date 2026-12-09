@@ -37,6 +37,8 @@ class _AccountScreenState extends State<AccountScreen> {
   _AuthState _authState = _AuthState.idle;
   String? _authError;
   String? _connectedLogin;
+  // Credential [_connectedLogin] was resolved for; a new token drops it.
+  String? _connectedToken;
   TwitchApi? _ownApi;
   TwitchApi get _twitchApi => _ownApi ??= widget.twitchApi ?? TwitchApi();
 
@@ -54,12 +56,14 @@ class _AccountScreenState extends State<AccountScreen> {
     final auth = widget.twitchAuth;
     if (!auth.isConfigured) return;
     // Attribute the resolution to the credential it was made with so a slow
-    // result landing after an account switch is discarded (setUser).
+    // result landing after an account switch is discarded.
     final tokenAtStart = auth.accessToken;
     String? login;
     try {
       final user = await _twitchApi.getCurrentUser(auth);
       debugPrint('[account] resolve current user=${sw.elapsedMilliseconds}ms');
+      // Credential replaced mid-lookup: the answer belongs to another account.
+      if (auth.accessToken != tokenAtStart) return;
       login = user?['login'];
       if (login != null && login.isNotEmpty) {
         // Keep the saved account's avatar fresh on every resolution.
@@ -68,8 +72,11 @@ class _AccountScreenState extends State<AccountScreen> {
     } catch (_) {
       login = null;
     }
-    if (!mounted) return;
-    setState(() => _connectedLogin = login);
+    if (!mounted || auth.accessToken != tokenAtStart) return;
+    setState(() {
+      _connectedLogin = login;
+      _connectedToken = tokenAtStart;
+    });
   }
 
   @override
@@ -285,6 +292,7 @@ class _AccountScreenState extends State<AccountScreen> {
       _authState = configured ? _AuthState.success : _AuthState.idle;
       _authError = null;
       _connectedLogin = null;
+      _connectedToken = null;
     });
     if (configured) {
       _loadConnectedLogin();
@@ -521,7 +529,11 @@ class _AccountScreenState extends State<AccountScreen> {
           ListenableBuilder(
             listenable: widget.twitchAuth,
             builder: (context, _) {
-              final login = widget.twitchAuth.login ?? _connectedLogin;
+              final auth = widget.twitchAuth;
+              // The active identity always wins; the resolved fallback only
+              // applies while it still belongs to the active credential.
+              final fallback = auth.accessToken != null && _connectedToken == auth.accessToken ? _connectedLogin : null;
+              final login = auth.login ?? fallback;
               return Text(login != null ? context.l10n.connectedAs(login) : context.l10n.connected);
             },
           ),

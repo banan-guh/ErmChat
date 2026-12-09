@@ -390,10 +390,19 @@ class ChatLifecycle {
       liveness.startWatchdog();
       sevenTvClient?.connect();
 
-      // Cached account skips the Helix lookup; expired stays anonymous.
+      // Cached account skips the Helix lookup; expired stays anonymous. Auth
+      // owns the active account, so a session left on another login follows it
+      // before any socket dials or a connect row names the old user.
       final expired = auth.isActiveExpired;
-      if (session.login == null && !expired && auth.login != null && auth.userId != null) {
-        session.apply(auth.login, userId: auth.userId);
+      final authLogin = auth.login;
+      final sessionLogin = session.login;
+      if (!expired && authLogin != null) {
+        final changed = sessionLogin != null && sessionLogin.toLowerCase() != authLogin.toLowerCase();
+        // A stale session follows auth even without a resolved user id; a
+        // cold session waits for one so the Helix lookup can fill it.
+        if (changed || (sessionLogin == null && auth.userId != null)) {
+          session.apply(authLogin, userId: auth.userId);
+        }
       }
 
       // EventSub needs no credentials: connects in parallel; only IRC waits.
