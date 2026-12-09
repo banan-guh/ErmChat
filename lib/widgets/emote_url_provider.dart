@@ -256,6 +256,47 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   /// How often the shared stall check runs.
   static const Duration _stallCheck = Duration(seconds: 2);
 
+  /// Monotonic clock for stall accounting. Time spent backgrounded is
+  /// subtracted, so a pause never reads as a stalled emote.
+  static final Stopwatch _stallWatch = Stopwatch()..start();
+  static int _stallPausedUs = 0;
+  static int? _stallPausedAtUs;
+
+  /// Raw clock reader, replaceable in tests.
+  @visibleForTesting
+  static int Function() debugNowUs = () => _stallWatch.elapsedMicroseconds;
+
+  static int get _activeUs {
+    final now = debugNowUs();
+    final at = _stallPausedAtUs;
+    return (at ?? now) - _stallPausedUs;
+  }
+
+  /// Stall clock value with background time removed, for tests.
+  @visibleForTesting
+  static int get debugActiveUs => _activeUs;
+
+  /// Stops the stall clock; call when the app backgrounds.
+  static void pauseStallClock() {
+    _stallPausedAtUs ??= debugNowUs();
+  }
+
+  /// Restarts the stall clock, excluding the paused gap.
+  static void resumeStallClock() {
+    final at = _stallPausedAtUs;
+    if (at == null) return;
+    _stallPausedUs += debugNowUs() - at;
+    _stallPausedAtUs = null;
+  }
+
+  /// Restores the real clock, for tests.
+  @visibleForTesting
+  static void debugResetStallClock() {
+    debugNowUs = () => _stallWatch.elapsedMicroseconds;
+    _stallPausedUs = 0;
+    _stallPausedAtUs = null;
+  }
+
   /// Arms or stops [EmoteUrlProvider._stallWatchdog] for the current listeners.
   static void _syncStallWatchdog() {
     final watch = _liveByUrl.values.any((c) => !c._disposed && c._visible && c._wantsFrames);
@@ -270,7 +311,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   static void _checkStalls() {
     // Nothing renders while backgrounded; a parked stream is not stalled.
     if (!SchedulerBinding.instance.framesEnabled) return;
-    _checkStallsAt(DateTime.now().microsecondsSinceEpoch);
+    _checkStallsAt(_activeUs);
   }
 
   /// Stall check at [nowUs], split out so a test can drive the clock.
@@ -639,7 +680,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
 
   /// Records an emitted frame, logging recovery from a logged stall once.
   void _noteEmit() {
-    final nowUs = DateTime.now().microsecondsSinceEpoch;
+    final nowUs = EmoteUrlProvider._activeUs;
     if (_stallLogged) {
       _stallLogged = false;
       logDebug('[emote] recovered #$_id after=${_lastEmitUs == 0 ? 0 : (nowUs - _lastEmitUs) ~/ 1000}ms');
@@ -1064,7 +1105,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     if (_disposed || !hasListeners) return;
     EmoteUrlProvider._syncStallWatchdog();
     if (_lastEmitUs == 0 && _firstFrameSinceUs == 0) {
-      _firstFrameSinceUs = DateTime.now().microsecondsSinceEpoch;
+      _firstFrameSinceUs = EmoteUrlProvider._activeUs;
     }
     if (_isPlaying) return;
     // A fresh attach or resend gets its retries back.
@@ -1359,7 +1400,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     if (_inFlightDecodes >= _maxConcurrentDecodes) {
       if (!_awaitingSlot) {
         _awaitingSlot = true;
-        _awaitingSinceUs = DateTime.now().microsecondsSinceEpoch;
+        _awaitingSinceUs = EmoteUrlProvider._activeUs;
         _slotWaiters.add(this);
       }
       return;

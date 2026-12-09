@@ -102,6 +102,7 @@ class EmoteFrameRatePolicy with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      EmoteUrlProvider.resumeStallClock();
       if (!_adaptive && !_freezePaintsWhileIdle) return;
       _touch();
       if (_adaptive) {
@@ -112,6 +113,7 @@ class EmoteFrameRatePolicy with WidgetsBindingObserver {
       return;
     }
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden || state == AppLifecycleState.detached) {
+      EmoteUrlProvider.pauseStallClock();
       _saverTimer?.cancel();
       _saverTimer = null;
     }

@@ -158,5 +158,21 @@ void main() {
       expect(policy.fps, kActiveEmoteFps);
       policy.dispose();
     });
+
+    test('a background pause is excluded from the stall clock', () {
+      var rawUs = 1000;
+      EmoteUrlProvider.debugNowUs = () => rawUs;
+      addTearDown(EmoteUrlProvider.debugResetStallClock);
+      final policy = EmoteFrameRatePolicy(apply: (_) {}, freezePaints: (_) {});
+      addTearDown(policy.dispose);
+
+      expect(EmoteUrlProvider.debugActiveUs, 1000);
+      policy.didChangeAppLifecycleState(AppLifecycleState.paused);
+      rawUs = 60000;
+      expect(EmoteUrlProvider.debugActiveUs, 1000, reason: 'a paused app must not age the stall clock');
+      policy.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      rawUs = 61000;
+      expect(EmoteUrlProvider.debugActiveUs, 2000, reason: 'only foreground time counts');
+    });
   });
 }

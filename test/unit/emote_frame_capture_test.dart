@@ -600,7 +600,7 @@ void main() {
     }
     expect(EmoteUrlProvider.debugDecodeSlots, (3, 1), reason: 'three decodes hold the pool and one waits');
 
-    final nowUs = DateTime.now().microsecondsSinceEpoch;
+    final nowUs = EmoteUrlProvider.debugActiveUs;
     EmoteUrlProvider.debugCheckStalls(nowUs + 6000000);
     EmoteUrlProvider.debugCheckStalls(nowUs + 11000000);
 
