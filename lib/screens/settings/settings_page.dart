@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 // Shared settings shell: bottom SafeArea clears the transparent nav bar.
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   final Widget title;
   final List<Widget>? actions;
   final PreferredSizeWidget? bottom;
@@ -23,18 +23,37 @@ class SettingsPage extends StatelessWidget {
   });
 
   @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  // Resize only for a keyboard this page opened. A keyboard closing from the
+  // page below must not squeeze the body: it leaves a blank band where the
+  // departing IME was. Focus owns the page's own keyboard, so track that.
+  bool _keyboardOwner = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: title,
-        actions: actions,
-        bottom: bottom,
-        backgroundColor: appBarColor,
-        surfaceTintColor: appBarColor == null ? null : Colors.transparent,
-        scrolledUnderElevation: appBarColor == null ? null : 0,
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onFocusChange: (focused) {
+        if (focused != _keyboardOwner) setState(() => _keyboardOwner = focused);
+      },
+      child: Scaffold(
+        resizeToAvoidBottomInset: _keyboardOwner,
+        appBar: AppBar(
+          title: widget.title,
+          actions: widget.actions,
+          bottom: widget.bottom,
+          backgroundColor: widget.appBarColor,
+          surfaceTintColor: widget.appBarColor == null ? null : Colors.transparent,
+          scrolledUnderElevation: widget.appBarColor == null ? null : 0,
+        ),
+        body: SafeArea(top: false, bottom: true, child: widget.body),
+        floatingActionButton: widget.floatingActionButton,
       ),
-      body: SafeArea(top: false, bottom: true, child: body),
-      floatingActionButton: floatingActionButton,
     );
   }
 }
