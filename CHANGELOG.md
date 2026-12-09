@@ -1,4 +1,5 @@
-- general significant cpu / memory optimization
-- fixed some jumps when scrolling
-- reduced archive storage space
-- revamped emote backend
+- fix emote freeze
+- optimize emote performance
+- fixed archive regression
+- added theme icon color / monochrome
+- general ux fixes
