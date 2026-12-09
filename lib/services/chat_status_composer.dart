@@ -63,10 +63,10 @@ class ChatStatusComposer {
   bool _fetchScheduled = false;
   bool _disposed = false;
 
-  /// Stream metadata refresh. Room modes arrive instantly over ROOMSTATE; this
-  /// only re-reads titles, viewer counts and stream markers, so a slow cadence
-  /// keeps the radio cold between polls. Joins fetch immediately.
-  static const _chatStatusInterval = Duration(minutes: 5);
+  /// Stream metadata refresh for the splash's viewer count and elapsed time.
+  /// One batched get-streams request covers every joined channel every 30s,
+  /// and the IRC socket stays open while joined, so the radio is already warm.
+  static const _chatStatusInterval = Duration(seconds: 30);
 
   bool _isCurrent(String channel, int generation) => !_disposed && _statusGenerations[channel] == generation;
 

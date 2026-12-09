@@ -7,6 +7,7 @@ import 'package:ermchat/l10n/app_localizations_en.dart';
 import 'package:ermchat/services/chat_status_composer.dart';
 import 'package:ermchat/services/twitch_api.dart';
 import 'package:ermchat/services/twitch_auth.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -19,6 +20,8 @@ void main() {
   late List<Map<String, dynamic>> videos;
   late int status;
   late int videosStatus;
+  late int viewers;
+  late int streamPolls;
   late List<Completer<http.Response>>? streamRequests;
   late List<Completer<http.Response>>? videoRequests;
   late ChatStatusComposer composer;
@@ -40,6 +43,7 @@ void main() {
           requests.add(response);
           return response.future;
         }
+        streamPolls++;
         return http.Response(
           jsonEncode({
             'data': [?stream],
@@ -69,6 +73,7 @@ void main() {
     'title': 'Speedrun',
     'game_name': 'Zelda',
     'started_at': startedAt,
+    'viewer_count': viewers,
   };
 
   Future<void> poll([Duration after = const Duration(seconds: 30)]) async {
@@ -98,6 +103,8 @@ void main() {
     status = 200;
     videos = [];
     videosStatus = 200;
+    viewers = 0;
+    streamPolls = 0;
     streamRequests = null;
     videoRequests = null;
     archived.clear();
@@ -139,6 +146,29 @@ void main() {
       'ended s1 2026-10-13 12:01:30.000Z',
       'seen test s2 2026-10-13 13:00:00.000Z Speedrun Zelda',
     }, reason: 'the archive must get each stream and its end');
+  });
+
+  test('the splash refreshes viewers and elapsed time every 30s', () {
+    fakeAsync((async) {
+      viewers = 10;
+      stream = live('s1', '2026-10-13T10:59:30Z');
+      clockNow = DateTime.utc(2026, 10, 13, 12);
+      restart();
+      async.flushMicrotasks();
+
+      final info = chat.channelFor('test')!.info;
+      expect(streamPolls, 1);
+      expect(info.stream, allOf(contains('10 viewers'), contains('1h 0m')));
+
+      viewers = 12;
+      stream = live('s1', '2026-10-13T10:59:30Z');
+      clockNow = clockNow.add(const Duration(seconds: 30));
+      async.elapse(const Duration(seconds: 30));
+      async.flushMicrotasks();
+
+      expect(streamPolls, 2);
+      expect(info.stream, allOf(contains('12 viewers'), contains('1h 1m')));
+    });
   });
 
   test('an older offline poll cannot undo a newer live poll', () async {
