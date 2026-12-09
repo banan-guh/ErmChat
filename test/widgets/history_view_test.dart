@@ -1070,20 +1070,17 @@ void main() {
 
       expect(
         _tile('small-5'),
-        findsOneWidget,
-        reason: withLive ? 'live rows paint at once' : 'the first focused frame must not paint an empty page',
+        withLive ? findsOneWidget : findsNothing,
+        reason: withLive ? 'live rows paint at once' : 'an offstage page waits for focus',
       );
-      expect(
-        source.newestReads,
-        withLive ? 0 : 1,
-        reason: withLive ? 'an offstage page read the archive' : 'an offstage page skipped its only rows',
-      );
+      expect(source.newestReads, 0, reason: 'an offstage page read the archive');
       expect(source.streamReads, 0, reason: 'an offstage page read streams');
 
       active.value = true;
       await _settle(tester);
 
       expect(_tile('small-5'), findsOneWidget);
+      expect(source.newestReads, withLive ? 0 : 1, reason: 'the focused page reads its rows');
       expect(source.streamReads, 1);
     }
   });

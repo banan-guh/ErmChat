@@ -512,8 +512,9 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
         });
       }
     }
-    // Quiet pages preload offstage; live pages attach their buffer without the archive.
-    if (!_readingStarted) {
+    // Offstage pages wait for focus, except to attach a live buffer they
+    // already hold; that costs no archive read.
+    if (!_readingStarted && (widget.active || (widget.live?.call().isNotEmpty ?? false))) {
       _readingStarted = true;
       _start();
     }
@@ -524,9 +525,14 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
     super.didUpdateWidget(old);
     // A jump that arrived while this page was offstage lands now.
     if (!old.active && widget.active) {
-      _onJumpRequest();
-      _loadStreams();
-      _scheduleMaintain();
+      if (_readingStarted) {
+        _onJumpRequest();
+        _loadStreams();
+        _scheduleMaintain();
+      } else {
+        _readingStarted = true;
+        _start();
+      }
     } else if (old.active != widget.active) {
       // Only the page on screen ticks the idle hook.
       _armIdle();

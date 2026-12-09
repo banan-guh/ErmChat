@@ -106,6 +106,10 @@ class MentionsPanels {
   /// settle syncs through [onMentionsTabChanged].
   late final tabDragFocus = TabDragFocus(tab: mentionsTab, onFocusChanged: _onMentionsFocus);
 
+  /// Whether the panel has opened once. The archive page attaches then, so a
+  /// launch never runs an archive-wide mention search behind a closed panel.
+  bool _archiveOpened = false;
+
   void dispose() {
     tabDragFocus.dispose();
     mentionsAtBottom.dispose();
@@ -138,6 +142,7 @@ class MentionsPanels {
   Future<void> showMentionsView() async {
     await panelManager.closePanel();
     if (!isMounted()) return;
+    _archiveOpened = true;
     tabDragFocus.reset();
     composer.unfocus();
     panelManager.activePanel = OverlayPanel.mentions;
@@ -240,7 +245,7 @@ class MentionsPanels {
   /// without an archive.
   Widget? _archivedMentions(BuildContext context) {
     final reader = archiveReader;
-    if (reader == null) return null;
+    if (reader == null || !_archiveOpened) return null;
     final terms = pingManager.mentionTerms();
     bool isMention(TwitchMessage m) {
       final h = pingManager.evaluate(m);
