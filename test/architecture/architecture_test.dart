@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Enforces the mechanical import-direction subset of docs/ARCHITECTURE_RULES.md.
+/// Enforces the mechanical import-direction subset of the architecture rules in AGENTS.md.
 ///
 /// The test scans `.dart` sources under `lib/` and asserts that each layer only
 /// imports downward. Every assertion names the rule it checks, and a failure

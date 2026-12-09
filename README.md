@@ -38,7 +38,9 @@
 
 **Data saver:** With the new emote cache, going on an excursion no longer makes a massive dent in your data. Customizable of course.
 
-**Threads:** Can be saved, and persist for as long as the latest message exists. Revisit old threads whenever you want.
+**Threads:** Can be saved and persist in the local archive, even after the latest message is gone. Revisit old threads whenever you want (if archive is enabled).
+
+**Chat archive:** Every message is saved locally, so you can scroll back 30 days maximum. This is flaky on iOS, unfortunately, server coming sometime later I hope.
 
 **Split links:** Chatters split links to get past filters. ErmChat joins them for you to save a bit of hassle.
 
@@ -56,7 +58,7 @@
 
 **Performance:** A lot of work has gone into optimizing for battery life and fps. However, this is a heavy app, so there are lots of settings to disable or reduce the amount of battery-heavy work.
 
-**Accessibility:** TTS, line highlighting, font size, emote freeze. I'll get to translations soon, and maybe a reduced motion mode.
+**Accessibility:** TTS, line highlighting, font size, emote freeze and translations. A reduced motion mode may come later.
 
 <details>
 <summary><b>Everything else</b></summary>
@@ -99,8 +101,6 @@ Any feedback, no matter what, is VERY much appreciated. You have multiple ways t
 - Create an issue on GitHub (here), bugreport or feature request
 - Create an issue on [Discord](https://discord.gg/ETUHUwTq25), or even just send something in general
 - Send an email to kuhwalri.contact@gmail.com
-
-An in-app bug reporter is on the way, but it's not finished yet.
 
 ## Credits
 
