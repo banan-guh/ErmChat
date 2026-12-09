@@ -84,6 +84,7 @@ flutter_launcher_icons:
   image_path: assets/erm.png
   adaptive_icon_foreground: assets/erm.png
   adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_monochrome: assets/erm-outline-thingy.png
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
