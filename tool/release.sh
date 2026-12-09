@@ -104,6 +104,16 @@ if ! git merge -q --no-edit origin/main; then
   git merge --abort
   die "main does not merge cleanly into develop"
 fi
+# F-Droid reads "What's new" from fastlane changelogs keyed by the split APK
+# version code (build * 10 + ABI). Keep only the current release's files.
+mkdir -p fastlane/metadata/android/en-US/changelogs
+rm -f fastlane/metadata/android/en-US/changelogs/*.txt
+for abi in 1 2 3; do
+  printf '%s\n' "$CHANGELOG" \
+    > "fastlane/metadata/android/en-US/changelogs/$((NEXT_BUILD * 10 + abi)).txt"
+done
+git add -A fastlane/metadata/android/en-US/changelogs
+git commit -q -m "chore: add f-droid changelogs"
 sed -i -E "s/^version:.*/version: $VERSION+$NEXT_BUILD/" pubspec.yaml
 git commit -q -am "Version $TAG"
 # Local main must fast-forward before anything is pushed, so a stale branch
