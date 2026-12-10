@@ -47,6 +47,7 @@ class Chat {
 
   List<String> get names => List.unmodifiable(_order);
   int get length => _order.length;
+  int indexOf(String name) => _order.indexOf(name);
   bool contains(String name) => _channels.containsKey(name);
   Channel? channelFor(String name) => _channels[name];
 

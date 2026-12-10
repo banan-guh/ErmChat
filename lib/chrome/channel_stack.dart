@@ -1251,7 +1251,7 @@ class _ChannelTabState extends State<_ChannelTab> with SingleTickerProviderState
   bool get _hasMention => widget.chat.channelFor(widget.channel)?.unread.hasMention ?? false;
 
   bool get _selected =>
-      widget.chat.names.indexOf(widget.channel) == widget.selectedTabIndex.value ||
+      widget.chat.indexOf(widget.channel) == widget.selectedTabIndex.value ||
       widget.channel == widget.selectedChannel();
 
   @override

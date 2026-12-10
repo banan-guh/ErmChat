@@ -418,11 +418,14 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     final bool deleted;
     // Image preview URLs for the embed column below the text.
     List<String> embedUrls = const [];
+    // The semantics node is only built with a screen reader on, so the label
+    // concat would be pure per-row cost otherwise.
+    final semantics = SemanticsBinding.instance.semanticsEnabled;
 
     if (msg.isSystem) {
-      (children, semanticsLabel, nameEnd, deleted) = _systemBody(context, s);
+      (children, semanticsLabel, nameEnd, deleted) = _systemBody(context, s, semantics: semantics);
     } else {
-      (children, semanticsLabel, nameEnd, deleted, embedUrls) = _chatBody(theme, s, ts);
+      (children, semanticsLabel, nameEnd, deleted, embedUrls) = _chatBody(theme, s, ts, semantics);
     }
     _embedUrls = embedUrls;
 
@@ -545,7 +548,7 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
 
   /// A system row's body: the host's system builder (or plain text), plus a PubSub
   /// redemption header (image, cost, bolder text). No name zone, so the offset is null.
-  (List<InlineSpan>, String, int?, bool) _systemBody(BuildContext context, double s) {
+  (List<InlineSpan>, String, int?, bool) _systemBody(BuildContext context, double s, {required bool semantics}) {
     final msg = widget.message;
     final base = widget.systemBodyBuilder != null
         ? widget.systemBodyBuilder!(msg, s)
@@ -599,13 +602,13 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
             ),
           ]
         : body;
-    final label = points == null ? msg.text : '${msg.text} ${context.l10n.pointsValue(points)}';
+    final label = points == null || !semantics ? msg.text : '${msg.text} ${context.l10n.pointsValue(points)}';
     return (children, label, null, false);
   }
 
   /// A chat row's body: channel prefix, badges, username and message spans, plus image
   /// links for the embed column. Also returns the name-end offset for [_hitsName].
-  (List<InlineSpan>, String, int?, bool, List<String>) _chatBody(ThemeData theme, double s, String ts) {
+  (List<InlineSpan>, String, int?, bool, List<String>) _chatBody(ThemeData theme, double s, String ts, bool semantics) {
     final msg = widget.message;
     final summary = widget.isSummary;
     final badges = summary ? const <WidgetSpan>[] : widget.buildBadgeSpans(widget.channel, msg, badgeScale: s);
@@ -697,7 +700,9 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     }
     final nameEnd = _cachedNameEnd;
     final channelLabel = !summary && widget.showChannel ? '#${widget.channel} ' : '';
-    final label = summary
+    final label = !semantics
+        ? ''
+        : summary
         ? '$ts ${msg.text} ${context.l10n.repeatedMessages(widget.repeatCount)}'
         : msg.isHighlighted
         ? 'Mention: $ts $channelLabel${msg.formattedUsername}: ${msg.text}'

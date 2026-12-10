@@ -423,9 +423,11 @@ class MessageBuilder {
   }
 }
 
+final _setIdSeparators = RegExp(r'[-_]');
+
 /// "sub-gifter" -> "Sub gifter", for badges Helix sent without a title.
 String _humanizeSetId(String setId) {
-  final words = setId.replaceAll(RegExp(r'[-_]'), ' ').trim();
+  final words = setId.replaceAll(_setIdSeparators, ' ').trim();
   if (words.isEmpty) return setId;
   return '${words[0].toUpperCase()}${words.substring(1)}';
 }

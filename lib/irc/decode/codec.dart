@@ -39,7 +39,8 @@ List<EmotePosition>? parseIrcEmotePositions(
   }
   if (raw.isEmpty) return null;
   final conv = cpToUtf16 ?? _cpToUtf16Table(baseText);
-  int lookup(int cp) => cp >= 0 && cp < conv.length ? conv[cp] : -1;
+  int lookup(int cp) =>
+      conv.isEmpty ? (cp >= 0 && cp <= baseText.length ? cp : -1) : (cp >= 0 && cp < conv.length ? conv[cp] : -1);
   final positions = <EmotePosition>[];
   for (final entry in raw) {
     final utf16Start = lookup(entry.startCp);
@@ -76,7 +77,8 @@ List<GifAttachment>? parseIrcGifPositions(
   final matches = _gifEntryRe.allMatches(gifsTag).toList();
   if (matches.isEmpty) return null;
   final conv = cpToUtf16 ?? _cpToUtf16Table(baseText);
-  int lookup(int cp) => cp >= 0 && cp < conv.length ? conv[cp] : -1;
+  int lookup(int cp) =>
+      conv.isEmpty ? (cp >= 0 && cp <= baseText.length ? cp : -1) : (cp >= 0 && cp < conv.length ? conv[cp] : -1);
   final attachments = <GifAttachment>[];
   for (final m in matches) {
     final start = int.tryParse(m.group(1)!);
@@ -108,8 +110,18 @@ String _actionBody(String text) => text.startsWith('\x01ACTION ') && text.endsWi
 
 /// One-pass table of UTF-16 indices by codepoint offset. Index `cp` holds
 /// the UTF-16 index after `cp` code points, so `table[0] == 0` and lookups
-/// past the end are out of bounds.
+/// past the end are out of bounds. Empty when [text] holds no surrogate, where
+/// both indices are equal: most emote messages then skip the allocation.
 List<int> _cpToUtf16Table(String text) {
+  var hasSurrogate = false;
+  for (var i = 0; i < text.length; i++) {
+    final unit = text.codeUnitAt(i);
+    if (unit >= 0xD800 && unit <= 0xDBFF) {
+      hasSurrogate = true;
+      break;
+    }
+  }
+  if (!hasSurrogate) return const <int>[];
   final table = <int>[0];
   var i = 0;
   while (i < text.length) {

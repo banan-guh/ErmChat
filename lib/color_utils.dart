@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'models/highlight_state.dart';
@@ -52,13 +53,30 @@ String pickColor(String username) {
   return _officialColors[hash.abs() % _officialColors.length];
 }
 
+/// Normalized colors by name and background, oldest first so the first key is
+/// the eviction candidate. Rows rebuild often and the normalization runs
+/// pow/sin, so one parse per distinct sender color lasts a session.
+final _normalizedColors = <(String, Color), Color>{};
+const _normalizedColorsKept = 512;
+
 Color? parseColor(String? color, {Color? background}) {
   if (color == null || color.length != 7 || !color.startsWith('#')) return null;
   final value = int.tryParse(color.replaceFirst('#', '0xff'));
   if (value == null) return null;
   final c = Color(value);
   if (background == null) return c;
-  return _normalizeColor(c, background);
+  final key = (color, background);
+  final cached = _normalizedColors.remove(key);
+  if (cached != null) {
+    _normalizedColors[key] = cached;
+    return cached;
+  }
+  final normalized = _normalizeColor(c, background);
+  _normalizedColors[key] = normalized;
+  if (_normalizedColors.length > _normalizedColorsKept) {
+    _normalizedColors.remove(_normalizedColors.keys.first);
+  }
+  return normalized;
 }
 
 double _luminance(Color c) {
@@ -210,6 +228,24 @@ Color highlightAnchor(Color surface) {
 /// reads with the same perceived contrast against [surface] at any [opacity].
 Color highlightRowColor(HighlightState state, Color surface, {double opacity = 1.0}) {
   opacity = opacity.clamp(0.0, 1.0);
+  final key = (state.customColor, state.tintPrimary, surface, opacity);
+  final cached = _rowTints.remove(key);
+  if (cached != null) {
+    _rowTints[key] = cached;
+    return cached;
+  }
+  final tint = _highlightRowTint(state, surface, opacity);
+  _rowTints[key] = tint;
+  if (_rowTints.length > _rowTintsKept) _rowTints.remove(_rowTints.keys.first);
+  return tint;
+}
+
+/// Tints by the inputs that decide them. The equalizing search runs a 16-step
+/// loop, and every highlighted row rebuild asks for the same few.
+final _rowTints = <(Color?, HighlightType, Color, double), Color>{};
+const _rowTintsKept = 512;
+
+Color _highlightRowTint(HighlightState state, Color surface, double opacity) {
   final isDark = brightness(surface) < 0.5;
   final palette = isDark ? _highlightPaletteDark : _highlightPaletteLight;
   final anchor = highlightAnchor(surface);

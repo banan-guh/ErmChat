@@ -38,7 +38,9 @@ class PingManager extends ChangeNotifier {
   /// Active display name (learned from IRC echoes, not persisted).
   String? _displayName;
   final Map<String, RegExp> _regexCache = {};
-  final Map<String, String> _lowerPatternCache = {};
+  // Rules are immutable; keying by identity skips building a joined key on
+  // every message, which cost more than the lowercasing it cached.
+  final Map<PingRule, String> _lowerPatternCache = Map.identity();
 
   // Reply-participation: own message ids + thread roots (DankChat-style).
   static const _participationCap = 64;
@@ -330,9 +332,12 @@ class PingManager extends ChangeNotifier {
   bool _matchesSelfName(TwitchMessage msg) {
     final login = _login;
     if (login == null || login.isEmpty) return false;
-    if (wordMatches(msg.text, login)) return true;
+    final lowerText = msg.text.toLowerCase();
+    if (wordMatches(msg.text, login, lowerText: lowerText)) return true;
     final displayName = _displayName;
-    return displayName != null && displayName.toLowerCase() != login && wordMatches(msg.text, displayName);
+    return displayName != null &&
+        displayName.toLowerCase() != login &&
+        wordMatches(msg.text, displayName, lowerText: lowerText);
   }
 
   bool _isReplyToMe(TwitchMessage msg) {
@@ -376,6 +381,5 @@ class PingManager extends ChangeNotifier {
     return RegExp(wholeWord ? '(?<!\\w)$escaped(?!\\w)' : escaped, caseSensitive: false);
   }
 
-  String _lowerPattern(PingRule rule) =>
-      _lowerPatternCache.putIfAbsent('${rule.id}\u0000${rule.pattern}', () => rule.pattern.toLowerCase());
+  String _lowerPattern(PingRule rule) => _lowerPatternCache.putIfAbsent(rule, () => rule.pattern.toLowerCase());
 }
