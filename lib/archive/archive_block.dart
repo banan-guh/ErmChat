@@ -225,18 +225,35 @@ class ArchiveBlock {
     final parentLits = List<String?>.filled(count, null);
     final rootLits = List<String?>.filled(count, null);
     final messageIds = List<String?>.filled(count, null);
-    final builders = <ArchiveRow Function(String?, String?)>[];
+    final stamps = List<int>.filled(count, 0);
+    final userRefs = List<int>.filled(count, 0);
+    final flagList = List<int>.filled(count, 0);
+    final replyUserList = List<String?>.filled(count, null);
+    final msgIdList = List<String?>.filled(count, null);
+    final rewardList = List<String?>.filled(count, null);
+    final bitsList = List<int?>.filled(count, null);
+    final paidList = List<String?>.filled(count, null);
+    final sourceList = List<String?>.filled(count, null);
+    final sourceIdList = List<String?>.filled(count, null);
+    final emoteLists = List<List<ArchiveEmote>>.filled(count, const <ArchiveEmote>[]);
+    final tagLists = List<List<(String, String)>>.filled(count, const <(String, String)>[]);
+    final tokenLists = List<List<ArchiveToken>>.filled(count, const <ArchiveToken>[]);
+    final texts = List<String>.filled(count, '');
 
     var prevTs = 0;
     for (var i = 0; i < count; i++) {
       final stamp = prevTs += ts.zigzag();
+      stamps[i] = stamp;
       final f = flags.byte();
+      flagList[i] = f;
       final p = presence.varint();
       if (p & ~_knownBits != 0 || f & ~(0x7f | _flagTokens) != 0) {
         throw const ArchiveFormatException('unknown field bits');
       }
       final userRef = user.varint();
+      userRefs[i] = userRef;
       final text = utf8.decode(textBytes.bytes(textLen.varint()));
+      texts[i] = text;
 
       String? id;
       if (p & _bitMessageId != 0) {
@@ -261,13 +278,13 @@ class ArchiveBlock {
           rootLits[i] = _readId(ids);
         }
       }
-      final replyUser = p & _bitReplyUser != 0 ? replyUsers.read() : null;
-      final msgId = p & _bitMsgId != 0 ? msgIds.read() : null;
-      final reward = p & _bitReward != 0 ? rewards.read() : null;
-      final bitsAmount = p & _bitBits != 0 ? bits.varint() : null;
-      final paidAmount = p & _bitPaid != 0 ? paid.read() : null;
-      final sourceBroadcaster = p & _bitSourceBroadcaster != 0 ? sourceBroadcasters.read() : null;
-      final sourceId = p & _bitSourceMessage != 0 ? _readId(ids) : null;
+      replyUserList[i] = p & _bitReplyUser != 0 ? replyUsers.read() : null;
+      msgIdList[i] = p & _bitMsgId != 0 ? msgIds.read() : null;
+      rewardList[i] = p & _bitReward != 0 ? rewards.read() : null;
+      bitsList[i] = p & _bitBits != 0 ? bits.varint() : null;
+      paidList[i] = p & _bitPaid != 0 ? paid.read() : null;
+      sourceList[i] = p & _bitSourceBroadcaster != 0 ? sourceBroadcasters.read() : null;
+      sourceIdList[i] = p & _bitSourceMessage != 0 ? _readId(ids) : null;
 
       var emotes = const <ArchiveEmote>[];
       if (p & _bitEmotes != 0) {
@@ -285,6 +302,7 @@ class ArchiveBlock {
           prevEnd = end;
         }
       }
+      emoteLists[i] = emotes;
       var tags = const <(String, String)>[];
       if (p & _bitTags != 0) {
         final n = tagCol.varint();
@@ -296,6 +314,7 @@ class ArchiveBlock {
           tags.add((tagKeys.read(), tagVals.string()));
         }
       }
+      tagLists[i] = tags;
       var tokens = const <ArchiveToken>[];
       if (p & _bitTokens != 0) {
         final n = tokenCol.varint();
@@ -312,34 +331,7 @@ class ArchiveBlock {
           prevEnd = end;
         }
       }
-      builders.add(
-        (parent, root) => ArchiveRow(
-          timestampMs: stamp,
-          text: text,
-          user: userRef,
-          isSystem: f & 1 != 0,
-          isAction: f & 2 != 0,
-          isBanNotice: f & 4 != 0,
-          deleted: f & 8 != 0,
-          isFirstMessage: f & 16 != 0,
-          isBackfill: f & 32 != 0,
-          isHistory: f & 64 != 0,
-          messageId: id,
-          replyToUser: replyUser,
-          msgId: msgId,
-          customRewardId: reward,
-          bitsAmount: bitsAmount,
-          pinnedPaidAmount: paidAmount,
-          sourceBroadcasterId: sourceBroadcaster,
-          sourceMessageId: sourceId,
-          emotes: emotes,
-          tokens: tokens,
-          tokensStored: f & _flagTokens != 0,
-          extraTags: tags,
-          replyParentId: parent,
-          threadRootId: root,
-        ),
-      );
+      tokenLists[i] = tokens;
     }
     for (final s in [
       ts,
@@ -384,7 +376,35 @@ class ArchiveBlock {
     for (var i = 0; i < count; i++) {
       final parent = parentCodes[i] < 0 ? null : resolve(parentCodes[i], parentLits[i], null);
       final root = rootCodes[i] < 0 ? null : resolve(rootCodes[i], rootLits[i], parent);
-      rows.add(builders[i](parent, root));
+      final f = flagList[i];
+      rows.add(
+        ArchiveRow(
+          timestampMs: stamps[i],
+          text: texts[i],
+          user: userRefs[i],
+          isSystem: f & 1 != 0,
+          isAction: f & 2 != 0,
+          isBanNotice: f & 4 != 0,
+          deleted: f & 8 != 0,
+          isFirstMessage: f & 16 != 0,
+          isBackfill: f & 32 != 0,
+          isHistory: f & 64 != 0,
+          messageId: messageIds[i],
+          replyToUser: replyUserList[i],
+          msgId: msgIdList[i],
+          customRewardId: rewardList[i],
+          bitsAmount: bitsList[i],
+          pinnedPaidAmount: paidList[i],
+          sourceBroadcasterId: sourceList[i],
+          sourceMessageId: sourceIdList[i],
+          emotes: emoteLists[i],
+          tokens: tokenLists[i],
+          tokensStored: f & _flagTokens != 0,
+          extraTags: tagLists[i],
+          replyParentId: parent,
+          threadRootId: root,
+        ),
+      );
     }
     return rows;
   }
@@ -418,7 +438,7 @@ class ArchiveBlock {
     }
   }
 
-  static const _hex = '0123456789abcdef';
+  static const _hexUnits = <int>[48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 97, 98, 99, 100, 101, 102];
 
   static String _readId(ByteReader r) {
     final kind = r.byte();
@@ -429,16 +449,14 @@ class ArchiveBlock {
       throw const ArchiveFormatException('unknown id kind');
     }
     final b = r.bytes(16);
-    final s = StringBuffer();
+    final cu = List<int>.filled(36, 45);
     for (var i = 0; i < 16; i++) {
-      if (i == 4 || i == 6 || i == 8 || i == 10) {
-        s.write('-');
-      }
-      s
-        ..write(_hex[b[i] >> 4])
-        ..write(_hex[b[i] & 15]);
+      final o = (i * 2) + (i >= 4 ? 1 : 0) + (i >= 6 ? 1 : 0) + (i >= 8 ? 1 : 0) + (i >= 10 ? 1 : 0);
+      final x = b[i];
+      cu[o] = _hexUnits[x >> 4];
+      cu[o + 1] = _hexUnits[x & 15];
     }
-    return s.toString();
+    return String.fromCharCodes(cu);
   }
 }
 

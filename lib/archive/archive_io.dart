@@ -68,6 +68,13 @@ class ByteReader {
   }
 
   int varint() {
+    if (pos < end) {
+      final b = data[pos];
+      if (b < 0x80) {
+        pos++;
+        return b;
+      }
+    }
     var result = 0;
     for (var shift = 0; shift < 70; shift += 7) {
       final b = byte();

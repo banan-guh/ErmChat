@@ -63,35 +63,57 @@ Future<List<List<ArchiveRow>?>> decodeOffIsolate(List<Uint8List> blocks, Archive
 
 /// Rows of each block, or null for a damaged one. With [keep], only rows in
 /// its times that it matches (see [ArchiveRowFilter]).
-List<List<ArchiveRow>?> decodeBlocks(List<Uint8List> blocks, [ArchiveRowFilter? keep]) => [
-  for (final b in blocks)
-    () {
-      try {
-        final rows = ArchiveBlock.decode(b);
-        return keep == null
-            ? rows
-            : [
-                for (final r in rows)
-                  if (_rowMatches(r, keep)) r,
-              ];
-      } on ArchiveFormatException {
-        return null;
+List<List<ArchiveRow>?> decodeBlocks(List<Uint8List> blocks, [ArchiveRowFilter? keep]) {
+  final out = <List<ArchiveRow>?>[];
+  for (final b in blocks) {
+    try {
+      final rows = ArchiveBlock.decode(b);
+      if (keep == null) {
+        out.add(rows);
+      } else {
+        final matched = <ArchiveRow>[];
+        for (final r in rows) {
+          if (_rowMatches(r, keep)) matched.add(r);
+        }
+        out.add(matched);
       }
-    }(),
-];
+    } on ArchiveFormatException {
+      out.add(null);
+    }
+  }
+  return out;
+}
 
 bool _rowMatches(ArchiveRow r, ArchiveRowFilter f) {
   if (f.threadRoot != null) {
     // The root row rides along so its color and badges reach the panel.
-    return r.messageId == f.threadRoot || (r.threadRootId ?? r.replyParentId) == f.threadRoot;
+    final root = f.threadRoot;
+    return r.messageId == root || (r.threadRootId ?? r.replyParentId) == root;
   }
   if (f.fromMs != null && r.timestampMs < f.fromMs!) return false;
   if (f.toMs != null && r.timestampMs > f.toMs!) return false;
+  if (r.isSystem) {
+    final system = f.system;
+    return system != null && r.text.toLowerCase().contains(system);
+  }
+  final texts = f.texts;
+  final states = f.states;
+  if (f.both) {
+    if (!states.contains(r.user)) return false;
+    if (texts.isEmpty) return false;
+    final text = r.text.toLowerCase();
+    for (var i = 0; i < texts.length; i++) {
+      if (text.contains(texts[i])) return true;
+    }
+    return false;
+  }
+  if (states.contains(r.user)) return true;
+  if (texts.isEmpty) return false;
   final text = r.text.toLowerCase();
-  if (r.isSystem) return f.system != null && text.contains(f.system!);
-  final bySender = f.states.contains(r.user);
-  final byText = f.texts.any(text.contains);
-  return f.both ? bySender && byText : bySender || byText;
+  for (var i = 0; i < texts.length; i++) {
+    if (text.contains(texts[i])) return true;
+  }
+  return false;
 }
 
 /// What an archive lookup decodes: blocks holding every word of one of
@@ -108,8 +130,7 @@ class ArchiveTerms {
       texts: [if (q.text.isNotEmpty) q.text],
       sender: user == null
           ? null
-          : (login, displayName) =>
-                login.toLowerCase().contains(user) || (displayName?.toLowerCase().contains(user) ?? false),
+          : (login, displayName) => login.contains(user) || (displayName?.toLowerCase().contains(user) ?? false),
       both: !q.either && user != null && q.text.isNotEmpty,
       system: q.systemText,
     );
@@ -187,7 +208,7 @@ class ArchiveReader {
     t.mark('edits');
     final blocks = await store.newestBlocks(channel, limit);
     t.mark('blocks', 'n=${blocks.length}');
-    final decoded = await _decodeAll(channel, blocks, asHistory: true, edits: edits);
+    final decoded = await _decodeAll(channel, blocks, asHistory: true, edits: edits, sortRows: false);
     t.mark('decodeAll');
     final rows = [for (final b in decoded) ...b.rows];
     _sortStable(rows);
@@ -226,6 +247,7 @@ class ArchiveReader {
           channel,
           blocks,
           edits: edits,
+          sortRows: false,
           keep: (
             texts: const [],
             states: const <int>{},
@@ -278,7 +300,7 @@ class ArchiveReader {
           return (floor == null || ts > floor) && (ceil == null || ts < ceil);
         }
 
-        final decoded = await _decodeAll(channel, near.blocks, edits: edits);
+        final decoded = await _decodeAll(channel, near.blocks, edits: edits, sortRows: false);
         t.mark('decodeAll');
         final rows = [
           for (final b in decoded)
@@ -355,6 +377,11 @@ class ArchiveReader {
     ArchiveRowFilter? keep,
     Map<String, ArchiveEdit>? edits,
     ChannelSets? loadedSets,
+    // False when the caller sorts the joined rows anyway; the joined stable
+    // sort keeps ties in the same order.
+    bool sortRows = true,
+    // Moderation already read for these blocks, sparing a query.
+    List<({String? login, int fromTs, int toTs, int? atTs})>? moderation,
   }) async {
     if (blocks.isEmpty) {
       return const [];
@@ -367,10 +394,10 @@ class ArchiveReader {
     // Only the users this read names; loading a busy channel's whole table
     // here would hold the first rows for seconds.
     final cached = store.cachedTables(channel);
-    final stateIds = [
+    final stateIds = <int>{
       for (final rows in decoded)
         for (final r in rows ?? const <ArchiveRow>[]) r.user,
-    ];
+    };
     final tables = cached ?? await store.tablesFor(channel, stateIds);
     t.mark('tables', '${cached != null ? 'cached' : 'partial'} states=${stateIds.length}');
     store.noteRead(channel);
@@ -384,7 +411,7 @@ class ArchiveReader {
     // Ranges per login (null = whole chat), so a channel with many bans
     // checks each row against its own sender's ranges only.
     final cleared = <String?, List<({int fromTs, int toTs, int? atTs})>>{};
-    for (final c in await store.moderation(channel, lo, hi)) {
+    for (final c in moderation ?? await store.moderation(channel, lo, hi)) {
       (cleared[c.login] ??= []).add((fromTs: c.fromTs, toTs: c.toTs, atTs: c.atTs));
     }
     t.mark('moderation', 'logins=${cleared.length}');
@@ -415,8 +442,24 @@ class ArchiveReader {
         if (edit == ArchiveEdit.deleted) m.deleted = true;
         if (!m.isSystem && !m.deleted && cleared.isNotEmpty) {
           final ts = m.timestamp.millisecondsSinceEpoch;
-          bool hit(({int fromTs, int toTs, int? atTs}) c) => ts >= c.fromTs && ts <= c.toTs;
-          final c = cleared[m.login]?.where(hit).firstOrNull ?? all.where(hit).firstOrNull;
+          ({int fromTs, int toTs, int? atTs})? c;
+          final mine = cleared[m.login];
+          if (mine != null) {
+            for (final range in mine) {
+              if (range.fromTs <= ts && ts <= range.toTs) {
+                c = range;
+                break;
+              }
+            }
+          }
+          if (c == null) {
+            for (final range in all) {
+              if (range.fromTs <= ts && ts <= range.toTs) {
+                c = range;
+                break;
+              }
+            }
+          }
           if (c != null) {
             m.deleted = true;
             // A range from before action times were kept ends at the action.
@@ -425,7 +468,7 @@ class ArchiveReader {
         }
         messages.add(m);
       }
-      _sortStable(messages);
+      if (sortRows) _sortStable(messages);
       out.add(
         ArchiveWindowBlock(
           key: b.key,
@@ -511,8 +554,8 @@ class ArchiveReader {
   }) {
     final want = login.toLowerCase();
     return find(
-      ArchiveTerms(sender: (l, _) => l.toLowerCase() == want, userId: userId),
-      (m) => !m.isSystem && (m.login.toLowerCase() == want || (userId != null && m.userId == userId)),
+      ArchiveTerms(sender: (l, _) => l == want, userId: userId),
+      (m) => !m.isSystem && (m.login == want || (userId != null && m.userId == userId)),
       channels: [channel],
       limit: limit,
       before: before,
@@ -563,20 +606,39 @@ class ArchiveReader {
     // Batches grow from one block, so a common word stops early and a rare
     // one soon reads eight at a time.
     final filters = <String, ArchiveRowFilter>{};
-    // One set read per channel per find: every batch decodes the same channel.
+    // One set and edit read per channel per find: every batch decodes the
+    // same channel.
     final setLoads = <String, ChannelSets?>{};
+    final editLoads = <String, Map<String, ArchiveEdit>>{};
+    // One moderation read per channel per find: batches cover parts of the
+    // same span, so the union read serves them all.
+    final modRanges = <String, ({int lo, int hi})>{};
+    for (final b in blocks) {
+      final r = modRanges[b.channel];
+      modRanges[b.channel] = r == null ? (lo: b.start, hi: b.end) : (lo: min(r.lo, b.start), hi: max(r.hi, b.end));
+    }
+    final mods = <String, List<({String? login, int fromTs, int toTs, int? atTs})>>{};
+    for (final e in modRanges.entries) {
+      mods[e.key] = await store.moderation(e.key, e.value.lo, e.value.hi);
+    }
     for (var i = 0, n = 1; i < blocks.length; i += n, n = min(n * 2, 8)) {
       final e = edge();
       if (e != null && (forward ? blocks[i].start > e : blocks[i].end < e)) {
         break;
       }
-      final batch = blocks.sublist(i, min(i + n, blocks.length));
-      for (final c in {for (final b in batch) b.channel}) {
-        final edits = await store.edits(c);
-        final stored = await store.blocksByKey([
-          for (final b in batch)
-            if (b.channel == c) b.id,
-        ]);
+      final end = min(i + n, blocks.length);
+      final batchChannels = <String>[];
+      for (var j = i; j < end; j++) {
+        final channel = blocks[j].channel;
+        if (!batchChannels.contains(channel)) batchChannels.add(channel);
+      }
+      for (final c in batchChannels) {
+        final edits = editLoads[c] ??= await store.edits(c);
+        final ids = <int>[];
+        for (var j = i; j < end; j++) {
+          if (blocks[j].channel == c) ids.add(blocks[j].id);
+        }
+        final stored = await store.blocksByKey(ids);
         final f = filters[c] ??= await _filter(store, c, terms);
         if (!setLoads.containsKey(c)) setLoads[c] = await sets?.load(c);
         // Rows past the [limit]th match so far cannot make the page.
@@ -589,8 +651,17 @@ class ArchiveReader {
           toMs: forward ? _bound(lastMs, e, min) : lastMs,
           threadRoot: null,
         );
-        for (final d in await _decodeAll(c, stored, keep: keep, edits: edits, loadedSets: setLoads[c])) {
-          out.addAll(d.rows.where(hit));
+        for (final d in await _decodeAll(
+          c,
+          stored,
+          keep: keep,
+          edits: edits,
+          loadedSets: setLoads[c],
+          moderation: mods[c],
+        )) {
+          for (final m in d.rows) {
+            if (hit(m)) out.add(m);
+          }
         }
       }
     }
@@ -623,26 +694,22 @@ class ArchiveReader {
       );
     }
     final t = await store.tables(channel);
-    return (
-      fromMs: null,
-      toMs: null,
-      threadRoot: null,
-      texts: texts,
-      both: terms.both,
-      system: system,
-      states: {
-        for (final (id, s) in t.states.entries)
-          if (t.whos[s.who] case final w? when _acceptsSender(terms, w)) id,
-      },
-    );
+    final states = <int>{};
+    for (final (id, s) in t.states.entries) {
+      final w = t.whos[s.who];
+      if (w != null && _acceptsSender(terms, w)) states.add(id);
+    }
+    return (fromMs: null, toMs: null, threadRoot: null, texts: texts, both: terms.both, system: system, states: states);
   }
 
   /// Whether [w] is a chatter [terms] looks for: the same user id, or a
   /// login/display name its [ArchiveTerms.sender] accepts.
   static bool _acceptsSender(ArchiveTerms terms, Who w) {
-    if (terms.userId != null && w.userId == terms.userId) return true;
+    final userId = terms.userId;
+    if (userId != null && w.userId == userId) return true;
     final sender = terms.sender;
-    return sender != null && sender(w.login, w.displayName);
+    if (sender == null) return false;
+    return sender(w.login, w.displayName);
   }
 
   /// Blocks of [channels] that may hold rows [terms] looks for.
@@ -653,12 +720,35 @@ class ArchiveReader {
     int? beforeTs,
     int? afterTs,
   }) async {
-    Future<List<List<Set<int>>>> wordSets(Iterable<String> texts) async => [
-      for (final text in texts)
-        if (searchWords(text).toSet().toList() case final t when t.isNotEmpty) await store.wordIds(t),
+    final textLists = <List<String>>[
+      for (final text in terms.texts)
+        if (searchWords(text).toSet().toList() case final t when t.isNotEmpty) t,
     ];
-    final words = await wordSets(terms.texts);
-    final system = await wordSets([?terms.system]);
+    final systemLists = <List<String>>[
+      if (terms.system case final s?)
+        if (searchWords(s).toSet().toList() case final t when t.isNotEmpty) t,
+    ];
+    // One vocabulary lookup covers every distinct token, so a search with
+    // text and system terms crosses to an isolate once.
+    final order = <String>[];
+    final seen = <String>{};
+    for (final t in [...textLists, ...systemLists]) {
+      for (final token in t) {
+        if (seen.add(token)) order.add(token);
+      }
+    }
+    final byToken = <String, Set<int>>{};
+    if (order.isNotEmpty) {
+      final found = await store.wordIds(order);
+      for (var i = 0; i < order.length; i++) {
+        byToken[order[i]] = found[i];
+      }
+    }
+    List<List<Set<int>>> setsOf(List<List<String>> lists) => [
+      for (final t in lists) [for (final token in t) byToken[token]!],
+    ];
+    final words = setsOf(textLists);
+    final system = setsOf(systemLists);
     final senders = <String, Set<int>>{};
     if (terms.sender != null || terms.userId != null) {
       for (final channel in channels) {

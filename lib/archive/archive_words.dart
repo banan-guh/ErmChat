@@ -8,10 +8,10 @@ import 'archive_io.dart';
 /// (delta varints, deflated when that is smaller), and vocabulary chunks
 /// (newline-joined new words, deflated).
 
-final _split = RegExp(r'[^\p{L}\p{N}_]+', unicode: true);
+final _word = RegExp(r'[\p{L}\p{N}_]+', unicode: true);
 
 /// Lowercased words of [text]: runs of letters, digits and underscores.
-Iterable<String> searchWords(String text) => text.toLowerCase().split(_split).where((w) => w.isNotEmpty);
+Iterable<String> searchWords(String text) => _word.allMatches(text.toLowerCase()).map((m) => m[0]!);
 
 const int _listRaw = 0;
 const int _listDeflated = 1;

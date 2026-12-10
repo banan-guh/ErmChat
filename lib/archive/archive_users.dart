@@ -3,27 +3,31 @@ import 'intern_table.dart';
 /// Who a user is: written once per user. Busy channels keep tens of
 /// thousands, so it holds one string: the display name, with the login only
 /// when it is not that name lowercased, and a numeric user id as an int.
+/// The canonical login aliases one of them, so reads never lowercase.
 class Who {
   factory Who({required String userId, required String login, String? displayName}) {
     final name = displayName ?? login;
     final id = int.tryParse(userId);
     final numeric = id != null && '$id' == userId;
-    return Who._(numeric ? id : null, numeric ? null : userId, name, name.toLowerCase() == login ? null : login);
+    final lower = name.toLowerCase();
+    final stored = lower == login ? null : login;
+    return Who._(numeric ? id : null, numeric ? null : userId, name, stored, stored ?? lower);
   }
 
-  const Who._(this._id, this._idText, this._name, this._login);
+  const Who._(this._id, this._idText, this._name, this._login, this._canonical);
 
   final int? _id;
   final String? _idText;
   final String _name;
   final String? _login;
+  final String _canonical;
 
   String get userId => _idText ?? '$_id';
 
-  String get login => _login ?? _name.toLowerCase();
+  String get login => _canonical;
 
   /// Null when it equals [login].
-  String? get displayName => _name == login ? null : _name;
+  String? get displayName => _name == _canonical ? null : _name;
 
   @override
   bool operator ==(Object other) =>

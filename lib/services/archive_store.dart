@@ -935,7 +935,7 @@ class ArchiveStore {
   /// are skipped; later reads add only what they need.
   Future<UserTables> tablesFor(String channel, Iterable<int> stateIds) async {
     final t = SlowTrace('tablesFor $channel', limitMs: 200);
-    final wanted = stateIds.toSet();
+    final Set<int> wanted = stateIds is Set<int> ? stateIds : stateIds.toSet();
     if (wanted.isEmpty) return UserTables();
     final out = _partialTables.putIfAbsent(channel, UserTables.new);
     final missing = <int>[
@@ -979,7 +979,6 @@ class ArchiveStore {
       );
       for (final r in rows) {
         final id = r['id']! as int;
-        if (out.whos[id] != null) continue;
         out.putWho(
           id,
           Who(
@@ -1002,7 +1001,6 @@ class ArchiveStore {
       );
       for (final r in rows) {
         final id = r['id']! as int;
-        if (out.looks[id] != null) continue;
         final extra = r['extra'] as String?;
         out.putLook(
           id,
@@ -1035,10 +1033,9 @@ class ArchiveStore {
   }
 
   /// [ids] in groups that stay under SQLite's bound-parameter limit.
-  static Iterable<List<int>> _idChunks(Iterable<int> ids) sync* {
-    final list = ids.toList();
-    for (var i = 0; i < list.length; i += 500) {
-      yield list.sublist(i, i + 500 > list.length ? list.length : i + 500);
+  static Iterable<List<int>> _idChunks(List<int> ids) sync* {
+    for (var i = 0; i < ids.length; i += 500) {
+      yield ids.sublist(i, i + 500 > ids.length ? ids.length : i + 500);
     }
   }
 
@@ -1961,17 +1958,13 @@ class ArchiveStore {
   Future<List<int>> threadBlocks(String channel, String rootId) async {
     final gate = _threadsGate;
     if (gate != null) await gate.future;
-    final root = await _db.rawQuery('SELECT id FROM thread_roots WHERE channel = ? AND root_uuid = ?', [
-      channel,
-      rootId,
-    ]);
-    if (root.isEmpty) return const [];
-    final rootIdInt = root.first['id']! as int;
     return [
       for (final r in await _db.rawQuery(
-        'SELECT t.block_id FROM thread_refs t JOIN blocks b ON b.id = t.block_id '
-        'WHERE t.channel = ? AND t.thread_root = ?',
-        [channel, rootIdInt],
+        'SELECT t.block_id FROM thread_refs t '
+        'JOIN thread_roots r ON r.id = t.thread_root AND r.channel = t.channel '
+        'JOIN blocks b ON b.id = t.block_id '
+        'WHERE r.channel = ? AND r.root_uuid = ?',
+        [channel, rootId],
       ))
         r['block_id']! as int,
     ];
@@ -3457,18 +3450,12 @@ List<Set<int>> wordsContaining(String joined, Int32List starts, List<String> tok
   for (final t in tokens)
     () {
       final out = <int>{};
+      // Match offsets grow, so the owning word only moves forward.
+      var lo = 0;
       var p = joined.indexOf(t);
       while (p >= 0) {
-        // The word holding offset p: the last start at or before it.
-        var lo = 0;
-        var hi = starts.length;
-        while (hi - lo > 1) {
-          final mid = (lo + hi) >> 1;
-          if (starts[mid] <= p) {
-            lo = mid;
-          } else {
-            hi = mid;
-          }
+        while (lo + 1 < starts.length && starts[lo + 1] <= p) {
+          lo++;
         }
         out.add(lo);
         if (lo + 1 >= starts.length) break;
@@ -3585,7 +3572,11 @@ List<bool> matchBlocks(
 }) {
   // One bit per vocabulary id: a probe is a shift and a mask.
   Uint32List bits(Set<int> ids) {
-    final b = Uint32List(ids.isEmpty ? 0 : (ids.reduce(max) >> 5) + 1);
+    var top = 0;
+    for (final i in ids) {
+      if (i > top) top = i;
+    }
+    final b = Uint32List(ids.isEmpty ? 0 : (top >> 5) + 1);
     for (final i in ids) {
       b[i >> 5] |= 1 << (i & 31);
     }

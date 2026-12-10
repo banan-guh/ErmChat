@@ -21,9 +21,12 @@ import 'set_history.dart';
 /// whose sets belong to another channel. Each stored emote's definition is
 /// kept once per channel (`emote_defs`). Highlights are session state.
 class ArchiveAdapter {
-  const ArchiveAdapter(this.users);
+  ArchiveAdapter(this.users);
 
   final UserTables users;
+  final Map<int, ({Who who, Look look, String login, String displayName})> _resolved = {};
+  final Map<String, List<MessageBadge>> _badgeCache = {};
+  final Map<String, List<(String, String, String)>> _badgeParts = {};
 
   static const _replyBody = ArchiveRow.replyBodyTag;
   static const _accent = 'x-accent';
@@ -121,17 +124,47 @@ class ArchiveAdapter {
     ChannelSets? sets,
     void Function(TwitchMessage msg)? rewrite,
   }) {
-    final state = users.states[r.user];
-    final who = users.whos[state?.who] ?? _unknown;
-    final look = users.looks[state?.look] ?? const Look();
-    // Most rows carry no extra tags, so only index them when they do.
-    final extra = r.extraTags.isEmpty ? const <String, String>{} : {for (final (k, v) in r.extraTags) k: v};
-    final gifs = extra[_gifs];
-    final accent = int.tryParse(extra[_accent] ?? '');
+    final u = _resolved.putIfAbsent(r.user, () {
+      final state = users.states[r.user];
+      final who = users.whos[state?.who] ?? _unknown;
+      final look = users.looks[state?.look] ?? const Look();
+      final login = who.login;
+      return (who: who, look: look, login: login, displayName: who.displayName ?? login);
+    });
+    final look = u.look;
+    final who = u.who;
+    // Most rows carry no extra tags, so scan the list once into locals
+    // instead of indexing a map: no map alloc and no hashing per tag.
+    String? replyBody;
+    String? gifsJson;
+    String? accentStr;
+    String? redeemImage;
+    String? pointsStr;
+    String? sharedChannel;
+    var automod = false;
+    for (final (key, value) in r.extraTags) {
+      switch (key) {
+        case _replyBody:
+          replyBody = value;
+        case _gifs:
+          gifsJson = value;
+        case _accent:
+          accentStr = value;
+        case _redeemImage:
+          redeemImage = value;
+        case _redeemPoints:
+          pointsStr = value;
+        case _sharedChannel:
+          sharedChannel = value;
+        case _automod:
+          automod = true;
+      }
+    }
+    final accent = accentStr == null ? null : int.tryParse(accentStr);
     final positions = r.emotes.isEmpty ? null : _positions(r);
     final m = TwitchMessage(
-      login: who.login,
-      displayName: who.displayName ?? who.login,
+      login: u.login,
+      displayName: u.displayName,
       userId: who.userId.isEmpty ? null : who.userId,
       text: r.text,
       color: look.color,
@@ -147,23 +180,23 @@ class ArchiveAdapter {
       isBackfill: r.isBackfill,
       replyToParentId: r.replyParentId,
       replyToUser: r.replyToUser,
-      replyToText: extra[_replyBody],
+      replyToText: replyBody,
       replyThreadRootId: r.threadRootId,
       isFirstMessage: r.isFirstMessage,
       msgId: r.msgId,
-      automodApproved: extra[_automod] != null,
+      automodApproved: automod,
       customRewardId: r.customRewardId,
-      redemptionImageUrl: extra[_redeemImage],
-      redemptionPoints: int.tryParse(extra[_redeemPoints] ?? ''),
+      redemptionImageUrl: redeemImage,
+      redemptionPoints: pointsStr == null ? null : int.tryParse(pointsStr),
       pinnedPaidAmount: r.pinnedPaidAmount,
       bitsAmount: r.bitsAmount,
       emotePositions: positions,
-      gifAttachments: gifs == null
+      gifAttachments: gifsJson == null
           ? null
-          : [for (final g in jsonDecode(gifs) as List) GifAttachment.fromJson(Map<String, dynamic>.from(g as Map))],
+          : [for (final g in jsonDecode(gifsJson) as List) GifAttachment.fromJson(g as Map<String, dynamic>)],
       badges: look.badges.isEmpty ? null : _badges(look.badges, sets?.badgesAt(r.timestampMs)),
       sourceBroadcasterId: r.sourceBroadcasterId,
-      sharedChatChannelId: extra[_sharedChannel] ?? r.sourceBroadcasterId,
+      sharedChatChannelId: sharedChannel ?? r.sourceBroadcasterId,
       sourceMessageId: r.sourceMessageId,
     );
     rewrite?.call(m);
@@ -176,35 +209,41 @@ class ArchiveAdapter {
   /// The row's emotes: the stored ones over the sets at the row's time,
   /// through the live tokenizer, or only the stored ones for a row that
   /// stored them all. Null sends the row through a parse on render.
+  /// Early outs run before the stored-defs loop, so a row with no sets to
+  /// draw from never touches [defs]; with neither stored emotes nor Twitch
+  /// positions there is nothing to match and the scan is skipped.
   static List<EmoteToken>? _tokens(ArchiveRow r, TwitchMessage m, Map<String, Emote> defs, ChannelSets? sets) {
     if (r.isSystem) return null;
-    // Most rows store no emotes; those draw straight from the sets with no
-    // copy. Tokenize only reads the map, so sharing the cached one is safe.
     Map<String, Emote>? byCode;
-    if (r.tokens.isNotEmpty) {
-      byCode = <String, Emote>{};
-      for (final t in r.tokens) {
-        final emote = defs[t.key];
-        if (emote == null) {
-          if (r.tokensStored) return null;
-          continue;
-        }
-        byCode[emote.code] = emote;
-      }
-    }
     var twitch = m.emotePositions;
-    if (!r.tokensStored) {
+    if (r.tokensStored) {
+      if (r.tokens.isNotEmpty) {
+        byCode = <String, Emote>{};
+        for (final t in r.tokens) {
+          final emote = defs[t.key];
+          if (emote == null) return null;
+          byCode[emote.code] = emote;
+        }
+      }
+    } else {
       if (r.sourceBroadcasterId != null) return null;
       final at = sets?.emotesAt(r.timestampMs);
       if (at == null) return null;
-      // Personal emotes sit under the channel's, as in the live lookup.
-      if (byCode == null) {
-        byCode = at;
-      } else {
+      if (r.tokens.isNotEmpty) {
+        byCode = <String, Emote>{};
+        for (final t in r.tokens) {
+          final emote = defs[t.key];
+          if (emote == null) continue;
+          byCode[emote.code] = emote;
+        }
+        // Personal emotes sit under the channel's, as in the live lookup.
         byCode.addAll(at);
+      } else {
+        byCode = at;
       }
       if (!sets!.twitchOn) twitch = null;
     }
+    if ((byCode == null || byCode.isEmpty) && (twitch == null || twitch.isEmpty)) return [];
     return [
       for (final token in EmoteStore.tokenize(
         text: m.text,
@@ -228,14 +267,46 @@ class ArchiveAdapter {
   ];
 
   /// Badges of [combo], drawn as [versions] held them when given; a badge
-  /// they miss draws as today.
-  static List<MessageBadge> _badges(String combo, Map<String, BadgeVersion>? versions) => [
-    for (final part in combo.split(','))
-      if (part.contains('/'))
-        MessageBadge(
-          setId: part.substring(0, part.indexOf('/')),
-          versionId: part.substring(part.indexOf('/') + 1),
-          drawn: versions?[part],
-        ),
-  ];
+  /// they miss draws as today. The combo parses once per adapter; a
+  /// versioned read only pays the map lookups after that.
+  List<MessageBadge> _badges(String combo, Map<String, BadgeVersion>? versions) {
+    if (versions == null || versions.isEmpty) {
+      return _badgeCache.putIfAbsent(combo, () => _splitBadges(combo, null));
+    }
+    return [
+      for (final (setId, versionId, key) in _partsOf(combo))
+        MessageBadge(setId: setId, versionId: versionId, drawn: versions[key]),
+    ];
+  }
+
+  List<(String, String, String)> _partsOf(String combo) {
+    final cached = _badgeParts[combo];
+    if (cached != null) return cached;
+    final out = <(String, String, String)>[];
+    for (final part in combo.split(',')) {
+      final slash = part.indexOf('/');
+      if (slash >= 0) out.add((part.substring(0, slash), part.substring(slash + 1), part));
+    }
+    return _badgeParts[combo] = out;
+  }
+
+  static List<MessageBadge> _splitBadges(String combo, Map<String, BadgeVersion>? versions) {
+    // Most rows carry one badge; skip the split list then.
+    if (!combo.contains(',')) {
+      final slash = combo.indexOf('/');
+      if (slash < 0) return const [];
+      return [
+        MessageBadge(setId: combo.substring(0, slash), versionId: combo.substring(slash + 1), drawn: versions?[combo]),
+      ];
+    }
+    final out = <MessageBadge>[];
+    for (final part in combo.split(',')) {
+      final slash = part.indexOf('/');
+      if (slash < 0) continue;
+      out.add(
+        MessageBadge(setId: part.substring(0, slash), versionId: part.substring(slash + 1), drawn: versions?[part]),
+      );
+    }
+    return out;
+  }
 }
