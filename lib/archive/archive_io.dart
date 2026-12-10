@@ -166,9 +166,18 @@ Uint8List unpackPayload(int version, Uint8List data, String what) {
 Uint8List _adler32(Uint8List data) {
   var a = 1;
   var b = 0;
-  for (final x in data) {
-    a = (a + x) % 65521;
-    b = (b + a) % 65521;
+  var i = 0;
+  // The modulo waits for each 5552 byte run, the longest run that keeps the
+  // sums exact. Same checksum as one byte at a time on every input.
+  while (i < data.length) {
+    final end = i + 5552 < data.length ? i + 5552 : data.length;
+    while (i < end) {
+      a += data[i];
+      b += a;
+      i++;
+    }
+    a %= 65521;
+    b %= 65521;
   }
   return Uint8List.fromList([b >> 8, b & 255, a >> 8, a & 255]);
 }

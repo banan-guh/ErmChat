@@ -94,24 +94,54 @@ bool _rowMatches(ArchiveRow r, ArchiveRowFilter f) {
   if (f.toMs != null && r.timestampMs > f.toMs!) return false;
   if (r.isSystem) {
     final system = f.system;
-    return system != null && r.text.toLowerCase().contains(system);
+    return system != null && _containsLower(r.text, system);
   }
   final texts = f.texts;
   final states = f.states;
   if (f.both) {
     if (!states.contains(r.user)) return false;
     if (texts.isEmpty) return false;
-    final text = r.text.toLowerCase();
     for (var i = 0; i < texts.length; i++) {
-      if (text.contains(texts[i])) return true;
+      if (_containsLower(r.text, texts[i])) return true;
     }
     return false;
   }
   if (states.contains(r.user)) return true;
   if (texts.isEmpty) return false;
-  final text = r.text.toLowerCase();
   for (var i = 0; i < texts.length; i++) {
-    if (text.contains(texts[i])) return true;
+    if (_containsLower(r.text, texts[i])) return true;
+  }
+  return false;
+}
+
+/// Whether [haystack] holds [needle], which is already lowercase. ASCII
+/// haystacks compare folded on the fly with no lowered copy. Anything else
+/// uses the exact lowercase scan so Unicode matches never change.
+bool _containsLower(String haystack, String needle) {
+  if (needle.isEmpty) return true;
+  for (var i = 0; i < needle.length; i++) {
+    if (needle.codeUnitAt(i) >= 128) {
+      return haystack.toLowerCase().contains(needle);
+    }
+  }
+  final first = needle.codeUnitAt(0);
+  outer:
+  for (var i = 0; i + needle.length <= haystack.length; i++) {
+    var h = haystack.codeUnitAt(i);
+    if (h >= 128) {
+      return haystack.toLowerCase().contains(needle);
+    }
+    if (h >= 65 && h <= 90) h += 32;
+    if (h != first) continue;
+    for (var j = 1; j < needle.length; j++) {
+      var hj = haystack.codeUnitAt(i + j);
+      if (hj >= 128) {
+        return haystack.toLowerCase().contains(needle);
+      }
+      if (hj >= 65 && hj <= 90) hj += 32;
+      if (hj != needle.codeUnitAt(j)) continue outer;
+    }
+    return true;
   }
   return false;
 }
@@ -772,8 +802,9 @@ class ArchiveReader {
   }
 
   /// Sort by time, keeping arrival order for equal timestamps (List.sort is
-  /// not stable).
+  /// not stable). Zero or one row is already ordered.
   static void _sortStable(List<TwitchMessage> rows) {
+    if (rows.length < 2) return;
     final order = [for (var i = 0; i < rows.length; i++) i];
     order.sort((a, b) {
       final c = rows[a].timestamp.compareTo(rows[b].timestamp);

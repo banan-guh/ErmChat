@@ -1484,9 +1484,13 @@ class ArchiveStore {
   static Future<List<({Set<String> words, Set<int> states, Set<int> all})>> _wordsOffIsolate(List<Uint8List> blocks) =>
       Isolate.run(() => blockWords(blocks));
 
-  /// Vocabulary ids of every word containing each of [tokens].
+  /// Vocabulary ids of every word containing each of [tokens]. Small
+  /// vocabularies scan inline and skip the isolate hop.
   Future<List<Set<int>>> wordIds(List<String> tokens) async {
     final (joined, starts) = (await _loadVocabCached()).joined();
+    if (joined.length < 1048576) {
+      return wordsContaining(joined, starts, tokens);
+    }
     return _containingOffIsolate(joined, starts, tokens);
   }
 
@@ -1565,9 +1569,15 @@ class ArchiveStore {
       );
     }
     final want = [for (final b in found) senders[b.channel]];
-    final matched = await Isolate.run(
-      () => matchBlocks(indexWords, indexSenders, words, want, both: both, wantSystem: system),
-    );
+    // A few hundred blocks probe inline and skip the isolate hop.
+    final List<bool> matched;
+    if (found.length <= 1024) {
+      matched = matchBlocks(indexWords, indexSenders, words, want, both: both, wantSystem: system);
+    } else {
+      matched = await Isolate.run(
+        () => matchBlocks(indexWords, indexSenders, words, want, both: both, wantSystem: system),
+      );
+    }
     return [
       for (var j = 0; j < found.length; j++)
         if (matched[j]) (channel: found[j].channel, id: found[j].id, start: found[j].start, end: found[j].end),
