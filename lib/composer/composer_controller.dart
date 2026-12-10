@@ -114,6 +114,11 @@ class ComposerController {
   /// Extra width the modes may take under the send column's row part.
   double modeSendRoom = 0;
 
+  /// Room-mode line width per channel, with the text, style and scale it was
+  /// measured at; the pager slides this row on every swipe tick, and remeasuring
+  /// unchanged text there is waste.
+  final modeWidths = <String, (String, TextStyle, TextScaler, double)>{};
+
   /// Whether the selected channel's modes reach under the send column, so
   /// its icon moves up beside the field.
   final modesUnderSend = ValueNotifier<bool>(false);

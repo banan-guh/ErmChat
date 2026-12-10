@@ -402,15 +402,23 @@ bool modesFitRow(BuildContext context, ComposerController controller, String cha
 double? _modesWidth(BuildContext context, ComposerController controller, String channel) {
   final modes = controller.chat.channelFor(channel)?.info.modes ?? const [];
   if (modes.isEmpty) return null;
+  final text = modes.join(' · ');
+  final style = _statusStyle(context);
+  final scaler = MediaQuery.textScalerOf(context);
+  final cached = controller.modeWidths[channel];
+  if (cached != null && cached.$1 == text && cached.$2 == style && cached.$3 == scaler) {
+    return cached.$4;
+  }
   final line = TextPainter(
-    text: TextSpan(text: modes.join(' · '), style: _statusStyle(context)),
-    textScaler: MediaQuery.textScalerOf(context),
+    text: TextSpan(text: text, style: style),
+    textScaler: scaler,
     textDirection: TextDirection.ltr,
     maxLines: 1,
   )..layout();
-  final width = line.width;
+  final width = line.width + 2 * _modeRowPad;
   line.dispose();
-  return width + 2 * _modeRowPad;
+  controller.modeWidths[channel] = (text, style, scaler, width);
+  return width;
 }
 
 /// Rebuilds [builder] when the selected channel or its info changes; binds

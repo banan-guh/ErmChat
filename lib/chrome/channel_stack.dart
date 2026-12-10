@@ -289,6 +289,10 @@ class ChannelPanels {
   final _swipePage = ValueNotifier<double?>(null);
   ValueListenable<double?> get swipePage => _swipePage;
   final _tabCache = <String, Widget>{};
+  // Broadcast card trees, rebuilt only when their content token changes. The
+  // pager offset moves a cached instance through a Transform instead of
+  // rebuilding every card on each swipe tick.
+  final _cardCache = <String, (Object, Widget)>{};
   List<String> _cachedChannels = const [];
 
   void _dropStaleCaches() {
@@ -305,6 +309,7 @@ class ChannelPanels {
     if (!same) {
       _pageCache.clear();
       _tabCache.clear();
+      _cardCache.clear();
       _cachedChannels = List.of(channels);
     }
   }
@@ -347,6 +352,7 @@ class ChannelPanels {
   void invalidateCaches() {
     _pageCache.clear();
     _tabCache.clear();
+    _cardCache.clear();
     _cachedChannels = List.of(chat.names);
   }
 
@@ -903,7 +909,7 @@ class ChannelPanels {
                       ? null
                       : ListenableBuilder(
                           listenable: Listenable.merge([broadcastWidgets.notifier, selectedTabIndex, _swipePage]),
-                          builder: (_, _) => _broadcastOverlay(),
+                          builder: (context, _) => _broadcastOverlay(context),
                         ),
                   // Join stays the last tab unless the theme places a join
                   // button; the theme's strip actions pin to the strip's
@@ -955,17 +961,25 @@ class ChannelPanels {
 
   /// The selected channel's broadcast cards; mid-swipe, both channels' cards,
   /// each offset with its page.
-  Widget _broadcastOverlay() {
+  Widget _broadcastOverlay(BuildContext context) {
+    // Card content changes with the broadcast state, locale, room or unpin
+    // grant; the pager offset does not. Cached instances skip the card subtree
+    // rebuild on every swipe tick, like [_pageCache] does for pages.
+    final locale = Localizations.localeOf(context).toLanguageTag();
     // Cards coming or going expand and retract from the top edge. Folding
     // and restoring keep the same key, so the surface and its ink stay put.
     Widget cards(String channel, double room) {
+      final unpin = unpinFor(channel);
+      final token = '${broadcastWidgets.notifier.value}|$locale|$room|${unpin == null}';
+      final cached = _cardCache[channel];
+      if (cached != null && cached.$1 == token) return cached.$2;
       final overlay = broadcastWidgets.buildOverlay(
         channel,
         room: room,
         onMinimizeChanged: broadcastWidgets.setMinimized,
-        unpin: unpinFor(channel),
+        unpin: unpin,
       );
-      return Padding(
+      final widget = Padding(
         padding: const EdgeInsets.symmetric(horizontal: TabbedLayout.cardInset),
         child: AnimatedSize(
           duration: Motion.normal,
@@ -986,6 +1000,8 @@ class ChannelPanels {
           ),
         ),
       );
+      _cardCache[channel] = (token, widget);
+      return widget;
     }
 
     final shown = swipeShown(chat.names, _swipePage.value, selectedChannel());
@@ -1227,6 +1243,11 @@ class _ChannelTabState extends State<_ChannelTab> with SingleTickerProviderState
 
   bool _hadMention = false;
 
+  // Bold name width, measured once per style/scale: the strip rebuilds on every
+  // pager offset tick and the text has not changed.
+  double? _boldWidth;
+  Object? _boldWidthKey;
+
   bool get _hasMention => widget.chat.channelFor(widget.channel)?.unread.hasMention ?? false;
 
   bool get _selected =>
@@ -1260,17 +1281,7 @@ class _ChannelTabState extends State<_ChannelTab> with SingleTickerProviderState
     final theme = Theme.of(context);
     // Sized to the bold name so selection and unread changes never resize
     // the tab and shift the strip mid-swipe.
-    final painter = TextPainter(
-      text: TextSpan(
-        text: widget.channel,
-        style: DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final boldWidth = painter.width.ceilToDouble();
-    painter.dispose();
+    final boldWidth = _measureBoldWidth(context);
     return ListenableBuilder(
       listenable: Listenable.merge([widget.listenable, _pulse]),
       builder: (ctx, _) {
@@ -1318,6 +1329,31 @@ class _ChannelTabState extends State<_ChannelTab> with SingleTickerProviderState
         );
       },
     );
+  }
+
+  /// Bold label width, reused while the channel, style and scale hold still.
+  double _measureBoldWidth(BuildContext context) {
+    // TabBar lerps the label color every offset tick; width ignores it, so a
+    // fixed probe color keeps the cache key stable through the animation.
+    const probe = Color(0xFF000000);
+    final style = DefaultTextStyle.of(
+      context,
+    ).style.merge(const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: probe));
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final key = (widget.channel, style, scaler, direction);
+    final cached = _boldWidth;
+    if (cached != null && _boldWidthKey == key) return cached;
+    final painter = TextPainter(
+      text: TextSpan(text: widget.channel, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    _boldWidth = painter.width.ceilToDouble();
+    _boldWidthKey = key;
+    painter.dispose();
+    return _boldWidth!;
   }
 }
 
