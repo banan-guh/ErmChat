@@ -43,6 +43,9 @@ class ChatWidgetCutout extends StatefulWidget {
 }
 
 class _ChatWidgetCutoutState extends State<ChatWidgetCutout> {
+  Shader? _fadeShaderCache;
+  double? _fadeShaderHeight;
+
   double get _cap => (widget.room - _bottomGap).clamp(0.0, ChatWidgetCutout.maxHeight).toDouble();
 
   double? _heightAt(int index) {
@@ -112,10 +115,18 @@ class _ChatWidgetCutoutState extends State<ChatWidgetCutout> {
       animation: widget.controller,
       builder: (context, child) {
         final height = _pagerHeight();
-        // Keep the same box and opacity widgets while measuring, so the pager keeps position when height arrives.
+        // Keep the same box while measuring, so the pager keeps position when height arrives.
         return SizedBox(
           height: height ?? _cap,
-          child: Opacity(opacity: height == null ? 0 : 1, child: child),
+          child: Visibility(
+            visible: height != null,
+            maintainState: true,
+            maintainAnimation: true,
+            maintainSize: true,
+            maintainInteractivity: true,
+            maintainFocusability: true,
+            child: child!,
+          ),
         );
       },
       child: Stack(
@@ -123,10 +134,12 @@ class _ChatWidgetCutoutState extends State<ChatWidgetCutout> {
           PageView.builder(
             controller: widget.controller,
             itemCount: pages.length,
-            itemBuilder: (context, index) => _fadeIfClipped(
-              (_heightAt(index) ?? 0) > _cap,
-              SingleChildScrollView(
-                child: _MeasureSize(onSize: (size) => _report(index, size.height), child: pages[index]),
+            itemBuilder: (context, index) => RepaintBoundary(
+              child: _fadeIfClipped(
+                (_heightAt(index) ?? 0) > _cap,
+                SingleChildScrollView(
+                  child: _MeasureSize(onSize: (size) => _report(index, size.height), child: pages[index]),
+                ),
               ),
             ),
           ),
@@ -162,21 +175,28 @@ class _ChatWidgetCutoutState extends State<ChatWidgetCutout> {
       ),
     );
   }
-}
 
-/// Fades the bottom of a capped card, so content past it reads as scrollable, not missing padding.
-Widget _fadeIfClipped(bool clipped, Widget child) {
-  if (!clipped) return child;
-  return ShaderMask(
-    blendMode: BlendMode.dstIn,
-    shaderCallback: (rect) => LinearGradient(
+  // The fade shader only depends on the card's capped height, so one entry covers the visible pages.
+  Shader _fadeShader(Rect rect) {
+    final height = rect.height;
+    final cached = _fadeShaderCache;
+    if (cached != null && _fadeShaderHeight == height) return cached;
+    final shader = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: const [Colors.black, Colors.black, Colors.transparent],
-      stops: [0, 1 - 28 / rect.height.clamp(28, double.infinity), 1],
-    ).createShader(rect),
-    child: child,
-  );
+      stops: [0, 1 - 28 / height.clamp(28, double.infinity), 1],
+    ).createShader(rect);
+    _fadeShaderCache = shader;
+    _fadeShaderHeight = height;
+    return shader;
+  }
+
+  /// Fades the bottom of a capped card, so content past it reads as scrollable, not missing padding.
+  Widget _fadeIfClipped(bool clipped, Widget child) {
+    if (!clipped) return child;
+    return ShaderMask(blendMode: BlendMode.dstIn, shaderCallback: _fadeShader, child: child);
+  }
 }
 
 /// Reports its child's laid-out size.

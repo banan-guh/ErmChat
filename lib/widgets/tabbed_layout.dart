@@ -254,6 +254,13 @@ class TabbedLayoutState extends State<TabbedLayout> with TickerProviderStateMixi
   double _retractAccum = 0;
   final _stripRetracted = ValueNotifier<bool>(false);
   final _stripOverflow = ValueNotifier<bool>(false);
+  // Bubble pill width keyed by every input that changes the measured labels.
+  double? _bubbleWidthCache;
+  List<String>? _bubbleWidthTabs;
+  TextScaler? _bubbleWidthScaler;
+  TextDirection? _bubbleWidthDirection;
+  TextStyle? _bubbleWidthStyle;
+  bool? _bubbleWidthHasAddTab;
   // The list whose history scroll hid the strip; a neighbor also at newest must not bring chrome back.
   BuildContext? _retractContext;
 
@@ -262,6 +269,12 @@ class TabbedLayoutState extends State<TabbedLayout> with TickerProviderStateMixi
   static const double _bubbleArrowWidth = 24;
   static const double _bubbleArrowBackingWidth = _bubbleArrowWidth + 2;
   static const double _bubbleFadeWidth = 48;
+  // The strip mask redraws on rebuilds; its shader only changes with size, direction or fade.
+  Shader? _stripMaskShader;
+  Size? _stripMaskShaderSize;
+  TextDirection? _stripMaskShaderDirection;
+  bool? _stripMaskShaderBubbles;
+  double? _stripMaskShaderFadeWidth;
   // End padding lets the last tab scroll clear of the arrow's fade.
   static const double _bubbleArrowSpacer = _bubbleArrowBackingWidth;
   static const _jumpDuration = Motion.slow;
@@ -322,6 +335,50 @@ class TabbedLayoutState extends State<TabbedLayout> with TickerProviderStateMixi
   void _updateStripOverflow(ScrollMetrics metrics) {
     final overflows = metrics.maxScrollExtent > 0;
     if (_stripOverflow.value != overflows) _stripOverflow.value = overflows;
+  }
+
+  Shader _stripMaskShaderFor(
+    Rect rect, {
+    required bool bubbles,
+    required double fadeWidth,
+    required TextDirection direction,
+  }) {
+    final cached = _stripMaskShader;
+    if (cached != null &&
+        _stripMaskShaderSize == rect.size &&
+        _stripMaskShaderDirection == direction &&
+        _stripMaskShaderBubbles == bubbles &&
+        _stripMaskShaderFadeWidth == fadeWidth) {
+      return cached;
+    }
+    final fadeStart = (1 - fadeWidth / rect.width).clamp(0.0, 1.0);
+    final gradient = fadeWidth == 0
+        ? const LinearGradient(colors: [Colors.white, Colors.white])
+        : bubbles
+        ? LinearGradient(
+            begin: AlignmentDirectional.centerStart,
+            end: AlignmentDirectional.centerEnd,
+            colors: [
+              Colors.white,
+              Colors.white,
+              Colors.white.withValues(alpha: 0.35),
+              Colors.white.withValues(alpha: 0.35),
+            ],
+            stops: [0, fadeStart, (1 - _bubbleArrowWidth / rect.width).clamp(0.0, 1.0), 1],
+          )
+        : LinearGradient(
+            begin: AlignmentDirectional.centerStart,
+            end: AlignmentDirectional.centerEnd,
+            colors: const [Colors.white, Colors.white, Colors.transparent],
+            stops: [0, fadeStart, 1],
+          );
+    final shader = gradient.createShader(rect, textDirection: direction);
+    _stripMaskShader = shader;
+    _stripMaskShaderSize = rect.size;
+    _stripMaskShaderDirection = direction;
+    _stripMaskShaderBubbles = bubbles;
+    _stripMaskShaderFadeWidth = fadeWidth;
+    return shader;
   }
 
   bool _onStripMetrics(ScrollMetricsNotification n) {
@@ -524,8 +581,20 @@ class TabbedLayoutState extends State<TabbedLayout> with TickerProviderStateMixi
     final style = DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 14, fontWeight: FontWeight.w600));
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
+    final tabs = widget.tabs;
+    final cached = _bubbleWidthCache;
+    final prevTabs = _bubbleWidthTabs;
+    final sameTabs = prevTabs != null && prevTabs.length == tabs.length && listEquals(prevTabs, tabs);
+    if (cached != null &&
+        sameTabs &&
+        _bubbleWidthScaler == scaler &&
+        _bubbleWidthDirection == direction &&
+        _bubbleWidthStyle == style &&
+        _bubbleWidthHasAddTab == _hasAddTab) {
+      return cached;
+    }
     var width = 0.0;
-    for (final tab in widget.tabs) {
+    for (final tab in tabs) {
       final painter = TextPainter(
         text: TextSpan(text: tab, style: style),
         textDirection: direction,
@@ -537,7 +606,14 @@ class TabbedLayoutState extends State<TabbedLayout> with TickerProviderStateMixi
     }
     if (_hasAddTab) width += 48;
     width += 12; // pill horizontal padding
-    return width + 8; // room for the scrollable TabBar's rounding
+    final result = width + 8; // room for the scrollable TabBar's rounding
+    _bubbleWidthTabs = List.of(tabs);
+    _bubbleWidthScaler = scaler;
+    _bubbleWidthDirection = direction;
+    _bubbleWidthStyle = style;
+    _bubbleWidthHasAddTab = _hasAddTab;
+    _bubbleWidthCache = result;
+    return result;
   }
 
   int? _pendingActiveIndex;
@@ -1012,36 +1088,16 @@ class TabbedLayoutState extends State<TabbedLayout> with TickerProviderStateMixi
                                           final fadeWidth = bubbles
                                               ? overflow
                                                     ? _bubbleFadeWidth
-                                                    : 0
+                                                    : 0.0
                                               : widget.stripTrailing == null
-                                              ? 0
+                                              ? 0.0
                                               : _stripFade;
-                                          if (fadeWidth == 0) {
-                                            return const LinearGradient(
-                                              colors: [Colors.white, Colors.white],
-                                            ).createShader(rect, textDirection: Directionality.of(context));
-                                          }
-                                          final fadeStart = (1 - fadeWidth / rect.width).clamp(0.0, 1.0);
-                                          if (bubbles) {
-                                            final fadeEnd = (1 - _bubbleArrowWidth / rect.width).clamp(0.0, 1.0);
-                                            return LinearGradient(
-                                              begin: AlignmentDirectional.centerStart,
-                                              end: AlignmentDirectional.centerEnd,
-                                              colors: [
-                                                Colors.white,
-                                                Colors.white,
-                                                Colors.white.withValues(alpha: 0.35),
-                                                Colors.white.withValues(alpha: 0.35),
-                                              ],
-                                              stops: [0, fadeStart, fadeEnd, 1],
-                                            ).createShader(rect, textDirection: Directionality.of(context));
-                                          }
-                                          return LinearGradient(
-                                            begin: AlignmentDirectional.centerStart,
-                                            end: AlignmentDirectional.centerEnd,
-                                            colors: const [Colors.white, Colors.white, Colors.transparent],
-                                            stops: [0, fadeStart, 1],
-                                          ).createShader(rect, textDirection: Directionality.of(context));
+                                          return _stripMaskShaderFor(
+                                            rect,
+                                            bubbles: bubbles,
+                                            fadeWidth: fadeWidth,
+                                            direction: Directionality.of(context),
+                                          );
                                         },
                                         // TabBar disables the behavior-built overscroll indicator for scrollable tabs, so install stretch directly.
                                         child: StretchingOverscrollIndicator(
@@ -1358,7 +1414,7 @@ class _PageWarmup extends StatefulWidget {
 }
 
 class _PageWarmupState extends State<_PageWarmup> {
-  static const _steps = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.0];
+  static const _steps = [0.15, 0.3, 0.6, 1.0];
   int _step = 0;
   int? _frame;
   bool _everActive = false;

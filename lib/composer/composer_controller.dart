@@ -243,7 +243,20 @@ class ComposerController {
         recentEmoteIds: emoteUsage.recentEmoteIds,
       );
     }
-    suggestions.value = filtered;
+    final current = suggestions.value;
+    // Same rows render the same dropdown; skip the notify so typing inside a capped list does not rebuild it.
+    var same = current.length == filtered.length;
+    for (var i = 0; same && i < filtered.length; i++) {
+      same = _sameSuggestion(current[i], filtered[i]);
+    }
+    if (!same) suggestions.value = filtered;
+  }
+
+  // Emotes are interned by id, so a different instance with the same code is a different row.
+  static bool _sameSuggestion(Suggestion a, Suggestion b) {
+    if (a.runtimeType != b.runtimeType || a.displayText != b.displayText) return false;
+    if (a is EmoteSuggestion) return identical(a.emote, (b as EmoteSuggestion).emote);
+    return true;
   }
 
   void selectSuggestion(Suggestion suggestion) {

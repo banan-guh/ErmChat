@@ -968,4 +968,49 @@ void main() {
       expect(moved!.$2, greaterThan(0), reason: 'the drop lands at the scrolled gap, not the picked-up spot');
     });
   });
+
+  group('TabbedLayout bubble width cache', () {
+    testWidgets('changing tabs and textScaler recomputes the strip width', (tester) async {
+      final tabs = ValueNotifier<List<String>>(['a', 'b']);
+      addTearDown(tabs.dispose);
+      final scale = ValueNotifier<double>(1.0);
+      addTearDown(scale.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: Listenable.merge([tabs, scale]),
+              builder: (context, _) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale.value)),
+                child: TabbedLayout(
+                  key: const Key('tl'),
+                  tabs: tabs.value,
+                  selectedIndex: 0,
+                  stripBubbles: true,
+                  onSelectedIndexChanged: (_) {},
+                  pageBuilder: (_, _) => const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final before = tester.getSize(find.byKey(const ValueKey('strip_bubble_tabs'))).width;
+
+      // Same strip State, new inputs: longer labels plus a larger scaler must
+      // widen the bubble. A stale cache keeps the old narrow width.
+      tabs.value = ['alpha', 'beta'];
+      scale.value = 2.0;
+      await tester.pump();
+      await tester.pumpAndSettle();
+      final after = tester.getSize(find.byKey(const ValueKey('strip_bubble_tabs'))).width;
+
+      expect(
+        after,
+        greaterThan(before + 1.0),
+        reason: 'the bubble strip kept its cached width after the tabs and textScaler changed',
+      );
+    });
+  });
 }
