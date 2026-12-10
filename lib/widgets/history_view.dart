@@ -1413,7 +1413,6 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
     _liveQueued = true;
     // Runs before the frame builds, so the new rows land in that frame.
     SchedulerBinding.instance.scheduleFrameCallback((_) => _liveFrame());
-    SchedulerBinding.instance.ensureVisualUpdate();
   }
 
   void _liveFrame() {

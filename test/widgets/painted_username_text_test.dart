@@ -1,11 +1,11 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:ermchat/services/emote_images.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 import 'package:ermchat/widgets/painted_username_text.dart';
 import 'package:ermchat/widgets/seven_tv_paint_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,10 +34,12 @@ class _CountingService extends SevenTvPaintService {
   }
 
   @override
-  Listenable? frameTicker(SevenTvPaint paint) => null;
+  ValueListenable<ui.Image?>? frameTicker(SevenTvPaint paint) => null;
 }
 
-class _TrackingTicker extends ChangeNotifier {
+class _TrackingTicker extends ValueNotifier<ui.Image?> {
+  _TrackingTicker() : super(null);
+
   int adds = 0;
   int removes = 0;
 
@@ -60,7 +62,7 @@ class _TickerService extends SevenTvPaintService {
   final _TrackingTicker ticker;
 
   @override
-  Listenable? frameTicker(SevenTvPaint paint) => ticker;
+  ValueListenable<ui.Image?>? frameTicker(SevenTvPaint paint) => ticker;
 }
 
 const _animatedPaint = SevenTvPaint(

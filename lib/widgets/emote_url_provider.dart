@@ -143,6 +143,11 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   /// every emote on its current frame.
   static int frameRate = 60;
 
+  /// Paint texture decode cap. Paint completers run with exactTiming, so the
+  /// emote grid never gates them; this is the provider-owned copy of the
+  /// paint cap, set through SevenTvPaintService.paintFrameRate. 0 uncapped.
+  static int paintFrameRate = 15;
+
   /// Whether emotes advance frames: animations on and a nonzero rate.
   static bool get animating => gifsEnabled && frameRate > 0;
 
@@ -813,6 +818,10 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// Negative means unanchored: the next emission starts a fresh grid.
   int _streamDueUs = -1;
 
+  /// Wall time of the last paint decode, for the provider-owned paint cap.
+  /// Negative means unanchored: the next tick decodes at once.
+  int _lastPaintDecodeUs = -1;
+
   /// Cycle position at last tick. Kept across pause/resume.
   Duration _cyclePosition = Duration.zero;
 
@@ -1143,6 +1152,8 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   void _stopPlayback() {
     _frameTimer?.cancel();
     _frameTimer = null;
+    // A thaw or re-attach decodes at once instead of waiting out an old cap.
+    _lastPaintDecodeUs = -1;
     if (_awaitingSlot) {
       _awaitingSlot = false;
       _awaitingSinceUs = 0;
@@ -1392,6 +1403,26 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       _scheduleStreamAppFrame();
       return;
     }
+    // Paint decodes are capped here, before any decode work, so the texture
+    // cap below stays a safety net. The cycle's last frame always goes
+    // through, or capture completion waits another whole cycle.
+    if (exactTiming) {
+      final capUs = EmoteUrlProvider.paintFrameRate > 0 ? 1000000 ~/ EmoteUrlProvider.paintFrameRate : 0;
+      if (capUs > 0 && _lastPaintDecodeUs >= 0) {
+        final codec = _codec;
+        final expected = _expectedFrameCount > 0 ? _expectedFrameCount : (codec?.frameCount ?? 0);
+        final nextIsLast = expected > 0 && codec != null && codec.frameCount > 0
+            ? (_streamEmitted % codec.frameCount) == codec.frameCount - 1
+            : false;
+        if (!nextIsLast) {
+          final elapsed = DateTime.now().microsecondsSinceEpoch - _lastPaintDecodeUs;
+          if (elapsed < capUs) {
+            _frameTimer = EmoteUrlProvider.runOnTick(capUs - elapsed, _onStreamTick, align: false);
+            return;
+          }
+        }
+      }
+    }
     // Cap concurrent decodes so bulk restarts stagger instead of stacking
     // decode cost into the same frame; each emote keeps its grid phase.
     if (_inFlightDecodes >= _maxConcurrentDecodes) {
@@ -1402,6 +1433,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       }
       return;
     }
+    if (exactTiming) _lastPaintDecodeUs = DateTime.now().microsecondsSinceEpoch;
     unawaited(_countedDecode());
   }
 

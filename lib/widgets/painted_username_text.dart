@@ -1,4 +1,8 @@
+import 'dart:ui' as ui show Image, Picture, PictureRecorder;
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'seven_tv_paint_service.dart';
 
 /// Shadows are immutable and catalog paints are shared, so one list per paint
@@ -163,7 +167,7 @@ class _NamePainter extends CustomPainter {
   final List<Shadow> shadows;
   final TextDirection textDirection;
   final TextScaler textScaler;
-  final Listenable? ticker;
+  final ValueListenable<ui.Image?>? ticker;
 
   /// Whether a rebuild with the same inputs can keep this painter, and with
   /// it the ticker subscription, instead of detaching and re-adding.
@@ -194,28 +198,41 @@ class _NamePainter extends CustomPainter {
   /// solely on the paint and size, both fixed for this painter's lifetime.
   final bool _animated;
 
-  Paint? _foreground;
-  TextStyle? _fallbackStyle;
-  TextStyle? _shaderStyle;
-  TextSpan? _fallbackSpan;
-  TextSpan? _shaderSpan;
   Shader? _staticShader;
   Size? _shaderSize;
 
-  // One painter per name. The span only changes when the texture lands, but
-  // an animated paint still relayouts per frame: the paragraph copies the
-  // foreground paint at build time, so a new shader needs a rebuild to show.
-  TextPainter? _painter;
-  InlineSpan? _laidOut;
-  Shader? _paintedShader;
+  // Pre-laid-out content. The frame shader never flows through a paragraph:
+  // the mask, shadow and base pictures are recorded once, then each frame
+  // draws them with the frame's shader. Nothing here lays out inside paint().
+  TextPainter? _fallbackPainter;
+  ui.Picture? _maskPicture;
+  ui.Picture? _shadowPicture;
+  ui.Picture? _basePicture;
 
-  /// Releases the cached paragraph when this painter is replaced or its
-  /// owning widget disposes.
+  /// Records [text] once in [style]; the caller draws the picture per frame.
+  ui.Picture _record(TextStyle recordStyle) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: recordStyle),
+      textDirection: textDirection,
+      textScaler: textScaler,
+    )..layout();
+    final recorder = ui.PictureRecorder();
+    painter.paint(Canvas(recorder), Offset.zero);
+    painter.dispose();
+    return recorder.endRecording();
+  }
+
+  /// Releases the cached paragraph and pictures when this painter is replaced
+  /// or its owning widget disposes.
   void disposePainter() {
-    _painter?.dispose();
-    _painter = null;
-    _laidOut = null;
-    _paintedShader = null;
+    _fallbackPainter?.dispose();
+    _fallbackPainter = null;
+    _maskPicture?.dispose();
+    _maskPicture = null;
+    _shadowPicture?.dispose();
+    _shadowPicture = null;
+    _basePicture?.dispose();
+    _basePicture = null;
   }
 
   @override
@@ -231,37 +248,37 @@ class _NamePainter extends CustomPainter {
       shader = _staticShader;
     }
 
-    final TextSpan span;
     if (shader == null) {
-      span = _fallbackSpan ??= TextSpan(
-        text: text,
-        style: _fallbackStyle ??= style.copyWith(color: fallbackColor, shadows: shadows.isEmpty ? null : shadows),
-      );
-    } else {
-      final foreground = _foreground ??= Paint()
-        // Texture and gradient alpha shows the name color, matching 7TV's
-        // background-color under the layer fill.
-        ..colorFilter = ColorFilter.mode(baseColor, BlendMode.dstOver);
-      foreground.shader = shader;
-      span = _shaderSpan ??= TextSpan(
-        text: text,
-        style: _shaderStyle ??= style.copyWith(foreground: foreground, shadows: shadows.isEmpty ? null : shadows),
-      );
+      final painter = _fallbackPainter ??= TextPainter(textDirection: textDirection, textScaler: textScaler)
+        ..text = TextSpan(
+          text: text,
+          style: style.copyWith(color: fallbackColor, shadows: shadows.isEmpty ? null : shadows),
+        )
+        ..layout();
+      painter.paint(canvas, Offset.zero);
+      return;
     }
-    final painter = _painter ??= TextPainter(textDirection: textDirection, textScaler: textScaler);
-    if (!identical(_laidOut, span)) {
-      painter.text = span;
-      painter.layout();
-      _laidOut = span;
-      _paintedShader = shader;
-    } else if (_animated && !identical(_paintedShader, shader)) {
-      // Mutating the foreground shader never reaches the laid-out paragraph,
-      // so rebuild it for the new frame. Paint-only changes rebuild there too.
-      painter.markNeedsLayout();
-      painter.layout();
-      _paintedShader = shader;
+    // Shadows sit under the name in their own colors, as in the paragraph
+    // path; the base shows through transparent fill like 7TV's background.
+    if (shadows.isNotEmpty) {
+      _shadowPicture ??= _record(style.copyWith(color: const Color(0x00000000), shadows: shadows));
+      canvas.drawPicture(_shadowPicture!);
     }
-    painter.paint(canvas, Offset.zero);
+    _basePicture ??= _record(style.copyWith(color: baseColor));
+    canvas.drawPicture(_basePicture!);
+    // The mask carries the glyph shape; the frame shader fills it. One layer
+    // per animated frame replaces one paragraph layout per animated frame.
+    _maskPicture ??= _record(style.copyWith(color: const Color(0xFFFFFFFF)));
+    final bounds = Offset.zero & size;
+    canvas.saveLayer(bounds, Paint());
+    canvas.drawPicture(_maskPicture!);
+    canvas.drawRect(
+      bounds,
+      Paint()
+        ..shader = shader
+        ..blendMode = BlendMode.srcIn,
+    );
+    canvas.restore();
   }
 
   @override

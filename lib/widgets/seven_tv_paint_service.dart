@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' show Color, Matrix4, Offset, Shader, Size;
 import 'package:flutter/painting.dart'
     show ImageConfiguration, ImageInfo, ImageStream, ImageStreamCompleterHandle, ImageStreamListener;
 import 'package:http/http.dart' as http;
+
 import '../util/log.dart';
 import '../services/emote_images.dart';
 import '../services/cache_db.dart';
@@ -161,7 +163,7 @@ class SevenTvPaint {
 /// decoded a frame at a time on the shared emote tick, so an animated paint
 /// holds a frame or two instead of its whole cycle. Names that follow it
 /// keep it playing; with none it pauses on the frame it shows.
-class _PaintTexture extends ChangeNotifier {
+class _PaintTexture extends ChangeNotifier implements ValueListenable<ui.Image?> {
   _PaintTexture(this._provider);
 
   final EmoteUrlProvider _provider;
@@ -172,9 +174,25 @@ class _PaintTexture extends ChangeNotifier {
   DateTime? _lastShown;
   ImageInfo? _info;
 
+  /// Image shaders built from [current], keyed by pixel size. One entry per
+  /// size while the frame lives; cleared when the frame advances, so a cached
+  /// shader never points at a disposed image. Lets N names on one paint share
+  /// one shader build per frame instead of one each.
+  ui.Image? _shaderImage;
+  final _shaders = <String, Shader>{};
+
+  /// Quantized notify timer, coalescing this texture's frames onto the shared
+  /// 15fps grid. Cancelled on release so nothing fires past teardown.
+  Timer? _pendingNotify;
+  int _pendingDueUs = -1;
+
   late final ImageStreamListener _listener = ImageStreamListener(_onFrame, onError: (_, _) {});
 
   ui.Image? get current => _info?.image;
+
+  /// Same frame as [current], for the ValueListenable ticker contract.
+  @override
+  ui.Image? get value => current;
 
   /// A name on screen follows it; evicting it would reload it at once.
   bool get inUse => hasListeners;
@@ -199,6 +217,24 @@ class _PaintTexture extends ChangeNotifier {
     }
   }
 
+  /// Shader for [size] built from the current frame, shared across names.
+  /// Null until the first frame lands. Built once per frame per size; the
+  /// entry dies with the frame, never outliving its image.
+  Shader? cachedShader(Size size, Shader Function(ui.Image image) build) {
+    final current = _info?.image;
+    if (current == null || size.isEmpty) return null;
+    if (!identical(current, _shaderImage)) {
+      _shaders.clear();
+      _shaderImage = current;
+    }
+    final key = '${size.width.toStringAsFixed(1)}x${size.height.toStringAsFixed(1)}';
+    final cached = _shaders[key];
+    if (cached != null) return cached;
+    final built = build(current);
+    if (_shaders.length >= 64) _shaders.clear();
+    return _shaders[key] = built;
+  }
+
   void _onFrame(ImageInfo info, bool synchronousCall) {
     if (_released) {
       info.dispose();
@@ -216,8 +252,31 @@ class _PaintTexture extends ChangeNotifier {
     final first = _info == null;
     _info?.dispose();
     _info = info;
+    _shaders.clear();
+    _shaderImage = info.image;
     if (first && !hasListeners) _pause();
-    notifyListeners();
+    if (first) {
+      notifyListeners();
+      return;
+    }
+    if (cap <= 0) {
+      notifyListeners();
+      return;
+    }
+    // Quantize repaints onto one grid so N textures wake in the same frame
+    // instead of scattered across it. The frame is already current; only the
+    // wakeup waits, so a frozen or detached name still shows the last frame.
+    final periodUs = 1000000 ~/ cap;
+    final nowUs = now.microsecondsSinceEpoch;
+    final dueUs = (nowUs ~/ periodUs + 1) * periodUs;
+    if (_pendingNotify != null && _pendingDueUs == dueUs) return;
+    _pendingNotify?.cancel();
+    _pendingDueUs = dueUs;
+    _pendingNotify = EmoteUrlProvider.runOnTick(dueUs - nowUs, () {
+      _pendingNotify = null;
+      _pendingDueUs = -1;
+      if (!_released) notifyListeners();
+    }, align: false);
   }
 
   void _play() {
@@ -252,8 +311,13 @@ class _PaintTexture extends ChangeNotifier {
     EmoteUrlProvider.paintFreeze.removeListener(_onFreeze);
     _released = true;
     _pause();
+    _pendingNotify?.cancel();
+    _pendingNotify = null;
+    _pendingDueUs = -1;
     _keepAlive?.dispose();
     _keepAlive = null;
+    _shaders.clear();
+    _shaderImage = null;
     _info?.dispose();
     _info = null;
   }
@@ -277,7 +341,9 @@ class _UserPaintNotifier extends ValueNotifier<SevenTvPaint?> {
 /// entitlement events. Disabled by default.
 class SevenTvPaintService extends ChangeNotifier {
   /// Animated paint frame cap, switchable from adb; 0 shows every frame.
-  static int paintFrameRate = 15;
+  /// Forwards to the provider-owned decode gate.
+  static int get paintFrameRate => EmoteUrlProvider.paintFrameRate;
+  static set paintFrameRate(int value) => EmoteUrlProvider.paintFrameRate = value;
   static const _gqlUrl = 'https://7tv.io/v4/gql';
   static const _userTtl = Duration(hours: 6);
   static const _negativeTtl = Duration(minutes: 30);
@@ -330,6 +396,8 @@ class SevenTvPaintService extends ChangeNotifier {
         texture.release();
       }
       _images.clear();
+      _staticShaders.clear();
+      _variants.clear();
       _forceCatalog = true;
       _catalogFuture = null;
       final staleAt = _now().subtract(_userTtl + const Duration(seconds: 1));
@@ -405,6 +473,8 @@ class SevenTvPaintService extends ChangeNotifier {
   // touch the requested id, so once the maps get large, sweep (at most once a
   // minute) the entries whose TTL or backoff has elapsed.
   void _pruneStaleUserMaps(DateTime now) {
+    _paintBackoff.removeWhere((_, until) => !now.isBefore(until));
+    if (_paintsById.length > _maxCachedPaints) _pruneUnreferencedPaints();
     if (_assignments.length + _negative.length + _backoffUntil.length < _maxUserMapEntries) {
       return;
     }
@@ -414,6 +484,28 @@ class SevenTvPaintService extends ChangeNotifier {
     _assignments.removeWhere((_, a) => now.difference(a.at) > _assignmentKeep);
     _negative.removeWhere((_, at) => now.difference(at) > _negativeTtl);
     _backoffUntil.removeWhere((_, until) => !now.isBefore(until));
+  }
+
+  /// Drops catalog paints nothing references, so a long session cannot grow
+  /// them without bound. Assigned paints and live textures stay.
+  void _pruneUnreferencedPaints() {
+    final live = <String>{for (final a in _assignments.values) a.paintId};
+    _paintsById.removeWhere((id, _) => !live.contains(id));
+    // Variant picks are keyed by layer object; drop picks whose paint is
+    // gone so the map cannot outgrow the catalog it memoizes.
+    if (_variants.isNotEmpty) {
+      final liveLayers = <SevenTvImagePaintLayer>{
+        for (final paint in _paintsById.values)
+          for (final layer in paint.layers)
+            if (layer is SevenTvImagePaintLayer) layer,
+      };
+      _variants.removeWhere((layer, _) => !liveLayers.contains(layer));
+      if (_variants.length > 1024) _variants.clear();
+    }
+    if (_paintsById.length > _maxCachedPaints) {
+      _staticShaders.clear();
+      _variants.clear();
+    }
   }
 
   final _pendingUsers = <String>{};
@@ -427,6 +519,19 @@ class SevenTvPaintService extends ChangeNotifier {
 
   /// Picked texture per image layer, so a repaint skips ranking 24 variants.
   final _variants = <SevenTvImagePaintLayer, SevenTvPaintImage?>{};
+
+  /// Paint catalog entries are bounded: a refreshed catalog replaces layer
+  /// objects and drops picks, so idle growth stops here.
+  static const _maxCachedPaints = 5000;
+
+  /// Static shaders shared across names. Keyed by paint id and pixel size;
+  /// they hold no image reference, so a replaced painter never dangles.
+  /// Never caches null; cleared with the catalog. Image shaders stay
+  /// per-painter: they reference the live decoded frame.
+  final _staticShaders = <String, Shader>{};
+
+  String _staticKey(String paintId, Size size) =>
+      '$paintId ${size.width.toStringAsFixed(1)}x${size.height.toStringAsFixed(1)}';
 
   StreamSubscription<SevenTvEntitlementEvent>? _entitlementSub;
 
@@ -604,6 +709,7 @@ class SevenTvPaintService extends ChangeNotifier {
   void _addCatalog(List<SevenTvPaint> paints) {
     // A refreshed catalog brings new layer objects; drop the old picks.
     _variants.clear();
+    _staticShaders.clear();
     for (final paint in paints) {
       _paintsById[paint.id] = paint;
     }
@@ -918,16 +1024,33 @@ class SevenTvPaintService extends ChangeNotifier {
 
   /// Notifies when [paint]'s image advances a frame; null for non-image
   /// paints. A still notifies once, when it lands.
-  Listenable? frameTicker(SevenTvPaint paint) {
+  ValueListenable<ui.Image?>? frameTicker(SevenTvPaint paint) {
     final layer = paint.layers.firstOrNull;
     if (layer is! SevenTvImagePaintLayer) return null;
     return _textureFor(layer);
   }
 
   /// Builds the fill shader for [paint] across [size]. Null when not ready.
+  /// Static paints share one cached shader per paint and size; image paints
+  /// build per frame from the live decoded image.
   Shader? shaderFor(SevenTvPaint paint, Size size) {
     final layer = paint.layers.firstOrNull;
     if (layer == null || size.isEmpty) return null;
+    final shared = layer is! SevenTvImagePaintLayer;
+    final key = shared ? _staticKey(paint.id, size) : null;
+    if (key != null) {
+      final cached = _staticShaders[key];
+      if (cached != null) return cached;
+    }
+    final built = _buildShader(paint, layer, size);
+    if (key != null && built != null) {
+      if (_staticShaders.length >= 512) _staticShaders.clear();
+      _staticShaders[key] = built;
+    }
+    return built;
+  }
+
+  Shader? _buildShader(SevenTvPaint paint, SevenTvPaintLayer layer, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
 
     switch (layer) {
@@ -993,16 +1116,20 @@ class SevenTvPaintService extends ChangeNotifier {
         return ui.Gradient.linear(center, center, [color, color]);
 
       case SevenTvImagePaintLayer image:
-        final decoded = imageFor(image);
-        if (decoded == null) return null;
+        final texture = _textureFor(image);
+        if (texture == null) return null;
         // 7TV stretches the texture to the name's box (background-size:
         // 100% 100%), so both axes scale independently and never repeat.
-        return ui.ImageShader(
-          decoded,
-          ui.TileMode.clamp,
-          ui.TileMode.clamp,
-          Matrix4.diagonal3Values(size.width / decoded.width, size.height / decoded.height, 1).storage,
-          filterQuality: ui.FilterQuality.low,
+        // Cached per texture, size and frame: N names share one build.
+        return texture.cachedShader(
+          size,
+          (decoded) => ui.ImageShader(
+            decoded,
+            ui.TileMode.clamp,
+            ui.TileMode.clamp,
+            Matrix4.diagonal3Values(size.width / decoded.width, size.height / decoded.height, 1).storage,
+            filterQuality: ui.FilterQuality.low,
+          ),
         );
     }
   }
@@ -1099,6 +1226,8 @@ class SevenTvPaintService extends ChangeNotifier {
     }
     _images.clear();
     _variants.clear();
+    _staticShaders.clear();
+    _paintBackoff.clear();
     if (_ownsClient) _client.close();
     super.dispose();
   }
