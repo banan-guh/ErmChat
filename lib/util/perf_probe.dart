@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'log.dart';
@@ -139,6 +140,11 @@ class PerfProbe {
     if (_started) return;
     _started = true;
     SchedulerBinding.instance.addTimingsCallback(_onTimings);
+    // Image cache state, so a capture shows the emote footprint in bytes.
+    gauge('imgBytes', () => PaintingBinding.instance.imageCache.currentSizeBytes);
+    gauge('imgEntries', () => PaintingBinding.instance.imageCache.currentSize);
+    // Whole-process resident memory: Dart heap, native and decoded pixels.
+    gauge('rss', () => ProcessInfo.currentRss);
   }
 
   /// Adds a counter map logged and cleared every window.
