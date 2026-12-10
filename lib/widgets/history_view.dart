@@ -367,6 +367,10 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
   /// Live row gates, re-checked against the viewport after each layout.
   final Set<RowGateState> _gates = {};
   bool _gateSyncScheduled = false;
+  bool _gateDirty = true;
+  double? _gatePixels;
+  double? _gateViewport;
+  int _gateCount = 0;
 
   /// Repeat groups over the window, by window position. [compact] must be on.
   bool _compact = false;
@@ -384,6 +388,10 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
 
   Map<int, int> _repeatCounts = const {};
   Map<int, int> _repeatHidden = const {};
+
+  /// Fold state over the loaded window; [ChatCompactor.add] extends it on live appends.
+  final ChatCompactor _groups = ChatCompactor();
+  int _groupFirst = 0;
 
   final Set<String> _expanded = {};
 
@@ -1019,13 +1027,26 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
     });
   }
 
-  void _scheduleGateSync() {
+  void _scheduleGateSync({bool force = false}) {
+    if (force) _gateDirty = true;
     if (_gateSyncScheduled) return;
     _gateSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _gateSyncScheduled = false;
       final pos = _pos;
-      if (mounted && pos != null) syncRowGates(_gates, pos);
+      if (!mounted || pos == null) return;
+      // Still rows and layout: their gates did not move.
+      if (!_gateDirty &&
+          pos.pixels == _gatePixels &&
+          pos.viewportDimension == _gateViewport &&
+          _gates.length == _gateCount) {
+        return;
+      }
+      _gateDirty = false;
+      _gatePixels = pos.pixels;
+      _gateViewport = pos.viewportDimension;
+      _gateCount = _gates.length;
+      syncRowGates(_gates, pos);
     });
   }
 
@@ -1243,15 +1264,21 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
   }
 
   /// Recomputes repeat groups; positions stay stable, so only count maps change.
-  void _regroup() {
+  /// With [from], the rows before it are still folded and only newer rows are new.
+  void _regroup({int? from}) {
     final w = _window;
     if (!_compact) {
       _repeatCounts = const {};
       _repeatHidden = const {};
+      _groups.reset(w.first);
+      _groupFirst = w.first;
       return;
     }
-    final live = <String>{for (var p = w.first; p < w.end; p++) HistoryWindow.keyOf(w[p])};
-    _expanded.removeWhere((key) => !live.contains(key));
+    final resume = from != null && w.end > from && _groups.end == from && _groupFirst == w.first;
+    if (!resume) {
+      final live = <String>{for (var p = w.first; p < w.end; p++) HistoryWindow.keyOf(w[p])};
+      _expanded.removeWhere((key) => !live.contains(key));
+    }
     final threshold = _compactRate >= 20 ? 0 : _compactThreshold(_compactRate);
     if (threshold == 0) {
       _compactOn = true;
@@ -1262,22 +1289,27 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
     if (!_compactOn) {
       _repeatCounts = const {};
       _repeatHidden = const {};
+      _groups.reset(w.first);
+      _groupFirst = w.first;
       return;
     }
     final own = widget.ownLogin?.call()?.toLowerCase();
-    final result = compactChat(
-      [for (var p = w.first; p < w.end; p++) w[p]],
-      skip: (msg) {
-        if (own != null && msg.login.toLowerCase() == own) return true;
-        return widget.rows.hides?.call(msg) ?? false;
-      },
-    );
-    final counts = <int, int>{};
-    result.counts.forEach((i, n) => counts[w.first + i] = n);
-    final hidden = <int, int>{};
-    result.hidden.forEach((i, s) => hidden[w.first + i] = w.first + s);
-    _repeatCounts = counts;
-    _repeatHidden = hidden;
+    bool skip(TwitchMessage msg) {
+      if (own != null && msg.login.toLowerCase() == own) return true;
+      return widget.rows.hides?.call(msg) ?? false;
+    }
+
+    if (resume) {
+      _repeatCounts = _groups.counts;
+      _repeatHidden = _groups.hidden;
+      _groups.add([for (var p = from; p < w.end; p++) w[p]], skip: skip);
+      return;
+    }
+    _groups.reset(w.first);
+    _groups.add([for (var p = w.first; p < w.end; p++) w[p]], skip: skip);
+    _groupFirst = w.first;
+    _repeatCounts = _groups.counts;
+    _repeatHidden = _groups.hidden;
   }
 
   /// Messages in the minute before the anchor, so a rate threshold works on an archive
@@ -1302,7 +1334,7 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
 
   /// Appends items for positions [from] on to the newer sliver.
   void _appendItems(int from) {
-    _regroup();
+    _regroup(from: from);
     final w = _window;
     final newer = _newerItems;
     for (var p = from; p < w.end; p++) {
@@ -2113,7 +2145,7 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
         return SizedBox.shrink(key: ValueKey<String>(key));
       }
     }
-    _scheduleGateSync();
+    _scheduleGateSync(force: true);
     final stream = _streamOfRow(msg);
     if (stream != null) {
       return RowGate(
@@ -2145,7 +2177,7 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
         : _cachedTile(context, msg, key, pos.isEven);
     // A pile member shown by the reader reads as a footnote to the summary.
     if (summary != null) {
-      child = Opacity(opacity: _pileMemberOpacity, child: child);
+      child = fadeOver(child, Theme.of(context).scaffoldBackgroundColor, _pileMemberOpacity);
     }
     return RowGate(key: ValueKey<String>(key), gates: _gates, child: child);
   }
@@ -2287,7 +2319,7 @@ class _HistoryViewState extends State<HistoryView> with AutomaticKeepAliveClient
     Widget list = NotificationListener<ScrollMetricsNotification>(
       // A viewport resize (keyboard) moves rows without a scroll.
       onNotification: (_) {
-        _scheduleGateSync();
+        _scheduleGateSync(force: true);
         return false;
       },
       child: ChatListShell(

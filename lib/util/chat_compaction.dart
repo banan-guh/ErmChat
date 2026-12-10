@@ -112,3 +112,57 @@ class _Run {
   /// Time of the newest copy, for the gap test.
   DateTime last;
 }
+
+/// Folds a growing run of rows: [add] keeps the runs it already found, so a
+/// live append scans only its new rows. Groups match [compactChat] over the
+/// concatenated rows.
+class ChatCompactor {
+  /// Folds from [start], the position the first added row takes.
+  ChatCompactor({int start = 0}) {
+    reset(start);
+  }
+
+  /// Summary position to the number of rows it represents.
+  final Map<int, int> counts = {};
+
+  /// Hidden position to the summary position it belongs under.
+  final Map<int, int> hidden = {};
+
+  final Map<String, _Run> _runs = {};
+  int _end = 0;
+
+  /// The position the next added row takes.
+  int get end => _end;
+
+  /// Drops the groups and starts again at [start].
+  void reset(int start) {
+    _runs.clear();
+    counts.clear();
+    hidden.clear();
+    _end = start;
+  }
+
+  /// Adds [rows] after the rows folded so far. Rows [skip] returns true for stay visible, uncounted.
+  void add(Iterable<TwitchMessage> rows, {bool Function(TwitchMessage)? skip}) {
+    for (final msg in rows) {
+      final i = _end++;
+      if (!_groupable(msg, skip)) continue;
+      final key = _runKey(msg);
+      if (key.isEmpty) continue;
+      final run = _runs[key];
+      if (run != null) {
+        final gap = msg.timestamp.difference(run.last).inMilliseconds;
+        if (gap >= 0 && gap < chatCompactSeconds * Duration.millisecondsPerSecond && i - run.start < chatCompactRows) {
+          run.members.add(i);
+          run.last = msg.timestamp;
+          if (run.members.length >= chatCompactMin) {
+            counts[run.start] = run.members.length;
+            hidden[i] = run.start;
+          }
+          continue;
+        }
+      }
+      _runs[key] = _Run(i, msg.timestamp);
+    }
+  }
+}

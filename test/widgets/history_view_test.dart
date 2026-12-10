@@ -914,6 +914,34 @@ void main() {
     );
   });
 
+  testWidgets('a live append folds into a pile across the append', (tester) async {
+    await _foldPrefs();
+    final version = ValueNotifier(0);
+    addTearDown(version.dispose);
+    final at = FakeHistory.now;
+    TwitchMessage spam(int i) => TwitchMessage(
+      login: 'spam',
+      text: 'KEKW',
+      messageId: 'spam-$i',
+      channel: _ch,
+      timestamp: at.add(Duration(seconds: i)),
+    );
+    final buffer = <TwitchMessage>[spam(1), spam(0)];
+    await _pumpView(tester, live: () => buffer, liveVersion: version, compact: true);
+    await _settle(tester);
+    expect(
+      tester.widget<ChatMessageTile>(_tile('spam-0')).repeatCount,
+      2,
+      reason: 'the pair did not fold before the append',
+    );
+
+    buffer.insert(0, spam(2));
+    version.value++;
+    await tester.pump();
+    expect(_tile('spam-2'), findsNothing, reason: 'the appended copy stayed visible');
+    expect(tester.widget<ChatMessageTile>(_tile('spam-0')).repeatCount, 3, reason: 'the append did not join the pile');
+  });
+
   testWidgets('a gap note held by the archive and the buffer shows once', (tester) async {
     final source = _ListSource.small(6);
     final at = source.rows[3].timestamp.subtract(const Duration(milliseconds: 1));
