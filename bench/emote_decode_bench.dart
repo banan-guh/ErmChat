@@ -14,7 +14,17 @@
 // figure is width x height x 4 per frame, not what Skia's allocator keeps.
 // No static webp exists in the tree. The static path is measured on the
 // real 96x96 emote PNG, plus one large static webp for pixel scaling.
+//
+// The streaming test mirrors runtime playback, what a live animated emote
+// actually does: one codec, one frame decoded per tick, the previous frame
+// disposed, two frames held. It reports per-frame decode cost, the CPU
+// rate that implies at the emote's authored fps, and the memory held. The
+// predecode test above reports the one-time cost and the all-frames memory
+// for the same fixture, so the two emote strategies compare on one table.
+// The targetWidth variant measures both strategies at display scale, the
+// size the chat actually shows.
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:ermchat/widgets/emote_decode.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,6 +84,52 @@ void main() {
         'kbPerFrame=${(bytesPerEmote / frames / 1024).toStringAsFixed(0)} '
         'webpAnmf=${webpIsAnimated(bytes)}',
       );
+    }
+  });
+
+  test('emote streaming bench', () async {
+    printGroupHeader('emote', 'flutter test bench/emote_decode_bench.dart');
+    const streamReps = 120;
+    for (final (label, path) in _fixtures) {
+      final bytes = File(path).readAsBytesSync();
+      // Variants: source scale and, when the emote is bigger than chat
+      // shows it, the display scale a chat row requests.
+      final probe = await ui.instantiateImageCodec(bytes);
+      final frameCount = probe.frameCount;
+      final first = await probe.getNextFrame();
+      final variants = <(String, int?)>[('source', null)];
+      if (first.image.width > 112) variants.add(('display112', 112));
+      first.image.dispose();
+      probe.dispose();
+      if (frameCount < 2) continue;
+      for (final (variant, target) in variants) {
+        final codec = await ui.instantiateImageCodec(bytes, targetWidth: target);
+        var info = await codec.getNextFrame();
+        var held = info.image;
+        final stats = Stats();
+        var durMs = 0;
+        for (var i = 0; i < streamReps; i++) {
+          final sw = Stopwatch()..start();
+          info = await codec.getNextFrame();
+          sw.stop();
+          stats.addMicros(sw.elapsedMicroseconds);
+          durMs += info.duration.inMilliseconds;
+          held.dispose();
+          held = info.image;
+        }
+        final fps = durMs > 0 ? streamReps / (durMs / 1000) : 0;
+        final kbHeld = held.width * held.height * 4 * 2 / 1024;
+        final cpuMsPerSec = stats.meanUs / 1000 * fps;
+        stats.printLine(
+          'emote',
+          'stream.$label.$variant',
+          extra: 'frames=${codec.frameCount} dims=${held.width}x${held.height} '
+              'authoredFps=${fps.toStringAsFixed(1)} cpuMsPerSec=${cpuMsPerSec.toStringAsFixed(2)} '
+              'kbHeld=${kbHeld.toStringAsFixed(0)}',
+        );
+        held.dispose();
+        codec.dispose();
+      }
     }
   });
 }
