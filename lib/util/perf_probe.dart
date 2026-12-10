@@ -4,19 +4,38 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
-/// On-demand work counters. Start a timed capture from adb via the dev
-/// portal; it logs one `[perf]` line per [window] and a final summary.
+import 'log.dart';
+
+/// On-demand work counters. Start a capture from Dev settings > Performance
+/// (or the `ermchat/dev` adb portal on Android); it logs a compact `[perf]`
+/// line per [window] and a final summary, and keeps them in [AppLog] even in
+/// a release build with debug logging off.
 class PerfProbe {
   PerfProbe._();
 
   static bool enabled = false;
+
+  /// Fires when [enabled] changes, so the overlay can own its timer only
+  /// while a capture runs.
+  static final ValueNotifier<bool> enabledState = ValueNotifier(false);
+
   static const Duration window = Duration(seconds: 10);
 
   /// One timer creation in this many records its call site.
   static const int _sampleEvery = 64;
 
+  /// Boot clock, started the first time this class is touched. In `main`
+  /// that is before the binding and the first widget, so marks are close to
+  /// process start without a platform call.
+  static final Stopwatch _boot = Stopwatch()..start();
+  static final List<MapEntry<String, int>> _bootMarks = [];
+
   /// Frame budget, recomputed from the display refresh rate at capture start.
   static int _budgetUs = 16667;
+
+  static final Stopwatch _capture = Stopwatch();
+  static int _lastFlushUs = 0;
+  static int _totalFrames = 0;
 
   static int _frames = 0;
   static int _buildUs = 0;
@@ -32,22 +51,39 @@ class PerfProbe {
   static final List<int> _buildSamples = [];
   static final List<int> _rasterSamples = [];
   static final List<int> _spanSamples = [];
+  static final List<int> _histogram = [0, 0, 0, 0, 0];
+  static int _windowWorstUs = 0;
+  static int _windowWorstAtUs = 0;
+  static int _worstUs = 0;
+  static int _worstAtUs = 0;
   static final Map<String, int> _sites = {};
   static final Map<String, int Function()> _gauges = {};
   static final List<Map<String, int>> _counters = [];
 
-  /// Starts a bounded capture. Call again to restart the window.
-  static void startCapture({Duration duration = const Duration(seconds: 30)}) {
+  /// Buckets by total frame span, in ms: <8, 8-16, 16-33, 33-50, >=50.
+  static const List<String> histogramLabels = ['<8', '8-16', '16-33', '33-50', '50+'];
+
+  /// Starts a capture. Without [duration] it runs until [stopCapture].
+  static void startCapture({Duration? duration}) {
     _startedOnce();
     _periodic?.cancel();
     _stop?.cancel();
     _reset();
+    _capture
+      ..reset()
+      ..start();
+    _lastFlushUs = 0;
+    _totalFrames = 0;
+    _worstUs = 0;
+    _worstAtUs = 0;
     enabled = true;
+    enabledState.value = true;
     _budgetUs = _readBudgetUs();
     _lastCpuMs = _readCpuMs() ?? 0;
-    debugPrint('[perf] capture ${duration.inSeconds}s start budget=${_ms(_budgetUs)}ms');
+    final span = duration == null ? 'until stopped' : '${duration.inSeconds}s';
+    logDebug('[perf] capture $span start budget=${_ms(_budgetUs)}ms${_bootLine()}', persist: true);
     _periodic = Timer.periodic(window, (_) => _flush('tick'));
-    _stop = Timer(duration, () => stopCapture());
+    _stop = duration == null ? null : Timer(duration, stopCapture);
   }
 
   static int _readBudgetUs() {
@@ -56,20 +92,48 @@ class PerfProbe {
     return (1000000 / (hz > 1 ? hz : 60)).round();
   }
 
-  /// Ends the capture now, logging the final partial window.
+  /// Ends the capture now, logging the final partial window and totals.
   static void stopCapture() {
     if (!enabled) return;
-    _flush('end');
+    // Keep the final window in the snapshot, so the screen still shows the
+    // numbers after Stop. A new start resets them.
+    _flush('end', reset: false);
     enabled = false;
+    enabledState.value = false;
     _periodic?.cancel();
     _stop?.cancel();
     _periodic = null;
     _stop = null;
-    debugPrint('[perf] capture end');
+    _capture.stop();
+    final elapsedUs = _capture.elapsedMicroseconds;
+    final fps = elapsedUs > 0 ? _totalFrames * 1000000 / elapsedUs : 0.0;
+    logDebug(
+      '[perf] stopped ${fps.toStringAsFixed(1)}fps frames=$_totalFrames '
+      'in ${_secs(elapsedUs)}s peak=${_ms(_worstUs)}ms@${_secs(_worstAtUs)}s${_bootLine()}',
+      persist: true,
+    );
   }
 
   /// Installs the frame-timing callback without starting a capture.
   static void init() => _startedOnce();
+
+  /// Time since the capture started, for the live screen.
+  static Duration get captureElapsed => _capture.elapsed;
+
+  /// Frame budget in microseconds, from the display refresh rate.
+  static int get budgetUs => _budgetUs;
+
+  /// Records [name] at this many ms since the boot clock started. Repeated
+  /// names keep the first mark.
+  static void markBoot(String name) {
+    if (_bootMarks.any((e) => e.key == name)) return;
+    _bootMarks.add(MapEntry(name, _boot.elapsedMilliseconds));
+  }
+
+  static String _bootLine() {
+    if (_bootMarks.isEmpty) return '';
+    return ' boot ${_bootMarks.map((e) => '${e.key}=${e.value}ms').join(' ')}';
+  }
 
   static void _startedOnce() {
     if (_started) return;
@@ -126,19 +190,38 @@ class PerfProbe {
     return '<external>';
   }
 
+  static int _bucket(int spanUs) {
+    if (spanUs < 8000) return 0;
+    if (spanUs < 16000) return 1;
+    if (spanUs < 33000) return 2;
+    if (spanUs < 50000) return 3;
+    return 4;
+  }
+
   static void _onTimings(List<FrameTiming> timings) {
     if (!enabled) return;
     for (final t in timings) {
       final build = t.buildDuration.inMicroseconds;
       final raster = t.rasterDuration.inMicroseconds;
+      final span = t.totalSpan.inMicroseconds;
       _frames++;
+      _totalFrames++;
       _buildUs += build;
       _rasterUs += raster;
       // Pipeline jank is totalSpan, not build+raster; they overlap.
-      if (t.totalSpan.inMicroseconds > _budgetUs) _overBudget++;
+      if (span > _budgetUs) _overBudget++;
       _buildSamples.add(build);
       _rasterSamples.add(raster);
-      _spanSamples.add(t.totalSpan.inMicroseconds);
+      _spanSamples.add(span);
+      _histogram[_bucket(span)]++;
+      if (span > _windowWorstUs) {
+        _windowWorstUs = span;
+        _windowWorstAtUs = _capture.elapsedMicroseconds;
+      }
+      if (span > _worstUs) {
+        _worstUs = span;
+        _worstAtUs = _windowWorstAtUs;
+      }
     }
   }
 
@@ -150,32 +233,42 @@ class PerfProbe {
     return PerfStats(avgUs: sum ~/ sorted.length, p95Us: p95, maxUs: sorted.last);
   }
 
-  static void _flush(String tag) {
+  static void _flush(String tag, {bool reset = true}) {
     if (!enabled) return;
+    final nowUs = _capture.elapsedMicroseconds;
+    final elapsedUs = nowUs - _lastFlushUs;
+    final fps = elapsedUs > 0 ? _frames * 1000000 / elapsedUs : 0.0;
     final top = _sites.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final sites = top.take(6).map((e) => '${e.key}x${e.value * _sampleEvery}').join(' ');
     final build = _stats(_buildSamples);
     final raster = _stats(_rasterSamples);
     final span = _stats(_spanSamples);
-    final fps = _frames / window.inSeconds;
     final cpuNow = _readCpuMs();
     final cpuMs = cpuNow == null ? 0 : (cpuNow - _lastCpuMs).clamp(0, 1 << 30);
     if (cpuNow != null) _lastCpuMs = cpuNow;
-    final cpuPct = cpuMs * 100 / window.inMilliseconds;
+    final cpuPct = elapsedUs > 0 ? cpuMs * 100000 / elapsedUs : 0;
+    final cpu = cpuNow == null ? 'n/a' : '${cpuMs}ms(${cpuPct.toStringAsFixed(0)}%)';
     final rssMb = ProcessInfo.currentRss ~/ (1024 * 1024);
-    debugPrint(
-      '[perf] $tag ${fps.toStringAsFixed(1)}fps f=$_frames '
+    final hist = [for (var i = 0; i < _histogram.length; i++) '${histogramLabels[i]}:${_histogram[i]}'].join('/');
+    final worst = _windowWorstUs == 0 ? '-' : '${_ms(_windowWorstUs)}ms@${_secs(_windowWorstAtUs)}s';
+    logDebug(
+      '[perf] $tag ${fps.toStringAsFixed(1)}fps f=$_frames ${_secs(elapsedUs)}s '
       'build ${_ms(build.avgUs)}/${_ms(build.p95Us)}/${_ms(build.maxUs)}ms '
       'raster ${_ms(raster.avgUs)}/${_ms(raster.p95Us)}/${_ms(raster.maxUs)}ms '
       'span ${_ms(span.avgUs)}/${_ms(span.p95Us)}/${_ms(span.maxUs)}ms '
       'jank=$_overBudget budget=${_ms(_budgetUs)}ms '
-      'cpu=${cpuMs}ms(${cpuPct.toStringAsFixed(0)}%) rss=${rssMb}MB '
+      'hist=$hist worst=$worst peak=${_ms(_worstUs)}ms@${_secs(_worstAtUs)}s '
+      'cpu=$cpu rss=${rssMb}MB '
       'timers=$_timerFires created=$_timerCreates msgs=$messages '
       '${_gauges.entries.map((e) => '${e.key}=${e.value()}').join(' ')} '
       '${_counters.map((m) => m.toString()).join(' ')} '
-      'sites: $sites',
+      'sites: $sites${_bootLine()}',
+      persist: true,
     );
-    _reset();
+    if (reset) {
+      _lastFlushUs = nowUs;
+      _reset();
+    }
   }
 
   static void _reset() {
@@ -187,6 +280,11 @@ class PerfProbe {
     _buildSamples.clear();
     _rasterSamples.clear();
     _spanSamples.clear();
+    for (var i = 0; i < _histogram.length; i++) {
+      _histogram[i] = 0;
+    }
+    _windowWorstUs = 0;
+    _windowWorstAtUs = 0;
     _sites.clear();
   }
 
@@ -205,7 +303,56 @@ class PerfProbe {
 
   static String _ms(int us) => (us / 1000).toStringAsFixed(1);
 
-  /// Totals since the last window flush, for the overlay.
+  static String _secs(int us) => (us / 1000000).toStringAsFixed(1);
+
+  /// Bucket index for a total span, exposed for the boundary test.
+  @visibleForTesting
+  static int histogramBucket(int spanUs) => _bucket(spanUs);
+
+  /// Counts one synthetic frame, for tests that cannot inject FrameTiming.
+  @visibleForTesting
+  static void recordSpanForTest(int spanUs, {int atUs = 0}) {
+    _frames++;
+    _totalFrames++;
+    _histogram[_bucket(spanUs)]++;
+    if (spanUs > _windowWorstUs) {
+      _windowWorstUs = spanUs;
+      _windowWorstAtUs = atUs;
+    }
+    if (spanUs > _worstUs) {
+      _worstUs = spanUs;
+      _worstAtUs = atUs;
+    }
+  }
+
+  /// Clears capture state and timers between tests.
+  @visibleForTesting
+  static void resetForTest() {
+    _periodic?.cancel();
+    _stop?.cancel();
+    _periodic = null;
+    _stop = null;
+    enabled = false;
+    enabledState.value = false;
+    _capture
+      ..stop()
+      ..reset();
+    _reset();
+    _totalFrames = 0;
+    _worstUs = 0;
+    _worstAtUs = 0;
+    _lastFlushUs = 0;
+    _bootMarks.clear();
+  }
+
+  static int get _windowElapsedUs => _capture.elapsedMicroseconds - _lastFlushUs;
+
+  static double get _windowFps {
+    final us = _windowElapsedUs;
+    return us > 0 ? _frames * 1000000 / us : 0;
+  }
+
+  /// Totals since the last window flush, for the overlay and the screen.
   static PerfSnapshot snapshot() => PerfSnapshot(
     frames: _frames,
     buildUs: _buildUs,
@@ -216,9 +363,18 @@ class PerfProbe {
     messages: messages,
     build: _stats(_buildSamples),
     raster: _stats(_rasterSamples),
+    span: _stats(_spanSamples),
     gauges: {for (final e in _gauges.entries) e.key: e.value()},
     sites: (_sites.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(4).toList(),
     sampleEvery: _sampleEvery,
+    histogram: List<int>.unmodifiable(_histogram),
+    totalFrames: _totalFrames,
+    totalElapsedUs: _capture.elapsedMicroseconds,
+    worstUs: _worstUs,
+    worstAtUs: _worstAtUs,
+    elapsedUs: _windowElapsedUs,
+    fps: _windowFps,
+    bootMarks: List<MapEntry<String, int>>.unmodifiable(_bootMarks),
   );
 }
 
@@ -241,9 +397,18 @@ class PerfSnapshot {
     required this.messages,
     required this.build,
     required this.raster,
+    required this.span,
     required this.gauges,
     required this.sites,
     required this.sampleEvery,
+    required this.histogram,
+    required this.totalFrames,
+    required this.totalElapsedUs,
+    required this.worstUs,
+    required this.worstAtUs,
+    required this.elapsedUs,
+    required this.fps,
+    required this.bootMarks,
   });
 
   final int frames;
@@ -255,7 +420,16 @@ class PerfSnapshot {
   final int messages;
   final PerfStats build;
   final PerfStats raster;
+  final PerfStats span;
   final Map<String, int> gauges;
   final List<MapEntry<String, int>> sites;
   final int sampleEvery;
+  final List<int> histogram;
+  final int totalFrames;
+  final int totalElapsedUs;
+  final int worstUs;
+  final int worstAtUs;
+  final int elapsedUs;
+  final double fps;
+  final List<MapEntry<String, int>> bootMarks;
 }

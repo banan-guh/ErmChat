@@ -14,6 +14,7 @@ import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.util.Rational
 import android.view.View
 import android.view.WindowInsets
@@ -99,6 +100,19 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(null)
                     }
+                    "thermalState" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                            result.success(pm.currentThermalStatus.coerceAtMost(3))
+                        } else {
+                            result.success(0)
+                        }
+                    }
+                    "lowPowerMode" -> {
+                        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                        result.success(pm.isPowerSaveMode)
+                    }
+                    "systemVersion" -> result.success(Build.VERSION.RELEASE)
                     else -> result.notImplemented()
                 }
             }

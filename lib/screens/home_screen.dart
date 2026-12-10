@@ -2555,11 +2555,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ),
               ),
             ),
-            const SafeArea(
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: Padding(padding: EdgeInsets.all(8), child: PerfOverlay()),
-              ),
+            ValueListenableBuilder<bool>(
+              valueListenable: Settings.devPerfOverlay,
+              builder: (_, on, _) => on
+                  ? const SafeArea(
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: Padding(padding: EdgeInsets.all(8), child: PerfOverlay()),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
           ],
         ),

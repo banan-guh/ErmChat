@@ -4,6 +4,7 @@ import '../../util/prefs.dart';
 import '../../services/fake_chat_feed.dart';
 import '../../widgets/app_snack.dart';
 import 'app_log_screen.dart';
+import 'performance_screen.dart';
 import 'prefs_tiles.dart';
 import 'settings_page.dart';
 import '../../util/settings.dart';
@@ -80,6 +81,14 @@ class _DevSettingsScreenState extends State<DevSettingsScreen> {
             pref: Settings.devForceModTools,
           ),
           const Divider(),
+          ListTile(
+            leading: const Icon(Icons.speed),
+            title: const Text('Performance'),
+            subtitle: const Text('Device, live frame times, start and stop, copy to App log'),
+            onTap: () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const PerformanceScreen()));
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.receipt_long),
             title: const Text('App log'),

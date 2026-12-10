@@ -6,6 +6,7 @@ import UserNotifications
 @objc class AppDelegate: FlutterAppDelegate {
   // Mention push through ermchat-notify (lib/services/apns_push.dart).
   private var apnsChannel: FlutterMethodChannel?
+  private var deviceChannel: FlutterMethodChannel?
   private var tokenResults: [FlutterResult] = []
   private var launchChannel: String?
   private var lastToken: String?
@@ -23,6 +24,14 @@ import UserNotifications
         self?.handle(call, result: result)
       }
       apnsChannel = channel
+    }
+    if let registrar = registrar(forPlugin: "ErmchatDevice") {
+      let channel = FlutterMethodChannel(
+        name: "ermchat/device", binaryMessenger: registrar.messenger())
+      channel.setMethodCallHandler { [weak self] call, result in
+        self?.handleDevice(call, result: result)
+      }
+      deviceChannel = channel
     }
     // FlutterAppDelegate forwards what it doesn't handle to the plugins,
     // so local notifications keep working.
@@ -74,6 +83,30 @@ import UserNotifications
       UNUserNotificationCenter.current().removeAllDeliveredNotifications()
       UIApplication.shared.applicationIconBadgeNumber = 0
       result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func handleDevice(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "totalMemBytes":
+      result(Int(ProcessInfo.processInfo.physicalMemory))
+    case "deviceModel":
+      var info = utsname()
+      uname(&info)
+      let model = withUnsafePointer(to: &info.machine) { ptr in
+        ptr.withMemoryRebound(to: CChar.self, capacity: 256) { cptr in
+          String(cString: cptr)
+        }
+      }
+      result(model)
+    case "thermalState":
+      result(ProcessInfo.processInfo.thermalState.rawValue)
+    case "lowPowerMode":
+      result(ProcessInfo.processInfo.isLowPowerModeEnabled)
+    case "systemVersion":
+      result(UIDevice.current.systemVersion)
     default:
       result(FlutterMethodNotImplemented)
     }

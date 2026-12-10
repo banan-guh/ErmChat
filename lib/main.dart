@@ -56,7 +56,7 @@ void _applyPerfArgs(Object? args) {
   if (action == 'stop') {
     PerfProbe.stopCapture();
   } else {
-    PerfProbe.startCapture(duration: Duration(seconds: seconds));
+    PerfProbe.startCapture(duration: seconds <= 0 ? null : Duration(seconds: seconds));
   }
 }
 
@@ -72,6 +72,7 @@ Stream<LicenseEntry> _thirdPartyLicenses() async* {
 }
 
 Future<void> _boot() async {
+  PerfProbe.markBoot('main');
   WidgetsFlutterBinding.ensureInitialized();
   _devChannel.setMethodCallHandler((call) async {
     if (call.method != 'perf') return;
@@ -114,6 +115,7 @@ Future<void> _boot() async {
   PerfProbe.gauge('imgN', () => PaintingBinding.instance.imageCache.currentSize);
   PerfProbe.gauge('imgMB', () => PaintingBinding.instance.imageCache.currentSizeBytes ~/ (1024 * 1024));
   runApp(const TwitchChatApp());
+  WidgetsBinding.instance.addPostFrameCallback((_) => PerfProbe.markBoot('firstFrame'));
 }
 
 /// Names the running build in the log. The dev version name carries the

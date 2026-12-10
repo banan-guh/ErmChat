@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../util/perf_probe.dart';
 
-/// On-screen perf readout, visible while [PerfProbe.enabled].
+/// On-screen perf readout, visible while a capture runs. Owns a 1s timer
+/// only while [PerfProbe.enabledState] is true; mounted only when the Dev
+/// settings overlay toggle is on.
 class PerfOverlay extends StatefulWidget {
   const PerfOverlay({super.key});
 
@@ -26,13 +28,30 @@ class _PerfOverlayState extends State<PerfOverlay> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    PerfProbe.enabledState.addListener(_sync);
+    _sync();
   }
 
   @override
   void dispose() {
+    PerfProbe.enabledState.removeListener(_sync);
     _timer?.cancel();
     super.dispose();
+  }
+
+  void _sync() {
+    if (!PerfProbe.enabled) {
+      _timer?.cancel();
+      _timer = null;
+      if (_visible && mounted) setState(() => _visible = false);
+      return;
+    }
+    if (_timer == null) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && PerfProbe.enabled) _tick();
+      });
+    }
   }
 
   static int _delta(int now, int prev) => now >= prev ? now - prev : now;
@@ -41,7 +60,7 @@ class _PerfOverlayState extends State<PerfOverlay> {
 
   void _tick() {
     if (!PerfProbe.enabled) {
-      if (_visible && mounted) setState(() => _visible = false);
+      _sync();
       return;
     }
     final s = PerfProbe.snapshot();
@@ -62,7 +81,8 @@ class _PerfOverlayState extends State<PerfOverlay> {
       _visible = true;
       _line =
           '$frames fps  build ${_ms(s.build.avgUs)}/${_ms(s.build.p95Us)}ms  '
-          'raster ${_ms(s.raster.avgUs)}/${_ms(s.raster.p95Us)}ms';
+          'raster ${_ms(s.raster.avgUs)}/${_ms(s.raster.p95Us)}ms  '
+          'span ${_ms(s.span.avgUs)}/${_ms(s.span.p95Us)}ms';
       _extra = [
         'jank $jank/s  msg $msgs/s  timers $fires/s  created $creates/s',
         if (gauges.isNotEmpty) gauges,
