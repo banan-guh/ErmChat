@@ -32,6 +32,18 @@ dart format <files>
 - Do not test rendering, labels, prefs saves, pixel sizes, copy text or third-party libraries.
 - Layout: `test/chat`, `test/data`, `test/unit`, `test/widgets`, `test/leak`, `test/architecture`.
 
+## Perf
+
+- The device bench is the in-app probe, not a build. `lib/util/perf_probe.dart` collects frame timings via `SchedulerBinding.addTimingsCallback` and logs one `[perf]` line per 10s window plus a final summary: fps, build/raster/span avg/p95/max, jank against the refresh budget, frame histogram, worst and peak frame, cpu, rss, timer fires and creations (1 in 64 records its call site), ingested messages, and the gauges `imgBytes`, `imgEntries`, `rss`. Boot marks from `main` ride the capture start line. `lib/widgets/perf_overlay.dart` shows it on screen while a capture runs.
+- Start a capture in Dev settings > Performance (`lib/screens/settings/performance_screen.dart`), or over adb (this brings the app to the front, it does not install anything):
+  ```
+  adb shell am start -n io.github.bananguh.ErmChat/.MainActivity --es perf start --ei perfSeconds 30
+  adb shell am start -n io.github.bananguh.ErmChat/.MainActivity --es perf stop
+  ```
+  `perfSeconds 0` runs until stop. `--ei paintFps N` sets the painted-name frame rate for the session.
+- `[perf]` lines always land in the App log (Dev settings > App log), copy the summary from there. They also reach logcat when the build forwards debug output.
+- CPU paths are benched on the desktop from `bench/`: `dart run bench/<name>.dart` where the import graph allows, else `flutter test bench/<name>.dart`. Numbers are relative to the same machine and each bench header states what it cannot measure.
+
 ## Commits
 
 Read this section before every commit.
@@ -48,12 +60,14 @@ Good: `fix: recents filled bad aliases`. Bad: `feat: add media upload with EXIF 
 
 ## Style
 
-- NO em-dashes in new code. Avoid non-ASCII unless necessary.
+- NO em-dashes or semicolons in new code comments or documentation. Avoid non-ASCII unless necessary.
 - TODO.md entries are one concise line: what, not how.
 - Subtitles and hints fit one line at the narrowest dialog or sheet width. Drop detail instead of wrapping.
 - Comments are present tense and never narrate the change. Review any comment over 3 lines.
+- Replies give the finding first, then the evidence. No runway ("now the real question", "so what this means"), no structure announcements ("four reasons, all structural"), no self-qualifiers ("honestly", "to be fair"). The facts carry their own weight.
 - Smallest change in the code that already owns the behavior. No new files, helpers, abstractions or dependencies for a one-off. No edits outside your task folded into a commit.
-- Do not compile an APK or IPA to test unless warranted. Do not install things on the user's phone unless explicitly allowed.
+- Never build an APK or IPA, and never install to the user's phone, unless explicitly instructed. No exception for tests, benches or perf.
+- Perf is measured by the in-app meters on the user's daily build. The user triggers captures, the agent reads results back over adb (logcat, App log).
 - If the surrounding architecture is badly made, point it out, but do not fold a refactor into the task.
 
 ## Subagents
