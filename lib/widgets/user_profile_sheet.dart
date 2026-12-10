@@ -1023,8 +1023,8 @@ class UserProfileSheetState extends State<UserProfileSheet> {
           widget.onWhisperUser?.call();
         },
       ),
-      SheetAction(icon: Icons.block, label: context.l10n.block, onTap: _blockUser),
-      SheetAction(icon: Icons.flag_outlined, label: context.l10n.report, onTap: _reportUser),
+      if (!widget.isSelf) SheetAction(icon: Icons.block, label: context.l10n.block, onTap: _blockUser),
+      if (!widget.isSelf) SheetAction(icon: Icons.flag_outlined, label: context.l10n.report, onTap: _reportUser),
     ];
     Widget block(List<SheetAction> actions) => compact
         ? SheetActionRow(actions: actions)

@@ -455,6 +455,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         }
       }
     },
+    blockUser: (context, msg) async {
+      final userId = msg.userId;
+      if (userId == null) {
+        AppSnack.show(context, context.l10n.cannotBlockNoId);
+        return;
+      }
+      final confirmed = await confirmDialog(
+        context,
+        title: context.l10n.blockUser,
+        message: context.l10n.blockUserMessage(msg.displayName),
+        confirmLabel: context.l10n.block,
+        destructive: true,
+      );
+      if (!confirmed || !context.mounted) return;
+      // Offline or timed out, the request throws instead of returning false.
+      final ok = await _twitchApi.blockUser(_twitchAuth, userId).catchError((Object _) => false);
+      if (!context.mounted) return;
+      AppSnack.show(
+        context,
+        ok ? context.l10n.userBlocked(msg.displayName) : context.l10n.couldNotBlock(_twitchApi.friendlyLastError),
+      );
+      if (ok) _commandHandler.notifyUserBlockChanged(msg.login, blocked: true);
+    },
+    isSelf: (msg) => _session.login?.toLowerCase() == msg.login.toLowerCase(),
   );
 
   late final UserSheets _userSheets = UserSheets(

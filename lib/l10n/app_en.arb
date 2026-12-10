@@ -1623,6 +1623,8 @@
   "whisper": "Whisper",
   "whisperUser": "Whisper user",
   "report": "Report",
+  "reportOnTwitch": "Report on Twitch",
+  "copyMessageAndUser": "Copy message and user",
   "threadSavedEvicted": "Thread saved (oldest removed)",
   "threadSaved": "Thread saved",
   "threadUnsaved": "Thread unsaved",
