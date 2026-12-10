@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:ermchat/emotes/emote.dart';
 import 'package:ermchat/services/emote_images.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 import 'package:ermchat/widgets/inline_emote_view.dart';
@@ -618,6 +619,33 @@ void main() {
       completers[i].maybeDispose();
     }
     await tester.pump();
+  });
+
+  testWidgets('animated twitch emotes route through the custom loop', (tester) async {
+    // Animated Twitch emotes engine-streamed every frame off the capture
+    // budget, a silent cost no counter named. Exact catalog metadata puts
+    // them on the custom loop like any other provider.
+    Emote emote(EmoteMeta meta, {required bool animated}) =>
+        Emote(id: '1', code: 'Kappa', meta: meta, scales: const {}, isAnimated: animated);
+    final animatedTwitch = emote(const TwitchMeta(kind: TwitchEmoteKind.standard), animated: true);
+    expect(
+      emoteUsesCustomLoop(animatedTwitch, animateGifs: true),
+      isTrue,
+      reason: 'animated twitch emotes decode every frame forever on the stock path',
+    );
+    expect(emoteUsesCustomLoop(animatedTwitch, animateGifs: false), isTrue);
+
+    // A tag-fallback twitch emote reads as static and stays stock: its
+    // URL may serve a gif the message tag never announced.
+    final fallbackTwitch = emote(const TwitchMeta(kind: TwitchEmoteKind.standard), animated: false);
+    expect(
+      emoteUsesCustomLoop(fallbackTwitch, animateGifs: true),
+      isFalse,
+      reason: 'fallback emotes read as static and must keep the stock path',
+    );
+
+    final animatedBttv = emote(const BttvMeta(), animated: true);
+    expect(emoteUsesCustomLoop(animatedBttv, animateGifs: true), isTrue);
   });
 }
 

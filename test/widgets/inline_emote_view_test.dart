@@ -268,61 +268,72 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a stock Twitch GIF pauses while emotes are frozen', (tester) async {
+  testWidgets('a catalog twitch GIF rides the custom loop', (tester) async {
+    EmoteUrlProvider.debugFetchOverride = (_) async => _pngBytes();
     addTearDown(() => EmoteUrlProvider.applyFrameRate(60));
-    // (case, emote): a catalog GIF, and a sub emote known only from the
-    // message tag, which reads as static but serves its GIF.
-    const cases = [
-      (
-        'catalog GIF',
-        Emote(
-          id: 'gif',
-          code: 'KappaGif',
-          meta: TwitchMeta(kind: TwitchEmoteKind.standard),
-          scales: {EmoteScale.medium: 'https://inline.test/gif.gif'},
-          isAnimated: true,
-        ),
-      ),
-      (
-        'tag-only sub emote',
-        Emote(
-          id: 'sub',
-          code: 'subHype',
-          meta: TwitchMeta(kind: TwitchEmoteKind.standard),
-          scales: {EmoteScale.large: 'https://inline.test/sub/default'},
-        ),
-      ),
-    ];
-    for (final (name, emote) in cases) {
-      EmoteUrlProvider.applyFrameRate(60);
-      await tester.pumpWidget(
-        MaterialApp(
-          key: ValueKey(name),
-          home: EmoteScaleResolver(
-            key: ValueKey(name),
-            emote: emote,
-            surface: EmoteSurface.chat,
-            images: _ResolvingEmoteImages(),
-            width: 28,
-            height: 28,
-            lean: true,
+    EmoteUrlProvider.applyFrameRate(60);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EmoteScaleResolver(
+          emote: Emote(
+            id: 'gif',
+            code: 'KappaGif',
+            meta: TwitchMeta(kind: TwitchEmoteKind.standard),
+            scales: {EmoteScale.medium: 'https://inline.test/gif.gif'},
+            isAnimated: true,
           ),
+          surface: EmoteSurface.chat,
+          images: _ResolvingEmoteImages(),
+          width: 28,
+          height: 28,
+          lean: true,
         ),
-      );
-      await tester.pump();
+      ),
+    );
+    await _pumpUntilLoaded(tester);
+    // Catalog metadata is exact, so the loop plays and captures the cycle,
+    // and the shared freeze gates it like any other emote.
+    expect(find.byType(InlineEmoteView), findsOneWidget);
+    await tester.pumpWidget(Container());
+    await tester.pump();
+  });
 
-      // Playing Twitch GIFs take the stock path, which only TickerMode pauses.
-      expect(find.byType(InlineEmoteView), findsNothing, reason: name);
-      bool ticking() => TickerMode.valuesOf(tester.element(find.byType(Image))).enabled;
-      expect(ticking(), isTrue, reason: name);
+  testWidgets('a tag-only twitch emote stays stock and pauses via TickerMode', (tester) async {
+    addTearDown(() => EmoteUrlProvider.applyFrameRate(60));
+    // A sub emote known only from the message tag reads as static but its
+    // URL may serve a GIF, so it keeps the stock path, which only
+    // TickerMode pauses.
+    const emote = Emote(
+      id: 'sub',
+      code: 'subHype',
+      meta: TwitchMeta(kind: TwitchEmoteKind.standard),
+      scales: {EmoteScale.large: 'https://inline.test/sub/default'},
+    );
+    EmoteUrlProvider.applyFrameRate(60);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EmoteScaleResolver(
+          emote: emote,
+          surface: EmoteSurface.chat,
+          images: _ResolvingEmoteImages(),
+          width: 28,
+          height: 28,
+          lean: true,
+        ),
+      ),
+    );
+    await tester.pump();
 
-      EmoteUrlProvider.applyFrameRate(0);
-      await tester.pump();
-      expect(ticking(), isFalse, reason: name);
+    expect(find.byType(InlineEmoteView), findsNothing);
+    bool ticking() => TickerMode.valuesOf(tester.element(find.byType(Image))).enabled;
+    expect(ticking(), isTrue);
 
-      EmoteUrlProvider.applyFrameRate(30);
-      await tester.pump();
-      expect(ticking(), isTrue, reason: name);
-    }
+    EmoteUrlProvider.applyFrameRate(0);
+    await tester.pump();
+    expect(ticking(), isFalse);
+
+    EmoteUrlProvider.applyFrameRate(30);
+    await tester.pump();
+    expect(ticking(), isTrue);
   });
 }

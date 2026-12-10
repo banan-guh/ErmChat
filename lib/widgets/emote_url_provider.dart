@@ -25,14 +25,15 @@ const Duration _streamFrameTimeout = Duration(seconds: 1);
 int _emotesStartStaggerUs(String url) => (url.hashCode & 0x7fffffff) % 50000;
 
 /// Whether [emote] renders through the custom completer loop. True for
-/// animated non-Twitch emotes (animated WebP streams from the engine, and
-/// frozen animated emotes render a first-frame still). Everything else
-/// (statics of any provider, playing Twitch GIFs) resolves through the stock
-/// provider: one shared engine decode per URL with no wrapper, no extra
-/// completer, no registry entry. Shared routing rule for chat, menu, sheet,
-/// and panel.
-bool emoteUsesCustomLoop(Emote emote, {required bool animateGifs}) =>
-    emote.isAnimated && (!animateGifs || emote.type != EmoteType.twitch);
+/// animated emotes of every provider: catalog metadata is exact and the
+/// loop sniffs the bytes, so a Twitch animated URL plays and captures
+/// under the shared budget like any other. Everything else, statics and
+/// tag-fallback Twitch emotes whose animation state is unknown, resolves
+/// through the stock provider: one shared engine decode per URL with no
+/// wrapper, no extra completer, no registry entry. [animateGifs] no
+/// longer changes the route and stays only for call compatibility.
+/// Shared routing rule for chat, menu, sheet, and panel.
+bool emoteUsesCustomLoop(Emote emote, {required bool animateGifs}) => emote.isAnimated;
 
 /// Per-URL memory of failed emote loads, so a dead URL is not refetched by
 /// every row that builds it. A permanent failure (404, 410, undecodable bytes)
