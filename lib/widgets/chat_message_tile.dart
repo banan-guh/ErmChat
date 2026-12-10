@@ -201,6 +201,16 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
   /// Image links this row offered on its last build, so off-viewport rows know which embeds to drop.
   List<String> _embedUrls = const [];
 
+  // Pure per-build results, keyed by their inputs so equal inputs reuse the value.
+  (DateTime, String)? _timestampKey;
+  String _cachedTimestamp = '';
+  (String?, Color)? _nameColorKey;
+  Color? _cachedNameColor;
+  (String, bool, List<String>?, List<String>?)? _embedUrlsKey;
+  List<String> _cachedEmbedUrls = const [];
+  (TwitchMessage, String, double, bool, bool, List<WidgetSpan>)? _nameEndKey;
+  int? _cachedNameEnd;
+
   /// The gate's visibility signals, when the tile sits in a list.
   ValueListenable<bool>? _rowVisible;
   ValueListenable<bool>? _rowRetained;
@@ -291,6 +301,12 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
   @override
   void didUpdateWidget(ChatMessageTile oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.message, widget.message)) {
+      _timestampKey = null;
+      _nameColorKey = null;
+      _embedUrlsKey = null;
+      _nameEndKey = null;
+    }
     _updatePaintNotifier();
   }
 
@@ -386,7 +402,15 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     final theme = Theme.of(context);
     final msg = widget.message;
     final s = widget.textScale;
-    final ts = widget.showTimestamp ? formatTimestamp(msg.timestamp, widget.timestampFormat) : '';
+    String ts = '';
+    if (widget.showTimestamp) {
+      final key = (msg.timestamp, widget.timestampFormat);
+      if (_timestampKey != key) {
+        _timestampKey = key;
+        _cachedTimestamp = formatTimestamp(msg.timestamp, widget.timestampFormat);
+      }
+      ts = _cachedTimestamp;
+    }
 
     final List<InlineSpan> children;
     final String semanticsLabel;
@@ -605,7 +629,12 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
         fontWeight: widget.fontWeight.value > 500 ? widget.fontWeight : FontWeight.w500,
         decoration: TextDecoration.none,
       );
-      final usernameColor = parseColor(msg.color, background: widget.surface);
+      final colorKey = (msg.color, widget.surface);
+      if (_nameColorKey != colorKey) {
+        _nameColorKey = colorKey;
+        _cachedNameColor = parseColor(msg.color, background: widget.surface);
+      }
+      final usernameColor = _cachedNameColor;
       final paint = _currentPaint();
       final solid = paint?.solidColor;
       final painted = paint != null && solid == null;
@@ -634,7 +663,16 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
 
     var embedUrls = const <String>[];
     if (widget.showImages) {
-      embedUrls = collectImageEmbedUrls(msg.text, linkWhitelist: widget.linkWhitelist, imageHosts: widget.imageHosts);
+      final key = (msg.text, widget.showImages, widget.linkWhitelist, widget.imageHosts);
+      if (_embedUrlsKey != key) {
+        _embedUrlsKey = key;
+        _cachedEmbedUrls = collectImageEmbedUrls(
+          msg.text,
+          linkWhitelist: widget.linkWhitelist,
+          imageHosts: widget.imageHosts,
+        );
+      }
+      embedUrls = _cachedEmbedUrls;
     }
     // Only rows with an image link take the tile-bound tap, skipping the shared span cache.
     final bodySpans = widget.buildMessageSpans(
@@ -650,9 +688,14 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     if (widget.repeatCount > 1) {
       children.add(_repeatChip(context, s));
     }
-    final nameEnd = summary
-        ? null
-        : [?channelSpan, ...badges, ?usernameSpan].fold<int>(0, (n, span) => n + span.toPlainText().length);
+    final nameEndKey = (msg, widget.channel, s, widget.showChannel, summary, badges);
+    if (_nameEndKey != nameEndKey) {
+      _nameEndKey = nameEndKey;
+      _cachedNameEnd = summary
+          ? null
+          : [?channelSpan, ...badges, ?usernameSpan].fold<int>(0, (n, span) => n + span.toPlainText().length);
+    }
+    final nameEnd = _cachedNameEnd;
     final channelLabel = !summary && widget.showChannel ? '#${widget.channel} ' : '';
     final label = summary
         ? '$ts ${msg.text} ${context.l10n.repeatedMessages(widget.repeatCount)}'

@@ -55,6 +55,7 @@ class ChatRows {
     this.hides,
     this.flashRequest,
     this.onHeldDecide,
+    this.copyOnLongPress,
   });
 
   final String channel;
@@ -105,6 +106,9 @@ class ChatRows {
   /// Pulses the row at [FlashRequest.time] after a jump. Null never pulses.
   final ValueListenable<FlashRequest?>? flashRequest;
 
+  /// Precomputed long-press copy choice; null reads the setting per tile.
+  final bool? copyOnLongPress;
+
   /// The row for [msg] at text [scale] over [surface], in a repaint boundary.
   Widget tile(
     BuildContext context,
@@ -140,7 +144,7 @@ class ChatRows {
     final showsMenu = chatRow && !summaryRow && onShowMessageMenu != null;
     final takesTap = chatRow && onTapMessage != null;
     final takesCopy = chatRow && !summaryRow && onCopyMessage != null;
-    final copyOnLongPress = Settings.messageTapBehavior.value == MessageTapBehavior.longPress;
+    final copyOnLongPress = this.copyOnLongPress ?? Settings.messageTapBehavior.value == MessageTapBehavior.longPress;
     final showsImages = chatRow && messageBuilder.showImages;
     final showsReply =
         chatRow &&

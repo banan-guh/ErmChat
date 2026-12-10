@@ -16,6 +16,7 @@ import '../util/timestamp_formatter.dart';
 import '../widgets/chat_message_tile.dart';
 import '../widgets/message_builder.dart';
 import '../services/link_whitelist.dart';
+import '../util/settings.dart';
 
 class ChatView extends StatefulWidget {
   // Per-channel cache bound; high enough to survive message insertions.
@@ -231,6 +232,14 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
   List<TwitchMessage> _listMsgs = const [];
   final Set<int> _claimedSlots = {};
 
+  /// Gated rows by message id: a cached tile's sliver child stays the same widget, so an
+  /// arriving message rebuilds no mounted row. Read only behind a tile cache hit, and only
+  /// while the entry wraps that same tile (the shared cache can be rewritten by history).
+  final Map<String?, ({Widget tile, Widget row})> _gatedRows = {};
+
+  /// Long-press copy choice for tiles built this frame.
+  bool _copyOnLongPress = false;
+
   /// Live row gates, re-checked against the viewport after each layout.
   final Set<RowGateState> _gates = {};
   bool _gateSyncScheduled = false;
@@ -294,6 +303,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
     if (widget.chatFontScale != oldWidget.chatFontScale) {
       setState(() {});
     }
+    if (widget.channel != oldWidget.channel) _gatedRows.clear();
   }
 
   @override
@@ -315,6 +325,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
       _cachedSystemScale = newScale;
       // Pixel-sized tiles would otherwise survive the scale change.
       widget.tileCache?.clear();
+      _gatedRows.clear();
     }
   }
 
@@ -339,7 +350,8 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
             m.extentInside != _lastGateExtentInside ||
             m.extentAfter != _lastGateExtentAfter ||
             m.axisDirection != _lastGateAxis) {
-          _syncRowGates();
+          // A pending sync reads these metrics when it runs, so one pass per layout.
+          if (!_gateSyncScheduled) _syncRowGates();
         }
         return false;
       },
@@ -378,6 +390,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
 
   Widget _buildList(BuildContext context, List<TwitchMessage> msgs, Color surface, double s) {
     _beginBuiltRange();
+    _copyOnLongPress = Settings.messageTapBehavior.value == MessageTapBehavior.longPress;
     final empty = msgs.isEmpty;
     // The newest rows rest above the island; the spacer sizes in layout.
     final bottom = SliverToBoxAdapter(
@@ -402,11 +415,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
               (ctx, i) {
                 _noteBuiltIndex(i);
                 _scheduleGateSync();
-                return RowGate(
-                  key: _messageKey(msgs[i]),
-                  gates: _gates,
-                  child: _buildTile(msgs, cache, _idToIndex, i, surface, s, ctx, widget.checkeredMessages),
-                );
+                return _buildRow(msgs, cache, _idToIndex, i, surface, s, ctx);
               },
               childCount: msgs.length,
               findChildIndexCallback: _findChildIndex,
@@ -433,7 +442,11 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
         bottom,
         SliverToBoxAdapter(
           child: Builder(
-            builder: (ctx) => _buildTile([emptyMsg], null, const {}, 0, surface, s, ctx, widget.checkeredMessages),
+            builder: (ctx) => _maybeDim(
+              _buildTile([emptyMsg], null, const {}, 0, surface, s, ctx, widget.checkeredMessages),
+              emptyMsg,
+              surface,
+            ),
           ),
         ),
         if (widget.topPadding > 0) top,
@@ -930,6 +943,49 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
     PageStorage.maybeOf(context)?.writeState(context, saved, identifier: _readingId);
   }
 
+  /// The row's sliver child: the cached tile under its gate, so an unchanged row is the
+  /// same widget and never rebuilds. Dim wraps per build, outside the cache.
+  Widget _buildRow(
+    List<TwitchMessage> msgs,
+    Map<String?, Widget>? cache,
+    Map<String, int> idToIndex,
+    int i,
+    Color surface,
+    double s,
+    BuildContext context,
+  ) {
+    final msg = msgs[i];
+    final id = msg.messageId;
+    final cached = cache?[id];
+    if (cached != null) {
+      // Touch on use: keep the window on screen so eviction drops scrolled-away rows, not visible ones.
+      cache!.remove(id);
+      cache[id] = cached;
+      // Dim wraps per build; only an undimmed row keeps its cached widget, and the
+      // key must sit on the sliver child for moved rows to find their slot.
+      final tile = _maybeDim(cached, msg, surface);
+      if (identical(tile, cached)) {
+        final known = _gatedRows[id];
+        if (known != null && identical(known.tile, cached)) return known.row;
+      }
+      final row = RowGate(key: _messageKey(msg), gates: _gates, child: tile);
+      if (identical(tile, cached)) _gatedRows[id] = (tile: cached, row: row);
+      return row;
+    }
+    final tile = _maybeDim(
+      _buildTile(msgs, cache, idToIndex, i, surface, s, context, widget.checkeredMessages),
+      msg,
+      surface,
+    );
+    final row = RowGate(key: _messageKey(msg), gates: _gates, child: tile);
+    if (cache != null && id != null && !Messages.rowNeedsRebuild(msg) && identical(tile, cache[id])) {
+      _gatedRows[id] = (tile: tile, row: row);
+    } else {
+      _gatedRows.remove(id);
+    }
+    return row;
+  }
+
   Widget _buildTile(
     List<TwitchMessage> msgs,
     Map<String?, Widget>? cache,
@@ -944,16 +1000,6 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
 
     // DankChat-style: parity assigned once per message via global counter, cached.
     // Cache holds the undimmed tile; dim wraps per build so queries never poison it.
-    final cached = cache?[msg.messageId];
-    if (cached != null) {
-      final id = msg.messageId;
-      if (id != null && cache != null) {
-        // Touch on use: keep the window on screen so eviction drops scrolled-away rows, not visible ones.
-        cache.remove(id);
-        cache[id] = cached;
-      }
-      return _maybeDim(cached, msg, surface);
-    }
     final parity = doCheckered ? (++ChatView._checkerSeq).isEven : i.isEven;
     final tile = ChatRows(
       channel: widget.channel,
@@ -975,6 +1021,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
       sharedChatMode: widget.sharedChatMode,
       paintService: widget.paintService,
       linkWhitelist: widget.linkWhitelist,
+      copyOnLongPress: _copyOnLongPress,
       hides: widget.hides,
       flashRequest: widget.flashRequest,
     ).tile(context, msg, alternate: parity, scale: s, surface: surface);
@@ -994,10 +1041,12 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
             break;
           }
         }
-        cache.remove(stale ?? cache.keys.first);
+        final evicted = stale ?? cache.keys.first;
+        cache.remove(evicted);
+        _gatedRows.remove(evicted);
       }
     }
-    return _maybeDim(tile, msg, surface);
+    return tile;
   }
 
   // Search dim mode only; same alpha as the shared-chat fade.
@@ -1012,11 +1061,9 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
   Key _messageKey(TwitchMessage msg) => ValueKey<String>(msg.messageId ?? _anonKey(msg));
 
   // Stable row identity for end markers and the hold anchor, so a steady capped buffer
-  // still refreshes its eviction index as ends turn over.
-  String _rowKey(TwitchMessage msg) {
-    final id = msg.messageId;
-    return id != null ? 'msg-$id' : _anonKey(msg);
-  }
+  // still refreshes its eviction index as ends turn over. Never prefixed, so hot loops
+  // compare existing strings without building one per built row.
+  String _rowKey(TwitchMessage msg) => msg.messageId ?? _anonKey(msg);
 
   static String _anonKey(TwitchMessage msg) =>
       'anon-${msg.timestamp.microsecondsSinceEpoch}-${msg.login}-${msg.text.hashCode}';
