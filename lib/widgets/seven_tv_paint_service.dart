@@ -276,7 +276,7 @@ class _PaintTexture extends ChangeNotifier implements ValueListenable<ui.Image?>
       _pendingNotify = null;
       _pendingDueUs = -1;
       if (!_released) notifyListeners();
-    }, align: false);
+    });
   }
 
   void _play() {
