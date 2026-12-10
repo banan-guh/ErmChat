@@ -5,10 +5,11 @@ import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
+import '../util/log.dart';
 import 'emote_url_provider.dart';
 
 /// Emote frame rate while someone is using the app.
-const int kActiveEmoteFps = 60;
+const int kActiveEmoteFps = 30;
 
 /// Default emote frame rate when idle; 0 freezes.
 const int kIdleEmoteFps = 30;
@@ -181,6 +182,7 @@ class EmoteFrameRatePolicy with WidgetsBindingObserver {
     final fps = _adaptive && _idle ? min(_idleFps, active) : active;
     if (fps != _fps) {
       _fps = fps;
+      logDebug('[emote] rate fps=$fps active=$active idle=$_idle saver=$_saver');
       _apply(fps);
     }
     final frozen = _freezePaintsWhileIdle && _idle;
