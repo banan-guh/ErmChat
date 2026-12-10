@@ -176,10 +176,19 @@ class Prefs {
   /// default preset. An unusable spec is normalized so it cannot lock the
   /// user out of settings or the view menu.
   ChromeThemeSpec get chromeTheme {
-    final key = chromeThemeKey;
-    final i = _customChromeThemeIndex(key);
-    if (i != null) return customChromeThemes[i].normalized();
-    return ChromeTheme.values.firstWhere((t) => t.name == key, orElse: () => ChromeTheme.ermchat).spec;
+    final saved = Settings.chromeTheme.value;
+    if (saved != null) {
+      for (final t in ChromeTheme.values) {
+        if (t.name == saved) return t.spec;
+      }
+      if (saved.startsWith(customChromeThemePrefix)) {
+        final customs = customChromeThemes;
+        final i = int.tryParse(saved.substring(customChromeThemePrefix.length));
+        if (i != null && i >= 0 && i < customs.length) return customs[i].normalized();
+        return ChromeTheme.ermchat.spec;
+      }
+    }
+    return ChromeTheme.ermchat.spec;
   }
 
   static const customChromeThemePrefix = 'custom:';

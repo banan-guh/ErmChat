@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../l10n/l10n.dart';
 import '../../services/twitch_api.dart';
 import '../../services/twitch_auth.dart';
@@ -176,6 +177,8 @@ class _AccountScreenState extends State<AccountScreen> {
     required String? target,
   }) async {
     if (!mounted) return;
+    // Read strings before the awaits so no lookup follows them.
+    final l = context.l10n;
 
     if (token != null && token.isNotEmpty) {
       // A silent redirect returns whichever account the jar holds. Check it
@@ -187,7 +190,7 @@ class _AccountScreenState extends State<AccountScreen> {
         if (actual == null) {
           setState(() {
             _authState = _AuthState.error;
-            _authError = context.l10n.loginVerifyFailed;
+            _authError = l.loginVerifyFailed;
           });
           return;
         }
@@ -213,7 +216,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
     setState(() {
       _authState = _AuthState.error;
-      _authError = TwitchOAuth.lastError ?? context.l10n.loginFailed;
+      _authError = TwitchOAuth.lastError ?? l.loginFailed;
     });
   }
 
@@ -229,6 +232,8 @@ class _AccountScreenState extends State<AccountScreen> {
   /// Drops a saved session that proved to belong to another account, so the
   /// retry asks for credentials instead of restoring it again.
   Future<void> _rejectWrongAccount(String expected, String actual) async {
+    // Read strings before the awaits so no lookup follows them.
+    final l = context.l10n;
     await widget.twitchAuth.clearWebCookies(expected);
     try {
       await TwitchLoginPage.clearSession();
@@ -238,7 +243,7 @@ class _AccountScreenState extends State<AccountScreen> {
     if (!mounted) return;
     setState(() {
       _authState = _AuthState.error;
-      _authError = context.l10n.loginWrongAccount(actual, expected);
+      _authError = l.loginWrongAccount(actual, expected);
     });
   }
 
@@ -324,18 +329,20 @@ class _AccountScreenState extends State<AccountScreen> {
       builder: (context, _) {
         final accounts = auth.accounts;
         final theme = Theme.of(context);
+        // One lookup per rebuild; tiles reuse it.
+        final l = context.l10n;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
               child: Text(
-                context.l10n.accounts,
+                l.accounts,
                 style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ),
-            for (final account in accounts) _accountTile(auth, account, theme),
-            _anonymousTile(auth, theme),
+            for (final account in accounts) _accountTile(auth, account, theme, l),
+            _anonymousTile(auth, theme, l),
           ],
         );
       },
@@ -343,7 +350,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   /// One saved account row; an expired account is dimmed.
-  Widget _accountTile(TwitchAuth auth, TwitchAccount account, ThemeData theme) {
+  Widget _accountTile(TwitchAuth auth, TwitchAccount account, ThemeData theme, AppLocalizations l) {
     final isActive = account.login.toLowerCase() == auth.login?.toLowerCase();
     final isExpired = account.expired;
     final needsReauth = isActive && !isExpired && auth.scopeStale;
@@ -351,11 +358,11 @@ class _AccountScreenState extends State<AccountScreen> {
       leading: _AccountAvatar(account: account),
       title: Text(account.login),
       subtitle: isExpired
-          ? Text(context.l10n.accountExpired)
+          ? Text(l.accountExpired)
           : needsReauth
-          ? Text(context.l10n.accountNewPermissions)
+          ? Text(l.accountNewPermissions)
           : isActive
-          ? Text(context.l10n.accountActive)
+          ? Text(l.accountActive)
           : null,
       trailing: isActive && !isExpired ? Icon(Icons.check, color: theme.colorScheme.primary) : null,
       onTap: () => _switchAccount(() => auth.switchTo(account.login)),
@@ -364,7 +371,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   /// The signed-out row at the bottom of the switcher.
-  Widget _anonymousTile(TwitchAuth auth, ThemeData theme) {
+  Widget _anonymousTile(TwitchAuth auth, ThemeData theme, AppLocalizations l) {
     final isActive = auth.isAnonymous;
     return ListTile(
       leading: CircleAvatar(
@@ -372,8 +379,8 @@ class _AccountScreenState extends State<AccountScreen> {
         backgroundColor: theme.colorScheme.surfaceContainerHighest,
         child: Icon(Icons.person_outline, color: theme.colorScheme.onSurfaceVariant),
       ),
-      title: Text(context.l10n.anonymous),
-      subtitle: isActive ? Text(context.l10n.accountActive) : null,
+      title: Text(l.anonymous),
+      subtitle: isActive ? Text(l.accountActive) : null,
       trailing: isActive ? Icon(Icons.check, color: theme.colorScheme.primary) : null,
       onTap: () => _switchAccount(auth.switchToAnonymous),
     );
@@ -384,7 +391,9 @@ class _AccountScreenState extends State<AccountScreen> {
   // is in progress.
   Future<void> _switchAccount(Future<void> Function() switchOp) async {
     // Capture the leaving account up front: the active account is the new one
-    // once the optimistic switch lands.
+    // once the optimistic switch lands. Strings come first so no lookup
+    // follows an await.
+    final l = context.l10n;
     final left = widget.twitchAuth.activeAccount;
     try {
       await switchOp();
@@ -398,7 +407,7 @@ class _AccountScreenState extends State<AccountScreen> {
       } else if (widget.twitchAuth.isConfigured) {
         _loadConnectedLogin();
       }
-      AppSnack.showError(context, context.l10n.accountSwitchFailed);
+      AppSnack.showError(context, l.accountSwitchFailed);
       return;
     }
     if (!mounted) return;
@@ -475,31 +484,27 @@ class _AccountScreenState extends State<AccountScreen> {
   );
 
   /// TwitchConfig still has its placeholder client id, so login cannot run.
-  Widget _needsSetupBody() => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.info_outline, size: 48),
-          const SizedBox(height: 16),
-          Text(context.l10n.setupClientIdMessage, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          Text(
-            context.l10n.setupConsoleHint,
-            style: Theme.of(context).textTheme.bodySmall,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: _startOAuth,
-            icon: const Icon(Icons.refresh),
-            label: Text(context.l10n.tryAgain),
-          ),
-        ],
+  Widget _needsSetupBody() {
+    // One lookup per rebuild.
+    final l = context.l10n;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.info_outline, size: 48),
+            const SizedBox(height: 16),
+            Text(l.setupClientIdMessage, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(l.setupConsoleHint, style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+            const SizedBox(height: 24),
+            FilledButton.icon(onPressed: _startOAuth, icon: const Icon(Icons.refresh), label: Text(l.tryAgain)),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _waitingBody() => Center(
     child: Padding(
@@ -534,7 +539,8 @@ class _AccountScreenState extends State<AccountScreen> {
               // applies while it still belongs to the active credential.
               final fallback = auth.accessToken != null && _connectedToken == auth.accessToken ? _connectedLogin : null;
               final login = auth.login ?? fallback;
-              return Text(login != null ? context.l10n.connectedAs(login) : context.l10n.connected);
+              final l = context.l10n;
+              return Text(login != null ? l.connectedAs(login) : l.connected);
             },
           ),
           ListenableBuilder(
@@ -543,10 +549,11 @@ class _AccountScreenState extends State<AccountScreen> {
               if (!widget.twitchAuth.scopeStale) {
                 return const SizedBox.shrink();
               }
+              final l = context.l10n;
               return Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  context.l10n.modScopesStale,
+                  l.modScopesStale,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
@@ -564,12 +571,13 @@ class _AccountScreenState extends State<AccountScreen> {
                 builder: (context, _) {
                   final auth = widget.twitchAuth;
                   final needsLogin = auth.scopeStale || auth.isActiveExpired;
+                  final l = context.l10n;
                   return OutlinedButton.icon(
                     // Stale scopes and expired tokens re-login the active
                     // account.
                     onPressed: () => _startOAuth(adding: !needsLogin),
                     icon: Icon(needsLogin ? Icons.login : Icons.person_add),
-                    label: Text(needsLogin ? context.l10n.logInAgain : context.l10n.addAccount),
+                    label: Text(needsLogin ? l.logInAgain : l.addAccount),
                   );
                 },
               ),
@@ -585,28 +593,28 @@ class _AccountScreenState extends State<AccountScreen> {
     ),
   );
 
-  Widget _errorBody() => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.error, size: 48, color: Colors.red),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(_authError ?? context.l10n.unknownError, textAlign: TextAlign.center),
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: _startOAuth,
-            icon: const Icon(Icons.refresh),
-            label: Text(context.l10n.tryAgain),
-          ),
-        ],
+  Widget _errorBody() {
+    // One lookup per rebuild.
+    final l = context.l10n;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error, size: 48, color: Colors.red),
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(_authError ?? l.unknownError, textAlign: TextAlign.center),
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(onPressed: _startOAuth, icon: const Icon(Icons.refresh), label: Text(l.tryAgain)),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 // Account avatar: the saved profile picture when available, otherwise the

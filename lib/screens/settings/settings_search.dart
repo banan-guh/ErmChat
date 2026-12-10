@@ -549,6 +549,7 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
   @override
   Widget build(BuildContext context) {
     final hits = _hits;
+    final l = context.l10n;
     return Scaffold(
       appBar: AppBar(
         title: TextField(
@@ -559,15 +560,11 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
           onSubmitted: (_) {
             if (hits.isNotEmpty) _open(hits.first);
           },
-          decoration: InputDecoration(hintText: context.l10n.searchSettings, border: InputBorder.none),
+          decoration: InputDecoration(hintText: l.searchSettings, border: InputBorder.none),
         ),
         actions: [
           if (_query.text.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.clear),
-              tooltip: context.l10n.clear,
-              onPressed: () => setState(_query.clear),
-            ),
+            IconButton(icon: const Icon(Icons.clear), tooltip: l.clear, onPressed: () => setState(_query.clear)),
         ],
       ),
       body: SafeArea(
@@ -575,7 +572,7 @@ class _SettingsSearchPageState extends State<SettingsSearchPage> {
         child: _query.text.trim().isEmpty
             ? const SizedBox.shrink()
             : hits.isEmpty
-            ? Padding(padding: const EdgeInsets.all(24), child: Text(context.l10n.noMatches))
+            ? Padding(padding: const EdgeInsets.all(24), child: Text(l.noMatches))
             : ListView(
                 children: [
                   for (final hit in hits)

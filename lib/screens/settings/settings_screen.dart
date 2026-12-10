@@ -242,12 +242,14 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final pages = _pages;
     return SettingsPage(
-      title: Text(context.l10n.settingsTitle),
+      title: Text(l10n.settingsTitle),
       actions: [
         IconButton(
           icon: const Icon(Icons.translate),
-          tooltip: context.l10n.settingLanguage,
+          tooltip: l10n.settingLanguage,
           // A symbol, so anyone stuck in a language they cannot read finds it.
           onPressed: () => _go(context, SettingsPageId.language),
         ),
@@ -261,7 +263,7 @@ class SettingsScreen extends StatelessWidget {
               readOnly: true,
               onTap: () => _openSearch(context),
               decoration: InputDecoration(
-                hintText: context.l10n.searchSettings,
+                hintText: l10n.searchSettings,
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
                 isDense: true,
@@ -269,9 +271,9 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
-          for (final MapEntry(key: page, value: entry) in _pages.entries)
+          for (final MapEntry(key: page, value: entry) in pages.entries)
             if (entry.listed) ...[
-              SettingsNavTile(icon: entry.icon, title: page.labelOf(context.l10n), onTap: () => _go(context, page)),
+              SettingsNavTile(icon: entry.icon, title: page.labelOf(l10n), onTap: () => _go(context, page)),
               if (entry.endsGroup) const Divider(),
             ],
           const UpdateBanner(),

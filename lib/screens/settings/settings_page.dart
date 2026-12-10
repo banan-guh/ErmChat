@@ -220,10 +220,9 @@ class SettingsActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.labelLarge;
     final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
     // Button padding is 24 each side; the label is the part that varies.
-    final widths = [
-      for (final action in actions) _textWidth(action.label, style, scaler, Directionality.of(context)) + 48,
-    ];
+    final widths = [for (final action in actions) _textWidth(action.label, style, scaler, direction) + 48];
     return LayoutBuilder(
       builder: (context, constraints) {
         final needed = widths.fold(0.0, (sum, width) => sum + width) + _gap * (actions.length - 1);

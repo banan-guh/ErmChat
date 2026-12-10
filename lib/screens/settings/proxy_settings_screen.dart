@@ -34,7 +34,10 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen> {
   Future<void> _load() async {
     await Settings.bind();
     if (!mounted) return;
-    setState(() => _urlController.text = Settings.proxyUrl.value);
+    final saved = Settings.proxyUrl.value;
+    // The field starts empty, so skip the rebuild when nothing is saved.
+    if (_urlController.text == saved) return;
+    setState(() => _urlController.text = saved);
   }
 
   Future<void> _commitUrl() async {
@@ -43,34 +46,37 @@ class _ProxySettingsScreenState extends State<ProxySettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return SettingsPage(
-      title: Text(context.l10n.chatProxy),
+      title: Text(l.chatProxy),
       body: ValueListenableBuilder<bool>(
         valueListenable: Settings.proxyEnabled,
-        builder: (context, enabled, _) => ListView(
-          children: [
-            SettingSwitch(Settings.proxyEnabled),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: TextField(
-                controller: _urlController,
-                enabled: enabled,
-                decoration: InputDecoration(
-                  labelText: context.l10n.proxyUrl,
-                  hintText: 'ws://192.168.1.10:8080/ws',
-                  errorText: enabled && ProxyConfig(url: _urlController.text.trim()).insecure
-                      ? context.l10n.proxyInsecure
-                      : null,
+        builder: (context, enabled, _) {
+          final trimmed = _urlController.text.trim();
+          final insecure = enabled && trimmed.isNotEmpty && ProxyConfig(url: trimmed).insecure;
+          return ListView(
+            children: [
+              SettingSwitch(Settings.proxyEnabled),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: TextField(
+                  controller: _urlController,
+                  enabled: enabled,
+                  decoration: InputDecoration(
+                    labelText: l.proxyUrl,
+                    hintText: 'ws://192.168.1.10:8080/ws',
+                    errorText: insecure ? l.proxyInsecure : null,
+                  ),
+                  keyboardType: TextInputType.url,
+                  onChanged: (_) {
+                    setState(() {});
+                    unawaited(_commitUrl());
+                  },
                 ),
-                keyboardType: TextInputType.url,
-                onChanged: (_) {
-                  setState(() {});
-                  unawaited(_commitUrl());
-                },
               ),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }

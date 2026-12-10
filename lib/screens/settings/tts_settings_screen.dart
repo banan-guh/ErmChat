@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+
 import '../../l10n/l10n.dart';
 import '../../services/tts_controller.dart';
 import '../../util/prefs.dart';
@@ -64,10 +65,11 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
     if (value) {
       final c = widget.ttsController;
       if (c != null) {
+        final l10n = context.l10n;
         final ready = await c.checkAndPrepare();
         if (!ready) {
           if (mounted) {
-            AppSnack.showError(context, context.l10n.ttsNoEngine);
+            AppSnack.showError(context, l10n.ttsNoEngine);
             setState(() => _enabled = false);
           }
           return;
@@ -98,13 +100,14 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
   }
 
   Future<void> _pickQueueMode() async {
+    final l10n = context.l10n;
     final chosen = await showChoiceDialog<TtsQueueMode>(
       context,
-      title: context.l10n.ttsQueueModeTitle,
+      title: l10n.ttsQueueModeTitle,
       value: _queueMode,
       options: [
-        (TtsQueueMode.queue, context.l10n.ttsQueue, context.l10n.ttsQueueHint),
-        (TtsQueueMode.newest, context.l10n.ttsNewest, context.l10n.ttsNewestHint),
+        (TtsQueueMode.queue, l10n.ttsQueue, l10n.ttsQueueHint),
+        (TtsQueueMode.newest, l10n.ttsNewest, l10n.ttsNewestHint),
       ],
     );
     if (chosen == null || chosen == _queueMode) return;
@@ -114,13 +117,14 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
   }
 
   Future<void> _pickFormatMode() async {
+    final l10n = context.l10n;
     final chosen = await showChoiceDialog<TtsFormatMode>(
       context,
-      title: context.l10n.ttsFormatTitle,
+      title: l10n.ttsFormatTitle,
       value: _formatMode,
       options: [
-        (TtsFormatMode.messageOnly, context.l10n.ttsMessageOnly, context.l10n.ttsMessageOnlyHint),
-        (TtsFormatMode.userAndMessage, context.l10n.ttsUserAndMessage, context.l10n.ttsUserAndMessageHint),
+        (TtsFormatMode.messageOnly, l10n.ttsMessageOnly, l10n.ttsMessageOnlyHint),
+        (TtsFormatMode.userAndMessage, l10n.ttsUserAndMessage, l10n.ttsUserAndMessageHint),
       ],
     );
     if (chosen == null || chosen == _formatMode) return;
@@ -132,15 +136,16 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
   Future<void> _pickVoice() async {
     final c = widget.ttsController;
     if (c == null) return;
+    final l10n = context.l10n;
     final options = await c.fetchOptions();
     if (!mounted) return;
     if (options.isEmpty) {
-      AppSnack.showError(context, context.l10n.ttsNoEngines);
+      AppSnack.showError(context, l10n.ttsNoEngines);
       return;
     }
     final chosen = await showChoiceDialog<TtsOption>(
       context,
-      title: context.l10n.ttsEngineTitle,
+      title: l10n.ttsEngineTitle,
       value: options.where((o) => o.id == _selectedOption?.id).firstOrNull,
       options: [for (final o in options) (o, o.label, o.id)],
     );
@@ -163,15 +168,17 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = widget.ttsController;
     return SettingsPage(
-      title: Text(context.l10n.ttsTitle),
+      title: Text(l10n.ttsTitle),
       body: ListView(
         children: [
           SettingAnchor(
             Settings.ttsEnabled,
             child: SwitchListTile(
               secondary: const Icon(Icons.record_voice_over),
-              title: Text(Settings.ttsEnabled.titleOf(context.l10n)),
+              title: Text(Settings.ttsEnabled.titleOf(l10n)),
               value: _enabled,
               onChanged: (value) => unawaited(_setEnabled(value)),
             ),
@@ -181,25 +188,21 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
             icon: Icons.audio_file,
             subtitle:
                 (_selectedOption?.label.isEmpty ?? true ? null : _selectedOption!.label) ??
-                (widget.ttsController?.canOpenSystemSettings == true
-                    ? context.l10n.ttsChangeInSystem
-                    : context.l10n.ttsDeviceDefault),
+                (c?.canOpenSystemSettings == true ? l10n.ttsChangeInSystem : l10n.ttsDeviceDefault),
             enabled: _enabled,
             onTap: _openEngineSettings,
           ),
           SettingNavTile(
             Settings.ttsQueueMode,
             icon: Icons.queue,
-            subtitle: _queueMode == TtsQueueMode.queue ? context.l10n.ttsQueue : context.l10n.ttsNewest,
+            subtitle: _queueMode == TtsQueueMode.queue ? l10n.ttsQueue : l10n.ttsNewest,
             enabled: _enabled,
             onTap: _pickQueueMode,
           ),
           SettingNavTile(
             Settings.ttsFormatMode,
             icon: Icons.format_quote,
-            subtitle: _formatMode == TtsFormatMode.messageOnly
-                ? context.l10n.ttsMessageOnly
-                : context.l10n.ttsUserAndMessage,
+            subtitle: _formatMode == TtsFormatMode.messageOnly ? l10n.ttsMessageOnly : l10n.ttsUserAndMessage,
             enabled: _enabled,
             onTap: _pickFormatMode,
           ),
@@ -207,7 +210,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
             Settings.ttsForceEnglish,
             child: SwitchListTile(
               secondary: const Icon(Icons.language),
-              title: Text(Settings.ttsForceEnglish.titleOf(context.l10n)),
+              title: Text(Settings.ttsForceEnglish.titleOf(l10n)),
               value: _forceEnglish,
               onChanged: _enabled ? _setForceEnglish : null,
             ),
@@ -216,7 +219,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
             Settings.ttsIgnoreUrls,
             child: SwitchListTile(
               secondary: const Icon(Icons.link_off),
-              title: Text(Settings.ttsIgnoreUrls.titleOf(context.l10n)),
+              title: Text(Settings.ttsIgnoreUrls.titleOf(l10n)),
               value: _ignoreUrls,
               onChanged: _enabled ? _setIgnoreUrls : null,
             ),
@@ -225,7 +228,7 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
             Settings.ttsIgnoreEmotes,
             child: SwitchListTile(
               secondary: const Icon(Icons.emoji_emotions),
-              title: Text(Settings.ttsIgnoreEmotes.titleOf(context.l10n)),
+              title: Text(Settings.ttsIgnoreEmotes.titleOf(l10n)),
               value: _ignoreEmotes,
               onChanged: _enabled ? _setIgnoreEmotes : null,
             ),
@@ -233,12 +236,12 @@ class _TtsSettingsScreenState extends State<TtsSettingsScreen> {
           SettingNavTile(
             Settings.ttsUserIgnoreList,
             icon: Icons.person_off,
-            subtitle: context.l10n.userCount(widget.ttsController?.userIgnoreList.length ?? 0),
+            subtitle: l10n.userCount(c?.userIgnoreList.length ?? 0),
             enabled: _enabled,
             // The list screen edits the controller directly; recount on return.
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => TtsUserIgnoreListScreen(ttsController: widget.ttsController)),
+              MaterialPageRoute(builder: (_) => TtsUserIgnoreListScreen(ttsController: c)),
             ).then((_) => mounted ? setState(() {}) : null),
           ),
         ],

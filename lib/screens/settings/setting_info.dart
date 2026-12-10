@@ -80,11 +80,10 @@ class SettingInfoButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!SettingInfoScope.of(context)) return const SizedBox.shrink();
     final l = context.l10n;
     final help = settingHelp(setting, l);
-    if (help == null || !SettingInfoScope.of(context)) {
-      return const SizedBox.shrink();
-    }
+    if (help == null) return const SizedBox.shrink();
     // Sized to a text line, so a title that wraps keeps an even line height.
     return Padding(
       padding: const EdgeInsets.only(left: 6),

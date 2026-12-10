@@ -17,6 +17,9 @@ AppLocalizations englishStrings() => lookupAppLocalizations(const Locale('en'));
 /// `pt_BR` style language pref to a [Locale]; null or empty follows the system.
 Locale? parseLocalePref(String? tag) {
   if (tag == null || tag.isEmpty) return null;
-  final parts = tag.split('_');
-  return Locale(parts[0], parts.length > 1 ? parts[1] : null);
+  final i = tag.indexOf('_');
+  if (i < 0) return Locale(tag);
+  final j = tag.indexOf('_', i + 1);
+  final country = j < 0 ? tag.substring(i + 1) : tag.substring(i + 1, j);
+  return Locale(tag.substring(0, i), country);
 }

@@ -31,12 +31,13 @@ class _ImageHostSettingsScreenState extends State<ImageHostSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return SettingsPage(
-      title: Text(context.l10n.imageHosts),
+      title: Text(l.imageHosts),
       actions: [
         IconButton(
           icon: const Icon(Icons.restore),
-          tooltip: context.l10n.restoreDefaults,
+          tooltip: l.restoreDefaults,
           onPressed: () => _confirmRestore(context),
         ),
       ],
@@ -48,25 +49,25 @@ class _ImageHostSettingsScreenState extends State<ImageHostSettingsScreen> {
           return ListView(
             padding: const EdgeInsets.only(bottom: 80),
             children: [
-              Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text(context.l10n.imageHostsHint)),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text(l.imageHostsHint)),
               for (final entry in entries)
                 ListTile(
                   title: Text(entry),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline),
-                    tooltip: context.l10n.remove,
+                    tooltip: l.remove,
                     onPressed: () {
                       ImageEmbedHosts.instance.remove(entry);
                       AppSnack.show(
                         context,
-                        context.l10n.entryRemoved,
-                        actionLabel: context.l10n.undo,
+                        l.entryRemoved,
+                        actionLabel: l.undo,
                         onAction: () => ImageEmbedHosts.instance.add(entry),
                       );
                     },
                   ),
                 ),
-              if (entries.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(context.l10n.noEntriesYet)),
+              if (entries.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(l.noEntriesYet)),
             ],
           );
         },
@@ -75,16 +76,17 @@ class _ImageHostSettingsScreenState extends State<ImageHostSettingsScreen> {
   }
 
   Future<void> _confirmRestore(BuildContext context) async {
+    final l = context.l10n;
     final confirmed = await confirmDialog(
       context,
-      title: context.l10n.restoreDefaultsTitle,
-      message: context.l10n.restoreImageHostsMessage,
-      confirmLabel: context.l10n.restore,
+      title: l.restoreDefaultsTitle,
+      message: l.restoreImageHostsMessage,
+      confirmLabel: l.restore,
     );
     if (confirmed) {
       ImageEmbedHosts.instance.restoreDefaults();
       if (context.mounted) {
-        AppSnack.show(context, context.l10n.restoreDefaultsDone);
+        AppSnack.show(context, l.restoreDefaultsDone);
       }
     }
   }

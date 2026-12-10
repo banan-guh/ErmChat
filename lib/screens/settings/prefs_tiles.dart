@@ -87,6 +87,7 @@ class PrefsSwitchTile extends StatelessWidget {
     final trailing = titleTrailing;
     final subtitle = this.subtitle;
     final title = TextWithTrailing(this.title, trailing: info);
+    final subtitleStyle = trailing != null && subtitle != null ? _subtitleStyle(context) : null;
     return ValueListenableBuilder(
       valueListenable: pref,
       builder: (context, value, _) => SwitchListTile(
@@ -103,7 +104,7 @@ class PrefsSwitchTile extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         title,
-                        if (subtitle != null) Text(subtitle, style: _subtitleStyle(context)),
+                        if (subtitle != null) Text(subtitle, style: subtitleStyle),
                       ],
                     ),
                   ),
@@ -247,6 +248,7 @@ class _PrefsSliderTileState extends State<PrefsSliderTile> {
     final value = _value ?? widget.defaultValue;
     final enabled = widget.enabled;
     final tint = enabled ? widget.tint?.call(value) : null;
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -255,9 +257,7 @@ class _PrefsSliderTileState extends State<PrefsSliderTile> {
           child: TextWithTrailing(
             widget.label(value),
             trailing: widget.labelTrailing,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: enabled ? tint : Theme.of(context).colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodyMedium?.copyWith(color: enabled ? tint : theme.colorScheme.onSurfaceVariant),
           ),
         ),
         Slider(

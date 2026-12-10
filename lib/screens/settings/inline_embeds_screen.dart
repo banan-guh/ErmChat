@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
+
 import '../../l10n/l10n.dart';
 import '../../util/constants.dart';
 import 'prefs_tiles.dart';
@@ -14,11 +15,13 @@ class InlineEmbedsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
     return SettingsPage(
-      title: Text(context.l10n.inlineEmbedsTitle),
+      title: Text(l.inlineEmbedsTitle),
       body: ListView(
         children: [
-          SettingsSectionHeader(context.l10n.sectionGiphy),
+          SettingsSectionHeader(l.sectionGiphy),
           const ShowGiphyTile(),
           _HeightSliderTile(
             setting: Settings.giphyInlineHeight,
@@ -32,13 +35,11 @@ class InlineEmbedsScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Text(
-              context.l10n.giphyAnimationNote,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              l.giphyAnimationNote,
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
-          SettingsSectionHeader(context.l10n.sectionImages),
+          SettingsSectionHeader(l.sectionImages),
           const ShowImagesTile(),
           _HeightSliderTile(
             setting: Settings.imageEmbedHeight,
@@ -52,7 +53,7 @@ class InlineEmbedsScreen extends StatelessWidget {
           SettingNavTile.row(
             SettingsRow.imageHosts,
             icon: Icons.dns_outlined,
-            subtitle: context.l10n.imageHostHint,
+            subtitle: l.imageHostHint,
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImageHostSettingsScreen())),
           ),
         ],
@@ -86,12 +87,13 @@ class _HeightSliderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final title = setting.titleOf(context.l10n);
     return SettingAnchor(
       setting,
       child: ValueListenableBuilder<bool>(
         valueListenable: enabledPref,
         builder: (context, enabled, _) => PrefsSliderTile(
-          label: (v) => '${setting.titleOf(context.l10n)}: ${v.round()}dp',
+          label: (v) => '$title: ${v.round()}dp',
           sliderLabel: (v) => '${v.round()}dp',
           enabled: enabled,
           min: min,

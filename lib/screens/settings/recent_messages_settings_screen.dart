@@ -66,8 +66,9 @@ class _RecentMessagesSettingsScreenState extends State<RecentMessagesSettingsScr
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return SettingsPage(
-      title: Text(context.l10n.recentMessagesTitle),
+      title: Text(l.recentMessagesTitle),
       body: RadioGroup<RecentMessagesMode>(
         groupValue: _mode,
         onChanged: (mode) {
@@ -76,23 +77,23 @@ class _RecentMessagesSettingsScreenState extends State<RecentMessagesSettingsScr
         child: ListView(
           children: [
             RadioListTile<RecentMessagesMode>(
-              title: Text(context.l10n.recentAuto),
-              subtitle: Text(context.l10n.recentAutoHint),
+              title: Text(l.recentAuto),
+              subtitle: Text(l.recentAutoHint),
               value: RecentMessagesMode.auto,
             ),
             RadioListTile<RecentMessagesMode>(
-              title: Text(context.l10n.recentRobotty),
+              title: Text(l.recentRobotty),
               subtitle: const Text('recent-messages.robotty.de'),
               value: RecentMessagesMode.robotty,
             ),
             RadioListTile<RecentMessagesMode>(
-              title: Text(context.l10n.recentZneix),
+              title: Text(l.recentZneix),
               subtitle: const Text('recent-messages.zneix.eu'),
               value: RecentMessagesMode.zneix,
             ),
             RadioListTile<RecentMessagesMode>(
-              title: Text(context.l10n.recentCustom),
-              subtitle: Text(context.l10n.recentCustomHint),
+              title: Text(l.recentCustom),
+              subtitle: Text(l.recentCustomHint),
               value: RecentMessagesMode.custom,
             ),
             if (_mode == RecentMessagesMode.custom)
@@ -101,7 +102,7 @@ class _RecentMessagesSettingsScreenState extends State<RecentMessagesSettingsScr
                 child: TextField(
                   controller: _customUrlController,
                   decoration: InputDecoration(
-                    labelText: context.l10n.baseUrl,
+                    labelText: l.baseUrl,
                     hintText: 'https://example.com/api/v2/recent-messages',
                   ),
                   keyboardType: TextInputType.url,

@@ -18,8 +18,9 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return SettingsPage(
-      title: Text(context.l10n.ignoresTitle),
+      title: Text(l.ignoresTitle),
       body: ListenableBuilder(
         listenable: _manager,
         builder: (context, _) {
@@ -29,8 +30,8 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
           return ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: [
-              SettingsSectionHeader(context.l10n.ignoresUsersSection),
-              SettingsPageIntro(context.l10n.ignoresUsersHint),
+              SettingsSectionHeader(l.ignoresUsersSection),
+              SettingsPageIntro(l.ignoresUsersHint),
               for (final entry in _manager.users)
                 _IgnoreTile(
                   entry: entry,
@@ -39,11 +40,11 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
                   onDelete: () => _delete(entry, keyword: false),
                 ),
               SettingsAddTile(
-                context.l10n.addUser,
+                l.addUser,
                 onTap: () => _edit(const IgnoreEntry(id: '', pattern: ''), keyword: false, isNew: true),
               ),
-              SettingsSectionHeader(context.l10n.ignoresKeywordsSection),
-              SettingsPageIntro(context.l10n.ignoresKeywordsHint),
+              SettingsSectionHeader(l.ignoresKeywordsSection),
+              SettingsPageIntro(l.ignoresKeywordsHint),
               for (final entry in _manager.keywords)
                 _IgnoreTile(
                   entry: entry,
@@ -52,7 +53,7 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
                   onDelete: () => _delete(entry, keyword: true),
                 ),
               SettingsAddTile(
-                context.l10n.addKeyword,
+                l.addKeyword,
                 onTap: () => _edit(const IgnoreEntry(id: '', pattern: ''), keyword: true, isNew: true),
               ),
             ],
@@ -97,6 +98,7 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
   }
 
   void _delete(IgnoreEntry entry, {required bool keyword}) {
+    final l = context.l10n;
     if (keyword) {
       _manager.removeKeyword(entry.id);
     } else {
@@ -105,8 +107,8 @@ class _IgnoresScreenState extends State<IgnoresScreen> {
     _manager.save();
     AppSnack.show(
       context,
-      keyword ? context.l10n.keywordRemoved : context.l10n.userRemoved,
-      actionLabel: context.l10n.undo,
+      keyword ? l.keywordRemoved : l.userRemoved,
+      actionLabel: l.undo,
       onAction: () {
         if (keyword) {
           _manager.upsertKeyword(entry);
@@ -227,18 +229,18 @@ class _IgnoreEditorState extends State<_IgnoreEditor> {
 
   bool get _canSave => _pattern.isNotEmpty && _patternError == null;
 
-  String get _patternLabel {
+  String _patternLabelOf(AppLocalizations l) {
     if (_isRegex) {
-      return _keyword ? context.l10n.keywordOrRegex : context.l10n.usernameOrRegex;
+      return _keyword ? l.keywordOrRegex : l.usernameOrRegex;
     }
-    return _keyword ? context.l10n.wordOrPhrase : context.l10n.username;
+    return _keyword ? l.wordOrPhrase : l.username;
   }
 
-  String get _title {
+  String _titleOf(AppLocalizations l) {
     if (_keyword) {
-      return widget.isNew ? context.l10n.newKeyword : context.l10n.editKeyword;
+      return widget.isNew ? l.newKeyword : l.editKeyword;
     }
-    return widget.isNew ? context.l10n.newUser : context.l10n.editUser;
+    return widget.isNew ? l.newUser : l.editUser;
   }
 
   @override
@@ -266,16 +268,18 @@ class _IgnoreEditorState extends State<_IgnoreEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final onSurfaceVariant = Theme.of(context).colorScheme.onSurfaceVariant;
+    final pattern = _pattern;
+    final patternError = _patternError;
+    final canSave = pattern.isNotEmpty && patternError == null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_title),
+        title: Text(_titleOf(l)),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: TextButton(
-              onPressed: _canSave ? _save : null,
-              child: Text(widget.isNew ? context.l10n.add : context.l10n.save),
-            ),
+            child: TextButton(onPressed: canSave ? _save : null, child: Text(widget.isNew ? l.add : l.save)),
           ),
         ],
       ),
@@ -291,9 +295,9 @@ class _IgnoreEditorState extends State<_IgnoreEditor> {
               textInputAction: TextInputAction.done,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: _patternLabel,
+                labelText: _patternLabelOf(l),
                 border: const OutlineInputBorder(),
-                errorText: _patternError,
+                errorText: patternError,
               ),
             ),
             if (_keyword) ...[
@@ -301,41 +305,37 @@ class _IgnoreEditorState extends State<_IgnoreEditor> {
               SegmentedButton<bool>(
                 showSelectedIcon: false,
                 segments: [
-                  ButtonSegment(value: false, label: Text(context.l10n.ignoreModeReplace)),
-                  ButtonSegment(value: true, label: Text(context.l10n.block)),
+                  ButtonSegment(value: false, label: Text(l.ignoreModeReplace)),
+                  ButtonSegment(value: true, label: Text(l.block)),
                 ],
                 selected: {_block},
                 onSelectionChanged: (s) => setState(() => _block = s.first),
               ),
               const SizedBox(height: 16),
               if (_block)
-                Text(
-                  context.l10n.blockMessageHint,
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                )
+                Text(l.blockMessageHint, style: TextStyle(color: onSurfaceVariant))
               else
                 TextField(
                   controller: _replacementCtrl,
                   decoration: InputDecoration(
-                    labelText: context.l10n.replaceWith,
-                    helperText: context.l10n.replaceWithHint,
+                    labelText: l.replaceWith,
+                    helperText: l.replaceWithHint,
                     border: const OutlineInputBorder(),
                   ),
                 ),
             ],
             const SizedBox(height: 16),
             ExpansionTile(
-              title: Text(context.l10n.advanced),
+              title: Text(l.advanced),
               tilePadding: EdgeInsets.zero,
               childrenPadding: EdgeInsets.zero,
               // Material draws divider lines around an expanded tile by default.
               shape: const Border(),
               initiallyExpanded: _isRegex || _caseSensitive || _wholeWord,
               children: [
-                _toggle(context.l10n.regularExpression, _isRegex, (v) => setState(() => _isRegex = v)),
-                _toggle(context.l10n.caseSensitive, _caseSensitive, (v) => setState(() => _caseSensitive = v)),
-                if (_keyword && !_isRegex)
-                  _toggle(context.l10n.wholeWord, _wholeWord, (v) => setState(() => _wholeWord = v)),
+                _toggle(l.regularExpression, _isRegex, (v) => setState(() => _isRegex = v)),
+                _toggle(l.caseSensitive, _caseSensitive, (v) => setState(() => _caseSensitive = v)),
+                if (_keyword && !_isRegex) _toggle(l.wholeWord, _wholeWord, (v) => setState(() => _wholeWord = v)),
               ],
             ),
           ],

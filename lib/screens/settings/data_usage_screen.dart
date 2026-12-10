@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+
 import '../../l10n/l10n.dart';
 import '../../util/data_usage.dart';
 import '../../util/settings.dart';
@@ -20,6 +21,9 @@ class DataUsageScreen extends StatefulWidget {
 class _DataUsageScreenState extends State<DataUsageScreen> with SingleTickerProviderStateMixin {
   late final Timer _tick;
   late final TabController _tabs;
+
+  // Page physics never change while this route is open, so read them once.
+  late final ScrollPhysics _physics = panelPagePhysics(Settings.fastChannelSnap.value);
 
   // Kept across visits for the app session.
   static bool _mobileOnly = false;
@@ -52,7 +56,8 @@ class _DataUsageScreenState extends State<DataUsageScreen> with SingleTickerProv
   Widget build(BuildContext context) {
     final l = context.l10n;
     final s = DataUsageStats.I;
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final scope = _mobileOnly ? l.dataUsageMobileOnly : l.dataUsageAllNetworks;
     return SettingsPage(
       title: Column(
@@ -64,7 +69,7 @@ class _DataUsageScreenState extends State<DataUsageScreen> with SingleTickerProv
             child: Text(
               scope,
               key: ValueKey(_mobileOnly),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
         ],
@@ -96,15 +101,14 @@ class _DataUsageScreenState extends State<DataUsageScreen> with SingleTickerProv
         },
         child: TabBarView(
           controller: _tabs,
-          physics: panelPagePhysics(Settings.fastChannelSnap.value),
-          children: [for (final period in UsagePeriod.values) _page(context, s, period)],
+          physics: _physics,
+          children: [for (final period in UsagePeriod.values) _page(l, theme, s, period)],
         ),
       ),
     );
   }
 
-  Widget _page(BuildContext context, DataUsageStats s, UsagePeriod period) {
-    final l = context.l10n;
+  Widget _page(AppLocalizations l, ThemeData theme, DataUsageStats s, UsagePeriod period) {
     int bytes(DataSource source) => s.bytesFor(source, mobileOnly: _mobileOnly, period: period);
     final rows = [
       (Icons.chat_bubble_outline, l.dataUsageChat, bytes(DataSource.chat)),
@@ -116,13 +120,15 @@ class _DataUsageScreenState extends State<DataUsageScreen> with SingleTickerProv
       (Icons.image_outlined, l.dataUsageEmoteImages, bytes(DataSource.emoteImages)),
     ]..sort((a, b) => b.$3.compareTo(a.$3));
     final total = s.totalFor(mobileOnly: _mobileOnly, period: period);
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = theme.colorScheme;
+    final titleStyle = theme.textTheme.titleMedium;
+    final footerStyle = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     return ListView(
       key: PageStorageKey(period),
       children: [
         ListTile(
           title: Text(l.dataUsageTotal),
-          trailing: Text(formatBytes(total), style: Theme.of(context).textTheme.titleMedium),
+          trailing: Text(formatBytes(total), style: titleStyle),
         ),
         for (final (icon, label, bytes) in rows)
           ListTile(
@@ -135,13 +141,10 @@ class _DataUsageScreenState extends State<DataUsageScreen> with SingleTickerProv
             ),
           ),
         SettingsSectionHeader(l.dataSavedSection),
-        ..._saved(context, s, _mobileOnly, period),
+        ..._saved(l, s, _mobileOnly, period),
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Text(
-            l.dataUsageFooter,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
+          child: Text(l.dataUsageFooter, style: footerStyle),
         ),
       ],
     );
@@ -149,8 +152,7 @@ class _DataUsageScreenState extends State<DataUsageScreen> with SingleTickerProv
 }
 
 /// What each data saver served without a download, against what it fetched.
-List<Widget> _saved(BuildContext context, DataUsageStats s, bool mobileOnly, UsagePeriod period) {
-  final l = context.l10n;
+List<Widget> _saved(AppLocalizations l, DataUsageStats s, bool mobileOnly, UsagePeriod period) {
   int n(SessionCount c) => s.savedCount(c, mobileOnly: mobileOnly, period: period);
   final fromDisk = n(s.imagesFromDisk);
   final images = fromDisk + n(s.imagesDownloaded);

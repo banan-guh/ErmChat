@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../l10n/l10n.dart';
 import '../../services/media_uploader.dart';
 import '../../widgets/app_snack.dart';
@@ -57,8 +58,7 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
     });
   }
 
-  String _presetLabel(BuildContext context, String? id) {
-    final l10n = context.l10n;
+  String _presetLabel(AppLocalizations l10n, String? id) {
     return switch (id) {
       'kappalol' => l10n.uploaderPresetKappalol,
       'kappa' => l10n.uploaderPresetKappa,
@@ -152,8 +152,9 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return SettingsPage(
-      title: Text(context.l10n.imageUploaderTitle),
+      title: Text(l.imageUploaderTitle),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -162,51 +163,47 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
             key: ValueKey(_presetFieldRevision),
             initialValue: _presetId,
             decoration: InputDecoration(
-              labelText: context.l10n.uploaderPresets,
+              labelText: l.uploaderPresets,
               floatingLabelBehavior: FloatingLabelBehavior.always,
               border: OutlineInputBorder(),
             ),
-            hint: Text(context.l10n.uploaderPresetCustom),
+            hint: Text(l.uploaderPresetCustom),
             items: [
               for (final preset in uploaderPresets)
-                DropdownMenuItem<String>(value: preset.id, child: Text(_presetLabel(context, preset.id))),
+                DropdownMenuItem<String>(value: preset.id, child: Text(_presetLabel(l, preset.id))),
             ],
             onChanged: _pickPreset,
           ),
           const Divider(height: 1),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(onPressed: _reset, icon: const Icon(Icons.restore), label: Text(context.l10n.reset)),
+            child: TextButton.icon(onPressed: _reset, icon: const Icon(Icons.restore), label: Text(l.reset)),
           ),
           TextField(
             controller: _uploadUrl,
             keyboardType: TextInputType.url,
             autocorrect: false,
-            decoration: InputDecoration(labelText: context.l10n.uploadUrl, border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: l.uploadUrl, border: OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _formField,
             autocorrect: false,
-            decoration: InputDecoration(labelText: context.l10n.formField, border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: l.formField, border: OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _headers,
             autocorrect: false,
-            decoration: InputDecoration(
-              labelText: context.l10n.headers,
-              hintText: context.l10n.headersHint,
-              border: OutlineInputBorder(),
-            ),
+            decoration: InputDecoration(labelText: l.headers, hintText: l.headersHint, border: OutlineInputBorder()),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _extraFields,
             autocorrect: false,
             decoration: InputDecoration(
-              labelText: context.l10n.extraFormFields,
-              hintText: context.l10n.headersHint,
+              labelText: l.extraFormFields,
+              hintText: l.headersHint,
               border: OutlineInputBorder(),
             ),
           ),
@@ -215,7 +212,7 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
             controller: _imageLinkPattern,
             autocorrect: false,
             decoration: InputDecoration(
-              labelText: context.l10n.imageLinkPattern,
+              labelText: l.imageLinkPattern,
               hintText: '{link}',
               border: OutlineInputBorder(),
             ),
@@ -225,13 +222,13 @@ class _UploaderSettingsScreenState extends State<UploaderSettingsScreen> {
             controller: _deletionLinkPattern,
             autocorrect: false,
             decoration: InputDecoration(
-              labelText: context.l10n.deletionLinkPattern,
+              labelText: l.deletionLinkPattern,
               hintText: '{delete}',
               border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 24),
-          FilledButton.icon(onPressed: _save, icon: const Icon(Icons.save), label: Text(context.l10n.save)),
+          FilledButton.icon(onPressed: _save, icon: const Icon(Icons.save), label: Text(l.save)),
           const SizedBox(height: 8),
           SettingNavTile.row(
             SettingsRow.recentUploads,

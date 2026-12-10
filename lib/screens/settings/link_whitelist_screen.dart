@@ -39,47 +39,50 @@ class _LinkWhitelistSettingsScreenState extends State<LinkWhitelistSettingsScree
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = context.l10n;
+    final whitelist = LinkWhitelist.instance;
     return SettingsPage(
-      title: Text(context.l10n.splitLinkWhitelist),
+      title: Text(l.splitLinkWhitelist),
       actions: [
         IconButton(
           icon: const Icon(Icons.restore),
-          tooltip: context.l10n.restoreDefaults,
+          tooltip: l.restoreDefaults,
           onPressed: () => _confirmRestore(context),
         ),
       ],
       // The in-page switch flips enabled without rebuilding the screen.
       floatingActionButton: ListenableBuilder(
-        listenable: LinkWhitelist.instance,
+        listenable: whitelist,
         builder: (context, _) => FloatingActionButton(
-          onPressed: LinkWhitelist.instance.enabled ? () => _add(context) : null,
+          onPressed: whitelist.enabled ? () => _add(context) : null,
           child: const Icon(Icons.add),
         ),
       ),
       body: ListenableBuilder(
-        listenable: LinkWhitelist.instance,
+        listenable: whitelist,
         builder: (context, _) {
-          final entries = LinkWhitelist.instance.entries;
-          final enabled = LinkWhitelist.instance.enabled;
+          final entries = whitelist.entries;
+          final enabled = whitelist.enabled;
+          final joinAll = whitelist.joinAll;
           return ListView(
             padding: const EdgeInsets.only(bottom: 80),
             children: [
-              Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text(context.l10n.splitLinksHint)),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text(l.splitLinksHint)),
               SettingAnchor(
                 Settings.linkWhitelistEnabled,
                 child: SwitchListTile(
-                  title: Text(context.l10n.enableSplitLinks),
+                  title: Text(l.enableSplitLinks),
                   value: enabled,
-                  onChanged: (v) => LinkWhitelist.instance.setEnabled(v),
+                  onChanged: (v) => whitelist.setEnabled(v),
                 ),
               ),
               SettingAnchor(
                 Settings.linkJoinAll,
                 child: SwitchListTile(
-                  title: Text(context.l10n.joinAnyDomain),
-                  subtitle: Text(context.l10n.joinAnyDomainHint),
-                  value: LinkWhitelist.instance.joinAll,
-                  onChanged: enabled ? (v) => LinkWhitelist.instance.setJoinAll(v) : null,
+                  title: Text(l.joinAnyDomain),
+                  subtitle: Text(l.joinAnyDomainHint),
+                  value: joinAll,
+                  onChanged: enabled ? (v) => whitelist.setJoinAll(v) : null,
                 ),
               ),
               IgnorePointer(
@@ -97,25 +100,24 @@ class _LinkWhitelistSettingsScreenState extends State<LinkWhitelistSettingsScree
                               _TypeBadge(LinkWhitelist.classify(entry)),
                               IconButton(
                                 icon: const Icon(Icons.delete_outline),
-                                tooltip: context.l10n.remove,
+                                tooltip: l.remove,
                                 onPressed: () {
-                                  LinkWhitelist.instance.remove(entry);
+                                  whitelist.remove(entry);
                                   AppSnack.show(
                                     context,
-                                    context.l10n.entryRemoved,
-                                    actionLabel: context.l10n.undo,
-                                    onAction: () => LinkWhitelist.instance.add(entry),
+                                    l.entryRemoved,
+                                    actionLabel: l.undo,
+                                    onAction: () => whitelist.add(entry),
                                   );
                                 },
                               ),
                             ],
                           ),
                         ),
-                      if (entries.isEmpty)
-                        Padding(padding: const EdgeInsets.all(16), child: Text(context.l10n.noEntriesYet)),
+                      if (entries.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(l.noEntriesYet)),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-                        child: Text(context.l10n.examplesTapToAdd, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        child: Text(l.examplesTapToAdd, style: const TextStyle(fontWeight: FontWeight.bold)),
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -128,7 +130,7 @@ class _LinkWhitelistSettingsScreenState extends State<LinkWhitelistSettingsScree
                                 InputChip(
                                   label: Text(ex),
                                   avatar: _TypeBadge(LinkWhitelist.classify(ex)),
-                                  onPressed: () => LinkWhitelist.instance.add(ex),
+                                  onPressed: () => whitelist.add(ex),
                                 ),
                           ],
                         ),
@@ -146,16 +148,17 @@ class _LinkWhitelistSettingsScreenState extends State<LinkWhitelistSettingsScree
   }
 
   Future<void> _confirmRestore(BuildContext context) async {
+    final l = context.l10n;
     final confirmed = await confirmDialog(
       context,
-      title: context.l10n.restoreDefaultsTitle,
-      message: context.l10n.restoreDefaultsMessage,
-      confirmLabel: context.l10n.restore,
+      title: l.restoreDefaultsTitle,
+      message: l.restoreDefaultsMessage,
+      confirmLabel: l.restore,
     );
     if (confirmed) {
       LinkWhitelist.instance.restoreDefaults();
       if (context.mounted) {
-        AppSnack.show(context, context.l10n.restoreDefaultsDone);
+        AppSnack.show(context, l.restoreDefaultsDone);
       }
     }
   }
@@ -168,6 +171,7 @@ class _TypeBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     final isTld = type == LinkType.tld;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -176,7 +180,7 @@ class _TypeBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(Radii.small),
       ),
       child: Text(
-        isTld ? context.l10n.linkTypeTld : context.l10n.linkTypeDomain,
+        isTld ? l.linkTypeTld : l.linkTypeDomain,
         style: TextStyle(fontSize: 11, color: isTld ? Colors.orange : Colors.green, fontWeight: FontWeight.w600),
       ),
     );

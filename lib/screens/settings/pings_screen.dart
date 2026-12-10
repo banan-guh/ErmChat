@@ -58,6 +58,9 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
   /// Preview lines; rolled once so drags do not reshuffle them.
   final _previewLines = List.generate(3, (_) => _rollErmLine(Random()));
 
+  /// Spans for [_previewLines]; built once so opacity drags reuse them.
+  late final _previewSpans = [for (final words in _previewLines) _ermSpans(words)];
+
   PingManager get _manager => ref.read(pingManagerProvider);
 
   /// Rebuilds when a timed pause runs out, so the rows un-pause on screen.
@@ -109,14 +112,15 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
   }
 
   Future<void> _edit(PingRule rule, {bool isNew = false}) async {
+    final l = context.l10n;
     final saved = await _editRule(context, _manager, rule, isNew: isNew);
     if (!mounted || saved == null) return;
     if (saved.deleted) {
-      final removed = rule.kind == PingRuleKind.message ? context.l10n.keywordRemoved : context.l10n.userRemoved;
+      final removed = rule.kind == PingRuleKind.message ? l.keywordRemoved : l.userRemoved;
       AppSnack.show(
         context,
         removed,
-        actionLabel: context.l10n.undo,
+        actionLabel: l.undo,
         onAction: () {
           _manager.upsertRule(rule);
           _manager.save();
@@ -129,6 +133,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     final manager = ref.watch(pingManagerProvider);
     final pushOn = ref.watch(mentionPushProvider);
     ref.watch(notificationPauseProvider);
@@ -136,7 +141,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     // Rules keep their notify setting; the bells show it's silenced.
     final paused = !pushOn || muted;
     return SettingsPage(
-      title: Text(context.l10n.pageHighlights),
+      title: Text(l.pageHighlights),
       body: ListenableBuilder(
         listenable: Listenable.merge([
           manager,
@@ -150,16 +155,17 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           final rules = manager.rules;
+          final keepAlive = _keepAlive;
           return ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: [
               if (_pushSupported || _serverPush && ref.read(apnsPushProvider).active) _notificationsTile(pushOn, muted),
-              if (rules.length >= 2) _Caption(context.l10n.rulesOverlapCaption),
-              ..._mentionSection(rules, paused, pushOn),
-              ..._listSection(rules, paused, PingRuleKind.message),
-              ..._listSection(rules, paused, PingRuleKind.user),
-              ..._eventSection(rules),
-              ..._muteSection(rules),
+              if (rules.length >= 2) _Caption(l.rulesOverlapCaption),
+              ..._mentionSection(rules, paused, pushOn, keepAlive),
+              ..._listSection(rules, paused, PingRuleKind.message, keepAlive),
+              ..._listSection(rules, paused, PingRuleKind.user, keepAlive),
+              ..._eventSection(rules, keepAlive),
+              ..._muteSection(rules, keepAlive),
               ..._appearanceSection(),
             ],
           );
@@ -192,12 +198,13 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
   Widget _mutePanel(int choice) {
     final l = context.l10n;
     final last = _muteSteps.length - 1;
+    final bodyLarge = Theme.of(context).textTheme.bodyLarge;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l.muteFor(_muteLabel(l, _muteSteps[choice])), style: Theme.of(context).textTheme.bodyLarge),
+          Text(l.muteFor(_muteLabel(l, _muteSteps[choice])), style: bodyLarge),
           Slider(
             value: choice.toDouble(),
             max: last.toDouble(),
@@ -249,11 +256,13 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
   /// Master switch for rule and whisper notifications, plus a mute moon.
   /// Neither changes the rules.
   Widget _notificationsTile(bool pushOn, bool muted) {
+    final l = context.l10n;
+    final keepAlive = _keepAlive;
     final pause = ref.read(notificationPauseProvider.notifier);
     final until = ref.read(notificationPauseProvider);
     final scheme = Theme.of(context).colorScheme;
     final showMute = pushOn && muted && until != null;
-    final canMute = _keepAlive && pushOn;
+    final canMute = keepAlive && pushOn;
     final apns = ref.read(apnsPushProvider);
     final blocked = pushOn && apns.blocked.value;
     final failed = pushOn && apns.failed.value;
@@ -279,7 +288,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     }
     final moon = Semantics(
       button: true,
-      label: showMute ? context.l10n.unmute : context.l10n.muteNotifications,
+      label: showMute ? l.unmute : l.muteNotifications,
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onMoonTap,
@@ -292,21 +301,21 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     return SettingAnchor.row(
       SettingsRow.notifications,
       child: _blockedTap(
-        _keepAlive ? null : _keepAliveSnack,
+        keepAlive ? null : _keepAliveSnack,
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              enabled: _keepAlive,
+              enabled: keepAlive,
               leading: const SizedBox(width: 28, child: Icon(Icons.notifications_outlined)),
-              title: Text(SettingsRow.notifications.titleOf(context.l10n)),
+              title: Text(SettingsRow.notifications.titleOf(l)),
               subtitle: Text(status),
               onTap: blocked ? apns.openSettings : () => _setPush(!pushOn),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   moon,
-                  Switch(value: pushOn, onChanged: _keepAlive ? _setPush : null),
+                  Switch(value: pushOn, onChanged: keepAlive ? _setPush : null),
                 ],
               ),
             ),
@@ -324,12 +333,12 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     );
   }
 
-  Widget _tile(PingRule r, bool paused) => _RuleTile(
+  Widget _tile(PingRule r, bool paused, bool keepAlive) => _RuleTile(
     rule: r,
     paused: paused,
     levels: _levelCount(r),
     onLevel: (level) => _setLevel(r, level),
-    onBlocked: _keepAlive ? null : _keepAliveSnack,
+    onBlocked: keepAlive ? null : _keepAliveSnack,
     onTap: () => _edit(r),
   );
 
@@ -339,9 +348,13 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
       if (r.kind == kind && (type == null || r.type == type)) r,
   ];
 
-  List<Widget> _tilesOf(List<PingRule> rules, PingRuleKind kind, {String? type, bool paused = false}) => [
-    for (final r in _rulesOf(rules, kind, type: type)) _tile(r, paused),
-  ];
+  List<Widget> _tilesOf(
+    List<PingRule> rules,
+    PingRuleKind kind, {
+    String? type,
+    bool paused = false,
+    required bool keepAlive,
+  }) => [for (final r in _rulesOf(rules, kind, type: type)) _tile(r, paused, keepAlive)];
 
   void _setLevel(PingRule rule, int level) {
     _manager.upsertRule(_withLevel(rule, level));
@@ -350,19 +363,15 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
   }
 
   /// Greyed without the background connection; a tap says what to turn on.
-  void _keepAliveSnack() => AppSnack.show(
-    context,
-    context.l10n.notificationsNeedBackground,
-    actionLabel: context.l10n.turnOn,
-    onAction: _enableKeepAlive,
-  );
+  void _keepAliveSnack() {
+    final l = context.l10n;
+    AppSnack.show(context, l.notificationsNeedBackground, actionLabel: l.turnOn, onAction: _enableKeepAlive);
+  }
 
-  void _masterOffSnack() => AppSnack.show(
-    context,
-    context.l10n.notificationsOff,
-    actionLabel: context.l10n.turnOn,
-    onAction: () => _setPush(true),
-  );
+  void _masterOffSnack() {
+    final l = context.l10n;
+    AppSnack.show(context, l.notificationsOff, actionLabel: l.turnOn, onAction: () => _setPush(true));
+  }
 
   /// Wraps a greyed tile so a tap explains what to turn on.
   Widget _blockedTap(VoidCallback? onBlocked, Widget tile) {
@@ -370,75 +379,80 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     return GestureDetector(behavior: HitTestBehavior.opaque, onTap: onBlocked, child: tile);
   }
 
-  List<Widget> _mentionSection(List<PingRule> rules, bool paused, bool pushOn) => [
-    SettingsSectionHeader(context.l10n.sectionMentions),
-    for (final type in const ['username', 'reply', 'thread'])
-      ..._tilesOf(rules, PingRuleKind.message, type: type, paused: paused),
-    if (_pushSupported)
-      _blockedTap(
-        pushOn ? null : _masterOffSnack,
-        SettingSwitch(
-          Settings.mentionNotifyForeground,
-          secondary: const Icon(Icons.notifications_active_outlined),
-          enabled: pushOn,
+  List<Widget> _mentionSection(List<PingRule> rules, bool paused, bool pushOn, bool keepAlive) {
+    final l = context.l10n;
+    return [
+      SettingsSectionHeader(l.sectionMentions),
+      for (final type in const ['username', 'reply', 'thread'])
+        ..._tilesOf(rules, PingRuleKind.message, type: type, paused: paused, keepAlive: keepAlive),
+      if (_pushSupported)
+        _blockedTap(
+          pushOn ? null : _masterOffSnack,
+          SettingSwitch(
+            Settings.mentionNotifyForeground,
+            secondary: const Icon(Icons.notifications_active_outlined),
+            enabled: pushOn,
+          ),
         ),
-      ),
-    if (_pushSupported)
-      _blockedTap(
-        !_keepAlive
-            ? _keepAliveSnack
-            : pushOn
-            ? null
-            : _masterOffSnack,
-        SettingSwitch(
-          Settings.whisperNotifications,
-          secondary: const Icon(Icons.mail_outline),
-          enabled: _keepAlive && pushOn,
-          onChanged: widget.onWhisperNotifyChanged,
+      if (_pushSupported)
+        _blockedTap(
+          !keepAlive
+              ? _keepAliveSnack
+              : pushOn
+              ? null
+              : _masterOffSnack,
+          SettingSwitch(
+            Settings.whisperNotifications,
+            secondary: const Icon(Icons.mail_outline),
+            enabled: keepAlive && pushOn,
+            onChanged: widget.onWhisperNotifyChanged,
+          ),
         ),
-      ),
-  ];
-
-  /// Tiles in priority order; two or more get drag handles.
-  List<Widget> _reorderable(List<PingRule> list, bool paused) {
-    if (list.length < 2) return [for (final r in list) _tile(r, paused)];
-    return [_ReorderableRules(manager: _manager, rules: list, tileOf: (r) => _tile(r, paused))];
+    ];
   }
 
-  List<Widget> _listSection(List<PingRule> rules, bool paused, PingRuleKind kind) {
+  /// Tiles in priority order; two or more get drag handles.
+  List<Widget> _reorderable(List<PingRule> list, bool paused, bool keepAlive) {
+    if (list.length < 2) {
+      return [for (final r in list) _tile(r, paused, keepAlive)];
+    }
+    return [_ReorderableRules(manager: _manager, rules: list, tileOf: (r) => _tile(r, paused, keepAlive))];
+  }
+
+  List<Widget> _listSection(List<PingRule> rules, bool paused, PingRuleKind kind, bool keepAlive) {
+    final l = context.l10n;
     final keywords = kind == PingRuleKind.message;
     return [
       SettingAnchor.row(
         keywords ? SettingsRow.highlightKeywords : SettingsRow.highlightUsers,
         child: SettingsSectionHeader(
-          keywords
-              ? SettingsRow.highlightKeywords.titleOf(context.l10n)
-              : SettingsRow.highlightUsers.titleOf(context.l10n),
+          keywords ? SettingsRow.highlightKeywords.titleOf(l) : SettingsRow.highlightUsers.titleOf(l),
         ),
       ),
-      ..._reorderable(_rulesOf(rules, kind, type: keywords ? 'custom' : null), paused),
+      ..._reorderable(_rulesOf(rules, kind, type: keywords ? 'custom' : null), paused, keepAlive),
       SettingsAddTile(
-        keywords ? context.l10n.addKeyword : context.l10n.addUser,
+        keywords ? l.addKeyword : l.addUser,
         onTap: () => _edit(PingRule(id: '', kind: kind, wordBoundary: keywords), isNew: true),
       ),
     ];
   }
 
-  List<Widget> _eventSection(List<PingRule> rules) {
+  List<Widget> _eventSection(List<PingRule> rules, bool keepAlive) {
+    final l = context.l10n;
     final badgesOn = rules
         .where((r) => r.kind == PingRuleKind.badge && r.enabled)
         .map((r) => _badgeLabel(r.pattern))
         .toList();
     return [
-      SettingsSectionHeader(context.l10n.sectionEvents),
+      SettingsSectionHeader(l.sectionEvents),
       for (final type in const ['firstMsg', 'redemption', 'elevated', 'automod'])
-        ..._tilesOf(rules, PingRuleKind.message, type: type),
+        ..._tilesOf(rules, PingRuleKind.message, type: type, keepAlive: keepAlive),
       SettingAnchor.row(
         SettingsRow.badges,
         child: ListTile(
           leading: const SizedBox(width: 28, child: Icon(Icons.shield_outlined)),
-          title: Text(SettingsRow.badges.titleOf(context.l10n)),
-          subtitle: Text(badgesOn.isEmpty ? context.l10n.none : badgesOn.join(', ')),
+          title: Text(SettingsRow.badges.titleOf(l)),
+          subtitle: Text(badgesOn.isEmpty ? l.none : badgesOn.join(', ')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const _BadgesPage())),
         ),
@@ -446,42 +460,45 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     ];
   }
 
-  List<Widget> _muteSection(List<PingRule> rules) => [
-    SettingAnchor.row(
-      SettingsRow.dontHighlight,
-      child: SettingsSectionHeader(SettingsRow.dontHighlight.titleOf(context.l10n)),
-    ),
-    _Caption(context.l10n.dontHighlightCaption),
-    ..._tilesOf(rules, PingRuleKind.blacklist),
-    SettingsAddTile(
-      context.l10n.addUser,
-      onTap: () => _edit(const PingRule(id: '', kind: PingRuleKind.blacklist), isNew: true),
-    ),
-    SettingNavTile(
-      Settings.localIgnores,
-      icon: Icons.visibility_off_outlined,
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const IgnoresScreen())),
-    ),
-  ];
+  List<Widget> _muteSection(List<PingRule> rules, bool keepAlive) {
+    final l = context.l10n;
+    return [
+      SettingAnchor.row(SettingsRow.dontHighlight, child: SettingsSectionHeader(SettingsRow.dontHighlight.titleOf(l))),
+      _Caption(l.dontHighlightCaption),
+      ..._tilesOf(rules, PingRuleKind.blacklist, keepAlive: keepAlive),
+      SettingsAddTile(
+        l.addUser,
+        onTap: () => _edit(const PingRule(id: '', kind: PingRuleKind.blacklist), isNew: true),
+      ),
+      SettingNavTile(
+        Settings.localIgnores,
+        icon: Icons.visibility_off_outlined,
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const IgnoresScreen())),
+      ),
+    ];
+  }
 
   List<Widget> _appearanceSection() {
-    final surface = Theme.of(context).scaffoldBackgroundColor;
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final surface = theme.scaffoldBackgroundColor;
+    final highlightTitle = Settings.highlightOpacity.titleOf(l);
     final tinted = highlightRowColor(const HighlightState(types: {HighlightType.username}), surface, opacity: _opacity);
     return [
-      SettingsSectionHeader(context.l10n.sectionAppearance),
+      SettingsSectionHeader(l.sectionAppearance),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(Radii.medium),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(Radii.medium),
             child: Column(
               children: [
-                for (final (i, words) in _previewLines.indexed)
-                  _ChatLine('viewer${i + 1}', _ermSpans(words), color: i == 1 ? tinted : surface),
+                for (final (i, spans) in _previewSpans.indexed)
+                  _ChatLine('viewer${i + 1}', spans, color: i == 1 ? tinted : surface),
               ],
             ),
           ),
@@ -490,7 +507,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
       SettingAnchor(
         Settings.highlightOpacity,
         child: PrefsSliderTile(
-          label: (v) => '${Settings.highlightOpacity.titleOf(context.l10n)}: ${(v * 100).round()}%',
+          label: (v) => '$highlightTitle: ${(v * 100).round()}%',
           min: 0,
           max: 1,
           divisions: 5,
@@ -529,15 +546,16 @@ class _BadgesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
     final manager = ref.watch(pingManagerProvider);
     return SettingsPage(
-      title: Text(context.l10n.badgesTitle),
+      title: Text(l.badgesTitle),
       body: ListenableBuilder(
         listenable: manager,
         builder: (context, _) => ListView(
           padding: const EdgeInsets.symmetric(vertical: 8),
           children: [
-            _Caption(context.l10n.rulesOverlapCaption),
+            _Caption(l.rulesOverlapCaption),
             _ReorderableRules(
               manager: manager,
               rules: manager.rules.where((r) => r.kind == PingRuleKind.badge).toList(),
@@ -560,6 +578,7 @@ class _ReorderableRules extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return ReorderableListView(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -580,7 +599,7 @@ class _ReorderableRules extends StatelessWidget {
                 index: i,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(4, 8, 16, 8),
-                  child: Icon(Icons.drag_handle, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  child: Icon(Icons.drag_handle, color: scheme.onSurfaceVariant),
                 ),
               ),
             ],
@@ -631,9 +650,10 @@ class _RuleTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final muted = rule.kind == PingRuleKind.blacklist;
-    final subtitle = _ruleSubtitle(context.l10n, rule);
+    final subtitle = _ruleSubtitle(l, rule);
     // An off rule greys everything but its switch.
     final dim = rule.enabled ? 1.0 : 0.38;
     final tile = ListTile(
@@ -656,11 +676,11 @@ class _RuleTile extends ConsumerWidget {
                 ),
         ),
       ),
-      title: Opacity(opacity: dim, child: Text(_ruleTitle(context.l10n, rule))),
+      title: Opacity(opacity: dim, child: Text(_ruleTitle(l, rule))),
       subtitle: subtitle == null ? null : Opacity(opacity: dim, child: Text(subtitle)),
       trailing: LevelSwitch(
         level: min(_levelOf(rule), levels - 1),
-        names: [for (var i = 0; i < levels; i++) _levelName(context.l10n, i, paused)],
+        names: [for (var i = 0; i < levels; i++) _levelName(l, i, paused)],
         plainLevel: 4,
         thumbIcon: (level, color) => level >= 3
             ? Icon(paused ? Icons.notifications_off : Icons.notifications_active, size: 16, color: color)
@@ -978,10 +998,10 @@ class _RuleEditorState extends State<_RuleEditor> {
     return (raw.startsWith('@') ? raw.substring(1) : raw).toLowerCase();
   }
 
-  String get _title => switch (_rule.kind) {
-    PingRuleKind.message when _isKeyword => widget.isNew ? context.l10n.newKeyword : context.l10n.editKeyword,
-    PingRuleKind.user || PingRuleKind.blacklist => widget.isNew ? context.l10n.newUser : context.l10n.editUser,
-    _ => _ruleTitle(context.l10n, _rule),
+  String _titleOf(AppLocalizations l) => switch (_rule.kind) {
+    PingRuleKind.message when _isKeyword => widget.isNew ? l.newKeyword : l.editKeyword,
+    PingRuleKind.user || PingRuleKind.blacklist => widget.isNew ? l.newUser : l.editUser,
+    _ => _ruleTitle(l, _rule),
   };
 
   @override
@@ -992,13 +1012,14 @@ class _RuleEditorState extends State<_RuleEditor> {
 
   bool get _canSave => !_hasPattern || _pattern.isNotEmpty;
 
-  Text get _saveLabel => Text(widget.isNew ? context.l10n.add : context.l10n.save);
+  Text _saveLabel(AppLocalizations l) => Text(widget.isNew ? l.add : l.save);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = context.l10n;
     final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final description = _builtinNote(context.l10n, _rule.type);
+    final description = _builtinNote(l, _rule.type);
     final sheet = widget.sheet;
     return _pageOrSheet(
       SafeArea(
@@ -1007,7 +1028,7 @@ class _RuleEditorState extends State<_RuleEditor> {
           shrinkWrap: sheet,
           padding: EdgeInsets.fromLTRB(24, sheet ? 0 : 16, 24, sheet ? 24 : 32),
           children: [
-            if (sheet) ...[Text(_title, style: theme.textTheme.titleLarge), const SizedBox(height: 4)],
+            if (sheet) ...[Text(_titleOf(l), style: theme.textTheme.titleLarge), const SizedBox(height: 4)],
             if (description != null) Text(description, style: muted),
             const SizedBox(height: 8),
             if (_hasPattern) _patternField(),
@@ -1018,25 +1039,26 @@ class _RuleEditorState extends State<_RuleEditor> {
               _matchExample(theme),
             ],
             if (_hasColor) ..._colorSection(theme),
-            if (_canDelete) ...[const SizedBox(height: 40), _deleteButton(theme)],
-            if (sheet && widget.isNew) ...[const SizedBox(height: 28), _addButton()],
+            if (_canDelete) ...[const SizedBox(height: 40), _deleteButton(theme, l)],
+            if (sheet && widget.isNew) ...[const SizedBox(height: 28), _addButton(l)],
           ],
         ),
       ),
+      l,
     );
   }
 
   /// A sheet brings its own chrome; a page wraps in a Scaffold.
-  Widget _pageOrSheet(Widget body) {
+  Widget _pageOrSheet(Widget body, AppLocalizations l) {
     if (widget.sheet) return body;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_title),
+        title: Text(_titleOf(l)),
         actions: [
           if (widget.isNew)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: TextButton(onPressed: _canSave ? _save : null, child: _saveLabel),
+              child: TextButton(onPressed: _canSave ? _save : null, child: _saveLabel(l)),
             ),
         ],
       ),
@@ -1044,45 +1066,53 @@ class _RuleEditorState extends State<_RuleEditor> {
     );
   }
 
-  Widget _patternField() => TextField(
-    controller: _patternCtrl,
-    autofocus: widget.isNew,
-    autocorrect: !_isUserList,
-    textInputAction: TextInputAction.done,
-    onChanged: (_) => _set(() {}),
-    onSubmitted: (_) => widget.isNew && _canSave ? _save() : Navigator.pop(context),
-    decoration: InputDecoration(
-      labelText: _isKeyword ? context.l10n.wordOrPhrase : context.l10n.username,
-      prefixText: _isUserList ? '@' : null,
-      border: const OutlineInputBorder(),
-    ),
-  );
+  Widget _patternField() {
+    final l = context.l10n;
+    return TextField(
+      controller: _patternCtrl,
+      autofocus: widget.isNew,
+      autocorrect: !_isUserList,
+      textInputAction: TextInputAction.done,
+      onChanged: (_) => _set(() {}),
+      onSubmitted: (_) => widget.isNew && _canSave ? _save() : Navigator.pop(context),
+      decoration: InputDecoration(
+        labelText: _isKeyword ? l.wordOrPhrase : l.username,
+        prefixText: _isUserList ? '@' : null,
+        border: const OutlineInputBorder(),
+      ),
+    );
+  }
 
-  Widget _wordBoundaryToggle() => SegmentedButton<bool>(
-    showSelectedIcon: false,
-    segments: [
-      ButtonSegment(value: true, label: Text(context.l10n.wholeWord)),
-      ButtonSegment(value: false, label: Text(context.l10n.matchAnywhere)),
-    ],
-    selected: {_wholeWord},
-    onSelectionChanged: (s) => _set(() => _wholeWord = s.first),
-  );
-
-  List<Widget> _colorSection(ThemeData theme) => [
-    const SizedBox(height: 28),
-    Row(
-      children: [
-        Text(context.l10n.color, style: theme.textTheme.titleSmall),
-        const Spacer(),
-        if (_color != null)
-          TextButton(onPressed: () => _set(() => _color = null), child: Text(context.l10n.useDefault)),
+  Widget _wordBoundaryToggle() {
+    final l = context.l10n;
+    return SegmentedButton<bool>(
+      showSelectedIcon: false,
+      segments: [
+        ButtonSegment(value: true, label: Text(l.wholeWord)),
+        ButtonSegment(value: false, label: Text(l.matchAnywhere)),
       ],
-    ),
-    const SizedBox(height: 8),
-    Wrap(spacing: 12, runSpacing: 12, children: [for (final c in _colorChoices) _swatch(c)]),
-  ];
+      selected: {_wholeWord},
+      onSelectionChanged: (s) => _set(() => _wholeWord = s.first),
+    );
+  }
 
-  Widget _deleteButton(ThemeData theme) => Align(
+  List<Widget> _colorSection(ThemeData theme) {
+    final l = context.l10n;
+    return [
+      const SizedBox(height: 28),
+      Row(
+        children: [
+          Text(l.color, style: theme.textTheme.titleSmall),
+          const Spacer(),
+          if (_color != null) TextButton(onPressed: () => _set(() => _color = null), child: Text(l.useDefault)),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Wrap(spacing: 12, runSpacing: 12, children: [for (final c in _colorChoices) _swatch(theme, c)]),
+    ];
+  }
+
+  Widget _deleteButton(ThemeData theme, AppLocalizations l) => Align(
     alignment: Alignment.centerLeft,
     child: OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
@@ -1090,17 +1120,17 @@ class _RuleEditorState extends State<_RuleEditor> {
         side: BorderSide(color: theme.colorScheme.error),
       ),
       icon: const Icon(Icons.delete_outline),
-      label: Text(context.l10n.delete),
+      label: Text(l.delete),
       onPressed: () => Navigator.pop(context, const _EditResult(delete: true)),
     ),
   );
 
-  Widget _addButton() => Align(
+  Widget _addButton(AppLocalizations l) => Align(
     alignment: Alignment.centerRight,
-    child: FilledButton(onPressed: _save, child: _saveLabel),
+    child: FilledButton(onPressed: _save, child: _saveLabel(l)),
   );
 
-  Widget _swatch(int c) {
+  Widget _swatch(ThemeData theme, int c) {
     final selected = _color == c;
     // Material clips the ripple to the swatch circle.
     return Semantics(
@@ -1109,7 +1139,7 @@ class _RuleEditorState extends State<_RuleEditor> {
       child: Material(
         color: Color(c),
         shape: CircleBorder(
-          side: selected ? BorderSide(color: Theme.of(context).colorScheme.onSurface, width: 3) : BorderSide.none,
+          side: selected ? BorderSide(color: theme.colorScheme.onSurface, width: 3) : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

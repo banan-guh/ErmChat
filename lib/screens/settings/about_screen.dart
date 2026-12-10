@@ -52,9 +52,11 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 
   Future<void> _openLink(Uri url) async {
+    // Read strings before the await so no lookup follows it.
+    final l = context.l10n;
     final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
     if (!ok && mounted) {
-      AppSnack.show(context, context.l10n.couldNotOpenUrl('$url'));
+      AppSnack.show(context, l.couldNotOpenUrl('$url'));
     }
   }
 
@@ -64,8 +66,12 @@ class _AboutScreenState extends State<AboutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // One lookup per rebuild; rows reuse both.
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final versionText = l.versionValue(_failed ? l.versionUnknown : (_version ?? l.versionLoading));
     return SettingsPage(
-      title: Text(context.l10n.pageAbout),
+      title: Text(l.pageAbout),
       body: Column(
         children: [
           Expanded(
@@ -76,14 +82,9 @@ class _AboutScreenState extends State<AboutScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('ErmChat', style: Theme.of(context).textTheme.titleLarge),
+                      Text('ErmChat', style: theme.textTheme.titleLarge),
                       const SizedBox(height: 4),
-                      Text(
-                        context.l10n.versionValue(
-                          _failed ? context.l10n.versionUnknown : (_version ?? context.l10n.versionLoading),
-                        ),
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
+                      Text(versionText, style: theme.textTheme.bodyMedium),
                     ],
                   ),
                 ),
@@ -92,23 +93,23 @@ class _AboutScreenState extends State<AboutScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
-            title: Text(context.l10n.privacyPolicy),
+            title: Text(l.privacyPolicy),
             onTap: () => _openLink(_privacyUrl),
           ),
           ListTile(
             leading: const Icon(Icons.gavel_outlined),
-            title: Text(context.l10n.termsOfService),
+            title: Text(l.termsOfService),
             onTap: () => _openLink(_termsUrl),
           ),
           ListTile(
             leading: const Icon(Icons.mail_outline),
-            title: Text(context.l10n.contact),
+            title: Text(l.contact),
             subtitle: const Text('kuhwalri.contact@gmail.com'),
             onTap: () => _openLink(_contactUrl),
           ),
           ListTile(
             leading: const Icon(Icons.description_outlined),
-            title: Text(context.l10n.openSourceLicenses),
+            title: Text(l.openSourceLicenses),
             onTap: () => showLicensePage(
               context: context,
               applicationName: 'ErmChat',

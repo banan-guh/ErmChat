@@ -54,15 +54,16 @@ class _ChannelSettingsScreenState extends State<ChannelSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final channels = widget.channelNotifier.value;
+    final l10n = context.l10n;
 
     return SettingsPage(
-      title: Text(context.l10n.pageChannels),
+      title: Text(l10n.pageChannels),
       body: ListView(
         children: [
           if (channels.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-              child: Text(context.l10n.noChannelsJoined),
+              child: Text(l10n.noChannelsJoined),
             )
           else
             ReorderableListView.builder(
@@ -92,7 +93,7 @@ class _ChannelSettingsScreenState extends State<ChannelSettingsScreen> {
             child: OutlinedButton.icon(
               onPressed: channels.length >= kMaxChannels ? null : _addChannelDialog,
               icon: const Icon(Icons.add),
-              label: Text(context.l10n.addChannels),
+              label: Text(l10n.addChannels),
             ),
           ),
         ],
@@ -102,8 +103,9 @@ class _ChannelSettingsScreenState extends State<ChannelSettingsScreen> {
 
   Widget _proxyDecorator(Widget child, int index, Animation<double> animation) {
     final t = Motion.move.transform(animation.value);
+    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: Color.lerp(Theme.of(context).colorScheme.surface, Theme.of(context).colorScheme.primary, 0.08 * t),
+      color: Color.lerp(colors.surface, colors.primary, 0.08 * t),
       elevation: 4 + 6 * t,
       borderRadius: BorderRadius.circular(Radii.medium),
       clipBehavior: Clip.antiAlias,
@@ -145,6 +147,7 @@ class _ReorderableChannelTileState extends State<_ReorderableChannelTile> with S
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return ReorderableDelayedDragStartListener(
       index: widget.index,
       child: GestureDetector(
@@ -163,12 +166,12 @@ class _ReorderableChannelTileState extends State<_ReorderableChannelTile> with S
                   if (widget.onEdit != null)
                     IconButton(
                       icon: const Icon(Icons.edit_outlined),
-                      tooltip: context.l10n.editChannel,
+                      tooltip: l10n.editChannel,
                       onPressed: () => widget.onEdit!(widget.channel),
                     ),
                   IconButton(
                     icon: const Icon(Icons.remove_circle_outline),
-                    tooltip: context.l10n.removeChannel,
+                    tooltip: l10n.removeChannel,
                     onPressed: () => widget.onLeave?.call(widget.channel),
                   ),
                 ],

@@ -48,19 +48,20 @@ class HistorySettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return SettingsPage(
-      title: Text(context.l10n.pageHistory),
+      title: Text(l.pageHistory),
       body: SettingInfoScope(
         child: ListView(
           children: [
-            SettingsPageIntro(context.l10n.historyPageIntro),
+            SettingsPageIntro(l.historyPageIntro),
             const MaxMessagesTile(),
             RecentMessagesSourceTile(onChanged: onRecentMessagesModeChanged),
             const HistoryFetchTiles(),
-            SettingsSectionHeader(context.l10n.sectionArchive),
+            SettingsSectionHeader(l.sectionArchive),
             SettingSwitch(
               Settings.archiveEnabled,
-              subtitle: context.l10n.archiveRestartNote,
+              subtitle: l.archiveRestartNote,
               onChanged: (_) => _showArchiveRestartPrompt(context),
             ),
             const ArchiveLimitsTile(),
@@ -109,29 +110,34 @@ class _HistoryFetchTilesState extends State<HistoryFetchTiles> {
         ),
         SettingAnchor(
           Settings.recentMessagesLimit,
-          child: ListenableBuilder(
-            listenable: Listenable.merge([Settings.historyDynamicFetch, Settings.archiveEnabled]),
-            builder: (context, _) {
-              final dynamicFetch = Settings.dynamicFetchOn;
-              final limit = PrefsSliderTile(
-                label: (v) => '${Settings.recentMessagesLimit.titleOf(l)}: ${v.round()}',
-                labelTrailing: SettingInfoButton(Settings.recentMessagesLimit),
-                sliderLabel: (v) => '${v.round()}',
-                min: 0,
-                max: 800,
-                divisions: 8,
-                enabled: !dynamicFetch,
-                defaultValue: kRecentMessagesLimitDefault.toDouble(),
-                read: () => Settings.recentMessagesLimit.value.clamp(0, 800).toDouble(),
-                write: (v) => Settings.recentMessagesLimit.set(v.round()),
-              );
-              // One tree either way, so the slider keeps its state.
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: dynamicFetch ? _blockedSnack : null,
-                child: limit,
-              );
-            },
+          child: ValueListenableBuilder(
+            valueListenable: Settings.historyDynamicFetch,
+            builder: (context, gapFill, _) => ValueListenableBuilder(
+              valueListenable: Settings.archiveEnabled,
+              builder: (context, archive, _) {
+                // Builder values carry the flags, so no store read here.
+                final dynamicFetch = gapFill && archive;
+                final limitTitle = Settings.recentMessagesLimit.titleOf(l);
+                final limit = PrefsSliderTile(
+                  label: (v) => '$limitTitle: ${v.round()}',
+                  labelTrailing: SettingInfoButton(Settings.recentMessagesLimit),
+                  sliderLabel: (v) => '${v.round()}',
+                  min: 0,
+                  max: 800,
+                  divisions: 8,
+                  enabled: !dynamicFetch,
+                  defaultValue: kRecentMessagesLimitDefault.toDouble(),
+                  read: () => Settings.recentMessagesLimit.value.clamp(0, 800).toDouble(),
+                  write: (v) => Settings.recentMessagesLimit.set(v.round()),
+                );
+                // One tree either way, so the slider keeps its state.
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: dynamicFetch ? _blockedSnack : null,
+                  child: limit,
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -148,6 +154,7 @@ class NeedsArchive extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     // One tree either way, so [child] keeps its state across the toggle.
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -155,8 +162,8 @@ class NeedsArchive extends StatelessWidget {
           ? null
           : () => AppSnack.show(
               context,
-              context.l10n.archiveNeeded,
-              actionLabel: context.l10n.turnOn,
+              l.archiveNeeded,
+              actionLabel: l.turnOn,
               onAction: () async {
                 await Settings.archiveEnabled.set(true);
                 if (context.mounted) _showArchiveRestartPrompt(context);
@@ -194,10 +201,11 @@ class MaxMessagesTile extends StatelessWidget {
       child: ValueListenableBuilder(
         valueListenable: Settings.archiveEnabled,
         builder: (context, archive, _) {
+          final title = Settings.maxMessagesPerChannel.titleOf(l);
           final slider = PrefsSliderTile(
             enabled: !archive,
             label: (v) =>
-                '${Settings.maxMessagesPerChannel.titleOf(l)}: '
+                '$title: '
                 '${kMaxMessagesPerChannelValues[v.round()]}',
             sliderLabel: (v) => '${kMaxMessagesPerChannelValues[v.round()]}',
             min: 0,
@@ -236,14 +244,19 @@ class RecentMessagesSourceTile extends StatelessWidget {
   final ValueChanged<RecentMessagesConfig>? onChanged;
 
   @override
-  Widget build(BuildContext context) => SettingNavTile(
-    Settings.recentMessagesMode,
-    icon: Icons.history,
-    titleTrailing: SettingInfoButton(Settings.recentMessagesMode),
-    subtitle: context.l10n.chooseProvider,
-    onTap: () =>
-        Navigator.push(context, MaterialPageRoute(builder: (_) => RecentMessagesSettingsScreen(onChanged: onChanged))),
-  );
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return SettingNavTile(
+      Settings.recentMessagesMode,
+      icon: Icons.history,
+      titleTrailing: SettingInfoButton(Settings.recentMessagesMode),
+      subtitle: l.chooseProvider,
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => RecentMessagesSettingsScreen(onChanged: onChanged)),
+      ),
+    );
+  }
 }
 
 /// How long and how much chat the archive keeps, with its size on disk.
@@ -368,8 +381,15 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
     await _readSizes();
   }
 
-  Widget _slider(BuildContext context, Setting<Object?> setting, int slider, int choices, {required bool enabled}) {
-    final l = context.l10n;
+  Widget _slider(
+    BuildContext context,
+    Setting<Object?> setting,
+    int slider,
+    int choices, {
+    required bool enabled,
+    required AppLocalizations l,
+  }) {
+    final theme = Theme.of(context);
     final label = _label(l, slider, _index[slider]);
     return SettingAnchor(
       setting,
@@ -381,9 +401,7 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
             child: TextWithTrailing(
               '${setting.titleOf(l)}: $label',
               trailing: SettingInfoButton(setting),
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: enabled ? null : Theme.of(context).colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodyMedium?.copyWith(color: enabled ? null : theme.colorScheme.onSurfaceVariant),
             ),
           ),
           Slider(
@@ -413,13 +431,14 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
       ]),
       builder: (context, _) {
         final archive = Settings.archiveEnabled.value;
+        final saved = _saved;
         return NeedsArchive(
           archive: archive,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _slider(context, Settings.archiveRetentionDays, 0, _days.length, enabled: archive),
-              _slider(context, Settings.archiveChannelCapMb, 1, _mb.length, enabled: archive),
+              _slider(context, Settings.archiveRetentionDays, 0, _days.length, enabled: archive, l: l),
+              _slider(context, Settings.archiveChannelCapMb, 1, _mb.length, enabled: archive, l: l),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 // Stacks the buttons when a label won't fit beside the other,
@@ -429,7 +448,7 @@ class _ArchiveLimitsTileState extends ConsumerState<ArchiveLimitsTile> {
                     SettingsAction(
                       l.archiveApply,
                       FilledButton(
-                        onPressed: archive && (_index[0] != _saved[0] || _index[1] != _saved[1]) ? _apply : null,
+                        onPressed: archive && (_index[0] != saved[0] || _index[1] != saved[1]) ? _apply : null,
                         child: Text(l.archiveApply),
                       ),
                     ),

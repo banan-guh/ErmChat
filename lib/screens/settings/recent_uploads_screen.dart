@@ -82,8 +82,10 @@ class _RecentUploadsScreenState extends State<RecentUploadsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final primary = Theme.of(context).colorScheme.primary;
     return SettingsPage(
-      title: Text(context.l10n.recentUploadsTitle),
+      title: Text(l.recentUploadsTitle),
       actions: [
         if (_clearing)
           const Padding(
@@ -93,14 +95,14 @@ class _RecentUploadsScreenState extends State<RecentUploadsScreen> {
         else if (_uploads.isNotEmpty)
           IconButton(
             icon: const Icon(Icons.delete_sweep),
-            tooltip: context.l10n.clearAll,
+            tooltip: l.clearAll,
             onPressed: _clearing ? null : _clearAll,
           ),
       ],
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _uploads.isEmpty
-          ? Center(child: Text(context.l10n.noUploadsYet))
+          ? Center(child: Text(l.noUploadsYet))
           : ListView.builder(
               itemCount: _uploads.length,
               itemBuilder: (context, index) {
@@ -122,13 +124,10 @@ class _RecentUploadsScreenState extends State<RecentUploadsScreen> {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             child: Text(
-                              context.l10n.recentUploadDeleteLink(deleteLink),
+                              l.recentUploadDeleteLink(deleteLink),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.primary,
-                                decoration: TextDecoration.underline,
-                              ),
+                              style: TextStyle(color: primary, decoration: TextDecoration.underline),
                             ),
                           ),
                         ),
@@ -139,7 +138,7 @@ class _RecentUploadsScreenState extends State<RecentUploadsScreen> {
                       ? null
                       : IconButton(
                           icon: const Icon(Icons.image_outlined),
-                          tooltip: context.l10n.expandImage,
+                          tooltip: l.expandImage,
                           onPressed: () => showImageEmbedViewer(context, upload.imageLink),
                         ),
                 );

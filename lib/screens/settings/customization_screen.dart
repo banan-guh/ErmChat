@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../l10n/l10n.dart';
 import '../../theme_colors.dart';
 import '../../util/layout_density.dart';
@@ -60,17 +61,17 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
   String get _timestampFormat => Settings.timestampFormat.value;
 
   Future<void> _pickTimestampFormat() async {
+    final l = context.l10n;
     final now = DateTime.now();
+    final current = _timestampFormat;
     final selected = await showChoiceDialog<String>(
       context,
-      title: context.l10n.timestampFormatTitle,
-      value: _timestampFormat,
+      title: l.timestampFormatTitle,
+      value: current,
       height: 420,
-      options: [
-        for (final fmt in kTimestampFormats) (fmt, fmt, context.l10n.timestampExample(formatTimestamp(now, fmt))),
-      ],
+      options: [for (final fmt in kTimestampFormats) (fmt, fmt, l.timestampExample(formatTimestamp(now, fmt)))],
     );
-    if (selected == null || selected == _timestampFormat) return;
+    if (selected == null || selected == current) return;
     await Settings.timestampFormat.set(selected);
   }
 
@@ -94,7 +95,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
   }
 
   /// The accent color presets under their own label.
-  Widget _accentSection() {
+  Widget _accentSection(AppLocalizations l, String accentKey) {
     return SettingAnchor(
       Settings.accentColor,
       child: Column(
@@ -103,7 +104,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
-              Settings.accentColor.titleOf(context.l10n),
+              Settings.accentColor.titleOf(l),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
@@ -117,7 +118,7 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
                   _AccentSwatch(
                     key: ValueKey('accent_${entry.key}'),
                     color: entry.value,
-                    selected: entry.key == _accentKey,
+                    selected: entry.key == accentKey,
                     onTap: () => _setAccentColor(entry.key),
                   ),
               ],
@@ -130,8 +131,9 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return SettingsPage(
-      title: Text(context.l10n.pageAppearance),
+      title: Text(l.pageAppearance),
       body: ListenableBuilder(
         listenable: Listenable.merge([
           Settings.themeMode,
@@ -142,91 +144,99 @@ class _CustomizationScreenState extends State<CustomizationScreen> {
           Settings.timestampFormat,
           Settings.chatFontWeight,
         ]),
-        builder: (context, _) => ListView(
-          children: [
-            SettingsSectionHeader(context.l10n.sectionTheme),
-            SettingNavTile(
-              Settings.themeMode,
-              icon: Icons.brightness_medium,
-              subtitle: switch (_themeMode) {
-                ThemeMode.system => context.l10n.themeSystem,
-                ThemeMode.light => context.l10n.themeLight,
-                ThemeMode.dark => context.l10n.themeDark,
-              },
-              onTap: () => _pickTheme(context),
-            ),
-            _accentSection(),
-            const TrueDarkTile(),
-            SettingsSectionHeader(context.l10n.sectionLayout),
-            SettingNavTile(
-              Settings.layoutDensity,
-              icon: Icons.view_compact,
-              subtitle: _customLayoutEnabled
-                  ? context.l10n.layoutCustom
-                  : switch (_layoutDensity) {
-                      LayoutDensity.auto =>
-                        isCompactLayout(context) ? context.l10n.layoutAutoCompact : context.l10n.layoutAutoFull,
-                      LayoutDensity.compact => context.l10n.layoutCompact,
-                      LayoutDensity.full => context.l10n.layoutFull,
-                    },
-              onTap: () => _pickLayoutDensity(context),
-            ),
-            SettingAnchor.row(
-              SettingsRow.editLayout,
-              child: ListTile(
-                title: Text(SettingsRow.editLayout.titleOf(context.l10n)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  widget.onEditLayout?.call();
-                  Navigator.of(context).popUntil((r) => r.isFirst);
+        builder: (context, _) {
+          final themeMode = Settings.themeMode.value;
+          final accentKey = Settings.accentColor.value;
+          final customEnabled = Settings.customLayoutEnabled.value;
+          final density = Settings.layoutDensity.value;
+          final fontWeight = Settings.chatFontWeight.value;
+          final timestampFormat = Settings.timestampFormat.value;
+          final fontSizeTitle = Settings.chatFontSize.titleOf(l);
+          return ListView(
+            children: [
+              SettingsSectionHeader(l.sectionTheme),
+              SettingNavTile(
+                Settings.themeMode,
+                icon: Icons.brightness_medium,
+                subtitle: switch (themeMode) {
+                  ThemeMode.system => l.themeSystem,
+                  ThemeMode.light => l.themeLight,
+                  ThemeMode.dark => l.themeDark,
                 },
+                onTap: () => _pickTheme(context),
               ),
-            ),
-            SettingSwitch(Settings.haptics, secondary: const Icon(Icons.vibration)),
-            SettingsSectionHeader(context.l10n.sectionChatDisplay),
-            SettingAnchor(
-              Settings.chatFontSize,
-              child: PrefsSliderTile(
-                label: (v) => '${Settings.chatFontSize.titleOf(context.l10n)}: ${v.round()}',
-                min: 8,
-                max: 24,
-                divisions: 16,
-                defaultValue: 14,
-                read: () => Settings.chatFontSize.value,
-                write: (v) => Settings.chatFontSize.set(v),
+              _accentSection(l, accentKey),
+              const TrueDarkTile(),
+              SettingsSectionHeader(l.sectionLayout),
+              SettingNavTile(
+                Settings.layoutDensity,
+                icon: Icons.view_compact,
+                subtitle: customEnabled
+                    ? l.layoutCustom
+                    : switch (density) {
+                        LayoutDensity.auto => isCompactLayout(context) ? l.layoutAutoCompact : l.layoutAutoFull,
+                        LayoutDensity.compact => l.layoutCompact,
+                        LayoutDensity.full => l.layoutFull,
+                      },
+                onTap: () => _pickLayoutDensity(context),
               ),
-            ),
-            SettingNavTile(
-              Settings.chatFontWeight,
-              icon: Icons.format_bold,
-              subtitle: switch (_fontWeight) {
-                500 => context.l10n.fontWeightMedium,
-                600 => context.l10n.fontWeightSemibold,
-                700 => context.l10n.fontWeightBold,
-                _ => context.l10n.fontWeightNormal,
-              },
-              onTap: _pickFontWeight,
-            ),
-            SettingSwitch(Settings.showTimestamps, secondary: const Icon(Icons.schedule)),
-            ValueListenableBuilder(
-              valueListenable: Settings.showTimestamps,
-              builder: (context, show, _) => SettingNavTile(
-                Settings.timestampFormat,
-                icon: Icons.access_time,
-                subtitle: _timestampFormat,
-                enabled: show,
-                onTap: _pickTimestampFormat,
+              SettingAnchor.row(
+                SettingsRow.editLayout,
+                child: ListTile(
+                  title: Text(SettingsRow.editLayout.titleOf(l)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    widget.onEditLayout?.call();
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                  },
+                ),
               ),
-            ),
-            SettingSwitch(Settings.checkeredMessages, subtitle: context.l10n.checkeredHint),
-            SettingSwitch(Settings.lineSeparator),
-            SettingsSectionHeader(context.l10n.sectionDisplay),
-            const KeepScreenOnTile(),
-            SettingsSectionHeader(context.l10n.sectionNavigation),
-            SettingSwitch(Settings.fastChannelSnap),
-            SettingSwitch(Settings.reopenLastChannel),
-          ],
-        ),
+              SettingSwitch(Settings.haptics, secondary: const Icon(Icons.vibration)),
+              SettingsSectionHeader(l.sectionChatDisplay),
+              SettingAnchor(
+                Settings.chatFontSize,
+                child: PrefsSliderTile(
+                  label: (v) => '$fontSizeTitle: ${v.round()}',
+                  min: 8,
+                  max: 24,
+                  divisions: 16,
+                  defaultValue: 14,
+                  read: () => Settings.chatFontSize.value,
+                  write: (v) => Settings.chatFontSize.set(v),
+                ),
+              ),
+              SettingNavTile(
+                Settings.chatFontWeight,
+                icon: Icons.format_bold,
+                subtitle: switch (fontWeight) {
+                  500 => l.fontWeightMedium,
+                  600 => l.fontWeightSemibold,
+                  700 => l.fontWeightBold,
+                  _ => l.fontWeightNormal,
+                },
+                onTap: _pickFontWeight,
+              ),
+              SettingSwitch(Settings.showTimestamps, secondary: const Icon(Icons.schedule)),
+              ValueListenableBuilder(
+                valueListenable: Settings.showTimestamps,
+                builder: (context, show, _) => SettingNavTile(
+                  Settings.timestampFormat,
+                  icon: Icons.access_time,
+                  subtitle: timestampFormat,
+                  enabled: show,
+                  onTap: _pickTimestampFormat,
+                ),
+              ),
+              SettingSwitch(Settings.checkeredMessages, subtitle: l.checkeredHint),
+              SettingSwitch(Settings.lineSeparator),
+              SettingsSectionHeader(l.sectionDisplay),
+              const KeepScreenOnTile(),
+              SettingsSectionHeader(l.sectionNavigation),
+              SettingSwitch(Settings.fastChannelSnap),
+              SettingSwitch(Settings.reopenLastChannel),
+            ],
+          );
+        },
       ),
     );
   }
@@ -275,6 +285,9 @@ class _ThemePickerSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final primary = Theme.of(context).colorScheme.primary;
+    final options = _options(l);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       child: Column(
@@ -283,11 +296,11 @@ class _ThemePickerSheet extends StatelessWidget {
         children: [
           const SheetGrabber(),
           const SizedBox(height: 8),
-          for (final entry in _options(context.l10n).entries)
+          for (final entry in options.entries)
             ListTile(
               leading: Icon(entry.value.$1),
               title: Text(entry.value.$2),
-              trailing: entry.key == current ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null,
+              trailing: entry.key == current ? Icon(Icons.check, color: primary) : null,
               onTap: () => Navigator.pop(context, entry.key),
             ),
         ],
@@ -314,6 +327,9 @@ class _LayoutPickerSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final primary = Theme.of(context).colorScheme.primary;
+    final options = _options(l);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       child: Column(
@@ -322,24 +338,20 @@ class _LayoutPickerSheet extends StatelessWidget {
         children: [
           const SheetGrabber(),
           const SizedBox(height: 8),
-          for (final entry in _options(context.l10n).entries)
+          for (final entry in options.entries)
             ListTile(
               enabled: !customEnabled,
               leading: Icon(entry.value.$1),
               title: Text(entry.value.$2),
               subtitle: Text(entry.value.$3),
-              trailing: !customEnabled && entry.key == current
-                  ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
-                  : null,
+              trailing: !customEnabled && entry.key == current ? Icon(Icons.check, color: primary) : null,
               onTap: () => Navigator.pop(context, entry.key),
             ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.tune),
-            title: Text(context.l10n.layoutCustom),
-            trailing: customEnabled
-                ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
-                : const Icon(Icons.chevron_right),
+            title: Text(l.layoutCustom),
+            trailing: customEnabled ? Icon(Icons.check, color: primary) : const Icon(Icons.chevron_right),
             onTap: () {
               Navigator.pop(context);
               onCustom();

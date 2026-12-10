@@ -31,14 +31,10 @@ class ChatSettingsScreen extends StatefulWidget {
 class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
   String get _sharedChatMode => Settings.sharedChatMode.value;
 
-  bool get _showGifs => Settings.giphyInlineEnabled.value;
-
-  bool get _showImages => Settings.imageEmbedEnabled.value;
-
-  String get _sharedChatModeLabel => switch (_sharedChatMode) {
-    'fade' => context.l10n.sharedChatFade,
-    'hide' => context.l10n.sharedChatHide,
-    _ => context.l10n.sharedChatSpotlight,
+  String _sharedChatModeLabel(AppLocalizations l, String mode) => switch (mode) {
+    'fade' => l.sharedChatFade,
+    'hide' => l.sharedChatHide,
+    _ => l.sharedChatSpotlight,
   };
 
   Future<void> _pickSharedChatMode() async {
@@ -59,10 +55,10 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
 
   String get _emoteSort => Settings.emoteSortOrder.value;
 
-  String get _emoteSortLabel => switch (_emoteSort) {
-    'newest' => context.l10n.emoteOrderNewest,
-    'oldest' => context.l10n.emoteOrderOldest,
-    _ => context.l10n.emoteOrderAlphabetical,
+  String _emoteSortLabel(AppLocalizations l, String order) => switch (order) {
+    'newest' => l.emoteOrderNewest,
+    'oldest' => l.emoteOrderOldest,
+    _ => l.emoteOrderAlphabetical,
   };
 
   Future<void> _pickEmoteSort() async {
@@ -81,10 +77,10 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
     await Settings.emoteSortOrder.set(selected);
   }
 
-  String get _copyGestureLabel => switch (Settings.copyUsernameGesture.value) {
-    NameCopyGesture.doubleTap => context.l10n.copyGestureDoubleTap,
-    NameCopyGesture.longPress => context.l10n.copyGestureLongPress,
-    NameCopyGesture.off => context.l10n.off,
+  String _copyGestureLabel(AppLocalizations l, NameCopyGesture gesture) => switch (gesture) {
+    NameCopyGesture.doubleTap => l.copyGestureDoubleTap,
+    NameCopyGesture.longPress => l.copyGestureLongPress,
+    NameCopyGesture.off => l.off,
   };
 
   String _compactRepeatsLabel(double value) {
@@ -118,9 +114,9 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
     await Settings.copyUsernameGesture.set(selected);
   }
 
-  String get _messageTapLabel => switch (Settings.messageTapBehavior.value) {
-    MessageTapBehavior.doubleTap => context.l10n.messageGestureDoubleTap,
-    MessageTapBehavior.longPress => context.l10n.messageGestureLongPress,
+  String _messageTapLabel(AppLocalizations l, MessageTapBehavior behavior) => switch (behavior) {
+    MessageTapBehavior.doubleTap => l.messageGestureDoubleTap,
+    MessageTapBehavior.longPress => l.messageGestureLongPress,
   };
 
   Future<void> _pickMessageTapBehavior() async {
@@ -139,12 +135,12 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
     await Settings.messageTapBehavior.set(selected);
   }
 
-  String get _inlineEmbedsSubtitle {
-    return switch ((_showGifs, _showImages)) {
-      (true, true) => context.l10n.embedsGiphyImages,
-      (true, false) => context.l10n.embedsGiphy,
-      (false, true) => context.l10n.embedsImages,
-      _ => context.l10n.off,
+  String _inlineEmbedsSubtitle(AppLocalizations l, bool showGifs, bool showImages) {
+    return switch ((showGifs, showImages)) {
+      (true, true) => l.embedsGiphyImages,
+      (true, false) => l.embedsGiphy,
+      (false, true) => l.embedsImages,
+      _ => l.off,
     };
   }
 
@@ -170,8 +166,9 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return SettingsPage(
-      title: Text(context.l10n.pageChat),
+      title: Text(l.pageChat),
       body: ListenableBuilder(
         listenable: Listenable.merge([
           Settings.sharedChatMode,
@@ -183,89 +180,99 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
           Settings.imageEmbedEnabled,
           Settings.proxyEnabled,
         ]),
-        builder: (context, _) => ListView(
-          children: [
-            SettingsSectionHeader(context.l10n.sectionMessages),
-            SettingNavTile(
-              Settings.sharedChatMode,
-              icon: Icons.merge_type,
-              subtitle: _sharedChatModeLabel,
-              onTap: _pickSharedChatMode,
-            ),
-            SettingAnchor(
-              Settings.compactRepeats,
-              child: PrefsSliderTile(
-                label: _compactRepeatsLabel,
-                showSliderLabel: false,
-                min: 0,
-                max: 20,
-                divisions: 20,
-                defaultValue: 0,
-                read: () => Settings.compactRepeats.value,
-                write: (v) => Settings.compactRepeats.set(v),
+        builder: (context, _) {
+          final sharedChatMode = Settings.sharedChatMode.value;
+          final emoteSort = Settings.emoteSortOrder.value;
+          final copyGesture = Settings.copyUsernameGesture.value;
+          final messageTap = Settings.messageTapBehavior.value;
+          final showGifs = Settings.giphyInlineEnabled.value;
+          final showImages = Settings.imageEmbedEnabled.value;
+          final proxyOn = Settings.proxyEnabled.value;
+          return ListView(
+            children: [
+              SettingsSectionHeader(l.sectionMessages),
+              SettingNavTile(
+                Settings.sharedChatMode,
+                icon: Icons.merge_type,
+                subtitle: _sharedChatModeLabel(l, sharedChatMode),
+                onTap: _pickSharedChatMode,
               ),
-            ),
-            SettingSwitch(Settings.automodInChat, secondary: const Icon(Icons.shield_outlined)),
-            SettingNavTile(
-              Settings.messageTapBehavior,
-              icon: Icons.touch_app,
-              subtitle: _messageTapLabel,
-              onTap: _pickMessageTapBehavior,
-            ),
-            _navRow(
-              SettingsRow.inlineEmbeds,
-              Icons.gif_box,
-              () => const InlineEmbedsScreen(),
-              subtitle: _inlineEmbedsSubtitle,
-            ),
-            _nav(Settings.linkWhitelistEnabled, Icons.link, () => const LinkWhitelistSettingsScreen()),
-            SettingsSectionHeader(context.l10n.sectionEmotes),
-            SettingNavTile(Settings.emoteSortOrder, icon: Icons.sort, subtitle: _emoteSortLabel, onTap: _pickEmoteSort),
-            SettingsSectionHeader(context.l10n.sectionTyping),
-            SettingSwitch(Settings.preferEmotesFirst, secondary: const Icon(Icons.sentiment_very_satisfied)),
-            SettingSwitch(Settings.replyToThreadRoot, secondary: const Icon(Icons.reply)),
-            SettingSwitch(
-              Settings.sendSwipeMenu,
-              secondary: const Icon(Icons.repeat),
-              subtitle: context.l10n.sendSwipeHint,
-            ),
-            ValueListenableBuilder(
-              valueListenable: Settings.sendSwipeMenu,
-              builder: (context, on, _) => on ? const _SpamSpeedTile() : const SizedBox.shrink(),
-            ),
-            _navRow(SettingsRow.macros, Icons.bolt, () => MacrosScreen(twitchAuth: widget.twitchAuth)),
-            SettingsSectionHeader(context.l10n.sectionUsers),
-            const _MentionFormatTile(),
-            SettingNavTile(
-              Settings.copyUsernameGesture,
-              icon: Icons.content_copy,
-              subtitle: _copyGestureLabel,
-              onTap: _pickCopyGesture,
-            ),
-            SettingSwitch(
-              Settings.nameGestureInserts,
-              secondary: const Icon(Icons.input),
-              enabled: Settings.copyUsernameGesture.value != NameCopyGesture.off,
-            ),
-            SettingsSectionHeader(context.l10n.sectionConnection),
-            ValueListenableBuilder(
-              valueListenable: Settings.archiveEnabled,
-              builder: (context, archived, _) => SettingSwitch(
-                Settings.lazyChannels,
-                secondary: const Icon(Icons.link_off),
-                subtitle: archived ? context.l10n.lazyChannelsArchiveHint : context.l10n.lazyChannelsHint,
-                enabled: !archived,
+              SettingAnchor(
+                Settings.compactRepeats,
+                child: PrefsSliderTile(
+                  label: _compactRepeatsLabel,
+                  showSliderLabel: false,
+                  min: 0,
+                  max: 20,
+                  divisions: 20,
+                  defaultValue: 0,
+                  read: () => Settings.compactRepeats.value,
+                  write: (v) => Settings.compactRepeats.set(v),
+                ),
               ),
-            ),
-            StayConnectedTile(onChanged: widget.onBackgroundServiceChanged),
-            _nav(
-              Settings.proxyEnabled,
-              Icons.cloud,
-              () => const ProxySettingsScreen(),
-              subtitle: Settings.proxyEnabled.value ? context.l10n.on : context.l10n.off,
-            ),
-          ],
-        ),
+              SettingSwitch(Settings.automodInChat, secondary: const Icon(Icons.shield_outlined)),
+              SettingNavTile(
+                Settings.messageTapBehavior,
+                icon: Icons.touch_app,
+                subtitle: _messageTapLabel(l, messageTap),
+                onTap: _pickMessageTapBehavior,
+              ),
+              _navRow(
+                SettingsRow.inlineEmbeds,
+                Icons.gif_box,
+                () => const InlineEmbedsScreen(),
+                subtitle: _inlineEmbedsSubtitle(l, showGifs, showImages),
+              ),
+              _nav(Settings.linkWhitelistEnabled, Icons.link, () => const LinkWhitelistSettingsScreen()),
+              SettingsSectionHeader(l.sectionEmotes),
+              SettingNavTile(
+                Settings.emoteSortOrder,
+                icon: Icons.sort,
+                subtitle: _emoteSortLabel(l, emoteSort),
+                onTap: _pickEmoteSort,
+              ),
+              SettingsSectionHeader(l.sectionTyping),
+              SettingSwitch(Settings.preferEmotesFirst, secondary: const Icon(Icons.sentiment_very_satisfied)),
+              SettingSwitch(Settings.replyToThreadRoot, secondary: const Icon(Icons.reply)),
+              SettingSwitch(Settings.sendSwipeMenu, secondary: const Icon(Icons.repeat), subtitle: l.sendSwipeHint),
+              ValueListenableBuilder(
+                valueListenable: Settings.sendSwipeMenu,
+                builder: (context, on, _) => on ? const _SpamSpeedTile() : const SizedBox.shrink(),
+              ),
+              _navRow(SettingsRow.macros, Icons.bolt, () => MacrosScreen(twitchAuth: widget.twitchAuth)),
+              SettingsSectionHeader(l.sectionUsers),
+              const _MentionFormatTile(),
+              SettingNavTile(
+                Settings.copyUsernameGesture,
+                icon: Icons.content_copy,
+                subtitle: _copyGestureLabel(l, copyGesture),
+                onTap: _pickCopyGesture,
+              ),
+              SettingSwitch(
+                Settings.nameGestureInserts,
+                secondary: const Icon(Icons.input),
+                enabled: copyGesture != NameCopyGesture.off,
+              ),
+              SettingsSectionHeader(l.sectionConnection),
+              ValueListenableBuilder(
+                valueListenable: Settings.archiveEnabled,
+                builder: (context, archived, _) => SettingSwitch(
+                  Settings.lazyChannels,
+                  secondary: const Icon(Icons.link_off),
+                  subtitle: archived ? l.lazyChannelsArchiveHint : l.lazyChannelsHint,
+                  enabled: !archived,
+                ),
+              ),
+              StayConnectedTile(onChanged: widget.onBackgroundServiceChanged),
+              _nav(
+                Settings.proxyEnabled,
+                Icons.cloud,
+                () => const ProxySettingsScreen(),
+                subtitle: proxyOn ? l.on : l.off,
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -346,16 +353,17 @@ class _SpamSpeedSliders extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     final plain = _slider(
       context,
-      role: context.l10n.spamSpeedPlain,
+      role: l.spamSpeedPlain,
       limit: ChatSender.plainRepeatGap,
       read: () => Settings.spamIntervalMs.value,
       write: (ms) => Settings.spamIntervalMs.set(ms),
     );
     final mod = _slider(
       context,
-      role: context.l10n.spamSpeedMod,
+      role: l.spamSpeedMod,
       limit: ChatSender.privilegedRepeatGap,
       read: () => Settings.spamIntervalModMs.value,
       write: (ms) => Settings.spamIntervalModMs.set(ms),

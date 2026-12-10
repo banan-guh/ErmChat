@@ -40,16 +40,23 @@ class LanguageScreen extends StatelessWidget {
       title: Text(context.l10n.settingLanguage),
       body: ValueListenableBuilder<String?>(
         valueListenable: Settings.locale,
-        builder: (context, locale, _) => ListView(
-          children: [
-            for (final tag in ['', ..._localeTags])
-              ListTile(
-                title: Text(tag.isEmpty ? context.l10n.languageSystem : _languageName(tag)),
-                trailing: tag == (locale ?? '') ? Icon(Icons.check, color: primary) : null,
+        builder: (context, locale, _) {
+          // One lookup per rebuild; rows reuse it.
+          final l = context.l10n;
+          final current = locale ?? '';
+          final tags = ['', ..._localeTags];
+          return ListView.builder(
+            itemCount: tags.length,
+            itemBuilder: (context, index) {
+              final tag = tags[index];
+              return ListTile(
+                title: Text(tag.isEmpty ? l.languageSystem : _languageName(tag)),
+                trailing: tag == current ? Icon(Icons.check, color: primary) : null,
                 onTap: () => _select(tag),
-              ),
-          ],
-        ),
+              );
+            },
+          );
+        },
       ),
     );
   }
