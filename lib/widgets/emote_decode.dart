@@ -82,9 +82,14 @@ bool webpIsAnimated(Uint8List bytes) {
   }
   int pos = 12;
   while (pos + 8 <= bytes.length) {
-    final fourcc = String.fromCharCodes(bytes.sublist(pos, pos + 4));
+    if (bytes[pos] == 0x41 && // A
+        bytes[pos + 1] == 0x4E && // N
+        bytes[pos + 2] == 0x4D && // M
+        bytes[pos + 3] == 0x46) {
+      // F
+      return true;
+    }
     final chunkSize = bytes[pos + 4] | (bytes[pos + 5] << 8) | (bytes[pos + 6] << 16) | (bytes[pos + 7] << 24);
-    if (fourcc == 'ANMF') return true;
     if (chunkSize >= bytes.length) return false;
     pos += 8 + chunkSize + (chunkSize & 1);
   }
@@ -96,8 +101,9 @@ Future<EmoteFrameData> _decodeWithEngineCodec(Uint8List bytes) async {
   final codec = await ui.instantiateImageCodec(bytes);
   final frames = <ui.Image>[];
   final durations = <Duration>[];
+  final count = codec.frameCount;
   try {
-    for (var i = 0; i < codec.frameCount; i++) {
+    for (var i = 0; i < count; i++) {
       final frame = await codec.getNextFrame();
       frames.add(frame.image);
       durations.add(frame.duration);
