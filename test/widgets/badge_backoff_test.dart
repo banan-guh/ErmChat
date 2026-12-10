@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:ermchat/models/twitch_badge.dart';
 import 'package:ermchat/models/twitch_message.dart';
@@ -7,6 +11,8 @@ import 'package:ermchat/services/twitch_api.dart';
 import 'package:ermchat/services/twitch_auth.dart';
 import 'package:ermchat/services/twitch_badge_service.dart';
 import 'package:ermchat/widgets/badge_image.dart';
+import 'package:ermchat/widgets/emote_url_provider.dart';
+import 'package:ermchat/widgets/inline_emote_view.dart';
 import 'package:ermchat/widgets/message_builder.dart';
 import 'package:ermchat/widgets/user_profile_sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,5 +94,53 @@ void main() {
         );
       }
     }
+  });
+
+  testWidgets('an animated webp badge rides the emote loop', (tester) async {
+    // The stock player decodes every animated badge frame forever and each
+    // emission lands off the shared grid, a cost no counter names.
+    BadgeAnimationMemo.reset();
+    addTearDown(BadgeAnimationMemo.reset);
+    BadgeAnimationMemo.debugBytesLookup = (_) async => File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
+    // Bytes never arrive, so the routed view builds without playback timers.
+    EmoteUrlProvider.debugFetchOverride = (_) => Completer<Uint8List>().future;
+    addTearDown(() => EmoteUrlProvider.debugFetchOverride = null);
+    addTearDown(EmoteUrlProvider.loadBackoff.clear);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: BadgeImage(url: 'https://cdn.test/anim.webp', size: 18, circular: false)),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(InlineEmoteView), findsOneWidget, reason: 'an animated badge stayed on the stock player');
+    await tester.pumpWidget(Container());
+    await tester.pump();
+  });
+
+  testWidgets('a static or circular badge stays on the stock path', (tester) async {
+    BadgeAnimationMemo.reset();
+    addTearDown(BadgeAnimationMemo.reset);
+    BadgeAnimationMemo.debugBytesLookup = (url) async => url.endsWith('anim.webp')
+        ? File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync()
+        : File('assets/erm_emote.png').readAsBytesSync();
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Column(
+          children: [
+            BadgeImage(url: 'https://cdn.test/static.png', size: 18, circular: false),
+            BadgeImage(url: 'https://cdn.test/anim.webp', size: 18, circular: true),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.byType(InlineEmoteView),
+      findsNothing,
+      reason: 'static bytes and the circular cover fit must keep the stock path',
+    );
+    await tester.pumpWidget(Container());
+    await tester.pump();
   });
 }
