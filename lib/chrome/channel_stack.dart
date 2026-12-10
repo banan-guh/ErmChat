@@ -389,8 +389,9 @@ class ChannelPanels {
     if (history != null && !search.open) {
       return _historyPage(context, channel, history, clearsIsland: clearsIsland, slot: slot);
     }
-    final infoVersion = chat.channelFor(channel)?.info.version ?? _emptyNotifier;
-    final messageVersion = chat.channelFor(channel)?.messages.version ?? _emptyNotifier;
+    final channelState = chat.channelFor(channel);
+    final infoVersion = channelState?.info.version ?? _emptyNotifier;
+    final messageVersion = channelState?.messages.version ?? _emptyNotifier;
     return _FocusGatedBuilder(
       // message version drives new rows and text edits;
       // search bumps only its own channel on keystrokes.

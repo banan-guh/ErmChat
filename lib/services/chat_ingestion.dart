@@ -248,6 +248,8 @@ class ChatIngestion {
   // join the next window; per-row sinks still run in arrival order.
   final _pendingLive = <TwitchMessage>[];
   bool _liveFlushScheduled = false;
+  // Hide answers taken in onMessage and reused by the flush.
+  final _pendingHidden = Set<TwitchMessage>.identity();
 
   /// Translates one live chat message under the pipeline policies (keyword
   /// rules, pings) and queues it for the burst flush. State lands once per
@@ -260,36 +262,45 @@ class ChatIngestion {
     final channel = msg.channel;
     if (channel == null) return;
 
+    final isSystem = msg.isSystem;
+    final loginEmpty = msg.login.isEmpty;
+
     // Keyword rules rewrite the text (with emote position realignment)
     // before ping evaluation so rewritten messages can still highlight.
     // Pings run before the filter reads the row, so a mirrored mention
     // survives shared-chat hide mode.
     _policy.rewriteKeywords(msg);
-    _policy.applyPingHighlight(msg);
+    // Ping evaluation ignores system rows, so skip the call there.
+    if (!isSystem) _policy.applyPingHighlight(msg);
     final hidden = chat.filter.hides(msg);
+    if (hidden) _pendingHidden.add(msg);
 
-    if (!hidden && !msg.isSystem && msg.login.isNotEmpty) {
+    if (!hidden && !isSystem && !loginEmpty) {
       _policy.learnUser(channel, msg);
     }
 
-    _stampEmoteResolution(msg, channel);
+    // Emote stamping ignores system rows, so skip the call there.
+    if (!isSystem) _stampEmoteResolution(msg, channel);
 
     // PubSub companion headers (DankChat parity): a staged partner posts
     // its header first so display order reads header above message; a miss
     // records the line for a late partner instead of delaying chat.
     // Automatic rewards carry no reward id; their msg-id pairs instead.
-    final rewardId =
-        msg.customRewardId ??
-        switch (msg.msgId) {
-          'gigantified-emote-message' || 'animated-message' => msg.msgId,
-          _ => null,
-        };
-    if (!hidden && rewardId != null && rewardId.isNotEmpty && !msg.isSystem) {
-      final partner = pubSubPoints?.takeStaged(channel, rewardId);
-      if (partner != null) {
-        pubSubPoints?.insertCompanionHeader(channel, partner);
-      } else {
-        pubSubPoints?.noteIrcRedemption(channel, rewardId, msg.messageId);
+    if (!hidden && !isSystem) {
+      String? rewardId = msg.customRewardId;
+      if (rewardId == null) {
+        final id = msg.msgId;
+        if (id == 'gigantified-emote-message' || id == 'animated-message') {
+          rewardId = id;
+        }
+      }
+      if (rewardId != null && rewardId.isNotEmpty) {
+        final partner = pubSubPoints?.takeStaged(channel, rewardId);
+        if (partner != null) {
+          pubSubPoints?.insertCompanionHeader(channel, partner);
+        } else {
+          pubSubPoints?.noteIrcRedemption(channel, rewardId, msg.messageId);
+        }
       }
     }
 
@@ -307,11 +318,15 @@ class ChatIngestion {
     _liveFlushScheduled = false;
     if (_disposed) {
       _pendingLive.clear();
+      _pendingHidden.clear();
       return;
     }
     if (_pendingLive.isEmpty) return;
     final pending = List.of(_pendingLive);
     _pendingLive.clear();
+    // Reuse the hide answer from onMessage instead of rechecking the rule.
+    final hidden = Set<TwitchMessage>.identity()..addAll(_pendingHidden);
+    _pendingHidden.clear();
     final maxMessages = getMaxMessagesPerChannel();
     final selected = getSelectedChannel();
     final ownLogin = session.login;
@@ -337,7 +352,7 @@ class ChatIngestion {
       if (PerfProbe.enabled) PerfProbe.messages++;
 
       onArchiveMessage?.call(msg.channel!, msg);
-      if (chat.filter.hides(msg)) continue;
+      if (hidden.contains(msg)) continue;
 
       final sharedChannelId = msg.sharedChatChannelId;
       if (sharedChannelId != null && !msg.isHistory) {
@@ -377,25 +392,51 @@ class ChatIngestion {
     }
   }
 
+  /// Distinct emotes in [msg] in one pass, or null when none qualify. The
+  /// tier, system, history and empty-token cases bail before allocating.
+  /// Short messages dedup by linear scan and skip the set entirely.
+  List<Emote>? _distinctEmotes(TwitchMessage msg) {
+    if (emoteManager.tier == EmoteFetchTier.nothing) return null;
+    if (msg.isSystem || msg.isHistory) return null;
+    final tokens = msg.emoteTokens;
+    if (tokens == null || tokens.isEmpty) return null;
+    final emotes = <Emote>[];
+    Set<String>? seen;
+    for (final token in tokens) {
+      final emote = token.emote;
+      if (emote == null) continue;
+      if (seen == null && emotes.length < 4) {
+        var duplicate = false;
+        for (final prior in emotes) {
+          if (prior.id == emote.id) {
+            duplicate = true;
+            break;
+          }
+        }
+        if (duplicate) continue;
+      } else {
+        var ids = seen;
+        if (ids == null) {
+          ids = <String>{};
+          for (final prior in emotes) {
+            ids.add(prior.id);
+          }
+          seen = ids;
+        }
+        if (!ids.add(emote.id)) continue;
+      }
+      emotes.add(emote);
+    }
+    return emotes.isEmpty ? null : emotes;
+  }
+
   /// Feeds a live message's emotes, all providers alike, to the usage registry
   /// that ranks image eviction, one touch per id. History is skipped so
   /// reconnect backfill cannot skew the 24-hour histograms.
   void _noteMessageEmotes(TwitchMessage msg) {
-    if (emoteManager.tier == EmoteFetchTier.nothing) return;
-    if (msg.isSystem || msg.isHistory) return;
-    final tokens = msg.emoteTokens;
-    if (tokens == null || tokens.isEmpty) return;
-    if (tokens.length == 1) {
-      final emote = tokens.first.emote;
-      if (emote != null) emoteManager.markEmotesViewed([emote]);
-      return;
-    }
-    final seen = <String>{};
-    final found = [
-      for (final token in tokens)
-        if (token.emote case final emote? when seen.add(emote.id)) emote,
-    ];
-    if (found.isNotEmpty) emoteManager.markEmotesViewed(found);
+    final emotes = _distinctEmotes(msg);
+    if (emotes == null) return;
+    emoteManager.markEmotesViewed(emotes);
   }
 
   // ---- USERNOTICE ---------------------------------------------------------
@@ -405,15 +446,16 @@ class ChatIngestion {
   /// child chat message.
   void onUserNotice(UserNoticeEvent event) {
     if (_disposed) return;
-    final isAnnouncement = event.msgId == 'announcement';
+    final msgId = event.msgId;
+    final isAnnouncement = msgId == 'announcement';
     if (!isAnnouncement) {
       // Every non-announcement notice (subs, gift subs, watch streaks,
       // bits badge tiers, raids, pay forwards, ...) highlights like a
       // default (PRIMARY) purple announcement: the notice stays a system
       // message but carries the accent.
-      final accent = userNoticeAccent(event.msgId);
+      final accent = userNoticeAccent(msgId);
       final noticeText = buildUserNoticeText(
-        msgId: event.msgId,
+        msgId: msgId,
         displayName: event.displayName,
         announcementLabel: strings().announcementLabel,
         systemMsg: event.systemMsg,
@@ -424,10 +466,10 @@ class ChatIngestion {
       // message so emotes and badges render. The IRC `emotes` tag positions
       // are relative to the untrimmed body, so shift them by trimmed leading
       // whitespace and drop any that fall out of range.
-      if ((event.msgId == 'sub' || event.msgId == 'resub' || event.msgId == 'modiversary') &&
-          (event.text?.trim().isNotEmpty ?? false)) {
+      final isSubNotice = msgId == 'sub' || msgId == 'resub' || msgId == 'modiversary';
+      final body = isSubNotice ? event.text?.trim() : null;
+      if (body != null && body.isNotEmpty) {
         final raw = event.text!;
-        final body = raw.trim();
         final shift = raw.length - raw.trimLeft().length;
         onMessage(
           TwitchMessage(
@@ -444,16 +486,19 @@ class ChatIngestion {
           ),
         );
       }
-      onChatMessage?.call(
-        event.channel,
-        TwitchMessage(
-          login: event.login,
-          displayName: event.displayName,
-          text: noticeText,
-          channel: event.channel,
-          isSystem: true,
-        ),
-      );
+      final chatSink = onChatMessage;
+      if (chatSink != null) {
+        chatSink(
+          event.channel,
+          TwitchMessage(
+            login: event.login,
+            displayName: event.displayName,
+            text: noticeText,
+            channel: event.channel,
+            isSystem: true,
+          ),
+        );
+      }
       return;
     }
     // DankChat-style: the "Announcement" label plus the announcement text
@@ -542,18 +587,43 @@ class ChatIngestion {
     onChatMessage?.call(channel, msg);
   }
 
+  // Resolved source logins, hits only. Shared-chat bursts repeat the same
+  // source id, so memoizing skips the service map on every row. Misses retry
+  // the service until the avatar read lands the login. Bounded because ids
+  // arrive from the wire; eviction just re-resolves through the service.
+  final _sourceLogins = <String, String>{};
+  static const _sourceLoginsKept = 64;
+  int _sourceLoginBadgeVersion = -1;
+
   /// Parses [msg]'s emotes once at insert time and stores them on the
   /// message, so the row renders what it arrived with. Never recomputed.
   /// Shared-chat messages resolve against the source channel.
   void _stampEmoteResolution(TwitchMessage msg, String channel) {
     if (msg.isSystem) return;
     final source = msg.sourceBroadcasterId;
-    final sourceLogin = source == null ? null : badgeService.resolveChannelLogin(source);
+    if (source == null) {
+      msg.emoteTokens = emoteManager.parseMessageEmotes(msg, lookupChannel: channel);
+      msg.emotesPartial = !emoteManager.catalogComplete(channel);
+      return;
+    }
+    if (_sourceLoginBadgeVersion != badgeService.version) {
+      _sourceLogins.clear();
+      _sourceLoginBadgeVersion = badgeService.version;
+    }
+    final sourceLogin = _sourceLogins[source] ?? badgeService.resolveChannelLogin(source);
+    if (sourceLogin != null) {
+      if (_sourceLogins.length >= _sourceLoginsKept) _sourceLogins.remove(_sourceLogins.keys.first);
+      _sourceLogins[source] = sourceLogin;
+    }
     final lookupChannel = sourceLogin ?? channel;
     msg.emoteTokens = emoteManager.parseMessageEmotes(msg, lookupChannel: lookupChannel);
     // The source login lands after the first mirrored rows, so those resolve
     // against the local channel: not final, and never stored as such.
-    msg.emotesPartial = (source != null && sourceLogin == null) || !emoteManager.catalogComplete(lookupChannel);
+    if (sourceLogin == null) {
+      msg.emotesPartial = true;
+      return;
+    }
+    msg.emotesPartial = !emoteManager.catalogComplete(lookupChannel);
   }
 
   // Own echo: the emotes actually sent become the recents that fill the emote
@@ -561,16 +631,9 @@ class ChatIngestion {
   // above, so word-typed third-party emotes count too. Rejected sends never
   // reach this path.
   void _markOwnEmotesUsed(TwitchMessage msg) {
-    final tokens = msg.emoteTokens;
-    if (tokens == null || tokens.isEmpty) return;
-    final emotes = <Emote>[];
-    final seen = <String>{};
-    for (final token in tokens) {
-      final emote = token.emote;
-      if (emote == null || !seen.add(emote.id)) continue;
-      emotes.add(emote);
-    }
-    if (emotes.isNotEmpty) unawaited(emoteManager.markEmotesUsed(emotes));
+    final emotes = _distinctEmotes(msg);
+    if (emotes == null) return;
+    unawaited(emoteManager.markEmotesUsed(emotes));
   }
 }
 

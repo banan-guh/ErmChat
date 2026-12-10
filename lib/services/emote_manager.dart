@@ -361,12 +361,20 @@ class EmoteManager implements EmoteLookupSource {
   @override
   List<EmoteToken>? parseMessageEmotes(TwitchMessage msg, {required String lookupChannel}) {
     if (msg.isSystem) return null;
+    final text = msg.text;
+    // Empty text tokenizes to nothing, so skip the lookup build entirely.
+    if (text.isEmpty) return const <EmoteToken>[];
     final byCode = byCodeForSender(lookupChannel, msg.userId)?.byCode;
-    if (byCode == null) return const <EmoteToken>[];
+    final positions = _store.isProviderEnabled(EmoteType.twitch) ? msg.emotePositions : null;
+    // No codes and no Twitch positions means the word walk finds nothing,
+    // so skip it; the common case before catalogs load.
+    if (byCode == null || (byCode.isEmpty && (positions == null || positions.isEmpty))) {
+      return const <EmoteToken>[];
+    }
     return EmoteStore.tokenize(
-      text: msg.text,
+      text: text,
       // Twitch off: the IRC emotes tag would still draw them otherwise.
-      positions: _store.isProviderEnabled(EmoteType.twitch) ? msg.emotePositions : null,
+      positions: positions,
       byCode: byCode,
       intern: _store.intern,
       emotesOnly: true,

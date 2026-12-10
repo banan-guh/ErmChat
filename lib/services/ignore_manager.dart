@@ -84,6 +84,23 @@ class RewriteResult {
   bool get changed => edits.isNotEmpty;
 }
 
+/// One rewrite rule compiled once per keyword change, so live messages reuse
+/// the RegExp and lowercase needle instead of rebuilding them per message.
+class _CompiledKeyword {
+  final RegExp? regex;
+  final String? needle;
+  final bool caseSensitive;
+  final String replacement;
+  const _CompiledKeyword({
+    required this.regex,
+    required this.needle,
+    required this.caseSensitive,
+    required this.replacement,
+  });
+
+  bool get isLiteral => regex == null;
+}
+
 /// Local ignores: user deletes, keyword rewrites (default "***").
 class IgnoreManager extends ChangeNotifier {
   /// Shared instance; tests construct fresh ones.
@@ -102,15 +119,20 @@ class IgnoreManager extends ChangeNotifier {
   bool _hasBlockKeywords = false;
   bool _hasReplacementKeywords = false;
 
+  /// Rewrite rules compiled in [_rebuildLiteralSets]; the per-message pass
+  /// scans this table instead of recompiling patterns.
+  final List<_CompiledKeyword> _replacementTable = [];
+  bool _replacementNeedsLower = false;
+
   bool get loaded => _loaded;
   List<IgnoreEntry> get users => List.unmodifiable(_users);
   List<IgnoreEntry> get keywords => List.unmodifiable(_keywords);
+  bool get hasReplacementKeywords => _hasReplacementKeywords;
 
   Future<void> load() async {
     await Prefs.load();
     _users = decodeEntries(Settings.localIgnores.value);
     _keywords = decodeEntries(Settings.keywordReplacements.value);
-    _regexCache.clear();
     _rebuildLiteralSets();
     _loaded = true;
     notifyListeners();
@@ -120,7 +142,6 @@ class IgnoreManager extends ChangeNotifier {
     await Prefs.load();
     await Settings.localIgnores.set(jsonEncode([for (final u in _users) u.toJson()]));
     await Settings.keywordReplacements.set(jsonEncode([for (final k in _keywords) k.toJson()]));
-    _regexCache.clear();
     _rebuildLiteralSets();
     notifyListeners();
   }
@@ -128,6 +149,7 @@ class IgnoreManager extends ChangeNotifier {
   void _rebuildLiteralSets() {
     _literalUserPatterns.clear();
     _literalBlockPatterns.clear();
+    _regexCache.clear();
     for (final e in _users) {
       if (e.pattern.isNotEmpty && !e.isRegex && !e.wordBoundary) {
         _literalUserPatterns.add(e.caseSensitive ? e.pattern : e.pattern.toLowerCase());
@@ -135,6 +157,7 @@ class IgnoreManager extends ChangeNotifier {
     }
     _hasBlockKeywords = false;
     _hasReplacementKeywords = false;
+    _replacementTable.clear();
     for (final e in _keywords) {
       if (e.pattern.isEmpty) continue;
       if (e.block) {
@@ -144,8 +167,10 @@ class IgnoreManager extends ChangeNotifier {
         }
       } else {
         _hasReplacementKeywords = true;
+        _replacementTable.add(_compileKeyword(e));
       }
     }
+    _replacementNeedsLower = _replacementTable.any((r) => r.isLiteral && !r.caseSensitive);
   }
 
   void upsertUser(IgnoreEntry entry) {
@@ -179,6 +204,38 @@ class IgnoreManager extends ChangeNotifier {
     } else {
       list.add(entry);
     }
+  }
+
+  /// Compiles one rewrite rule; invalid regex falls back to literal.
+  static _CompiledKeyword _compileKeyword(IgnoreEntry entry) {
+    final replacement = entry.replacement ?? '***';
+    if (entry.isRegex || entry.wordBoundary) {
+      try {
+        // Lookaround anchors (not \b) for non-word-char patterns.
+        if (!entry.isRegex) {
+          return _CompiledKeyword(
+            regex: RegExp('(?<!\\w)${RegExp.escape(entry.pattern)}(?!\\w)', caseSensitive: entry.caseSensitive),
+            needle: null,
+            caseSensitive: entry.caseSensitive,
+            replacement: replacement,
+          );
+        }
+        return _CompiledKeyword(
+          regex: RegExp(entry.pattern, caseSensitive: entry.caseSensitive),
+          needle: null,
+          caseSensitive: entry.caseSensitive,
+          replacement: replacement,
+        );
+      } on FormatException {
+        // Fall through to literal.
+      }
+    }
+    return _CompiledKeyword(
+      regex: null,
+      needle: entry.caseSensitive ? entry.pattern : entry.pattern.toLowerCase(),
+      caseSensitive: entry.caseSensitive,
+      replacement: replacement,
+    );
   }
 
   RegExp? _regexFor(IgnoreEntry entry) {
@@ -227,37 +284,40 @@ class IgnoreManager extends ChangeNotifier {
   }
 
   /// Finds non-overlapping keyword occurrences (earliest + longest wins).
+  /// Collects matches from the precompiled table over one lowercased copy,
+  /// then emits the rewritten text in a single buffer pass.
   RewriteResult applyKeywordReplacements(String text) {
     if (!_loaded || text.isEmpty) return RewriteResult(text, const []);
     if (!_hasReplacementKeywords) return RewriteResult(text, const []);
     final candidates = <(int, int, String)>[];
-    for (final rule in _keywords) {
-      if (rule.pattern.isEmpty || rule.block) continue;
-      if (rule.isRegex || rule.wordBoundary) {
-        final re = _regexFor(rule);
-        if (re != null) {
-          for (final m in re.allMatches(text)) {
-            candidates.add((m.start, m.end, rule.replacement ?? '***'));
-          }
-          continue;
+    final lower = _replacementNeedsLower ? text.toLowerCase() : '';
+    for (final rule in _replacementTable) {
+      final regex = rule.regex;
+      if (regex != null) {
+        for (final m in regex.allMatches(text)) {
+          candidates.add((m.start, m.end, rule.replacement));
         }
+        continue;
       }
-      final haystack = rule.caseSensitive ? text : text.toLowerCase();
-      final needle = rule.caseSensitive ? rule.pattern : rule.pattern.toLowerCase();
+      final needle = rule.needle!;
+      final haystack = rule.caseSensitive ? text : lower;
       var from = 0;
       while (true) {
         final i = haystack.indexOf(needle, from);
         if (i < 0) break;
-        candidates.add((i, i + needle.length, rule.replacement ?? '***'));
+        candidates.add((i, i + needle.length, rule.replacement));
         from = i + needle.length;
       }
     }
-    candidates.sort((a, b) {
-      final byStart = a.$1.compareTo(b.$1);
-      if (byStart != 0) return byStart;
-      // Longest first for determinism.
-      return (b.$2 - b.$1).compareTo(a.$2 - a.$1);
-    });
+    if (candidates.isEmpty) return RewriteResult(text, const []);
+    if (candidates.length > 1) {
+      candidates.sort((a, b) {
+        final byStart = a.$1.compareTo(b.$1);
+        if (byStart != 0) return byStart;
+        // Longest first for determinism.
+        return (b.$2 - b.$1).compareTo(a.$2 - a.$1);
+      });
+    }
     final chosen = <(int, int, String)>[];
     var lastEnd = -1;
     for (final c in candidates) {

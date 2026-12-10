@@ -51,10 +51,11 @@ class ChatMessagePolicy {
   final Session session;
 
   /// Rewrites the text (with emote position realignment) for non-block
-  /// keyword rules.
+  /// keyword rules. Skips empty keyword lists so the common case costs one
+  /// flag check; unchanged text returns before the realignment pass.
   void rewriteKeywords(TwitchMessage msg) {
     final ignores = ignoreManager;
-    if (ignores == null) return;
+    if (ignores == null || !ignores.hasReplacementKeywords) return;
     rewriteMessageKeywords(msg, ignores);
   }
 

@@ -54,7 +54,7 @@ List<EmotePosition>? parseIrcEmotePositions(
     if (adjStart < 0 || adjEnd > strippedText.length) continue;
     positions.add(EmotePosition(emoteId: entry.id, startIndex: adjStart, endIndex: adjEnd, emoteCode: emoteCode));
   }
-  if (positions.isNotEmpty) {
+  if (positions.length > 1) {
     positions.sort((a, b) => a.startIndex.compareTo(b.startIndex));
   }
   return positions.isEmpty ? null : positions;
@@ -73,36 +73,44 @@ List<GifAttachment>? parseIrcGifPositions(
   List<int>? cpToUtf16,
 }) {
   if (gifsTag == null || gifsTag.isEmpty) return null;
-  final baseText = _actionBody(originalText);
-  final matches = _gifEntryRe.allMatches(gifsTag).toList();
-  if (matches.isEmpty) return null;
-  final conv = cpToUtf16 ?? _cpToUtf16Table(baseText);
-  int lookup(int cp) =>
-      conv.isEmpty ? (cp >= 0 && cp <= baseText.length ? cp : -1) : (cp >= 0 && cp < conv.length ? conv[cp] : -1);
-  final attachments = <GifAttachment>[];
-  for (final m in matches) {
-    final start = int.tryParse(m.group(1)!);
-    final end = int.tryParse(m.group(2)!);
+  // Matches stream lazily: no intermediate list, no codepoint table, and
+  // no output list until the first syntactically valid entry lands.
+  String? baseText;
+  List<int>? conv;
+  int lookup(int cp) {
+    final text = baseText ??= _actionBody(originalText);
+    final table = conv ??= cpToUtf16 ?? _cpToUtf16Table(text);
+    if (table.isEmpty) return (cp >= 0 && cp <= text.length) ? cp : -1;
+    return (cp >= 0 && cp < table.length) ? table[cp] : -1;
+  }
+
+  List<GifAttachment>? attachments;
+  for (final m in _gifEntryRe.allMatches(gifsTag)) {
     final gifId = m.group(3)!;
     final url = m.group(4)!;
-    if (start == null || end == null || gifId.isEmpty || url.isEmpty) {
+    if (gifId.isEmpty || url.isEmpty || !url.startsWith('https://')) {
       continue;
     }
-    if (!url.startsWith('https://')) continue;
+    final start = int.tryParse(m.group(1)!);
+    final end = int.tryParse(m.group(2)!);
+    if (start == null || end == null) continue;
     final utf16Start = lookup(start);
     final utf16End = lookup(end + 1);
-    if (utf16Start < 0 || utf16End < utf16Start || utf16End > baseText.length) {
+    if (utf16Start < 0 || utf16End < utf16Start || utf16End > baseText!.length) {
       continue;
     }
     final adjStart = utf16Start - prefixLen;
     final adjEnd = utf16End - prefixLen;
     if (adjStart < 0 || adjEnd > strippedText.length) continue;
-    attachments.add(GifAttachment(gifId: gifId, url: url, startIndex: adjStart, endIndex: adjEnd));
+    (attachments ??= <GifAttachment>[]).add(
+      GifAttachment(gifId: gifId, url: url, startIndex: adjStart, endIndex: adjEnd),
+    );
   }
-  if (attachments.isNotEmpty) {
+  if (attachments == null) return null;
+  if (attachments.length > 1) {
     attachments.sort((a, b) => a.startIndex.compareTo(b.startIndex));
   }
-  return attachments.isEmpty ? null : attachments;
+  return attachments;
 }
 
 /// ACTION body when [text] is `\x01ACTION ...\x01`, else [text] unchanged.
@@ -139,7 +147,7 @@ List<int> _cpToUtf16Table(String text) {
 List<MessageBadge>? parseIrcBadges(String? badgesTag, {String? infoTag}) {
   if (badgesTag == null || badgesTag.isEmpty) return null;
   final info = <String, int>{};
-  if (infoTag != null) {
+  if (infoTag != null && infoTag.isNotEmpty) {
     for (final entry in infoTag.split(',')) {
       final slashIdx = entry.indexOf('/');
       if (slashIdx == -1) continue;
@@ -171,7 +179,8 @@ TwitchMessage parseIrcChatMessage(
   DateTime? timestamp,
   bool isHistory = false,
 }) {
-  final displayName = ircMsg.tags['display-name']?.trim() ?? defaultDisplayName ?? '';
+  final tags = ircMsg.tags;
+  final displayName = tags['display-name']?.trim() ?? defaultDisplayName ?? '';
   final ircPrefLogin = ircMsg.prefix != null && ircMsg.prefix!.contains('!')
       ? ircMsg.prefix!.substring(0, ircMsg.prefix!.indexOf('!'))
       : null;
@@ -180,11 +189,11 @@ TwitchMessage parseIrcChatMessage(
     displayName: displayName.isNotEmpty ? displayName : null,
   );
 
-  final messageId = ircMsg.tags['id'] ?? ircMsg.tags['message-id'];
+  final messageId = tags['id'] ?? tags['message-id'];
   // Text is in trailing; no-colon messages use param[1].
   final text = ircMsg.trailing ?? (ircMsg.params.length > 1 ? ircMsg.params[1] : '');
-  final ircReplyParentId = ircMsg.tags['reply-parent-msg-id'];
-  final ircReplyThreadRootId = ircMsg.tags['reply-thread-parent-msg-id'] ?? ircReplyParentId;
+  final ircReplyParentId = tags['reply-parent-msg-id'];
+  final ircReplyThreadRootId = tags['reply-thread-parent-msg-id'] ?? ircReplyParentId;
 
   // IRC ACTION messages (/me) are wrapped in \x01ACTION ... \x01.
   var isAction = false;
@@ -205,10 +214,10 @@ TwitchMessage parseIrcChatMessage(
       strippedText = strippedText.substring(prefixMatch.end);
     }
   }
-  final ircReplyUser = ircMsg.tags['reply-parent-display-name'];
-  final ircReplyText = ircMsg.tags['reply-parent-msg-body'];
+  final ircReplyUser = tags['reply-parent-display-name'];
+  final ircReplyText = tags['reply-parent-msg-body'];
 
-  final tsMs = ircMsg.tags['tmi-sent-ts'];
+  final tsMs = tags['tmi-sent-ts'];
   final effectiveTimestamp =
       timestamp ??
       (tsMs != null
@@ -218,38 +227,36 @@ TwitchMessage parseIrcChatMessage(
             )
           : DateTime.now().toUtc());
 
-  final userId = ircMsg.tags['user-id'] ?? defaultUserId;
-  final color = ircMsg.tags['color'] != null && ircMsg.tags['color']!.isNotEmpty
-      ? ircMsg.tags['color']!
-      : pickColor(user.login);
+  final userId = tags['user-id'] ?? defaultUserId;
+  final color = tags['color'] != null && tags['color']!.isNotEmpty ? tags['color']! : pickColor(user.login);
 
   // source-room-id names the origin channel in a shared chat session, even
   // when it is the room being read. Only a different id is a mirrored
   // (foreign) message.
-  final sourceRoomId = ircMsg.tags['source-room-id'];
+  final sourceRoomId = tags['source-room-id'];
   final sharedChatChannelId = (sourceRoomId != null && sourceRoomId.isNotEmpty) ? sourceRoomId : null;
-  final sourceBroadcasterId = sharedChatChannelId != null && sharedChatChannelId != ircMsg.tags['room-id']
+  final sourceBroadcasterId = sharedChatChannelId != null && sharedChatChannelId != tags['room-id']
       ? sharedChatChannelId
       : null;
   // source-id: stable across mirrored copies; `id` is room-local.
-  final sourceMessageId = ircMsg.tags['source-id'];
+  final sourceMessageId = tags['source-id'];
 
   // Bits tag highlights like sub notices.
-  final bitsAmount = int.tryParse(ircMsg.tags['bits'] ?? '');
+  final bitsAmount = int.tryParse(tags['bits'] ?? '');
 
   // Tags for ping evaluation: msg-id, custom-reward-id,
   // pinned-chat-paid-amount.
-  final msgId = ircMsg.tags['msg-id'];
-  final customRewardId = ircMsg.tags['custom-reward-id'];
-  final pinnedPaidAmount = ircMsg.tags['pinned-chat-paid-amount'];
+  final msgId = tags['msg-id'];
+  final customRewardId = tags['custom-reward-id'];
+  final pinnedPaidAmount = tags['pinned-chat-paid-amount'];
   // Twitch adds an empty `custom-reward-id` when it releases an AutoMod-held
   // message. Only live lines are trusted; history restores the mark from the
   // archive instead of guessing from tags.
   final automodApproved = !isHistory && customRewardId == '';
 
   // Emote and gif positions share one codepoint table for the same base text.
-  final emotesTag = ircMsg.tags['emotes'];
-  final gifsTag = ircMsg.tags['gifs'];
+  final emotesTag = tags['emotes'];
+  final gifsTag = tags['gifs'];
   final hasPositions = (emotesTag != null && emotesTag.isNotEmpty) || (gifsTag != null && gifsTag.isNotEmpty);
   final cpToUtf16 = hasPositions ? _cpToUtf16Table(_actionBody(text)) : null;
 
@@ -281,13 +288,13 @@ TwitchMessage parseIrcChatMessage(
       prefixLen: prefixLen,
       cpToUtf16: cpToUtf16,
     ),
-    badges: parseIrcBadges(ircMsg.tags['badges'], infoTag: ircMsg.tags['badge-info']),
+    badges: parseIrcBadges(tags['badges'], infoTag: tags['badge-info']),
     sourceBroadcasterId: sourceBroadcasterId,
     sharedChatChannelId: sharedChatChannelId,
     sourceMessageId: (sourceBroadcasterId != null && sourceMessageId != null && sourceMessageId.isNotEmpty)
         ? sourceMessageId
         : null,
-    isFirstMessage: ircMsg.tags['first-msg'] == '1',
+    isFirstMessage: tags['first-msg'] == '1',
     msgId: msgId,
     automodApproved: automodApproved,
     customRewardId: customRewardId,

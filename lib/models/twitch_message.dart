@@ -174,9 +174,20 @@ class TwitchMessage {
   }
 
   static ({String login, String displayName}) resolveUser({required String login, String? displayName}) {
-    final lowerLogin = login.toLowerCase();
+    final lowerLogin = _lowerLogin(login);
     final display = (displayName != null && displayName.isNotEmpty) ? displayName : lowerLogin;
     return (login: lowerLogin, displayName: display);
+  }
+
+  /// Lowercases ASCII-only logins in place: IRC logins already arrive lower,
+  /// so the common row spends no string copy. Any uppercase or non-ASCII
+  /// unit falls back to the exact case fold.
+  static String _lowerLogin(String login) {
+    for (var i = 0; i < login.length; i++) {
+      final c = login.codeUnitAt(i);
+      if ((c >= 0x41 && c <= 0x5A) || c > 0x7F) return login.toLowerCase();
+    }
+    return login;
   }
 
   TwitchMessage({

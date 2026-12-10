@@ -61,17 +61,21 @@ const _normalizedColorsKept = 512;
 
 Color? parseColor(String? color, {Color? background}) {
   if (color == null || color.length != 7 || !color.startsWith('#')) return null;
-  final value = int.tryParse(color.replaceFirst('#', '0xff'));
-  if (value == null) return null;
-  final c = Color(value);
-  if (background == null) return c;
+  if (background == null) {
+    final value = int.tryParse(color.replaceFirst('#', '0xff'));
+    return value == null ? null : Color(value);
+  }
+  // Hit path skips the string replace and int parse: rows rebuild asking
+  // for the same few sender colors on one surface.
   final key = (color, background);
   final cached = _normalizedColors.remove(key);
   if (cached != null) {
     _normalizedColors[key] = cached;
     return cached;
   }
-  final normalized = _normalizeColor(c, background);
+  final value = int.tryParse(color.replaceFirst('#', '0xff'));
+  if (value == null) return null;
+  final normalized = _normalizeColor(Color(value), background);
   _normalizedColors[key] = normalized;
   if (_normalizedColors.length > _normalizedColorsKept) {
     _normalizedColors.remove(_normalizedColors.keys.first);
@@ -180,7 +184,24 @@ Color matchTintContrast(Color color, Color surface, Color anchor, {double streng
 
 /// [surface] with a system row's [accent] tinted over it at [opacity]. Blue
 /// and purple hues read louder than they measure, so they are damped more.
+/// Row rebuilds ask for the same few, so one entry per inputs lasts.
+final _accentTints = <(Color, Color, double), Color>{};
+const _accentTintsKept = 128;
+
 Color accentRowColor(Color accent, Color surface, double opacity) {
+  final key = (accent, surface, opacity);
+  final cached = _accentTints.remove(key);
+  if (cached != null) {
+    _accentTints[key] = cached;
+    return cached;
+  }
+  final tint = _accentRowTint(accent, surface, opacity);
+  _accentTints[key] = tint;
+  if (_accentTints.length > _accentTintsKept) _accentTints.remove(_accentTints.keys.first);
+  return tint;
+}
+
+Color _accentRowTint(Color accent, Color surface, double opacity) {
   final hue = HSLColor.fromColor(accent).hue;
   final strength = (hue >= 210 && hue <= 300) ? _highlightStrength * 0.85 : _highlightStrength;
   final tint = matchTintContrast(accent, surface, highlightAnchor(surface), strength: strength);
@@ -208,7 +229,23 @@ const _highlightPaletteLight = <Color>[
 /// Built-in highlight color with the strongest perceived contrast against
 /// [surface]. Used as the contrast anchor when equalizing so no highlight is
 /// dulled below its natural vividness (everything else is lifted up to it).
+/// Surfaces are few per session, so one entry per surface lasts.
+final _highlightAnchors = <Color, Color>{};
+const _highlightAnchorsKept = 64;
+
 Color highlightAnchor(Color surface) {
+  final cached = _highlightAnchors.remove(surface);
+  if (cached != null) {
+    _highlightAnchors[surface] = cached;
+    return cached;
+  }
+  final anchor = _findHighlightAnchor(surface);
+  _highlightAnchors[surface] = anchor;
+  if (_highlightAnchors.length > _highlightAnchorsKept) _highlightAnchors.remove(_highlightAnchors.keys.first);
+  return anchor;
+}
+
+Color _findHighlightAnchor(Color surface) {
   final bg = brightness(surface);
   final palette = bg < 0.5 ? _highlightPaletteDark : _highlightPaletteLight;
   Color best = palette.first;

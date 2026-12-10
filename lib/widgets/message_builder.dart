@@ -78,6 +78,11 @@ class MessageBuilder {
   final _bodyCache = _SpanLru<_BodySpans>();
   final _badgeCache = _SpanLru<_BadgeSpans>();
 
+  /// Parsed action-row sender colors, keyed by raw color and surface. Bounded
+  /// because colors arrive from the wire rather than a fixed palette.
+  final _actionColors = <(String?, Color), Color?>{};
+  static const _actionColorsKept = 64;
+
   /// Inputs the cached spans depend on. Tokens bake at ingest, so catalog
   /// changes alone never invalidate; reassignment and rebuilt tap handlers
   /// invalidate by identity.
@@ -110,17 +115,36 @@ class MessageBuilder {
       if (!colored) return fresh;
       return _recolor(fresh, _textStyle(msg, surface, textScale));
     }
-    final key = _spanKey(textScale);
+    // Hit path avoids the _spanKey record: tokens first, then fields.
     var cached = _bodyCache.get(msg);
-    if (cached == null || cached.key != key || !identical(cached.tokens, msg.emoteTokens)) {
-      final fresh = _computeMessageSpans(msg, channel, scale: textScale);
-      // Link and email spans own undisposed recognizers, so never cache them;
-      // link-heavy messages rebuild per tile instead of leaking per message.
-      if (_containsRecognizer(fresh)) {
-        if (!colored) return fresh;
-        return _recolor(fresh, _textStyle(msg, surface, textScale));
+    if (cached != null && identical(cached.tokens, msg.emoteTokens)) {
+      final key = cached.key;
+      if (key.scale == textScale &&
+          key.images == showImages &&
+          key.animate == animateGifs &&
+          key.ffzEffects == ffzEffects &&
+          key.bttvModifiers == bttvModifiers &&
+          key.badges == badgeService.version &&
+          key.links == linkWhitelist.revision &&
+          key.imageHosts == imageHosts.revision &&
+          key.emoteTap == identityHashCode(onShowEmoteSheet) &&
+          key.emailTap == (onEmailTap == null ? 0 : identityHashCode(onEmailTap)) &&
+          key.gifHeight == (showGifs ? gifHeight : null)) {
+        return colored ? _cachedColored(cached, msg, surface) : cached.spans;
       }
-      cached = _bodyCache.put(msg, _BodySpans(fresh, key, msg.emoteTokens));
+    }
+    {
+      final key = _spanKey(textScale);
+      if (cached == null || cached.key != key || !identical(cached.tokens, msg.emoteTokens)) {
+        final fresh = _computeMessageSpans(msg, channel, scale: textScale);
+        // Link and email spans own undisposed recognizers, so never cache them;
+        // link-heavy messages rebuild per tile instead of leaking per message.
+        if (_containsRecognizer(fresh)) {
+          if (!colored) return fresh;
+          return _recolor(fresh, _textStyle(msg, surface, textScale));
+        }
+        cached = _bodyCache.put(msg, _BodySpans(fresh, key, msg.emoteTokens));
+      }
     }
     return colored ? _cachedColored(cached, msg, surface) : cached.spans;
   }
@@ -145,29 +169,56 @@ class MessageBuilder {
   }
 
   bool _containsRecognizer(List<InlineSpan> spans) {
+    // Flat scan first: bodies are usually plain and emote spans with no
+    // children, so this returns without any extra allocation.
+    List<InlineSpan>? stack;
     for (final span in spans) {
       if (span is TextSpan) {
         if (span.recognizer != null) return true;
-        if (span.children != null && _containsRecognizer(span.children!)) {
-          return true;
+        final children = span.children;
+        if (children != null && children.isNotEmpty) {
+          (stack ??= <InlineSpan>[]).addAll(children);
         }
+      }
+    }
+    while (stack != null && stack.isNotEmpty) {
+      final span = stack.removeLast();
+      if (span is TextSpan) {
+        if (span.recognizer != null) return true;
+        final children = span.children;
+        if (children != null && children.isNotEmpty) stack.addAll(children);
       }
     }
     return false;
   }
 
-  TextStyle _textStyle(TwitchMessage msg, Color surface, double textScale) => TextStyle(
-    fontSize: 14 * textScale,
-    color: parseColor(msg.color, background: surface),
-    decoration: TextDecoration.none,
-  );
+  /// Action-message style keyed by sender color and surface, so cached rows
+  /// skip the color parse on rebuild. A hit refreshes recency; nulls
+  /// recompute cheaply (early return, no normalize).
+  TextStyle _textStyle(TwitchMessage msg, Color surface, double textScale) {
+    final key = (msg.color, surface);
+    var color = _actionColors.remove(key);
+    color ??= parseColor(msg.color, background: surface);
+    _actionColors[key] = color;
+    if (_actionColors.length > _actionColorsKept) {
+      _actionColors.remove(_actionColors.keys.first);
+    }
+    return TextStyle(fontSize: 14 * textScale, color: color, decoration: TextDecoration.none);
+  }
 
   List<InlineSpan> _recolor(List<InlineSpan> spans, TextStyle style) {
-    return [
-      for (final span in spans)
-        // Links keep blue style (repainting hides clickability).
-        if (span is TextSpan && span.recognizer == null) TextSpan(text: span.text, style: style) else span,
-    ];
+    // Copy only once a recolorable span turns up; empty or link-only rows
+    // hand back the shared list instead of a fresh one.
+    List<InlineSpan>? out;
+    for (var i = 0; i < spans.length; i++) {
+      final span = spans[i];
+      // Links keep blue style (repainting hides clickability).
+      if (span is TextSpan && span.recognizer == null) {
+        out ??= List<InlineSpan>.from(spans);
+        out[i] = TextSpan(text: span.text, style: style);
+      }
+    }
+    return out ?? spans;
   }
 
   /// Bakes [msg]'s emote tokens when missing, or re-parses a partial row
@@ -210,6 +261,9 @@ class MessageBuilder {
     final resolved = ensureEmoteTokens(msg, channel);
     final channelEmotes = resolved == null ? emoteSource.lookup(lookupChannel, msg.userId) : null;
     final emoteScale = msg.isGigantifiedEmote ? kGigantifiedEmoteScale : 1.0;
+    // Snapshot once per message; gaps below reuse the same views.
+    final whitelist = linkWhitelist.entries;
+    final hosts = imageHosts.resolvedEntries;
     final gifs = showGifs ? msg.gifAttachments : null;
     if (gifs == null || gifs.isEmpty) {
       return EmoteText.build(
@@ -220,8 +274,8 @@ class MessageBuilder {
         onEmoteTap: onShowEmoteSheet,
         scale: scale,
         emoteScale: emoteScale,
-        linkWhitelist: linkWhitelist.entries,
-        imageHosts: imageHosts.resolvedEntries,
+        linkWhitelist: whitelist,
+        imageHosts: hosts,
         onEmailTap: onEmailTap,
         showImages: showImages,
         onImageTap: onImageTap,
@@ -232,24 +286,28 @@ class MessageBuilder {
       );
     }
     // Splice inline GIFs over their text ranges; gaps take the normal path.
-    final sorted = [...gifs]..sort((a, b) => a.startIndex.compareTo(b.startIndex));
+    final sorted = gifs.length < 2 ? gifs : [...gifs]
+      ..sort((a, b) => a.startIndex.compareTo(b.startIndex));
     final spans = <InlineSpan>[];
     var cursor = 0;
+    final positions = msg.emotePositions;
 
     void addGap(String gap, int gapStart) {
       if (gap.isEmpty) return;
       final gapEnd = gapStart + gap.length;
-      final inner = <EmotePosition>[];
-      for (final p in msg.emotePositions ?? const <EmotePosition>[]) {
-        if (p.startIndex >= gapStart && p.endIndex <= gapEnd) {
-          inner.add(
-            EmotePosition(
-              emoteId: p.emoteId,
-              startIndex: p.startIndex - gapStart,
-              endIndex: p.endIndex - gapStart,
-              emoteCode: p.emoteCode,
-            ),
-          );
+      List<EmotePosition>? inner;
+      if (positions != null && positions.isNotEmpty) {
+        for (final p in positions) {
+          if (p.startIndex >= gapStart && p.endIndex <= gapEnd) {
+            (inner ??= <EmotePosition>[]).add(
+              EmotePosition(
+                emoteId: p.emoteId,
+                startIndex: p.startIndex - gapStart,
+                endIndex: p.endIndex - gapStart,
+                emoteCode: p.emoteCode,
+              ),
+            );
+          }
         }
       }
       // Rebase frozen tokens onto this gap.
@@ -263,14 +321,14 @@ class MessageBuilder {
       spans.addAll(
         EmoteText.build(
           text: gap,
-          twitchPositions: inner.isEmpty ? null : inner,
+          twitchPositions: inner,
           channelEmotes: channelEmotes,
           resolvedTokens: gapTokens,
           onEmoteTap: onShowEmoteSheet,
           scale: scale,
           emoteScale: emoteScale,
-          linkWhitelist: linkWhitelist.entries,
-          imageHosts: imageHosts.resolvedEntries,
+          linkWhitelist: whitelist,
+          imageHosts: hosts,
           onEmailTap: onEmailTap,
           showImages: showImages,
           onImageTap: onImageTap,
@@ -340,8 +398,9 @@ class MessageBuilder {
   }
 
   List<WidgetSpan> buildBadgeSpans(String channel, TwitchMessage msg, {double badgeScale = 1.0}) {
-    // Badge cache depends on third-party data, shared-chat lookup, and scale.
-    final _BadgeKey key = (thirdPartyBadgeService.version, badgeService.version, badgeScale);
+    // Badge cache depends on the viewing channel, third-party data,
+    // shared-chat lookup, and scale.
+    final _BadgeKey key = (channel, thirdPartyBadgeService.version, badgeService.version, badgeScale);
     final cached = _badgeCache.get(msg);
     if (cached != null && cached.key == key) return cached.spans;
     final spans = _computeBadgeSpans(channel, msg, badgeScale);
@@ -352,8 +411,13 @@ class MessageBuilder {
   /// Channel-active badges for one message: shared-chat avatar, Twitch sets
   /// in tag order, then one third-party badge.
   List<CardBadge> resolveCardBadges(String channel, TwitchMessage msg) {
-    List<CardBadge>? out;
+    final badges = msg.badges;
     final sharedChannelId = msg.sharedChatChannelId ?? msg.sourceBroadcasterId;
+    final userId = msg.userId;
+    if (badges == null && sharedChannelId == null && userId == null) {
+      return const <CardBadge>[];
+    }
+    List<CardBadge>? out;
     if (sharedChannelId != null) {
       final avatarUrl = badgeService.resolveChannelAvatar(sharedChannelId);
       if (avatarUrl != null) {
@@ -366,23 +430,23 @@ class MessageBuilder {
         );
       }
     }
-    final badges = msg.badges;
     if (badges != null) {
       for (final badge in badges) {
         final version = badge.drawn ?? badgeService.resolveBadge(channel, badge.setId, badge.versionId);
         if (version == null) continue;
+        final months = badge.months;
         (out ??= <CardBadge>[]).add(
           CardBadge(
             url: version.imageUrl,
             label: version.title ?? _humanizeSetId(badge.setId),
-            months: badge.months,
-            versionMonths: int.tryParse(badge.versionId),
+            months: months,
+            versionMonths: months == null ? null : int.tryParse(badge.versionId),
           ),
         );
       }
     }
-    if (msg.userId != null) {
-      final tp = thirdPartyBadgeService.resolveBadge(msg.userId!);
+    if (userId != null) {
+      final tp = thirdPartyBadgeService.resolveBadge(userId);
       if (tp != null) {
         (out ??= <CardBadge>[]).add(CardBadge(url: tp.url, label: tp.name));
       }
@@ -424,12 +488,24 @@ class MessageBuilder {
 }
 
 final _setIdSeparators = RegExp(r'[-_]');
+final _humanizedSetIds = <String, String>{};
+const _humanizedSetIdsKept = 128;
 
 /// "sub-gifter" -> "Sub gifter", for badges Helix sent without a title.
+/// Bounded because set ids arrive from the wire; a hit refreshes recency.
 String _humanizeSetId(String setId) {
+  final cached = _humanizedSetIds.remove(setId);
+  if (cached != null) {
+    _humanizedSetIds[setId] = cached;
+    return cached;
+  }
   final words = setId.replaceAll(_setIdSeparators, ' ').trim();
-  if (words.isEmpty) return setId;
-  return '${words[0].toUpperCase()}${words.substring(1)}';
+  final humanized = words.isEmpty ? setId : '${words[0].toUpperCase()}${words.substring(1)}';
+  _humanizedSetIds[setId] = humanized;
+  if (_humanizedSetIds.length > _humanizedSetIdsKept) {
+    _humanizedSetIds.remove(_humanizedSetIds.keys.first);
+  }
+  return humanized;
 }
 
 typedef _SpanKey = ({
@@ -481,8 +557,8 @@ class _BodySpans {
   Color? coloredSurface;
 }
 
-/// Inputs the cached badge spans depend on: badge versions and draw scale.
-typedef _BadgeKey = (int, int, double);
+/// Inputs the cached badge spans depend on: viewing channel, badge versions and draw scale.
+typedef _BadgeKey = (String, int, int, double);
 
 class _BadgeSpans {
   _BadgeSpans(this.spans, this.key);

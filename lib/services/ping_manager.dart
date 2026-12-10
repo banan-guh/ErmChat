@@ -37,10 +37,21 @@ class PingManager extends ChangeNotifier {
 
   /// Active display name (learned from IRC echoes, not persisted).
   String? _displayName;
-  final Map<String, RegExp> _regexCache = {};
+
+  /// Lowered [_displayName], refreshed with it; skips a lowercase per row.
+  String? _lowerDisplayName;
+
+  // Regex cache keyed by identity like [_lowerPatternCache]: rules are
+  // immutable, so no per-row key string and no orphan entry on upsert.
+  final Map<PingRule, RegExp> _regexCache = Map.identity();
   // Rules are immutable; keying by identity skips building a joined key on
   // every message, which cost more than the lowercasing it cached.
   final Map<PingRule, String> _lowerPatternCache = Map.identity();
+
+  // Per-row loop guards, refreshed on rule mutation; most rows meet no
+  // blacklist or user rule, so the row skips that scan entirely.
+  bool _hasBlacklist = false;
+  bool _hasUserRule = false;
 
   // Reply-participation: own message ids + thread roots (DankChat-style).
   static const _participationCap = 64;
@@ -60,7 +71,9 @@ class PingManager extends ChangeNotifier {
     } else {
       _rules.add(rule);
     }
+    _regexCache.clear();
     _lowerPatternCache.clear();
+    _refreshRuleFlags();
     notifyListeners();
   }
 
@@ -82,8 +95,23 @@ class PingManager extends ChangeNotifier {
 
   void removeRule(String id) {
     _rules.removeWhere((r) => r.id == id);
+    _regexCache.clear();
     _lowerPatternCache.clear();
+    _refreshRuleFlags();
     notifyListeners();
+  }
+
+  /// Refreshes the per-row loop guards after any membership change.
+  void _refreshRuleFlags() {
+    var blacklist = false;
+    var user = false;
+    for (final rule in _rules) {
+      if (!rule.enabled) continue;
+      if (rule.kind == PingRuleKind.blacklist) blacklist = true;
+      if (rule.kind == PingRuleKind.user) user = true;
+    }
+    _hasBlacklist = blacklist;
+    _hasUserRule = user;
   }
 
   Future<void> load() async {
@@ -99,6 +127,7 @@ class PingManager extends ChangeNotifier {
     }
     _regexCache.clear();
     _lowerPatternCache.clear();
+    _refreshRuleFlags();
     _loaded = true;
     notifyListeners();
   }
@@ -106,8 +135,6 @@ class PingManager extends ChangeNotifier {
   Future<void> save() async {
     await Prefs.load();
     await Settings.pingRules.set(encodeRules(_rules));
-    _regexCache.clear();
-    _lowerPatternCache.clear();
     notifyListeners();
   }
 
@@ -163,6 +190,7 @@ class PingManager extends ChangeNotifier {
     final next = login?.toLowerCase();
     if (next != _login) {
       _displayName = null;
+      _lowerDisplayName = null;
       _ownMessageIds.clear();
       _ownThreadRoots.clear();
     }
@@ -174,6 +202,7 @@ class PingManager extends ChangeNotifier {
     final dn = displayName?.trim();
     if (dn == null || dn.isEmpty) return;
     _displayName = dn;
+    _lowerDisplayName = dn.toLowerCase();
   }
 
   /// Registers own message id for reply-participation pings.
@@ -196,8 +225,23 @@ class PingManager extends ChangeNotifier {
   HighlightState? evaluate(TwitchMessage msg) {
     if (!_loaded || msg.isSystem) return null;
     final selfLogin = _login;
-    final isSelf = selfLogin != null && selfLogin.isNotEmpty && msg.login.toLowerCase() == selfLogin;
-    if (_isBlacklisted(msg.login)) return null;
+    // Lowered once and shared by the self, blacklist and user checks.
+    // Login tags arrive lowercase, so the identity check usually wins and
+    // the row pays no lowercase for someone else's message.
+    String? lowerLogin;
+    final isSelf =
+        selfLogin != null &&
+        selfLogin.isNotEmpty &&
+        (msg.login == selfLogin || (lowerLogin ??= msg.login.toLowerCase()) == selfLogin);
+    // A self login equals [_login], so it arrives already lowered and joins
+    // the shared value; logged-out rows lower once here only when a rule
+    // needs it, so user checks never lowercase per rule.
+    if (isSelf) {
+      lowerLogin ??= msg.login;
+    } else if ((_hasBlacklist || _hasUserRule) && lowerLogin == null) {
+      lowerLogin = msg.login.toLowerCase();
+    }
+    if (_isBlacklisted(msg.login, lowerLogin)) return null;
 
     // Allocated on the first matching rule: most rows match nothing.
     Set<HighlightType>? types;
@@ -206,6 +250,7 @@ class PingManager extends ChangeNotifier {
     // First custom color per type; the row takes the primary type's.
     Map<HighlightType, Color>? colors;
     String? lowerText;
+    Set<String>? lowerBadges;
 
     // [rank] is the rule's own list type, which decides its color's priority
     // even when [type] files a tint-only rule as plain tint, so the type
@@ -228,8 +273,11 @@ class PingManager extends ChangeNotifier {
         case PingRuleKind.message:
           switch (rule.type) {
             case 'username':
-              if (!isSelf && _matchesSelfName(msg)) {
-                add(rule, rule.mention ? HighlightType.username : HighlightType.tint, HighlightType.username);
+              if (!isSelf) {
+                lowerText ??= msg.text.toLowerCase();
+                if (_matchesSelfName(msg, lowerText)) {
+                  add(rule, rule.mention ? HighlightType.username : HighlightType.tint, HighlightType.username);
+                }
               }
             case 'reply':
               if (!isSelf && _isReplyToMe(msg)) {
@@ -260,13 +308,17 @@ class PingManager extends ChangeNotifier {
               }
           }
         case PingRuleKind.user:
-          if (_matchesUser(rule, msg.login)) {
+          if (_matchesUser(rule, msg.login, lowerLogin)) {
             add(rule, rule.mention ? HighlightType.user : HighlightType.tint, HighlightType.user);
           }
         case PingRuleKind.badge:
           final badges = msg.badges;
-          if (badges != null && badges.any((b) => b.setId.toLowerCase() == _lowerPattern(rule))) {
-            add(rule, HighlightType.badge);
+          if (badges != null && badges.isNotEmpty) {
+            // Lowered once per row, not once per badge rule.
+            lowerBadges ??= {for (final b in badges) b.setId.toLowerCase()};
+            if (lowerBadges.contains(_lowerPattern(rule))) {
+              add(rule, HighlightType.badge);
+            }
           }
         case PingRuleKind.blacklist:
           break;
@@ -320,24 +372,24 @@ class PingManager extends ChangeNotifier {
     return (texts: texts, logins: logins);
   }
 
-  bool _isBlacklisted(String login) {
+  bool _isBlacklisted(String login, [String? lowerLogin]) {
+    if (!_hasBlacklist) return false;
     for (final rule in _rules) {
-      if (rule.kind == PingRuleKind.blacklist && rule.enabled && _matchesUser(rule, login)) {
+      if (rule.kind == PingRuleKind.blacklist && rule.enabled && _matchesUser(rule, login, lowerLogin)) {
         return true;
       }
     }
     return false;
   }
 
-  bool _matchesSelfName(TwitchMessage msg) {
+  bool _matchesSelfName(TwitchMessage msg, String lowerText) {
     final login = _login;
     if (login == null || login.isEmpty) return false;
-    final lowerText = msg.text.toLowerCase();
-    if (wordMatches(msg.text, login, lowerText: lowerText)) return true;
-    final displayName = _displayName;
+    if (wordMatches(msg.text, login, lowerText: lowerText, lowerName: login)) return true;
+    final displayName = _lowerDisplayName;
     return displayName != null &&
-        displayName.toLowerCase() != login &&
-        wordMatches(msg.text, displayName, lowerText: lowerText);
+        displayName != login &&
+        wordMatches(msg.text, displayName, lowerText: lowerText, lowerName: displayName);
   }
 
   bool _isReplyToMe(TwitchMessage msg) {
@@ -359,17 +411,15 @@ class PingManager extends ChangeNotifier {
     return _ownThreadRoots[channel]?.contains(rootId) == true || _ownMessageIds[channel]?.contains(rootId) == true;
   }
 
-  bool _matchesUser(PingRule rule, String login) =>
-      rule.pattern.isNotEmpty && login.toLowerCase() == _lowerPattern(rule);
+  bool _matchesUser(PingRule rule, String login, [String? lowerLogin]) =>
+      rule.pattern.isNotEmpty && (lowerLogin ?? login.toLowerCase()) == _lowerPattern(rule);
 
   /// Plain-text keyword matching, case-insensitive. [lowerText] is a
   /// precomputed lowercase form of [text] shared across rules.
   bool matchesText(PingRule rule, String text, [String? lowerText]) {
     if (rule.pattern.isEmpty) return false;
     if (rule.wordBoundary) {
-      return _regexCache
-          .putIfAbsent('${rule.id}\u0000${rule.pattern}', () => keywordRegExp(rule.pattern, wholeWord: true))
-          .hasMatch(text);
+      return _regexCache.putIfAbsent(rule, () => keywordRegExp(rule.pattern, wholeWord: true)).hasMatch(text);
     }
     return (lowerText ?? text.toLowerCase()).contains(_lowerPattern(rule));
   }

@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../color_utils.dart';
 import '../l10n/l10n.dart';
+import '../models/highlight_state.dart';
 import '../models/twitch_message.dart';
 import 'seven_tv_paint_service.dart';
 import '../util/constants.dart';
@@ -204,12 +205,25 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
   // Pure per-build results, keyed by their inputs so equal inputs reuse the value.
   (DateTime, String)? _timestampKey;
   String _cachedTimestamp = '';
-  (String?, Color)? _nameColorKey;
+  bool _nameColorValid = false;
+  String? _nameColorRaw;
+  Color? _nameColorSurface;
   Color? _cachedNameColor;
   (String, bool, List<String>?, List<String>?)? _embedUrlsKey;
   List<String> _cachedEmbedUrls = const [];
   (TwitchMessage, String, double, bool, bool, List<WidgetSpan>)? _nameEndKey;
   int? _cachedNameEnd;
+  // Row tint inputs, compared field by field so hits skip the key alloc.
+  bool _rowColorValid = false;
+  HighlightState? _rcHighlight;
+  Color? _rcAccent;
+  bool _rcFirst = false;
+  Color? _rcSurface;
+  double _rcOpacity = 0;
+  bool _rcCheckered = false;
+  bool _rcAlternate = false;
+  Color? _rcInverse;
+  Color? _cachedRowColor;
 
   /// The gate's visibility signals, when the tile sits in a list.
   ValueListenable<bool>? _rowVisible;
@@ -303,9 +317,10 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.message, widget.message)) {
       _timestampKey = null;
-      _nameColorKey = null;
+      _nameColorValid = false;
       _embedUrlsKey = null;
       _nameEndKey = null;
+      _rowColorValid = false;
     }
     _updatePaintNotifier();
   }
@@ -632,9 +647,10 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
         fontWeight: widget.fontWeight.value > 500 ? widget.fontWeight : FontWeight.w500,
         decoration: TextDecoration.none,
       );
-      final colorKey = (msg.color, widget.surface);
-      if (_nameColorKey != colorKey) {
-        _nameColorKey = colorKey;
+      if (!_nameColorValid || _nameColorRaw != msg.color || _nameColorSurface != widget.surface) {
+        _nameColorValid = true;
+        _nameColorRaw = msg.color;
+        _nameColorSurface = widget.surface;
         _cachedNameColor = parseColor(msg.color, background: widget.surface);
       }
       final usernameColor = _cachedNameColor;
@@ -718,8 +734,22 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
 
   /// One tint per row, never a blend: highlight rule, announcement accent, or first-message
   /// green. A checkered alternate then gets its stripe. Ripples draw above it.
+  /// Rebuilds reuse the tint while its inputs hold, skipping the contrast
+  /// search; fields compare in place, so hits skip the key alloc.
   Color _rowColor(ThemeData theme) {
     final msg = widget.message;
+    final inverseSurface = theme.colorScheme.inverseSurface;
+    if (_rowColorValid &&
+        identical(_rcHighlight, msg.highlight) &&
+        _rcAccent == msg.systemAccent &&
+        _rcFirst == msg.isFirstMessage &&
+        _rcSurface == widget.surface &&
+        _rcOpacity == widget.highlightOpacity &&
+        _rcCheckered == widget.checkeredMessages &&
+        _rcAlternate == widget.isAlternateBackground &&
+        _rcInverse == inverseSurface) {
+      return _cachedRowColor!;
+    }
     var rowColor = widget.surface;
     final highlight = msg.highlight;
     if (highlight != null && highlight.tinted) {
@@ -732,8 +762,18 @@ class _ChatMessageTileState extends State<ChatMessageTile> {
     }
     if (widget.checkeredMessages && widget.isAlternateBackground) {
       // Alternating row: inverseSurface at ~12% alpha (dankchat style).
-      rowColor = Color.alphaBlend(theme.colorScheme.inverseSurface.withValues(alpha: 0.12), rowColor);
+      rowColor = Color.alphaBlend(inverseSurface.withValues(alpha: 0.12), rowColor);
     }
+    _rowColorValid = true;
+    _rcHighlight = msg.highlight;
+    _rcAccent = msg.systemAccent;
+    _rcFirst = msg.isFirstMessage;
+    _rcSurface = widget.surface;
+    _rcOpacity = widget.highlightOpacity;
+    _rcCheckered = widget.checkeredMessages;
+    _rcAlternate = widget.isAlternateBackground;
+    _rcInverse = inverseSurface;
+    _cachedRowColor = rowColor;
     return rowColor;
   }
 

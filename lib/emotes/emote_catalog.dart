@@ -244,8 +244,7 @@ EmoteLookup mergeEmoteLookup({
   Set<EmoteType> disabledProviders = const {},
   bool allowUnlisted7tv = false,
 }) {
-  final best = <String, Emote>{};
-  final scopeOf = <String, int>{};
+  final best = <String, (Emote, int)>{};
 
   bool hidden(Emote e) {
     if (disabledProviders.contains(e.type)) return true;
@@ -262,18 +261,15 @@ EmoteLookup mergeEmoteLookup({
     if (hidden(e)) return;
     final existing = best[e.code];
     if (existing == null) {
-      best[e.code] = e;
-      scopeOf[e.code] = e.scope.index;
+      best[e.code] = (e, e.scope.index);
       return;
     }
-    final existingScope = scopeOf[e.code] ?? 0;
+    final existingScope = existing.$2;
     final newScope = e.scope.index;
-    if (newScope > existingScope) {
-      best[e.code] = e;
-      scopeOf[e.code] = newScope;
-    } else if (newScope == existingScope &&
-        (kEmoteProviderPriority[e.type] ?? 99) < (kEmoteProviderPriority[existing.type] ?? 99)) {
-      best[e.code] = e;
+    if (newScope > existingScope ||
+        (newScope == existingScope &&
+            (kEmoteProviderPriority[e.type] ?? 99) < (kEmoteProviderPriority[existing.$1.type] ?? 99))) {
+      best[e.code] = (e, newScope);
     }
   }
 
@@ -297,12 +293,11 @@ EmoteLookup mergeEmoteLookup({
   for (final e in personal) {
     if (hidden(e)) continue;
     final existing = best[e.code];
-    if (existing != null && existing.type == EmoteType.twitch) continue;
-    best[e.code] = e;
-    scopeOf[e.code] = e.scope.index;
+    if (existing != null && existing.$1.type == EmoteType.twitch) continue;
+    best[e.code] = (e, e.scope.index);
   }
 
-  final visible = best.values.toList();
-  visible.sort((a, b) => a.code.compareTo(b.code));
+  final visible = [for (final entry in best.values) entry.$1];
+  if (visible.length > 1) visible.sort((a, b) => a.code.compareTo(b.code));
   return EmoteLookup(byCode: {for (final e in visible) e.code: e}, suggestions: visible);
 }

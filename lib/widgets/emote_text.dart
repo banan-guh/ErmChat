@@ -120,19 +120,20 @@ class EmoteText {
     bool ffzEffects = true,
     bool bttvModifiers = true,
   }) {
+    final whitelist = linkWhitelist;
+    final hosts = imageHosts;
+
     if (channelEmotes == null && resolvedTokens == null) {
       return parseTextWithLinks(
         text,
-        linkWhitelist: linkWhitelist,
-        imageHosts: imageHosts,
+        linkWhitelist: whitelist,
+        imageHosts: hosts,
         onEmailTap: onEmailTap,
         showImages: showImages,
         onImageTap: onImageTap,
         scale: scale,
       );
     }
-
-    final spans = <InlineSpan>[];
 
     final segments = resolvedTokens != null
         ? _segmentsFromTokens(text, resolvedTokens)
@@ -140,15 +141,38 @@ class EmoteText {
     if (segments.isEmpty) {
       return parseTextWithLinks(
         text,
-        linkWhitelist: linkWhitelist,
-        imageHosts: imageHosts,
+        linkWhitelist: whitelist,
+        imageHosts: hosts,
         onEmailTap: onEmailTap,
         showImages: showImages,
         onImageTap: onImageTap,
         scale: scale,
       );
     }
+    // Cheap marker gate for the linkify RegExps and whitelist scans. Plain
+    // rows skip it above; gaps with no markers or emotes skip linkify below.
+    var linksPossible = false;
+    for (var i = 0; i < text.length; i++) {
+      final unit = text.codeUnitAt(i);
+      if (unit == 0x2E || unit == 0x3A || unit == 0x40) {
+        linksPossible = true;
+        break;
+      }
+    }
+    if (!linksPossible) {
+      var hasEmote = false;
+      for (final seg in segments) {
+        if (seg is EmoteSegment) {
+          hasEmote = true;
+          break;
+        }
+      }
+      if (!hasEmote) {
+        return [TextSpan(text: cleanChatText(text))];
+      }
+    }
 
+    final spans = <InlineSpan>[];
     _EmoteSpanData? currentBase;
     int? currentBaseEnd;
     String? pendingSpace;

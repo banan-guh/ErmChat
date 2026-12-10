@@ -408,15 +408,29 @@ class ThirdPartyBadgeService {
   /// Limerino answer fresh, so a user with another badge still gets looked
   /// up once.
   ThirdPartyBadge? resolveBadge(String userId) {
+    // Limerino stays first so every call refreshes its answer, even when a
+    // higher badge wins; it still ranks last below.
     final limerino = _limerinoBadgeFor(userId);
-    final ffz = _ffzBadges[_ffzUsers[userId]];
-    if (ffz != null) return (url: ffz.imageUrl, name: ffz.name);
-    ThirdPartyBadge? listed;
-    for (final p in _ListProvider.values) {
-      listed = _listUsers[p]?[userId];
-      if (listed != null) break;
+    if (_ffzUsers.isNotEmpty) {
+      final ffz = _ffzBadges[_ffzUsers[userId]];
+      if (ffz != null) return (url: ffz.imageUrl, name: ffz.name);
     }
-    return _bttvUsers[userId] ?? (showSevenTv ? _sevenTvBadges[_sevenTvUsers[userId]] : null) ?? listed ?? limerino;
+    // BTTV and 7TV outrank the static lists, so check them before scanning.
+    if (_bttvUsers.isNotEmpty) {
+      final bttv = _bttvUsers[userId];
+      if (bttv != null) return bttv;
+    }
+    if (showSevenTv && _sevenTvUsers.isNotEmpty) {
+      final sevenTv = _sevenTvBadges[_sevenTvUsers[userId]];
+      if (sevenTv != null) return sevenTv;
+    }
+    if (_listUsers.isNotEmpty) {
+      for (final p in _ListProvider.values) {
+        final listed = _listUsers[p]?[userId];
+        if (listed != null) return listed;
+      }
+    }
+    return limerino;
   }
 
   void dispose() {

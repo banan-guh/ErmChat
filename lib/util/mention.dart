@@ -3,14 +3,16 @@ import '../models/twitch_message.dart';
 final _wordSplitRe = RegExp(r'[\s,;:.!?()\[\]{}<>"/\\|#$%^&*+=~`]+');
 
 /// Whole-word match of [name] in [text], optionally @-prefixed. Callers that
-/// try several names on one message pass the lowered [lowerText] to reuse it.
-bool wordMatches(String text, String name, {String? lowerText}) {
+/// try several names on one message pass the lowered [lowerText] to reuse
+/// it; callers with an already lowered name pass [lowerName] to skip it.
+bool wordMatches(String text, String name, {String? lowerText, String? lowerName}) {
   if (name.isEmpty) return false;
-  final lower = name.toLowerCase();
+  final lower = lowerName ?? name.toLowerCase();
+  final atLower = '@$lower';
   lowerText ??= text.toLowerCase();
   if (!lowerText.contains(lower)) return false;
   for (final w in lowerText.split(_wordSplitRe)) {
-    if (w == '@$lower' || w == lower) return true;
+    if (w == atLower || w == lower) return true;
   }
   return false;
 }

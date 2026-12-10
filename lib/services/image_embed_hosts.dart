@@ -12,6 +12,9 @@ class ImageEmbedHosts extends ChangeNotifier {
 
   // Always unmodifiable and replaced on change.
   List<String> _entries = const [];
+
+  /// Cached resolved view: defaults before load, [_entries] after.
+  List<String> _resolved = kImageEmbedHosts;
   bool _loaded = false;
   int _revision = 0;
 
@@ -19,7 +22,7 @@ class ImageEmbedHosts extends ChangeNotifier {
   List<String> get entries => _entries;
 
   /// [entries] once loaded, else the built-in defaults.
-  List<String> get resolvedEntries => _loaded ? _entries : kImageEmbedHosts;
+  List<String> get resolvedEntries => _resolved;
 
   int get revision => _revision;
 
@@ -43,6 +46,7 @@ class ImageEmbedHosts extends ChangeNotifier {
     } else {
       _entries = List.unmodifiable(stored);
     }
+    _resolved = _entries;
     _loaded = true;
     _changed();
   }
@@ -56,6 +60,7 @@ class ImageEmbedHosts extends ChangeNotifier {
     final entry = normalize(raw);
     if (entry.isEmpty || _entries.contains(entry)) return;
     _entries = List.unmodifiable([..._entries, entry]);
+    _resolved = _entries;
     unawaited(_persist());
     _changed();
   }
@@ -64,12 +69,14 @@ class ImageEmbedHosts extends ChangeNotifier {
     final normalized = normalize(entry);
     if (!_entries.contains(normalized)) return;
     _entries = List.unmodifiable(_entries.where((e) => e != normalized));
+    _resolved = _entries;
     unawaited(_persist());
     _changed();
   }
 
   void restoreDefaults() {
     _entries = List.unmodifiable(kImageEmbedHosts);
+    _resolved = _entries;
     unawaited(_persist());
     _changed();
   }
