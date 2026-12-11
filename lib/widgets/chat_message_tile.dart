@@ -12,7 +12,7 @@ import 'seven_tv_paint_service.dart';
 import '../util/constants.dart';
 import '../util/log.dart';
 import '../util/timestamp_formatter.dart';
-import 'badge_image.dart';
+import '../services/badge_disk_cache.dart';
 import 'design_tokens.dart';
 import 'emote_text.dart';
 import 'image_embed_preview.dart';

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:ermchat/services/badge_disk_cache.dart';
 import 'package:ermchat/widgets/badge_image.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:file/file.dart' show File;

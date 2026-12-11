@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../l10n/l10n.dart';
 import '../util/history_timeline.dart';
-import 'badge_image.dart';
+import '../services/badge_disk_cache.dart';
 import 'design_tokens.dart';
 
 /// Every archived stream of a channel, newest first, with thumbnail, title, date and
