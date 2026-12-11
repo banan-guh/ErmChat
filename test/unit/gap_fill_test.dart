@@ -64,7 +64,6 @@ void main() {
 
     const strategies = ['manual 100', 'manual 800', 'dynamic'];
     final tallies = {for (final m in strategies) m: _Tally()};
-    var total = 0, fillable = 0;
     for (final (_, usual, live) in profiles) {
       for (final gap in gaps) {
         // 0 offline, 1 live the whole gap, 2 went live during it.
@@ -84,8 +83,6 @@ void main() {
             }
 
             final missing = rows(0, gap.toDouble()).round();
-            total++;
-            if (missing <= robottyBuffer) fillable++;
             for (final (name, count) in [('manual 100', 100), ('manual 800', 800)]) {
               final t = tallies[name]!..rows += count;
               if (missing <= count) t.filled++;
@@ -120,18 +117,6 @@ void main() {
         }
       }
     }
-
-    String pct(int n, int of) => '${(100 * n / max(1, of)).toStringAsFixed(1)}%'.padLeft(6);
-    // ignore: avoid_print
-    print(
-      [
-        '$total reconnects, ${pct(fillable, total).trim()} fit robotty',
-        for (final m in strategies)
-          '${m.padRight(11)} filled ${pct(tallies[m]!.filled, total)}'
-              '  ${(tallies[m]!.rows * 440 / 1024 / total).toStringAsFixed(1).padLeft(5)} KB/reconnect'
-              '${tallies[m]!.fetches == 0 ? '' : '  gap fetches ${tallies[m]!.fetches}, short ${pct(tallies[m]!.short, tallies[m]!.fetches).trim()}'}',
-      ].join('\n'),
-    );
 
     final small = tallies['manual 100']!;
     final big = tallies['manual 800']!;

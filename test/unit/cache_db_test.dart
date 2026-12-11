@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:ermchat/services/cache_db.dart';
@@ -27,32 +28,35 @@ void main() {
 
   // The store is a cache: anything it cannot use is dropped and rebuilt.
   test('an unreadable or foreign file starts over empty', () async {
-    for (final (name, setUpFile) in <(String, Future<void> Function())>[
-      ('garbage', () => File(path).writeAsString('not sqlite at all')),
-      (
-        'other schema',
-        () async {
-          final db = await databaseFactoryFfi.openDatabase(path);
-          await db.execute('CREATE TABLE emote_usage (x)');
-          await db.setVersion(99);
-          await db.close();
-        },
-      ),
-    ]) {
-      await CacheDb.I.reset();
-      await databaseFactoryFfi.deleteDatabase(path);
-      await setUpFile();
-      await EmoteMetaStore.I.write('emote_usage', '{}');
+    // sqflite prints the failed open of the garbage file; this test expects it.
+    await runZoned(() async {
+      for (final (name, setUpFile) in <(String, Future<void> Function())>[
+        ('garbage', () => File(path).writeAsString('not sqlite at all')),
+        (
+          'other schema',
+          () async {
+            final db = await databaseFactoryFfi.openDatabase(path);
+            await db.execute('CREATE TABLE emote_usage (x)');
+            await db.setVersion(99);
+            await db.close();
+          },
+        ),
+      ]) {
+        await CacheDb.I.reset();
+        await databaseFactoryFfi.deleteDatabase(path);
+        await setUpFile();
+        await EmoteMetaStore.I.write('emote_usage', '{}');
 
-      expect(await CacheDb.I.usage(), isEmpty, reason: name);
-      await CacheDb.I.writeUsage([row], const []);
-      expect((await CacheDb.I.usage()).single, row, reason: '$name: rebuilt store takes writes');
-      expect(
-        await EmoteMetaStore.I.read('emote_usage'),
-        isNull,
-        reason: '$name: the blob the table replaces is deleted',
-      );
-    }
+        expect(await CacheDb.I.usage(), isEmpty, reason: name);
+        await CacheDb.I.writeUsage([row], const []);
+        expect((await CacheDb.I.usage()).single, row, reason: '$name: rebuilt store takes writes');
+        expect(
+          await EmoteMetaStore.I.read('emote_usage'),
+          isNull,
+          reason: '$name: the blob the table replaces is deleted',
+        );
+      }
+    }, zoneSpecification: ZoneSpecification(print: (_, _, _, _) {}));
   });
 
   test('stored data survives a reopen', () async {

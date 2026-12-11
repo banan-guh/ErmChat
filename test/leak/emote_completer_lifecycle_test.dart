@@ -57,11 +57,6 @@ void main() {
       await tester.pump();
     }
 
-    stdout.writeln(
-      '[leak] start: liveCount=${EmoteUrlProvider.liveCount} '
-      'transientCallbacks=${SchedulerBinding.instance.transientCallbackCount}',
-    );
-
     for (var i = 0; i < total; i++) {
       // A small animated-GIF minority exercises the streaming completer path.
       final animated = i % 100 == 0;
@@ -78,28 +73,17 @@ void main() {
         await frame();
         final liveBefore = EmoteUrlProvider.liveCount;
         beforeClear.add(liveBefore);
-        final animUrl = 'https://leak.test/anim_${(i ~/ 100) * 100}.gif';
-        stdout.writeln(
-          '[leak] anim probe ${(i ~/ 100) * 100}: '
-          'hasFrames=${EmoteUrlProvider.hasFrames(animUrl)} '
-          'frame=${EmoteUrlProvider.currentFrame(animUrl)}',
-        );
         // Drop the cache so every absorbed completer is eligible for disposal.
         _cache.clear();
         _cache.clearLiveImages();
         await frame();
         final liveAfter = EmoteUrlProvider.liveCount;
         afterClear.add(liveAfter);
-        stdout.writeln(
-          '[leak] after ${i + 1} urls: liveBeforeClear=$liveBefore '
-          'liveAfterClear=$liveAfter '
-          'transientCallbacks=${SchedulerBinding.instance.transientCallbackCount}',
-        );
       }
     }
 
-    // Direct check: a held animated listener advances frames, and detaching it
-    // stops the loop so no frame work survives.
+    // Hold an animated listener through a few frames, then detach it, so its
+    // frame timer passes through the settling pass below.
     const heldUrl = 'https://leak.test/held.gif';
     final heldStream = EmoteUrlProvider(heldUrl, images: _images).resolve(ImageConfiguration.empty);
     heldStream.addListener(listener);
@@ -109,14 +93,8 @@ void main() {
       // pump with a duration fires the completer's fake-zone frame timer.
       await tester.pump(const Duration(milliseconds: 130));
     }
-    final advancedFrame = EmoteUrlProvider.currentFrame(heldUrl);
     heldStream.removeListener(listener);
     await tester.pump(const Duration(seconds: 2));
-    final frozenFrame = EmoteUrlProvider.currentFrame(heldUrl);
-    stdout.writeln(
-      '[leak] held anim: advancedFrame=$advancedFrame frozenFrame=$frozenFrame '
-      'transientCallbacks=${SchedulerBinding.instance.transientCallbackCount}',
-    );
 
     // Final clearing pass, then settle: nothing should keep scheduling frames.
     _cache.clear();
@@ -125,11 +103,6 @@ void main() {
     final settledLive = EmoteUrlProvider.liveCount;
     await tester.pump(const Duration(seconds: 2));
     final settledCallbacks = SchedulerBinding.instance.transientCallbackCount;
-    stdout.writeln(
-      '[leak] after settling clear: liveCount=$settledLive '
-      'transientCallbacks=$settledCallbacks',
-    );
-
     // 2000 distinct URLs must not leave anywhere near that many completers once
     // the cache releases them.
     expect(settledLive, lessThan(batch), reason: 'completers scale with churned URLs (live=$settledLive)');
@@ -139,10 +112,5 @@ void main() {
     for (final live in afterClear) {
       expect(live, lessThan(batch), reason: 'liveCount did not drop after clearing the cache');
     }
-    stdout.writeln(
-      '[leak] sample beforeClear first=${beforeClear.first} '
-      'last=${beforeClear.last} afterClear first=${afterClear.first} '
-      'last=${afterClear.last}',
-    );
   });
 }

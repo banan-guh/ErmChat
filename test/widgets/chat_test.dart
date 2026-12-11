@@ -1165,8 +1165,10 @@ void main() {
     expect(clearing, isNotEmpty);
     expect(clearing.where((clears) => !clears).length, clearing.length);
 
-    // Touching the lower pane aims the composer at its channel.
-    await tester.tap(find.text('#b'));
+    // Touching the lower pane aims the composer at its channel. The inactive
+    // pane's AbsorbPointer keeps the label out of the hit path; its Listener
+    // takes the touch and focuses the slot.
+    await tester.tap(find.text('#b'), warnIfMissed: false);
     await tester.pumpAndSettle();
 
     // A horizontal swipe moves that pane one tab over, keeping the pair.

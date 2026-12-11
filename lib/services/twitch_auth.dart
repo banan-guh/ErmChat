@@ -249,16 +249,18 @@ class TwitchAuth extends ChangeNotifier {
         if (activeLogin == _kAnonymousLogin) {
           // Explicit anonymous choice: stay logged out, keep the registry.
           _clearActive();
-          debugPrint(
+          logDebug(
             '[account] load anonymous queue=${queuedMs}ms reads=${readMs}ms total=${sw.elapsedMilliseconds}ms',
+            persist: false,
           );
           return;
         }
         var active = (activeLogin != null && activeLogin.isNotEmpty) ? _byLogin(activeLogin) : null;
         active ??= accounts.first;
         _applyAccount(active);
-        debugPrint(
+        logDebug(
           '[account] load queue=${queuedMs}ms reads=${readMs}ms decode+apply=${sw.elapsedMilliseconds - queuedMs - readMs}ms total=${sw.elapsedMilliseconds}ms accounts=${accounts.length}',
+          persist: false,
         );
         return;
       }
@@ -272,7 +274,10 @@ class TwitchAuth extends ChangeNotifier {
           userId = null;
         }
       }
-      debugPrint('[account] load no-accounts queue=${queuedMs}ms reads=${readMs}ms total=${sw.elapsedMilliseconds}ms');
+      logDebug(
+        '[account] load no-accounts queue=${queuedMs}ms reads=${readMs}ms total=${sw.elapsedMilliseconds}ms',
+        persist: false,
+      );
     } finally {
       // A failed read still starts the shell, so the pipeline must not wait
       // on it: every path reports ready and announces the loaded identity.
@@ -395,7 +400,7 @@ class TwitchAuth extends ChangeNotifier {
       // Already active: no writes and no fanout. Still await the queue so
       // earlier saves land before this returns, as before.
       await _storageQueue;
-      debugPrint('[account] switchTo $login already-active queue=${sw.elapsedMilliseconds}ms');
+      logDebug('[account] switchTo $login already-active queue=${sw.elapsedMilliseconds}ms', persist: false);
       return;
     }
     // The UI and pipeline move on the notify below; the save lands after.
@@ -408,7 +413,7 @@ class TwitchAuth extends ChangeNotifier {
     notifyListeners();
     try {
       await Future.wait([_writeKey(_kActiveLogin, login), _deleteKey(_kPendingToken)]);
-      debugPrint('[account] switchTo $login save=${sw.elapsedMilliseconds}ms');
+      logDebug('[account] switchTo $login save=${sw.elapsedMilliseconds}ms', persist: false);
     } catch (e) {
       // A newer switch superseded this one; its own save covers the store.
       if (accessToken != token) {
@@ -476,7 +481,7 @@ class TwitchAuth extends ChangeNotifier {
       await _saveAccounts();
     }
     notifyListeners();
-    debugPrint('[account] removeAccount $login total=${sw.elapsedMilliseconds}ms');
+    logDebug('[account] removeAccount $login total=${sw.elapsedMilliseconds}ms', persist: false);
   }
 
   /// Disconnects the active account, or cancels a pending login.

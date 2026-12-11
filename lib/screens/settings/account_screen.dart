@@ -62,7 +62,7 @@ class _AccountScreenState extends State<AccountScreen> {
     String? login;
     try {
       final user = await _twitchApi.getCurrentUser(auth);
-      debugPrint('[account] resolve current user=${sw.elapsedMilliseconds}ms');
+      logDebug('[account] resolve current user=${sw.elapsedMilliseconds}ms', persist: false);
       // Credential replaced mid-lookup: the answer belongs to another account.
       if (auth.accessToken != tokenAtStart) return;
       login = user?['login'];
@@ -133,7 +133,7 @@ class _AccountScreenState extends State<AccountScreen> {
         logDebug('[Account] web session prepare failed: $e');
       }
     }
-    debugPrint('[account] oauth prepare webview=${sw.elapsedMilliseconds}ms');
+    logDebug('[account] oauth prepare webview=${sw.elapsedMilliseconds}ms', persist: false);
     final token = starter != null
         ? await starter()
         : await TwitchOAuth.startFlow(
@@ -143,7 +143,7 @@ class _AccountScreenState extends State<AccountScreen> {
             forceVerify: !live && saved == null,
             l: l,
           );
-    debugPrint('[account] oauth flow done=${sw.elapsedMilliseconds}ms (includes user time in webview)');
+    logDebug('[account] oauth flow done=${sw.elapsedMilliseconds}ms (includes user time in webview)', persist: false);
     final signedIn = token != null && token.isNotEmpty;
     // A cancelled or failed add hands the jar back to the active account.
     if (adding && !signedIn && starter == null) {
@@ -224,7 +224,7 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<String?> _tokenLogin(String token) async {
     final sw = Stopwatch()..start();
     final v = await _twitchApi.validateToken(widget.twitchAuth, token: token);
-    debugPrint('[account] validate token=${sw.elapsedMilliseconds}ms');
+    logDebug('[account] validate token=${sw.elapsedMilliseconds}ms', persist: false);
     final login = v?.login.trim() ?? '';
     return login.isEmpty ? null : login;
   }
@@ -256,10 +256,10 @@ class _AccountScreenState extends State<AccountScreen> {
     if (target == null) return null;
     try {
       final live = await TwitchLoginPage.captureSession().timeout(const Duration(seconds: 3), onTimeout: () => null);
-      debugPrint('[account] capture session=${sw.elapsedMilliseconds}ms hit=${live != null}');
+      logDebug('[account] capture session=${sw.elapsedMilliseconds}ms hit=${live != null}', persist: false);
       if (live != null) {
         await widget.twitchAuth.setWebCookies(target.login, live);
-        debugPrint('[account] capture save total=${sw.elapsedMilliseconds}ms');
+        logDebug('[account] capture save total=${sw.elapsedMilliseconds}ms', persist: false);
         return live;
       }
     } catch (e) {
