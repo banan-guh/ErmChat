@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart' show FrameTiming, SchedulerBinding;
 import 'package:material_ui/material_ui.dart';
 
 import '../composer/composer_controller.dart';
@@ -168,6 +169,7 @@ class ChannelManager {
     if (index < 0 || index >= names.length) return;
     final channel = names[index];
     if (session.selectedChannel() == channel) return;
+    final sync = Stopwatch()..start();
     unawaited(closePanel());
     var clearedUnread = 0;
     void mutate() {
@@ -192,6 +194,55 @@ class ChannelManager {
     selectedTabIndex.value = index;
     JankLog.note('switch $channel');
     session.focusChannel(channel);
+    _probeSwitchFrames(channel, sync.elapsedMilliseconds);
+  }
+
+  // Debug probe for the frames after a switch: a swipe that misses one frame
+  // should name whether the cost was UI build, raster, or the settle work.
+  // One probe at a time; a newer switch restarts it.
+  void Function(List<FrameTiming>)? _switchTimings;
+  Timer? _switchProbeTimer;
+  int _switchFrames = 0;
+  int _switchMiss16 = 0;
+  int _switchMiss33 = 0;
+  int _switchWorst = 0;
+  int _switchWorstBuild = 0;
+  int _switchWorstRaster = 0;
+
+  void _probeSwitchFrames(String channel, int syncMs) {
+    if (!debugLogEnabled) return;
+    final binding = SchedulerBinding.instance;
+    final old = _switchTimings;
+    if (old != null) binding.removeTimingsCallback(old);
+    _switchProbeTimer?.cancel();
+    _switchFrames = _switchMiss16 = _switchMiss33 = _switchWorst = _switchWorstBuild = _switchWorstRaster = 0;
+    void onTimings(List<FrameTiming> timings) {
+      for (final t in timings) {
+        final span = t.totalSpan.inMilliseconds;
+        final build = t.buildDuration.inMilliseconds;
+        final raster = t.rasterDuration.inMilliseconds;
+        _switchFrames++;
+        if (span > 16) _switchMiss16++;
+        if (span > 33) _switchMiss33++;
+        if (span > _switchWorst) _switchWorst = span;
+        if (build > _switchWorstBuild) _switchWorstBuild = build;
+        if (raster > _switchWorstRaster) _switchWorstRaster = raster;
+      }
+    }
+
+    _switchTimings = onTimings;
+    binding.addTimingsCallback(onTimings);
+    _switchProbeTimer = Timer(const Duration(milliseconds: 1200), () {
+      binding.removeTimingsCallback(onTimings);
+      _switchTimings = null;
+      _switchProbeTimer = null;
+      logDebug(
+        '[switch] $channel sync=${syncMs}ms frames=$_switchFrames '
+        'miss16=$_switchMiss16 miss33=$_switchMiss33 '
+        'worst=${_switchWorst}ms build=$_switchWorstBuild raster=$_switchWorstRaster',
+        persist: false,
+      );
+    });
   }
 
   // Retroactive mention scan: runs once on login.
