@@ -126,10 +126,41 @@ wait_check() {
   tail -n 60 "$log" >&2
   return 1
 }
+# The test run is the long one: meter it from the reporter's progress lines
+# instead of leaving the terminal silent. Not a TTY falls back to plain wait.
+wait_test() {
+  local pid=$1 log=$2 spin='|/-\' i=0 line head count name start=$SECONDS
+  if [[ ! -t 1 ]]; then
+    wait_check "$pid" test "$log"
+    return
+  fi
+  while kill -0 "$pid" 2>/dev/null; do
+    line="$(grep -aE '^[0-9]{2}:[0-9]{2} \+[0-9]+' "$log" 2>/dev/null | tail -1)"
+    if [[ -n $line ]]; then
+      head="${line%%: *}"
+      count="${head##* }"
+      name="${line#*: }"
+      name="${name#*: }"
+      printf '\r\033[Krelease: test %s %3ss %s  %.64s' "${spin:i++%4:1}" "$((SECONDS - start))" "$count" "$name"
+    else
+      printf '\r\033[Krelease: test %s %3ss starting' "${spin:i++%4:1}" "$((SECONDS - start))"
+    fi
+    sleep 0.5
+  done
+  printf '\r\033[K'
+  wait "$pid"
+  if (($? == 0)); then
+    echo "release: test ok"
+    return 0
+  fi
+  echo "release: test failed" >&2
+  tail -n 60 "$log" >&2
+  return 1
+}
 echo "release: waiting for the preflight"
 wait_check "$FORMAT_PID" format "$LOGS/format.log" &&
   wait_check "$ANALYZE_PID" analyze "$LOGS/analyze.log" &&
-  wait_check "$TEST_PID" test "$LOGS/test.log" ||
+  wait_test "$TEST_PID" "$LOGS/test.log" ||
   die "preflight failed; nothing pushed"
 
 ask "Publish $TAG with these notes?" || die "stopped; nothing changed"
