@@ -425,6 +425,7 @@ class MessageBuilder {
           CardBadge(
             url: avatarUrl,
             label: badgeService.resolveChannelDisplayName(sharedChannelId) ?? '',
+            kind: CardBadgeKind.sharedChat,
             circular: true,
           ),
         );
@@ -434,11 +435,16 @@ class MessageBuilder {
       for (final badge in badges) {
         final version = badge.drawn ?? badgeService.resolveBadge(channel, badge.setId, badge.versionId);
         if (version == null) continue;
+        // Archived rows keep their drawn art and title. A definition stored
+        // before the description was kept still borrows today's wording, so
+        // the sheet explains the badge instead of showing a title alone.
+        final live = badge.drawn == null ? null : badgeService.resolveBadge(channel, badge.setId, badge.versionId);
         final months = badge.months;
         (out ??= <CardBadge>[]).add(
           CardBadge(
             url: version.imageUrl,
             label: version.title ?? _humanizeSetId(badge.setId),
+            description: version.description ?? live?.description,
             months: months,
             versionMonths: months == null ? null : int.tryParse(badge.versionId),
           ),
@@ -448,7 +454,7 @@ class MessageBuilder {
     if (userId != null) {
       final tp = thirdPartyBadgeService.resolveBadge(userId);
       if (tp != null) {
-        (out ??= <CardBadge>[]).add(CardBadge(url: tp.url, label: tp.name));
+        (out ??= <CardBadge>[]).add(CardBadge(url: tp.url, label: tp.name, kind: CardBadgeKind.thirdParty));
       }
     }
     return out ?? const <CardBadge>[];

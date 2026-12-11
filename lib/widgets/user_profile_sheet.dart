@@ -22,6 +22,8 @@ import '../util/prefs.dart';
 import '../util/settings.dart';
 import 'app_snack.dart';
 import 'badge_chip.dart';
+import '../services/badge_disk_cache.dart';
+import '../sheets/badge_sheet.dart';
 import 'badge_image.dart';
 import 'mod_view.dart';
 import 'row_gate.dart';
@@ -717,18 +719,32 @@ class UserProfileSheetState extends State<UserProfileSheet> {
       children: [
         for (final badge in badges)
           BadgeChip(
-            label: badge.months != null && badge.months != badge.versionMonths
-                ? context.l10n.badgeSubMonths(badge.label, badge.months!)
-                : badge.label.isNotEmpty
-                ? badge.label
-                : badge.circular
-                ? context.l10n.badgeSharedChat
-                : context.l10n.badgeThirdParty,
+            label: _badgeLabel(badge),
+            onLongPress: () => unawaited(
+              showBadgeSheet(
+                context,
+                url: badge.url,
+                title: _badgeLabel(badge),
+                description: badge.description,
+                kind: badge.kind,
+                circular: badge.circular,
+              ),
+            ),
             child: _cardBadgeImage(badge),
           ),
       ],
     );
   }
+
+  /// Chip label: subscriber months when the tag carries them, a localized
+  /// fallback when the set has no title.
+  String _badgeLabel(CardBadge badge) => badge.months != null && badge.months != badge.versionMonths
+      ? context.l10n.badgeSubMonths(badge.label, badge.months!)
+      : badge.label.isNotEmpty
+      ? badge.label
+      : badge.circular
+      ? context.l10n.badgeSharedChat
+      : context.l10n.badgeThirdParty;
 
   static const _cardBadgeSize = 24.0;
 

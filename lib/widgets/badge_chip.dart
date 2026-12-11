@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 /// A badge that shows its name on tap, with a circular splash.
 class BadgeChip extends StatefulWidget {
-  const BadgeChip({super.key, required this.label, required this.child});
+  const BadgeChip({super.key, required this.label, required this.child, this.onLongPress});
 
   final String label;
   final Widget child;
+
+  /// Opens the badge's details; null keeps the chip tooltip-only.
+  final VoidCallback? onLongPress;
 
   @override
   State<BadgeChip> createState() => _BadgeChipState();
@@ -37,6 +40,7 @@ class _BadgeChipState extends State<BadgeChip> {
               type: MaterialType.transparency,
               child: InkWell(
                 customBorder: const CircleBorder(),
+                onLongPress: widget.onLongPress,
                 onTap: () => _tooltip.currentState?.ensureTooltipVisible(),
               ),
             ),
