@@ -342,7 +342,7 @@ class _PingsScreenState extends ConsumerState<PingsScreen> {
     onTap: () => _edit(r),
   );
 
-  /// Rules of [kind] — and of [type], when one is given — in priority order.
+  /// Rules of [kind] (and of [type], when one is given) in priority order.
   static List<PingRule> _rulesOf(List<PingRule> rules, PingRuleKind kind, {String? type}) => [
     for (final r in rules)
       if (r.kind == kind && (type == null || r.type == type)) r,
