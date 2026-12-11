@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show Color;
 
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/chat_connection_manager.dart';
@@ -143,9 +144,19 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
         onChatMessage: (channel, msg) =>
             ref.read(ttsControllerProvider).handleMessage(channel, msg, ref.read(selectedChannelProvider)),
       ),
+      // The focused 5s stream refresh is only worth a request on an unmetered
+      // connection with the app in front; the 30s batch covers everything else.
+      fastPollAllowed: () {
+        final connectivity = ref.read(connectivityServiceProvider);
+        return WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+            connectivity.isOnline &&
+            !connectivity.isMobile;
+      },
     ),
   );
   ref.read(broadcastWidgetsProvider).onPinRefresh = (channel) => unawaited(manager.syncPin(channel));
+  manager.setFocusedChannel(ref.read(selectedChannelProvider));
+  ref.listen(selectedChannelProvider, (_, next) => manager.setFocusedChannel(next));
   ref.onDispose(manager.dispose);
   return manager;
 });

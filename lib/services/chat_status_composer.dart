@@ -26,6 +26,7 @@ class ChatStatusComposer {
     required this.getMaxMessages,
     this.onStreamSeen,
     this.onStreamEnded,
+    this.fastPollAllowed,
     DateTime Function()? now,
   }) : _now = now ?? clock.now;
 
@@ -41,6 +42,11 @@ class ChatStatusComposer {
 
   /// A broadcast's end, at the last poll that saw it live.
   final void Function(String id, DateTime endedAt)? onStreamEnded;
+
+  /// Whether the focused poll may spend a request right now: unmetered
+  /// connection and the app in the foreground. Evaluated per tick, so a
+  /// network or lifecycle change needs no listener.
+  final bool Function()? fastPollAllowed;
   final DateTime Function() _now;
 
   // Room-mode tags per channel from ROOMSTATE (merged across partial
@@ -55,6 +61,13 @@ class ChatStatusComposer {
   Timer? _chatStatusTimer;
   final _chatStatusChannels = <String>{};
   final _statusGenerations = <String, int>{};
+
+  /// The channel on screen. A stream usually starts while the user sits in
+  /// its chat, where the 30s batch would be the whole wait, so this one gets
+  /// its own cheap refresh. Null when nothing is focused.
+  String? _focusedChannel;
+  Timer? _focusTimer;
+  static const _focusInterval = Duration(seconds: 5);
 
   /// Latest request per channel, so a slower older poll cannot apply.
   final _requestGenerations = <String, int>{};
@@ -77,6 +90,8 @@ class ChatStatusComposer {
     _disposed = true;
     _chatStatusTimer?.cancel();
     _chatStatusTimer = null;
+    _focusTimer?.cancel();
+    _focusTimer = null;
     _chatStatusChannels.clear();
     _statusGenerations.clear();
     _requestGenerations.clear();
@@ -130,6 +145,11 @@ class ChatStatusComposer {
     _chatStatusChannels.remove(channel);
     _statusGenerations.remove(channel);
     _requestGenerations.remove(channel);
+    if (_focusedChannel == channel) {
+      _focusedChannel = null;
+      _focusTimer?.cancel();
+      _focusTimer = null;
+    }
     if (_chatStatusChannels.isEmpty) {
       _chatStatusTimer?.cancel();
       _chatStatusTimer = null;
@@ -147,6 +167,62 @@ class ChatStatusComposer {
   /// Copy of the merged ROOMSTATE tags for a channel (slow, followers-only,
   /// emote-only, subs-only, r9k). Powers the Mod View mode toggles.
   Map<String, String> roomStateTags(String channel) => Map.of(_roomStateTags[channel] ?? const {});
+
+  /// Targeted refresh for one channel. Untracked channels and a missing
+  /// broadcaster id do nothing.
+  Future<void> refreshChannel(String channel) async {
+    if (_disposed) return;
+    final generation = _statusGenerations[channel];
+    if (generation == null) return;
+    final userId = chat.channelFor(channel)?.info.broadcasterId;
+    if (userId == null) return;
+    final auth = twitchAuth;
+    if (!auth.isConfigured) return;
+    final request = ++_nextRequestGeneration;
+    _requestGenerations[channel] = request;
+    Map<String, Map<String, dynamic>> streams;
+    try {
+      streams = await twitchApi.getStreams(auth, [userId]);
+    } catch (e) {
+      logDebug('[ChatConn] refreshChannel failed for $channel: $e');
+      return;
+    }
+    await _applyPolls({userId: (channel, generation, request, streams[userId])});
+  }
+
+  // Applies one batch of Helix results through the shared status and
+  // marker path. Stale entries drop out inside.
+  Future<void> _applyPolls(Map<String, (String, int, int, Map<String, dynamic>?)> polls) async {
+    if (_disposed) return;
+    for (final MapEntry(value: (channel, generation, request, stream)) in polls.entries) {
+      if (!_isLatest(channel, generation, request)) continue;
+      _applyStreamStatus(channel, stream);
+    }
+    await _applyStreamMarkers(polls);
+  }
+
+  /// Focuses the 5s refresh on [channel], the one on screen; null stops it.
+  /// A switch refreshes at once, so the arrival state never waits a tick.
+  void setFocusedChannel(String? channel) {
+    if (_disposed || _focusedChannel == channel) return;
+    _focusedChannel = channel;
+    _focusTimer?.cancel();
+    _focusTimer = null;
+    if (channel == null || !_chatStatusChannels.contains(channel)) return;
+    _focusTimer = Timer.periodic(_focusInterval, (_) => _refreshFocused());
+    _refreshFocused();
+  }
+
+  /// Spends one request only while it can change what is on screen: the
+  /// channel reads offline and the connection is unmetered and foregrounded.
+  /// A live channel's viewer count and end stay on the 30s batch.
+  void _refreshFocused() {
+    final channel = _focusedChannel;
+    if (_disposed || channel == null || !_chatStatusChannels.contains(channel)) return;
+    if (chat.channelFor(channel)?.info.isLive ?? false) return;
+    if (!(fastPollAllowed?.call() ?? false)) return;
+    unawaited(refreshChannel(channel));
+  }
 
   Future<void> fetchAllChatStatus() async {
     if (_disposed) return;
@@ -176,20 +252,17 @@ class ChatStatusComposer {
       return;
     }
     if (_disposed) return;
-    for (final MapEntry(key: channel, value: generation) in generations.entries) {
-      if (!_isLatest(channel, generation, requests[channel]!)) continue;
-      final userId = chat.channelFor(channel)?.info.broadcasterId;
-      _applyStreamStatus(channel, userId != null ? streams[userId] : null);
-    }
     final polls = <String, (String, int, int, Map<String, dynamic>?)>{};
     for (final MapEntry(key: channel, value: generation) in generations.entries) {
       if (!_isLatest(channel, generation, requests[channel]!)) continue;
       final id = chat.channelFor(channel)?.info.broadcasterId;
-      if (id != null) {
+      if (id == null) {
+        _applyStreamStatus(channel, null);
+      } else {
         polls[id] = (channel, generation, requests[channel]!, streams[id]);
       }
     }
-    await _applyStreamMarkers(polls);
+    await _applyPolls(polls);
   }
 
   // Consecutive offline polls per broadcaster. Helix can briefly list a live

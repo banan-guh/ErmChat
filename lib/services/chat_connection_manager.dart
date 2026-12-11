@@ -160,6 +160,7 @@ class ChatConnectionConfig {
     required this.session,
     required this.bridge,
     required this.sinks,
+    this.fastPollAllowed,
   });
 
   final ChatServices services;
@@ -167,6 +168,9 @@ class ChatConnectionConfig {
   final Session session;
   final ChatViewBridge bridge;
   final ChatSinks sinks;
+
+  /// Whether the focused 5s status refresh may spend a request right now.
+  final bool Function()? fastPollAllowed;
 }
 
 class ChatConnectionManager {
@@ -388,6 +392,7 @@ class ChatConnectionManager {
     onStreamEnded: config.sinks.onArchiveStreamEnded,
     onSubscribed: syncPin,
     onIdentityResolved: () => unawaited(Future<void>.microtask(() => connect())),
+    fastPollAllowed: config.fastPollAllowed,
   );
   final _ingestionSubs = <StreamSubscription<void>>[];
 
@@ -478,6 +483,9 @@ class ChatConnectionManager {
     eventSubDecoder.dispose();
     connectionStateNotifier.dispose();
   }
+
+  /// Focuses the 5s stream refresh on the channel on screen; null stops it.
+  void setFocusedChannel(String? channel) => _channelSetup.setFocusedChannel(channel);
 
   void stopChatStatusTimer(String channel) {
     _channelSetup.stopChatStatusTimer(channel);

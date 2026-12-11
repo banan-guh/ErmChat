@@ -54,6 +54,7 @@ class ChatChannelSetup {
     this.onStreamEnded,
     this.onSubscribed,
     this.onIdentityResolved,
+    this.fastPollAllowed,
   });
 
   static int _unboundedMessages() => 1 << 30;
@@ -93,6 +94,9 @@ class ChatChannelSetup {
   /// Fires when late Helix lookup fills an anonymous session.
   final VoidCallback? onIdentityResolved;
 
+  /// Whether the focused 5s status refresh may spend a request right now.
+  final bool Function()? fastPollAllowed;
+
   bool _disposed = false;
   final _httpClient = http.Client();
 
@@ -106,6 +110,7 @@ class ChatChannelSetup {
     getMaxMessages: getMaxMessages,
     onStreamSeen: onStreamSeen,
     onStreamEnded: onStreamEnded,
+    fastPollAllowed: fastPollAllowed,
   );
 
   /// In-flight 7TV ID lookups by Twitch id; concurrent joins share one GET.
@@ -213,6 +218,9 @@ class ChatChannelSetup {
   }
 
   int slowModeSeconds(String channel) => _status.slowModeSeconds(channel);
+
+  /// Focuses the 5s stream refresh on the channel on screen; null stops it.
+  void setFocusedChannel(String? channel) => _status.setFocusedChannel(channel);
 
   void stopChatStatusTimer(String channel) => _status.stopFor(channel);
 

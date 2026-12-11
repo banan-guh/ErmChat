@@ -25,6 +25,7 @@ void main() {
   late List<Completer<http.Response>>? streamRequests;
   late List<Completer<http.Response>>? videoRequests;
   late ChatStatusComposer composer;
+  late bool fastAllowed;
   final archived = <String>[];
 
   ChatStatusComposer build() {
@@ -60,6 +61,7 @@ void main() {
       strings: AppLocalizationsEn.new,
       getMaxMessages: () => 1000,
       now: () => clockNow,
+      fastPollAllowed: () => fastAllowed,
       onStreamSeen: (channel, id, startedAt, title, game) =>
           archived.add('seen $channel $id ${startedAt.toUtc()} $title $game'),
       onStreamEnded: (id, endedAt) => archived.add('ended $id ${endedAt.toUtc()}'),
@@ -107,6 +109,7 @@ void main() {
     streamPolls = 0;
     streamRequests = null;
     videoRequests = null;
+    fastAllowed = true;
     archived.clear();
     composer = build();
   });
@@ -146,6 +149,95 @@ void main() {
       'ended s1 2026-10-13 12:01:30.000Z',
       'seen test s2 2026-10-13 13:00:00.000Z Speedrun Zelda',
     }, reason: 'the archive must get each stream and its end');
+  });
+
+  test('a targeted refresh updates one channel without waiting for the poll', () async {
+    await pumpEventQueue();
+    final pollsAfterJoin = streamPolls;
+    stream = live('s1', '2026-10-13T09:00:00Z');
+    await composer.refreshChannel('test');
+    await pumpEventQueue();
+    expect(streamPolls, pollsAfterJoin + 1, reason: 'the event drove one targeted request');
+    expect(rows(), ['sys_stream:s1:start|Stream: Speedrun - Zelda']);
+    expect(chat.channelFor('test')!.info.isLive, isTrue);
+  });
+
+  test('refreshChannel ignores untracked channels', () async {
+    await pumpEventQueue();
+    final pollsAfterJoin = streamPolls;
+    stream = live('s1', '2026-10-13T09:00:00Z');
+    await composer.refreshChannel('other');
+    await pumpEventQueue();
+    expect(streamPolls, pollsAfterJoin, reason: 'an untracked channel makes no request');
+    expect(rows(), isEmpty);
+  });
+
+  test('the focused channel refreshes every 5s while offline and allowed', () {
+    fakeAsync((async) {
+      // Built inside the fake zone so the join fetch and the timers share it.
+      restart();
+      async.flushMicrotasks();
+      final base = streamPolls;
+      composer.setFocusedChannel('test');
+      async.flushMicrotasks();
+      expect(streamPolls, base + 1, reason: 'focusing refreshes at once');
+
+      async.elapse(const Duration(seconds: 5));
+      async.flushMicrotasks();
+      expect(streamPolls, base + 2, reason: 'an offline focused channel polls every 5s');
+      async.elapse(const Duration(seconds: 5));
+      async.flushMicrotasks();
+      expect(streamPolls, base + 3);
+    });
+  });
+
+  test('the focused refresh waits for an unmetered foreground app', () {
+    fakeAsync((async) {
+      fastAllowed = false;
+      restart();
+      async.flushMicrotasks();
+      final base = streamPolls;
+      composer.setFocusedChannel('test');
+      async.flushMicrotasks();
+      expect(streamPolls, base, reason: 'a metered or backgrounded app spends nothing');
+      async.elapse(const Duration(seconds: 10));
+      async.flushMicrotasks();
+      expect(streamPolls, base);
+
+      fastAllowed = true;
+      async.elapse(const Duration(seconds: 5));
+      async.flushMicrotasks();
+      expect(streamPolls, base + 1, reason: 'the next tick spends a request once allowed');
+    });
+  });
+
+  test('a live focused channel stays on the 30s batch', () {
+    fakeAsync((async) {
+      stream = live('s1', '2026-10-13T09:00:00Z');
+      restart();
+      async.flushMicrotasks();
+      final base = streamPolls;
+      composer.setFocusedChannel('test');
+      async.flushMicrotasks();
+      expect(streamPolls, base, reason: 'the start marker is already in');
+      async.elapse(const Duration(seconds: 5));
+      async.flushMicrotasks();
+      expect(streamPolls, base, reason: 'a live channel waits for the batch');
+    });
+  });
+
+  test('moving focus away stops the 5s refresh', () {
+    fakeAsync((async) {
+      restart();
+      async.flushMicrotasks();
+      composer.setFocusedChannel('test');
+      async.flushMicrotasks();
+      final afterFocus = streamPolls;
+      composer.setFocusedChannel(null);
+      async.elapse(const Duration(seconds: 10));
+      async.flushMicrotasks();
+      expect(streamPolls, afterFocus, reason: 'an unfocused composer spends nothing');
+    });
   });
 
   test('the splash refreshes viewers and elapsed time every 30s', () {
