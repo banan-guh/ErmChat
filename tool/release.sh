@@ -205,7 +205,13 @@ for abi in 1 2 3; do
     > "fastlane/metadata/android/en-US/changelogs/$((NEXT_BUILD * 10 + abi)).txt"
 done
 git add -A fastlane/metadata/android/en-US/changelogs
-git commit -q -m "chore: add f-droid changelogs"
+# Re-cutting the same build after a rollback regenerates identical files;
+# an empty commit would abort the script before the version bump.
+if git diff --cached --quiet; then
+  echo "release: f-droid changelogs already current"
+else
+  git commit -q -m "chore: add f-droid changelogs"
+fi
 sed -i -E "s/^version:.*/version: $VERSION+$NEXT_BUILD/" pubspec.yaml
 git commit -q -am "Version $TAG"
 # Local main must fast-forward before anything is pushed, so a stale branch
