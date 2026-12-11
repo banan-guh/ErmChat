@@ -48,6 +48,8 @@ class _SpamConn with _Unimplemented implements ChatConnectionManager {
   late final ChatSender sender;
   final delays = <Duration>[];
   final sent = <String>[];
+  final sentChannels = <String>[];
+  final sentReplyTo = <String?>[];
   int delayCalls = 0;
 
   @override
@@ -65,6 +67,8 @@ class _SpamConn with _Unimplemented implements ChatConnectionManager {
   @override
   Future<void> doSendMessage(String text, String channel, {TwitchMessage? replyTo}) async {
     sent.add(text);
+    sentChannels.add(channel);
+    sentReplyTo.add(replyTo?.messageId);
   }
 
   @override
@@ -83,6 +87,10 @@ class _SpamConn with _Unimplemented implements ChatConnectionManager {
 ({ComposerController composer, _SpamConn conn}) _spamComposer(
   Map<String, String> macros, {
   List<Duration> delays = const [],
+  OverlayPanel panel = OverlayPanel.closed,
+  int threadsTab = 0,
+  TwitchMessage? Function()? threadRoot,
+  List<TwitchMessage> Function()? threadMessages,
 }) {
   final session = Session()..seed('viewer');
   final auth = TwitchAuth()..accessToken = 'test-token';
@@ -102,15 +110,15 @@ class _SpamConn with _Unimplemented implements ChatConnectionManager {
     getSelectedChannel: () => 'test',
     isWhispersTabActive: () => false,
     whisperTarget: () => null,
-    activePanel: () => OverlayPanel.closed,
-    threadsTabIndex: () => 0,
-    openThreadRoot: () => null,
+    activePanel: () => panel,
+    threadsTabIndex: () => threadsTab,
+    openThreadRoot: threadRoot ?? () => null,
     replyToRoot: () => false,
     preferEmotesFirst: () => false,
     sendSwipeMenu: () => false,
     spamIntervalMs: () => 1000,
     spamIntervalModMs: () => 1000,
-    computeThreadMessages: () => const [],
+    computeThreadMessages: threadMessages ?? () => const [],
     channelChatReady: () => true,
     replayingVod: () => false,
     showNotice: (_) {},
@@ -171,6 +179,84 @@ void main() {
     expect(spam.conn.sent, ['hello']);
     expect(spam.conn.delayCalls, 3, reason: 'a zero delay re-armed the repeat timer');
     spam.composer.dispose();
+  });
+
+  testWidgets('spam in an open thread replies inside the thread', (tester) async {
+    final root = TwitchMessage(login: 'op', text: 'root', channel: 'test', messageId: 'root1');
+    final reply = TwitchMessage(login: 'fan', text: 'first', channel: 'test', messageId: 'm2');
+    final spam = _spamComposer(
+      {},
+      delays: [Duration.zero, Duration.zero, const Duration(seconds: 1), Duration.zero, Duration.zero],
+      panel: OverlayPanel.thread,
+      threadRoot: () => root,
+      threadMessages: () => [reply, root],
+    );
+    spam.composer.messageController.text = 'hi';
+    spam.composer.startSpam();
+    await tester.pump(const Duration(seconds: 5));
+    expect(spam.conn.sent, ['hi', 'hi']);
+    expect(spam.conn.sentChannels, ['test', 'test'], reason: 'repeats stay in the thread channel, not main chat');
+    expect(spam.conn.sentReplyTo, ['m2', 'm2'], reason: 'each repeat targets the latest thread row like a manual send');
+    spam.composer.dispose();
+  });
+
+  testWidgets('spam stops when the open thread changes', (tester) async {
+    TwitchMessage? root = TwitchMessage(login: 'op', text: 'root', channel: 'test', messageId: 'root1');
+    final spam = _spamComposer(
+      {},
+      delays: [Duration.zero, const Duration(seconds: 1), const Duration(seconds: 1)],
+      panel: OverlayPanel.thread,
+      threadRoot: () => root,
+      threadMessages: () => [?root],
+    );
+    spam.composer.messageController.text = 'hi';
+    spam.composer.startSpam();
+    await tester.pump();
+    root = TwitchMessage(login: 'op', text: 'other', channel: 'test', messageId: 'root2');
+    await tester.pump(const Duration(seconds: 2));
+    expect(spam.conn.sent, isEmpty, reason: 'the thread changed before the repeat fired');
+    await tester.pump(const Duration(seconds: 5));
+    expect(spam.conn.sent, isEmpty, reason: 'the loop stopped instead of following into the new thread');
+    spam.composer.dispose();
+  });
+
+  testWidgets('spam stops when the open thread closes', (tester) async {
+    TwitchMessage? root = TwitchMessage(login: 'op', text: 'root', channel: 'test', messageId: 'root1');
+    final spam = _spamComposer(
+      {},
+      delays: [Duration.zero, const Duration(seconds: 1), const Duration(seconds: 1)],
+      panel: OverlayPanel.thread,
+      threadRoot: () => root,
+      threadMessages: () => [?root],
+    );
+    spam.composer.messageController.text = 'hi';
+    spam.composer.startSpam();
+    await tester.pump();
+    root = null;
+    await tester.pump(const Duration(seconds: 2));
+    expect(spam.conn.sent, isEmpty, reason: 'the thread closed before the repeat fired');
+    await tester.pump(const Duration(seconds: 5));
+    expect(spam.conn.sent, isEmpty, reason: 'a closed thread leaves no repeat timer behind');
+    spam.composer.dispose();
+  });
+
+  testWidgets('spam stays off under the other panels', (tester) async {
+    final root = TwitchMessage(login: 'op', text: 'root', channel: 'test', messageId: 'root1');
+    final gated = [
+      (OverlayPanel.mentions, 0, null),
+      (OverlayPanel.modView, 0, null),
+      (OverlayPanel.thread, 1, root),
+      (OverlayPanel.thread, 0, null),
+    ];
+    for (final (panel, tab, thread) in gated) {
+      final spam = _spamComposer({}, delays: [Duration.zero], panel: panel, threadsTab: tab, threadRoot: () => thread);
+      spam.composer.messageController.text = 'hi';
+      spam.composer.startSpam();
+      await tester.pump(const Duration(seconds: 2));
+      expect(spam.conn.sent, isEmpty, reason: '$panel must not start spam');
+      expect(spam.conn.delayCalls, 0, reason: '$panel must not arm the repeat timer');
+      spam.composer.dispose();
+    }
   });
 
   test('sent history keeps newest first, collapses repeats, and caps', () {

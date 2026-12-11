@@ -137,6 +137,11 @@ class ComposerController {
   String? _spamText;
   String? _spamChannel;
 
+  // Thread context snapshotted at spam start, so a changed or closed
+  // thread stops the loop instead of sending to the wrong place.
+  String? _spamThreadRootId;
+  String? _spamTargetChannel;
+
   String? get selectedChannel => getSelectedChannel();
 
   void dispose() {
@@ -369,7 +374,11 @@ class ComposerController {
     }
   }
 
-  bool get _canSpam => enabled && activePanel() == OverlayPanel.closed && !isWhispersTabActive();
+  bool get _canSpam {
+    if (!enabled || isWhispersTabActive()) return false;
+    if (activePanel() == OverlayPanel.closed) return true;
+    return activePanel() == OverlayPanel.thread && threadsTabIndex() == 0 && openThreadRoot() != null;
+  }
 
   /// Re-sends the field's text, or the last sent text when the field is
   /// empty, to the selected channel at the pace Twitch accepts, until
@@ -381,10 +390,14 @@ class ComposerController {
     final text = typed.isNotEmpty ? typed : _lastSentText;
     if (channel == null || text == null || text.isEmpty) return;
     if (chatConn.isCommandText(text)) return;
+    final threadRoot = activePanel() == OverlayPanel.thread ? openThreadRoot() : null;
+    final target = threadRoot?.channel ?? channel;
     _spamText = text;
     _spamChannel = channel;
+    _spamThreadRootId = threadRoot == null ? null : (threadRoot.replyThreadRootId ?? threadRoot.messageId);
+    _spamTargetChannel = target;
     _spamTimer = Timer(
-      chatConn.repeatDelay(channel, gap: _gapOf(spamIntervalMs()), privilegedGap: _gapOf(spamIntervalModMs())),
+      chatConn.repeatDelay(target, gap: _gapOf(spamIntervalMs()), privilegedGap: _gapOf(spamIntervalModMs())),
       _spamTick,
     );
   }
@@ -397,14 +410,23 @@ class ComposerController {
       stopSpam();
       return;
     }
+    // Thread spam follows one thread only. A closed or switched thread
+    // stops the loop, and a thread opened mid main-chat spam does too.
+    final threadRoot = activePanel() == OverlayPanel.thread ? openThreadRoot() : null;
+    final threadKey = threadRoot == null ? null : (threadRoot.replyThreadRootId ?? threadRoot.messageId);
+    if (threadKey != _spamThreadRootId) {
+      stopSpam();
+      return;
+    }
     // A macro edited mid-spam can turn the text into a command.
     if (chatConn.isCommandText(text)) {
       stopSpam();
       return;
     }
     // The pace can tighten after scheduling (slow mode, a send elsewhere).
+    final target = _spamTargetChannel ?? channel;
     final wait = chatConn.repeatDelay(
-      channel,
+      target,
       gap: _gapOf(spamIntervalMs()),
       privilegedGap: _gapOf(spamIntervalModMs()),
     );
@@ -417,12 +439,25 @@ class ComposerController {
       autocompleteRevert.clear();
       messageController.clear();
     }
-    chatConn.doSendMessage(text, channel);
+    if (threadRoot != null) {
+      chatConn.doSendMessage(
+        text,
+        target,
+        replyTo: threadReplyTarget(
+          threadMsgs: computeThreadMessages(),
+          rootId: threadRoot.replyThreadRootId ?? threadRoot.messageId,
+          replyToRoot: replyToRoot(),
+          channel: target,
+        ),
+      );
+    } else {
+      chatConn.doSendMessage(text, channel);
+    }
     Haptics.major();
     // A send that never reached the wire (write socket down) leaves the pace
     // at zero, so re-arming at once would spin.
     final next = chatConn.repeatDelay(
-      channel,
+      target,
       gap: _gapOf(spamIntervalMs()),
       privilegedGap: _gapOf(spamIntervalModMs()),
     );
@@ -438,6 +473,8 @@ class ComposerController {
     _spamTimer = null;
     _spamText = null;
     _spamChannel = null;
+    _spamThreadRootId = null;
+    _spamTargetChannel = null;
   }
 
   // Long-press send recalls the last sent text for quick re-send/edit.
