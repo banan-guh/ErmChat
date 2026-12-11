@@ -1,5 +1,3 @@
-- fix emote freeze
-- optimize emote performance
-- fixed archive regression
-- added theme icon color / monochrome
-- general ux fixes
+- reduced memory
+- revamp ios keyboard triggers
+- add legal stuff in about
