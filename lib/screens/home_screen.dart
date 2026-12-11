@@ -1995,6 +1995,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       text: newText,
       selection: TextSelection.collapsed(offset: insertAt + text.length),
     );
+    // Pasting is composing: the keyboard belongs with the inserted text.
+    _composer.focus();
   }
 
   void _addChannelDialog() {
