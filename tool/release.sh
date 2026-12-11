@@ -106,7 +106,7 @@ echo "release: format, analyze and test are running in the background"
 FORMAT_PID=$!
 flutter analyze > "$LOGS/analyze.log" 2>&1 &
 ANALYZE_PID=$!
-tool/serialized_test.sh -- > "$LOGS/test.log" 2>&1 &
+flutter test > "$LOGS/test.log" 2>&1 &
 TEST_PID=$!
 
 "${EDITOR:-nano}" "$NOTES"
