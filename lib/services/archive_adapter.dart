@@ -275,7 +275,11 @@ class ArchiveAdapter {
     }
     return [
       for (final (setId, versionId, key) in _partsOf(combo))
-        MessageBadge(setId: setId, versionId: versionId, drawn: versions[key]),
+        MessageBadge(
+          setId: BadgeStringIntern.internSet(setId),
+          versionId: BadgeStringIntern.internVersion(versionId),
+          drawn: versions[key],
+        ),
     ];
   }
 
@@ -285,7 +289,13 @@ class ArchiveAdapter {
     final out = <(String, String, String)>[];
     for (final part in combo.split(',')) {
       final slash = part.indexOf('/');
-      if (slash >= 0) out.add((part.substring(0, slash), part.substring(slash + 1), part));
+      if (slash >= 0) {
+        out.add((
+          BadgeStringIntern.internSet(part.substring(0, slash)),
+          BadgeStringIntern.internVersion(part.substring(slash + 1)),
+          part,
+        ));
+      }
     }
     return _badgeParts[combo] = out;
   }
@@ -296,7 +306,11 @@ class ArchiveAdapter {
       final slash = combo.indexOf('/');
       if (slash < 0) return const [];
       return [
-        MessageBadge(setId: combo.substring(0, slash), versionId: combo.substring(slash + 1), drawn: versions?[combo]),
+        MessageBadge(
+          setId: BadgeStringIntern.internSet(combo.substring(0, slash)),
+          versionId: BadgeStringIntern.internVersion(combo.substring(slash + 1)),
+          drawn: versions?[combo],
+        ),
       ];
     }
     final out = <MessageBadge>[];
@@ -304,7 +318,11 @@ class ArchiveAdapter {
       final slash = part.indexOf('/');
       if (slash < 0) continue;
       out.add(
-        MessageBadge(setId: part.substring(0, slash), versionId: part.substring(slash + 1), drawn: versions?[part]),
+        MessageBadge(
+          setId: BadgeStringIntern.internSet(part.substring(0, slash)),
+          versionId: BadgeStringIntern.internVersion(part.substring(slash + 1)),
+          drawn: versions?[part],
+        ),
       );
     }
     return out;

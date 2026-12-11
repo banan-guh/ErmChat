@@ -319,8 +319,8 @@ class TwitchMessage {
         ?.whereType<Map>()
         .map(
           (e) => MessageBadge(
-            setId: e['setId'] as String? ?? '',
-            versionId: e['versionId'] as String? ?? '',
+            setId: BadgeStringIntern.internSet(e['setId'] as String? ?? ''),
+            versionId: BadgeStringIntern.internVersion(e['versionId'] as String? ?? ''),
             months: (e['months'] as num?)?.toInt(),
             drawn: e['drawn'] is Map ? BadgeVersion.fromJson(Map<String, dynamic>.from(e['drawn'] as Map)) : null,
           ),

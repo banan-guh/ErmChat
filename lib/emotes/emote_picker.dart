@@ -33,9 +33,9 @@ class EmotePicker {
   };
 
   static EmoteScale? scaleOf(Emote emote, String url) {
-    for (final entry in emote.scales.entries) {
-      if (entry.value == url) return entry.key;
-    }
+    if (emote.urlFor(EmoteScale.small) == url) return EmoteScale.small;
+    if (emote.urlFor(EmoteScale.medium) == url) return EmoteScale.medium;
+    if (emote.urlFor(EmoteScale.large) == url) return EmoteScale.large;
     return null;
   }
 

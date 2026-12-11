@@ -195,7 +195,11 @@ class TwitchBadgeService {
           final id = vMap['id'] as String?;
           final imageUrl = (vMap['image_url_4x'] ?? vMap['image_url_2x'] ?? vMap['image_url_1x']) as String?;
           if (id == null || imageUrl == null) continue;
-          versions[id] = BadgeVersion(imageUrl: imageUrl, title: vMap['title'] as String?);
+          versions[id] = BadgeVersion(
+            imageUrl: imageUrl,
+            title: vMap['title'] as String?,
+            description: vMap['description'] as String?,
+          );
         }
         if (versions.isNotEmpty) {
           sets[setId] = BadgeSet(versions: versions);

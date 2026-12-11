@@ -912,7 +912,25 @@ void main() {
         'scope': 'global',
       };
       final restored = Emote.fromJson(legacy);
-      expect(restored.scales, isEmpty);
+      expect(restored.scaleUrls, isEmpty);
+    });
+
+    test('legacy scales map loads and new shape round-trips', () {
+      final legacy = Emote.fromJson({
+        'id': 'legacy-scales',
+        'code': 'Legacy',
+        'meta': {'type': 'bttv'},
+        'scales': {'small': 'https://example.com/1x.png', 'medium': 'https://example.com/2x.png'},
+      });
+      expect(legacy.smallUrl, 'https://example.com/1x.png');
+      expect(legacy.mediumUrl, 'https://example.com/2x.png');
+      expect(legacy.largeUrl, isNull);
+      final written = legacy.toJson();
+      expect(written.containsKey('scales'), isFalse);
+      expect(written['smallUrl'], 'https://example.com/1x.png');
+      final reread = Emote.fromJson(written);
+      expect(reread.smallUrl, legacy.smallUrl, reason: 'cached emotes must keep their urls');
+      expect(reread.mediumUrl, legacy.mediumUrl, reason: 'cached emotes must keep their urls');
     });
   });
 
@@ -921,7 +939,7 @@ void main() {
       id: id,
       code: code,
       meta: const SevenTvMeta(),
-      scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+      mediumUrl: 'https://example.com/$id.png',
       scope: EmoteScope.channel,
     );
 
@@ -1079,7 +1097,7 @@ void main() {
       id: id,
       code: code,
       meta: const SevenTvMeta(),
-      scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+      mediumUrl: 'https://example.com/$id.png',
       scope: EmoteScope.channel,
     );
 
@@ -1240,7 +1258,7 @@ void main() {
       id: id,
       code: code,
       meta: const SevenTvMeta(),
-      scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+      mediumUrl: 'https://example.com/$id.png',
       scope: EmoteScope.channel,
     );
 
@@ -1283,7 +1301,7 @@ void main() {
       id: id,
       code: code,
       meta: const SevenTvMeta(),
-      scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+      mediumUrl: 'https://example.com/$id.png',
       scope: EmoteScope.channel,
     );
 
@@ -1353,7 +1371,7 @@ void main() {
         id: 'bt',
         code: 'BttvThing',
         meta: const BttvMeta(),
-        scales: {EmoteScale.medium: 'https://example.com/bt.png'},
+        mediumUrl: 'https://example.com/bt.png',
         scope: EmoteScope.channel,
       );
       EmoteMetaStore.I.reset();
@@ -1442,7 +1460,7 @@ void main() {
       id: id,
       code: code,
       meta: const SevenTvMeta(),
-      scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+      mediumUrl: 'https://example.com/$id.png',
       scope: EmoteScope.channel,
     );
 
@@ -1536,7 +1554,7 @@ void main() {
       id: id,
       code: code,
       meta: const SevenTvMeta(),
-      scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+      mediumUrl: 'https://example.com/$id.png',
       scope: EmoteScope.channel,
     );
 
@@ -1593,7 +1611,7 @@ void main() {
       id: id,
       code: code,
       meta: const SevenTvMeta(),
-      scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+      mediumUrl: 'https://example.com/$id.png',
       scope: EmoteScope.channel,
     );
 
@@ -1686,7 +1704,7 @@ void main() {
       id: id,
       code: code,
       meta: const SevenTvMeta(),
-      scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+      mediumUrl: 'https://example.com/$id.png',
       scope: EmoteScope.channel,
     );
 
@@ -2330,12 +2348,7 @@ void main() {
 
     List<Emote> makeEmotes(int count) => [
       for (var i = 0; i < count; i++)
-        Emote(
-          id: 'e$i',
-          code: 'E$i',
-          scales: {EmoteScale.medium: 'https://example.com/e$i.png'},
-          meta: const BttvMeta(),
-        ),
+        Emote(id: 'e$i', code: 'E$i', mediumUrl: 'https://example.com/e$i.png', meta: const BttvMeta()),
     ];
 
     test('usage registry records views and persists across instances', () async {
@@ -2432,10 +2445,8 @@ void main() {
       final emote = Emote(
         id: 'low',
         code: 'LOW',
-        scales: {
-          EmoteScale.small: 'https://example.com/small.png',
-          EmoteScale.medium: 'https://example.com/medium.png',
-        },
+        smallUrl: 'https://example.com/small.png',
+        mediumUrl: 'https://example.com/medium.png',
         meta: const BttvMeta(),
       );
       manager.markEmoteViewed(emote);
@@ -2460,7 +2471,9 @@ void main() {
       final emote = Emote(
         id: 'sync',
         code: 'SYNC',
-        scales: {EmoteScale.small: small, EmoteScale.medium: medium, EmoteScale.large: large},
+        smallUrl: small,
+        mediumUrl: medium,
+        largeUrl: large,
         meta: const BttvMeta(),
       );
       for (final url in [medium, large, small]) {
@@ -2551,7 +2564,7 @@ void main() {
             id: 'e1',
             code: 'E1',
             meta: const SevenTvMeta(),
-            scales: {EmoteScale.medium: 'https://example.com/e1.png'},
+            mediumUrl: 'https://example.com/e1.png',
             scope: EmoteScope.channel,
           ),
         ],
@@ -2810,7 +2823,7 @@ void main() {
         id: '9',
         code: 'ffzX',
         meta: const FfzMeta(effects: FfzEffect.hidden | FfzEffect.flipX),
-        scales: const {EmoteScale.small: 'https://cdn.frankerfacez.com/9/1'},
+        smallUrl: 'https://cdn.frankerfacez.com/9/1',
         isZeroWidth: true,
       );
       final emotes = _makeEmotes({'Kappa': makeTestEmote(id: '1', code: 'Kappa'), 'ffzX': ffzX});
@@ -3791,7 +3804,7 @@ void main() {
         id: '1',
         code: 'ffzX',
         meta: FfzMeta(effects: effects),
-        scales: const {EmoteScale.small: 'https://cdn.frankerfacez.com/1/1'},
+        smallUrl: 'https://cdn.frankerfacez.com/1/1',
         isZeroWidth: true,
       );
       await EmoteMetaStore.I.write(
@@ -3831,7 +3844,7 @@ void main() {
         id: '1',
         code: 'wide',
         meta: meta,
-        scales: const {EmoteScale.small: 'https://cdn.betterttv.net/emote/1/1x'},
+        smallUrl: 'https://cdn.betterttv.net/emote/1/1x',
         scope: EmoteScope.channel,
       );
       await EmoteMetaStore.I.write(

@@ -18,7 +18,7 @@ Emote _emote(
     EmoteType.ffz => const FfzMeta(),
     EmoteType.sevenTv => SevenTvMeta(unlisted: unlisted, personalUse: personalUse),
   },
-  scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+  mediumUrl: 'https://example.com/$id.png',
   scope: scope,
 );
 
@@ -89,7 +89,7 @@ void main() {
         id: 'old',
         code: 'PrimePride',
         meta: const TwitchMeta(kind: TwitchEmoteKind.standard),
-        scales: const {EmoteScale.medium: 'https://example.com/unlock.png'},
+        mediumUrl: 'https://example.com/unlock.png',
       );
 
       final lookup = mergeEmoteLookup(global: global, accountUnlocks: [unlock]);

@@ -275,8 +275,15 @@ class TwitchEmoteSets {
             Emote(
               id: e.id,
               code: e.code,
-              meta: TwitchMeta(kind: meta.kind, subTier: meta.subTier, ownerChannel: ownerLogin, ownerId: entry.key),
-              scales: e.scales,
+              meta: TwitchMeta(
+                kind: meta.kind,
+                subTier: meta.subTier,
+                ownerChannel: EmoteStringIntern.internOrNull(ownerLogin),
+                ownerId: entry.key,
+              ),
+              smallUrl: e.smallUrl,
+              mediumUrl: e.mediumUrl,
+              largeUrl: e.largeUrl,
               isAnimated: e.isAnimated,
               isZeroWidth: e.isZeroWidth,
               scope: e.scope,

@@ -544,12 +544,7 @@ void main() {
       ..emotesPartial = partial;
 
     EmoteToken token(String id, String code, int start) => EmoteToken(
-      emote: Emote(
-        id: id,
-        code: code,
-        meta: const SevenTvMeta(),
-        scales: {EmoteScale.medium: 'https://example.com/$id.png'},
-      ),
+      emote: Emote(id: id, code: code, meta: const SevenTvMeta(), mediumUrl: 'https://example.com/$id.png'),
       text: code,
       start: start,
       end: start + code.length,

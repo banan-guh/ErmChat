@@ -644,7 +644,7 @@ void main() {
       id: '01F6',
       code: code,
       meta: SevenTvMeta(baseName: 'catJAM', aspectRatio: aspect),
-      scales: {EmoteScale.large: 'https://cdn.7tv.app/emote/01F6/4x.webp'},
+      largeUrl: 'https://cdn.7tv.app/emote/01F6/4x.webp',
       scope: personal ? EmoteScope.personal : EmoteScope.channel,
       isAnimated: true,
     );
@@ -659,9 +659,7 @@ void main() {
     )..emoteTokens = tokens ?? const [];
     EmoteToken tok(Emote e, int start) => EmoteToken(emote: e, text: e.code, start: start, end: start + e.code.length);
     final sets = SetHistory(Future.value(store));
-    await sets.observeEmotes('', EmoteType.sevenTv, [
-      Emote(id: 'g', code: 'EZ', meta: const SevenTvMeta(), scales: const {}),
-    ], at: at(0));
+    await sets.observeEmotes('', EmoteType.sevenTv, [Emote(id: 'g', code: 'EZ', meta: const SevenTvMeta())], at: at(0));
     await sets.observeEmotes(_channel, EmoteType.sevenTv, [cat('catJAM', aspect: 1.5)], at: at(1));
     // The channel renames the alias.
     await sets.observeEmotes(_channel, EmoteType.sevenTv, [cat('vibe')], at: at(3));
@@ -2003,7 +2001,7 @@ void main() {
   test('set history records fetches, live changes and badges', () async {
     final store = await _open(_newPath());
     final archive = SetHistory(Future.value(store));
-    Emote seven(String id, String code) => Emote(id: id, code: code, meta: const SevenTvMeta(), scales: const {});
+    Emote seven(String id, String code) => Emote(id: id, code: code, meta: const SevenTvMeta());
     final a = seven('1', 'catJAM');
     final b = seven('2', 'PogU');
     final c = seven('3', 'Clap');
@@ -2055,7 +2053,7 @@ void main() {
 
   test('observation pruning keeps the newest full snapshot', () async {
     final store = await _open(_newPath(), now: () => _t0);
-    Emote seven(String id, String code) => Emote(id: id, code: code, meta: const SevenTvMeta(), scales: const {});
+    Emote seven(String id, String code) => Emote(id: id, code: code, meta: const SevenTvMeta());
     final cat = seven('1', 'catJAM');
     final pogs = seven('2', 'PogU');
     final clap = seven('3', 'Clap');

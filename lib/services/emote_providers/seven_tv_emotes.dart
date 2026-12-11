@@ -168,7 +168,9 @@ class SevenTvEmoteProvider {
       final baseUrl = host['files'] as List<dynamic>?;
       if (baseUrl == null || baseUrl.isEmpty) continue;
 
-      final scales = <EmoteScale, String>{};
+      String? smallUrl;
+      String? mediumUrl;
+      String? largeUrl;
       bool isAnimated = false;
       double relativeScale = 1.0;
       double aspectRatio = 1.0;
@@ -183,14 +185,14 @@ class SevenTvEmoteProvider {
         final multiplierStr = name.split('x').first;
         final multiplier = int.tryParse(multiplierStr);
         if (multiplierStr == '1') {
-          scales.putIfAbsent(EmoteScale.small, () => fullUrl);
+          smallUrl ??= fullUrl;
         } else if (multiplierStr == '2') {
-          scales.putIfAbsent(EmoteScale.medium, () => fullUrl);
+          mediumUrl ??= fullUrl;
         } else if (multiplierStr == '3') {
           // 3x backs large only until a 4x file replaces it.
-          scales.putIfAbsent(EmoteScale.large, () => fullUrl);
+          largeUrl ??= fullUrl;
         } else if (multiplierStr == '4') {
-          scales[EmoteScale.large] = fullUrl;
+          largeUrl = fullUrl;
         }
         // Static emotes are WEBP too; only the payload flag marks animation.
         isAnimated = data['animated'] == true;
@@ -205,7 +207,7 @@ class SevenTvEmoteProvider {
           aspectRatio = fileWidth / fileHeight;
         }
       }
-      if (scales.isEmpty) continue;
+      if (smallUrl == null && mediumUrl == null && largeUrl == null) continue;
 
       bool isZeroWidth = false;
       final flags = data['flags'];
@@ -229,19 +231,24 @@ class SevenTvEmoteProvider {
 
       final timestamp = item['timestamp'];
 
+      // One stored URL, the rest derive from its scale token. A set without
+      // a 4x file keeps its 3x large, since the derived 4x would not exist.
+      final urls = Emote.compactUrls(EmoteType.sevenTv, smallUrl, mediumUrl, largeUrl);
       emotes.add(
         Emote(
           id: id,
           code: name,
           meta: SevenTvMeta(
-            creator: ownerName,
+            creator: EmoteStringIntern.internOrNull(ownerName),
             baseName: baseName != null && baseName != name ? baseName : null,
             unlisted: listed is bool && !listed,
             personalUse: personalUse,
             relativeScale: relativeScale,
             aspectRatio: aspectRatio,
           ),
-          scales: scales,
+          smallUrl: urls.$1,
+          mediumUrl: urls.$2,
+          largeUrl: urls.$3,
           isAnimated: isAnimated,
           createdAtMs: timestamp is num ? timestamp.toInt() : null,
           scope: personal

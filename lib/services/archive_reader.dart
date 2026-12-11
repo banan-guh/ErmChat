@@ -9,6 +9,7 @@ import '../archive/archive_row.dart';
 import '../archive/archive_users.dart';
 import '../archive/archive_words.dart';
 import '../emotes/emote.dart';
+import '../emotes/emote_canon.dart';
 import '../models/twitch_message.dart';
 import '../util/chat_search.dart';
 import '../util/history_timeline.dart';
@@ -547,7 +548,10 @@ class ArchiveReader {
     final store = (await _store)!;
     for (final MapEntry(:key, :value) in (await store.emoteDefs(channel, missing)).entries) {
       try {
-        cache[key] = Emote.fromJson(jsonDecode(value) as Map<String, dynamic>);
+        final parsed = Emote.fromJson(jsonDecode(value) as Map<String, dynamic>);
+        // Reuse the live definition when it matches. A miss keeps the
+        // stored one without touching the canon, so rows keep their own art.
+        cache[key] = EmoteCanon.find(parsed) ?? parsed;
       } on Object catch (e) {
         logDebug('[ArchiveReader] bad emote def $key: $e');
       }

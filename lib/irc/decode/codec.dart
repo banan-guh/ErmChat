@@ -159,8 +159,8 @@ List<MessageBadge>? parseIrcBadges(String? badgesTag, {String? infoTag}) {
   for (final entry in badgesTag.split(',')) {
     final slashIdx = entry.indexOf('/');
     if (slashIdx == -1) continue;
-    final setId = entry.substring(0, slashIdx);
-    final versionId = entry.substring(slashIdx + 1);
+    final setId = BadgeStringIntern.internSet(entry.substring(0, slashIdx));
+    final versionId = BadgeStringIntern.internVersion(entry.substring(slashIdx + 1));
     if (setId.isNotEmpty && versionId.isNotEmpty) {
       badges.add(MessageBadge(setId: setId, versionId: versionId, months: info[setId]));
     }

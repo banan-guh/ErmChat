@@ -99,6 +99,7 @@ class TwitchEmoteProvider {
           final format = isAnimated ? 'animated' : 'static';
           final scales = (item['scale'] as List<dynamic>?)?.cast<String>() ?? [];
           final theme = _themeOf(item);
+          final urls = _urlsFor(id, format, theme, scales);
           result
               .putIfAbsent(ownerId ?? '', () => [])
               .add(
@@ -106,7 +107,9 @@ class TwitchEmoteProvider {
                   id: id,
                   code: name,
                   meta: _metaFor(item: item, ownerChannel: null, ownerId: ownerId),
-                  scales: _scalesFor(id, format, theme, scales),
+                  smallUrl: urls.$1,
+                  mediumUrl: urls.$2,
+                  largeUrl: urls.$3,
                   isAnimated: isAnimated,
                   scope: ownerId != null && ownerId.isNotEmpty ? EmoteScope.channel : EmoteScope.global,
                 ),
@@ -128,12 +131,15 @@ class TwitchEmoteProvider {
       final scales = (item['scale'] as List<dynamic>?)?.cast<String>() ?? [];
       final theme = _themeOf(item);
       final format = isAnimated ? 'animated' : 'static';
+      final urls = _urlsFor(id, format, theme, scales);
       emotes.add(
         Emote(
           id: id,
           code: name,
           meta: _metaFor(item: item, ownerChannel: channel ? channelName : null, ownerId: item['owner_id'] as String?),
-          scales: _scalesFor(id, format, theme, scales),
+          smallUrl: urls.$1,
+          mediumUrl: urls.$2,
+          largeUrl: urls.$3,
           isAnimated: isAnimated,
           scope: channel ? EmoteScope.channel : EmoteScope.global,
         ),
@@ -142,14 +148,16 @@ class TwitchEmoteProvider {
     return emotes;
   }
 
-  /// Render URL for each scale the API lists, keyed by quality role.
-  static Map<EmoteScale, String> _scalesFor(String id, String format, String theme, List<String> scales) {
+  /// Render URL for each scale the API lists, compacted to the anchor the
+  /// other scales derive from.
+  static (String?, String?, String?) _urlsFor(String id, String format, String theme, List<String> scales) {
     String url(String scale) => 'https://static-cdn.jtvnw.net/emoticons/v2/$id/$format/$theme/$scale';
-    return {
-      if (scales.contains('1.0')) EmoteScale.small: url('1.0'),
-      if (scales.contains('2.0')) EmoteScale.medium: url('2.0'),
-      if (scales.contains('3.0')) EmoteScale.large: url('3.0'),
-    };
+    return Emote.compactUrls(
+      EmoteType.twitch,
+      scales.contains('1.0') ? url('1.0') : null,
+      scales.contains('2.0') ? url('2.0') : null,
+      scales.contains('3.0') ? url('3.0') : null,
+    );
   }
 
   /// Builds Twitch render metadata. Explicit emote_type wins over tier so
@@ -172,7 +180,7 @@ class TwitchEmoteProvider {
     return TwitchMeta(
       kind: kind,
       subTier: kind == TwitchEmoteKind.sub && hasTier ? int.tryParse(tier) : null,
-      ownerChannel: ownerChannel,
+      ownerChannel: EmoteStringIntern.internOrNull(ownerChannel),
       ownerId: ownerId,
       hypeTrain: emoteType == 'hypetrain',
     );

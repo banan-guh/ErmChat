@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 enum EmoteType { twitch, bttv, ffz, sevenTv }
 
 enum EmoteScope { global, channel, personal }
@@ -19,6 +21,52 @@ T enumByName<T extends Enum>(List<T> values, Object? name, T fallback) {
   return fallback;
 }
 
+/// Render URL for [scale] derived from a stored [anchor] URL of [type] by
+/// rewriting only its scale token. Null when the anchor matches no known
+/// CDN shape for its provider, so unknown shapes keep today's fallbacks.
+String? emoteDerivedUrl(EmoteType type, String anchor, EmoteScale scale) {
+  switch (type) {
+    case EmoteType.twitch:
+      return _rewriteScaleToken(anchor, 'https://static-cdn.jtvnw.net/emoticons/v2/', const {
+        EmoteScale.small: '1.0',
+        EmoteScale.medium: '2.0',
+        EmoteScale.large: '3.0',
+      }, scale);
+    case EmoteType.bttv:
+      return _rewriteScaleToken(anchor, 'https://cdn.betterttv.net/emote/', const {
+        EmoteScale.small: '1x',
+        EmoteScale.medium: '2x',
+        EmoteScale.large: '3x',
+      }, scale);
+    case EmoteType.ffz:
+      return _rewriteScaleToken(anchor, 'https://cdn.frankerfacez.com/emote/', const {
+        EmoteScale.small: '1',
+        EmoteScale.medium: '2',
+        EmoteScale.large: '4',
+      }, scale);
+    case EmoteType.sevenTv:
+      return _rewriteScaleToken(anchor, 'https://cdn.7tv.app/emote/', const {
+        EmoteScale.small: '1x.webp',
+        EmoteScale.medium: '2x.webp',
+        EmoteScale.large: '4x.webp',
+      }, scale);
+  }
+}
+
+/// [anchor] with its trailing scale token replaced by [scale]'s token.
+/// Null unless [anchor] starts with [prefix] and ends with a known token.
+String? _rewriteScaleToken(String anchor, String prefix, Map<EmoteScale, String> tokens, EmoteScale scale) {
+  if (!anchor.startsWith(prefix)) return null;
+  for (final token in tokens.values) {
+    if (anchor.endsWith('/$token')) {
+      final want = tokens[scale]!;
+      if (token == want) return anchor;
+      return '${anchor.substring(0, anchor.length - token.length)}$want';
+    }
+  }
+  return null;
+}
+
 /// One token from `EmoteStore.tokenize`: either an emote or plain text.
 class EmoteToken {
   final Emote? emote;
@@ -31,15 +79,19 @@ class EmoteToken {
   bool get isEmote => emote != null;
 }
 
-/// [scales] holds the render URL per quality role. Providers fill every role
-/// their API exposes, independent of the fetch tier; the render layer picks.
+/// [smallUrl], [mediumUrl] and [largeUrl] hold the render URL per quality
+/// role. Providers fill every role their API exposes, independent of the
+/// fetch tier and the render layer picks. Plain fields keep the 60k live
+/// emotes free of per-emote maps and entries.
 class Emote {
   final String id;
   final String code;
   final EmoteScope scope;
 
-  /// Image URL per quality role. Only scales the provider has are present.
-  final Map<EmoteScale, String> scales;
+  /// Image URL per quality role. Null when the provider lacks the role.
+  final String? smallUrl;
+  final String? mediumUrl;
+  final String? largeUrl;
   final bool isAnimated;
 
   /// Overlay emote composited over the preceding base emote.
@@ -54,15 +106,39 @@ class Emote {
     required this.id,
     required this.code,
     required this.meta,
-    required this.scales,
+    this.smallUrl,
+    this.mediumUrl,
+    this.largeUrl,
     this.scope = EmoteScope.global,
     this.isAnimated = false,
     this.isZeroWidth = false,
     this.createdAtMs,
   });
 
-  /// URL for [scale], or null when the provider lacks it.
-  String? urlFor(EmoteScale scale) => scales[scale];
+  /// URL for [scale]: the stored URL when the provider sent that scale,
+  /// else the anchor rewritten to that scale. Unknown shapes stay null
+  /// and keep today's fallback chain.
+  String? urlFor(EmoteScale scale) {
+    final stored = switch (scale) {
+      EmoteScale.small => smallUrl,
+      EmoteScale.medium => mediumUrl,
+      EmoteScale.large => largeUrl,
+    };
+    if (stored != null) return stored;
+    final anchor = mediumUrl ?? smallUrl ?? largeUrl;
+    if (anchor == null) return null;
+    return emoteDerivedUrl(type, anchor, scale);
+  }
+
+  /// Every URL this emote holds, smallest first. Built on demand for
+  /// eviction paths only.
+  List<String> get scaleUrls {
+    final out = <String>[];
+    if (urlFor(EmoteScale.small) case final small?) out.add(small);
+    if (urlFor(EmoteScale.medium) case final medium?) out.add(medium);
+    if (urlFor(EmoteScale.large) case final large?) out.add(large);
+    return out;
+  }
 
   EmoteType get type => meta.type;
 
@@ -70,7 +146,9 @@ class Emote {
     id: id,
     code: code ?? this.code,
     meta: meta,
-    scales: scales,
+    smallUrl: smallUrl,
+    mediumUrl: mediumUrl,
+    largeUrl: largeUrl,
     scope: scope ?? this.scope,
     isAnimated: isAnimated,
     isZeroWidth: isZeroWidth,
@@ -96,7 +174,9 @@ class Emote {
         relativeScale: m.relativeScale,
         aspectRatio: m.aspectRatio,
       ),
-      scales: scales,
+      smallUrl: smallUrl,
+      mediumUrl: mediumUrl,
+      largeUrl: largeUrl,
       scope: scope,
       isAnimated: isAnimated,
       isZeroWidth: isZeroWidth,
@@ -126,12 +206,31 @@ class Emote {
     'id': id,
     'code': code,
     'scope': scope.name,
-    'scales': {for (final entry in scales.entries) entry.key.name: entry.value},
+    if (smallUrl != null) 'smallUrl': smallUrl,
+    if (mediumUrl != null) 'mediumUrl': mediumUrl,
+    if (largeUrl != null) 'largeUrl': largeUrl,
     'isAnimated': isAnimated,
     'isZeroWidth': isZeroWidth,
     if (createdAtMs != null) 'createdAtMs': createdAtMs,
     'meta': meta.toJson(),
   };
+
+  /// Drops the URLs [urlFor] derives from the anchor anyway, so a triple
+  /// stored by an older build shrinks to one string on load. The anchor is
+  /// the medium URL, else small, else large. Shapes no known pattern
+  /// reproduces stay fully stored and load exactly as today.
+  static (String?, String?, String?) compactUrls(EmoteType type, String? small, String? medium, String? large) {
+    final anchor = medium ?? small ?? large;
+    if (anchor == null) return (null, null, null);
+    final anchorScale = medium != null ? EmoteScale.medium : (small != null ? EmoteScale.small : EmoteScale.large);
+    String? keep(String? url, EmoteScale scale) {
+      if (url == null) return null;
+      if (scale == anchorScale) return url;
+      return url == emoteDerivedUrl(type, anchor, scale) ? null : url;
+    }
+
+    return (keep(small, EmoteScale.small), keep(medium, EmoteScale.medium), keep(large, EmoteScale.large));
+  }
 
   factory Emote.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
@@ -140,32 +239,56 @@ class Emote {
       throw FormatException('Invalid emote json: $json');
     }
     final meta = json['meta'];
+    final parsedMeta = meta is Map<String, dynamic> ? EmoteMeta.fromJson(meta) : const BttvMeta();
+    final urls = _decodeUrls(json);
+    final compacted = compactUrls(parsedMeta.type, urls.$1, urls.$2, urls.$3);
     return Emote(
       id: id,
       code: code,
-      scales: _decodeScales(json['scales']),
+      smallUrl: compacted.$1,
+      mediumUrl: compacted.$2,
+      largeUrl: compacted.$3,
       scope: enumByName(EmoteScope.values, json['scope'], EmoteScope.global),
       isAnimated: json['isAnimated'] as bool? ?? false,
       isZeroWidth: json['isZeroWidth'] as bool? ?? false,
       createdAtMs: (json['createdAtMs'] as num?)?.toInt(),
-      meta: meta is Map<String, dynamic> ? EmoteMeta.fromJson(meta) : const BttvMeta(),
+      meta: parsedMeta,
     );
   }
 
-  static Map<EmoteScale, String> _decodeScales(Object? raw) {
-    final out = <EmoteScale, String>{};
-    if (raw is! Map) return out;
+  /// New flat URL fields, falling back to the legacy `scales` map shape so
+  /// caches written before the compaction still load with their URLs.
+  static (String?, String?, String?) _decodeUrls(Map<String, dynamic> json) {
+    final small = json['smallUrl'];
+    final medium = json['mediumUrl'];
+    final large = json['largeUrl'];
+    if (small is String || medium is String || large is String) {
+      return (
+        small is String && small.isNotEmpty ? small : null,
+        medium is String && medium.isNotEmpty ? medium : null,
+        large is String && large.isNotEmpty ? large : null,
+      );
+    }
+    return _decodeScales(json['scales']);
+  }
+
+  static (String?, String?, String?) _decodeScales(Object? raw) {
+    String? small;
+    String? medium;
+    String? large;
+    if (raw is! Map) return (null, null, null);
     for (final entry in raw.entries) {
       final value = entry.value;
       if (value is! String || value.isEmpty) continue;
-      for (final scale in EmoteScale.values) {
-        if (scale.name == entry.key) {
-          out[scale] = value;
-          break;
-        }
+      if (entry.key == EmoteScale.small.name) {
+        small ??= value;
+      } else if (entry.key == EmoteScale.medium.name) {
+        medium ??= value;
+      } else if (entry.key == EmoteScale.large.name) {
+        large ??= value;
       }
     }
-    return out;
+    return (small, medium, large);
   }
 }
 
@@ -208,6 +331,32 @@ bool isTwitchFollower(Emote e) => switch (e.meta) {
   _ => false,
 };
 
+/// Bounded canonical store for repeated creator and owner names. Thousands
+/// of emotes share far fewer creators, so decoded rows share one instance
+/// each. FIFO eviction keeps the table small and clearing it stays safe
+/// because equality never depends on identity.
+class EmoteStringIntern {
+  static final LinkedHashMap<String, String> _names = LinkedHashMap();
+
+  /// Max names kept before the oldest leaves.
+  static const int limit = 512;
+
+  /// Canonical instance of [value].
+  static String intern(String value) {
+    final held = _names[value];
+    if (held != null) return held;
+    _names[value] = value;
+    if (_names.length > limit) _names.remove(_names.keys.first);
+    return value;
+  }
+
+  /// Canonical instance of [value], or null when absent.
+  static String? internOrNull(String? value) => value == null ? null : intern(value);
+
+  /// Drops every held name. Rows keep equal values and still compare the same.
+  static void clear() => _names.clear();
+}
+
 /// Provider-specific facts for an [Emote]. [type] identifies the provider;
 /// [owner] is the display name of the creator when one is known.
 sealed class EmoteMeta {
@@ -225,14 +374,14 @@ sealed class EmoteMeta {
       EmoteType.twitch => TwitchMeta(
         kind: enumByName(TwitchEmoteKind.values, json['kind'], TwitchEmoteKind.standard),
         subTier: (json['subTier'] as num?)?.toInt(),
-        ownerChannel: json['ownerChannel'] as String?,
+        ownerChannel: EmoteStringIntern.internOrNull(json['ownerChannel'] as String?),
         ownerId: json['ownerId'] as String?,
         hypeTrain: json['hypeTrain'] == true,
       ),
       EmoteType.bttv => BttvMeta.fromJson(json),
       EmoteType.ffz => FfzMeta.fromJson(json),
       EmoteType.sevenTv => SevenTvMeta(
-        creator: json['creator'] as String?,
+        creator: EmoteStringIntern.internOrNull(json['creator'] as String?),
         baseName: json['baseName'] as String?,
         unlisted: json['unlisted'] as bool? ?? false,
         personalUse: json['personalUse'] as bool? ?? true,

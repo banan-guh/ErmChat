@@ -66,12 +66,10 @@ class FfzEmoteProvider {
     final url2 = urls?['2'] as String?;
     final url4 = urls?['4'] as String?;
     String abs(String url) => url.startsWith('http') ? url : 'https:$url';
-    final scales = <EmoteScale, String>{
-      if (url1 != null) EmoteScale.small: abs(url1),
-      if (url2 != null) EmoteScale.medium: abs(url2),
-      if (url4 != null) EmoteScale.large: abs(url4),
-    };
-    if (scales.isEmpty) return null;
+    final smallUrl = url1 != null ? abs(url1) : null;
+    final mediumUrl = url2 != null ? abs(url2) : null;
+    final largeUrl = url4 != null ? abs(url4) : null;
+    if (smallUrl == null && mediumUrl == null && largeUrl == null) return null;
     final isAnimated = animatedUrls != null && animatedUrls.isNotEmpty;
     final width = (item['width'] as num?)?.toDouble();
     final height = (item['height'] as num?)?.toDouble();
@@ -80,6 +78,8 @@ class FfzEmoteProvider {
     // draws as an overlay or applies effects instead (offsets ignored).
     final isZeroWidth = item['modifier'] == true;
     final flags = item['modifier_flags'];
+    // One stored URL, the rest derive from its scale token.
+    final compacted = Emote.compactUrls(EmoteType.ffz, smallUrl, mediumUrl, largeUrl);
     return Emote(
       id: id,
       code: name,
@@ -89,7 +89,9 @@ class FfzEmoteProvider {
         relativeScale: hasSize ? height / 32 : 1.0,
         aspectRatio: hasSize ? width / height : 1.0,
       ),
-      scales: scales,
+      smallUrl: compacted.$1,
+      mediumUrl: compacted.$2,
+      largeUrl: compacted.$3,
       isAnimated: isAnimated,
       isZeroWidth: isZeroWidth,
       createdAtMs: DateTime.tryParse(item['created_at'] as String? ?? '')?.millisecondsSinceEpoch,

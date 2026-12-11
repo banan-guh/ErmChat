@@ -19,7 +19,7 @@ final _images = EmoteImages();
 class _ResolvingEmoteImages extends EmoteImages {
   @override
   Future<({String url, String? placeholder})?> resolve(Emote emote, EmoteSurface surface) async {
-    final url = emote.urlFor(EmoteScale.medium) ?? emote.scales.values.first;
+    final url = emote.urlFor(EmoteScale.medium) ?? emote.scaleUrls.first;
     return (url: url, placeholder: null);
   }
 }
@@ -279,7 +279,7 @@ void main() {
             id: 'gif',
             code: 'KappaGif',
             meta: TwitchMeta(kind: TwitchEmoteKind.standard),
-            scales: {EmoteScale.medium: 'https://inline.test/gif.gif'},
+            mediumUrl: 'https://inline.test/gif.gif',
             isAnimated: true,
           ),
           surface: EmoteSurface.chat,
@@ -307,7 +307,7 @@ void main() {
       id: 'sub',
       code: 'subHype',
       meta: TwitchMeta(kind: TwitchEmoteKind.standard),
-      scales: {EmoteScale.large: 'https://inline.test/sub/default'},
+      largeUrl: 'https://inline.test/sub/default',
     );
     EmoteUrlProvider.applyFrameRate(60);
     await tester.pumpWidget(

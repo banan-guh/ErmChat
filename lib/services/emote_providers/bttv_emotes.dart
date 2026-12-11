@@ -66,16 +66,21 @@ class BttvEmoteProvider {
       // API never sends zeroWidth; hardcoded list drives overlay rendering.
       isZeroWidth = isZeroWidth || _zeroWidthCodes.contains(code);
 
+      // One stored URL, the rest derive from its scale token.
+      final urls = Emote.compactUrls(
+        EmoteType.bttv,
+        'https://cdn.betterttv.net/emote/$id/1x',
+        'https://cdn.betterttv.net/emote/$id/2x',
+        'https://cdn.betterttv.net/emote/$id/3x',
+      );
       emotes.add(
         Emote(
           id: id,
           code: code,
           meta: BttvMeta(relativeScale: hasSize ? height / 28 : 1.0, aspectRatio: hasSize ? width / height : 1.0),
-          scales: {
-            EmoteScale.small: 'https://cdn.betterttv.net/emote/$id/1x',
-            EmoteScale.medium: 'https://cdn.betterttv.net/emote/$id/2x',
-            EmoteScale.large: 'https://cdn.betterttv.net/emote/$id/3x',
-          },
+          smallUrl: urls.$1,
+          mediumUrl: urls.$2,
+          largeUrl: urls.$3,
           isAnimated: isAnimated,
           createdAtMs: objectIdMs(id),
           scope: channel ? EmoteScope.channel : EmoteScope.global,

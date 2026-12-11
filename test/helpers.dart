@@ -45,11 +45,9 @@ Emote makeTestEmote({
       relativeScale: relativeScale,
     ),
   },
-  scales: {
-    EmoteScale.small: 'https://example.com/$id.png',
-    EmoteScale.medium: 'https://example.com/$id.png',
-    EmoteScale.large: 'https://example.com/$id.png',
-  },
+  smallUrl: 'https://example.com/$id.png',
+  mediumUrl: 'https://example.com/$id.png',
+  largeUrl: 'https://example.com/$id.png',
   isZeroWidth: isZeroWidth,
   scope: scope,
 );

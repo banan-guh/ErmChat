@@ -1912,7 +1912,7 @@ void main() {
     id: id,
     code: code,
     meta: const SevenTvMeta(),
-    scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+    mediumUrl: 'https://example.com/$id.png',
     scope: EmoteScope.channel,
   );
 

@@ -13,14 +13,14 @@ Emote _emote(String id, String code, {EmoteType type = EmoteType.bttv}) => Emote
     EmoteType.ffz => const FfzMeta(),
     EmoteType.bttv => const BttvMeta(),
   },
-  scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+  mediumUrl: 'https://example.com/$id.png',
 );
 
 Emote _channelEmote(String id, String code) => Emote(
   id: id,
   code: code,
   meta: const BttvMeta(),
-  scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+  mediumUrl: 'https://example.com/$id.png',
   scope: EmoteScope.channel,
 );
 
@@ -28,7 +28,7 @@ Emote _lockedTwitchSub(String id, String code) => Emote(
   id: id,
   code: code,
   meta: const TwitchMeta(kind: TwitchEmoteKind.sub),
-  scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+  mediumUrl: 'https://example.com/$id.png',
   scope: EmoteScope.channel,
 );
 
@@ -36,7 +36,7 @@ Emote _followerEmote(String id, String code, String owner) => Emote(
   id: id,
   code: code,
   meta: TwitchMeta(kind: TwitchEmoteKind.follower, ownerChannel: owner),
-  scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+  mediumUrl: 'https://example.com/$id.png',
   scope: EmoteScope.channel,
 );
 
@@ -286,7 +286,7 @@ void main() {
               id: 'b1',
               code: 'Bits',
               meta: const TwitchMeta(kind: TwitchEmoteKind.bits),
-              scales: {EmoteScale.medium: 'https://example.com/b1.png'},
+              mediumUrl: 'https://example.com/b1.png',
               scope: EmoteScope.channel,
             ),
           ],
@@ -322,7 +322,7 @@ void main() {
           id: 'b1',
           code: 'Bits',
           meta: const TwitchMeta(kind: TwitchEmoteKind.bits),
-          scales: {EmoteScale.medium: 'https://example.com/b1.png'},
+          mediumUrl: 'https://example.com/b1.png',
           scope: EmoteScope.channel,
         ),
       ],
@@ -409,7 +409,7 @@ void main() {
       id: id,
       code: code,
       meta: const SevenTvMeta(),
-      scales: {EmoteScale.medium: 'https://example.com/$id.png'},
+      mediumUrl: 'https://example.com/$id.png',
       scope: EmoteScope.channel,
     );
 

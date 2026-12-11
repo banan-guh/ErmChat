@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../emotes/emote.dart';
+import '../emotes/emote_canon.dart';
 import '../emotes/emote_catalog.dart';
 import '../models/twitch_message.dart';
 import '../util/signal.dart';
@@ -203,13 +204,37 @@ class EmoteStore {
   // Every live Emote instance shares the pool, keyed by id.
   final _pool = <String, Emote>{};
 
-  /// Returns the canonical instance for [e]'s id.
+  /// Returns the shared instance for [e]'s id. An equivalent pooled
+  /// instance wins, so two channels holding the same emote serve one object.
+  /// A genuinely different definition (a rename, new art, new flags)
+  /// deliberately replaces the pool entry. Raw catalog lists keep whatever
+  /// their fetch stored until that list is replaced, while served lookups,
+  /// the id index and baked tokenizers converge on the pooled instance.
+  /// Baked tokens keep their own reference either way.
   Emote intern(Emote e) {
     if (e.id.isEmpty) return e;
     final existing = _pool[e.id];
     if (identical(existing, e)) return e;
-    _pool[e.id] = e;
-    return e;
+    if (existing != null) {
+      if (EmoteCanon.equivalent(existing, e)) return existing;
+      // A different definition replaces the pool entry. The canon may still
+      // hold the equivalent instance from another scope or provider under
+      // the same id, and returns it, so the pool rejoins it instead of
+      // keeping a twin.
+      final held = EmoteCanon.intern(e);
+      _pool[e.id] = held;
+      return held;
+    }
+    // A prune dropped this id while a row or lookup still holds it. Rejoin
+    // the live instance instead of forking a twin.
+    final held = EmoteCanon.find(e);
+    if (held != null) {
+      _pool[e.id] = held;
+      return held;
+    }
+    final shared = EmoteCanon.intern(e);
+    _pool[e.id] = shared;
+    return shared;
   }
 
   List<Emote> _internAll(List<Emote> emotes) {
@@ -292,7 +317,10 @@ class EmoteStore {
                 id: pos.emoteId,
                 code: pos.emoteCode,
                 meta: const TwitchMeta(kind: TwitchEmoteKind.standard),
-                scales: {EmoteScale.large: twitchFallbackUrl(pos.emoteId)},
+                // Fully stored: chat keeps fetching 3.0 first, as before.
+                smallUrl: 'https://static-cdn.jtvnw.net/emoticons/v2/${pos.emoteId}/default/dark/1.0',
+                mediumUrl: 'https://static-cdn.jtvnw.net/emoticons/v2/${pos.emoteId}/default/dark/2.0',
+                largeUrl: twitchFallbackUrl(pos.emoteId),
               ),
         );
         tokens.add(EmoteToken(emote: emote, text: text.substring(i, pos.endIndex), start: i, end: pos.endIndex));
@@ -896,18 +924,16 @@ class EmoteStore {
     return before.id == after.id &&
         before.code == after.code &&
         before.scope == after.scope &&
-        _sameScales(before.scales, after.scales) &&
+        _sameScales(before, after) &&
         before.isAnimated == after.isAnimated &&
         before.isZeroWidth == after.isZeroWidth &&
         _subMetaFingerprint(before.meta) == _subMetaFingerprint(after.meta);
   }
 
-  static bool _sameScales(Map<EmoteScale, String> before, Map<EmoteScale, String> after) {
-    if (before.length != after.length) return false;
-    for (final entry in before.entries) {
-      if (after[entry.key] != entry.value) return false;
-    }
-    return true;
+  static bool _sameScales(Emote before, Emote after) {
+    return before.smallUrl == after.smallUrl &&
+        before.mediumUrl == after.mediumUrl &&
+        before.largeUrl == after.largeUrl;
   }
 
   static String _subMetaFingerprint(EmoteMeta meta) => switch (meta) {
@@ -984,7 +1010,7 @@ class EmoteStore {
         final e = byCode.remove(code);
         if (e == null) continue;
         changedCodes.add(code);
-        removedIdsWithUrls.add((e.id, e.scales.values.toList()));
+        removedIdsWithUrls.add((e.id, e.scaleUrls));
       }
     }
 

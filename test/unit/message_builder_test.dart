@@ -31,14 +31,7 @@ void main() {
     // A live 7TV delta and a full refetch never retroactively re-render.
     em.updateSevenTvEmotes(
       'test',
-      added: [
-        const Emote(
-          id: 'e1',
-          code: 'Pog',
-          meta: SevenTvMeta(),
-          scales: {EmoteScale.medium: 'https://example.com/pog.png'},
-        ),
-      ],
+      added: [const Emote(id: 'e1', code: 'Pog', meta: SevenTvMeta(), mediumUrl: 'https://example.com/pog.png')],
     );
     expect(identical(builder.buildMessageSpans(msg, 'test', Colors.black), spans), isTrue);
 
@@ -48,7 +41,7 @@ void main() {
           id: 's1',
           code: 'Sub',
           meta: TwitchMeta(kind: TwitchEmoteKind.sub),
-          scales: {EmoteScale.medium: 'https://example.com/s1.png'},
+          mediumUrl: 'https://example.com/s1.png',
           scope: EmoteScope.channel,
         ),
       ],
@@ -68,14 +61,7 @@ void main() {
     // new identity, so the memo drops and the emote renders.
     em.updateSevenTvEmotes(
       'test',
-      added: [
-        const Emote(
-          id: 'e1',
-          code: 'Pog',
-          meta: SevenTvMeta(),
-          scales: {EmoteScale.medium: 'https://example.com/pog.png'},
-        ),
-      ],
+      added: [const Emote(id: 'e1', code: 'Pog', meta: SevenTvMeta(), mediumUrl: 'https://example.com/pog.png')],
     );
     msg.emoteTokens = em.parseMessageEmotes(msg, lookupChannel: 'test');
 

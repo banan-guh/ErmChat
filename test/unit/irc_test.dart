@@ -386,12 +386,7 @@ class _TestIrcRead extends IrcReadService {
 class _SpyEmoteManager extends EmoteManager {
   _SpyEmoteManager({required super.tier}) : super(fetchStagger: Duration.zero, cacheCapMb: 0);
 
-  static const _emote = Emote(
-    id: 'e1',
-    code: 'E1',
-    meta: BttvMeta(),
-    scales: {EmoteScale.medium: 'https://example.com/e1.png'},
-  );
+  static const _emote = Emote(id: 'e1', code: 'E1', meta: BttvMeta(), mediumUrl: 'https://example.com/e1.png');
 
   final List<String> viewedIds = [];
 
@@ -2160,6 +2155,23 @@ void main() {
       );
       expect(withBadges.badges!.map((b) => b.setId), ['broadcaster', 'subscriber']);
       expect(first(connWith({'id': 'msg2'}, 'hello')).badges, isNull);
+    });
+
+    test('repeated badge ids share one string instance', () {
+      final firstMsg = first(connWith({'badges': 'subscriber/12', 'display-name': 'TestUser', 'id': 'msg-a'}, 'hello'));
+      final secondMsg = first(
+        connWith({'badges': 'subscriber/12', 'display-name': 'TestUser', 'id': 'msg-b'}, 'hello'),
+      );
+      expect(
+        identical(firstMsg.badges!.single.setId, secondMsg.badges!.single.setId),
+        isTrue,
+        reason: 'one subscriber set id must back every decoded row',
+      );
+      expect(
+        identical(firstMsg.badges!.single.versionId, secondMsg.badges!.single.versionId),
+        isTrue,
+        reason: 'one subscriber version id must back every decoded row',
+      );
     });
 
     test('/me strips the ACTION wrapper and realigns emote positions', () {

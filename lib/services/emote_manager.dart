@@ -1000,7 +1000,7 @@ class EmoteManager implements EmoteLookupSource {
           final exists = await _fetcher.probeSevenTvEmote(entry.key);
           if (exists != false) return;
           _store.markDead([entry.key]);
-          await _evictEmoteImages(entry.value.scales.values.toList());
+          await _evictEmoteImages(entry.value.scaleUrls);
         }(),
     ]);
   }

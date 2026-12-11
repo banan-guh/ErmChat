@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../archive/set_log.dart';
 import '../emotes/emote.dart';
+import '../emotes/emote_canon.dart';
 import '../emotes/emote_catalog.dart';
 import '../models/twitch_badge.dart';
 import '../util/log.dart';
@@ -26,9 +27,9 @@ class SetHistory {
 
   /// Logs, emote definitions, lookups and badge tables kept for reuse; rows
   /// of one stretch of chat share them. The least recently used one drops.
-  /// Sized past one channel's eight logs, so two channels' histories stay
-  /// cached instead of rebuilding on every flip.
-  static const _cacheSize = 32;
+  /// Sized for one channel's eight logs, so the focused channel's history
+  /// stays cached instead of rebuilding on every row.
+  static const _cacheSize = 8;
 
   /// The live provider toggles, which reads apply over the history.
   EmoteVisibilityRule Function() visibility = _showAll;
@@ -48,8 +49,10 @@ class SetHistory {
   /// so a burst of other channels' observations cannot hold its history.
   final Map<String, Future<void>> _observing = {};
 
-  // Decoded definitions by scope, then key, shared by every lookup. The
-  // least recently used scope drops out once there are more than _cacheSize.
+  // Decoded definitions by scope, then key. Values are the live shared
+  // instance when one is equivalent, so history reads add no duplicate
+  // definitions of their own. The merged lookups below hold the same objects
+  // strongly while a row uses them.
   final Map<String, Map<String, Emote>> _emotes = {};
   final Map<String, Map<String, Emote>> _lookups = {};
   final Map<String, Map<String, BadgeVersion>> _badges = {};
@@ -220,6 +223,7 @@ class SetHistory {
               'version': v.key,
               'url': v.value.imageUrl,
               'title': ?v.value.title,
+              'description': ?v.value.description,
             }),
       }, at: at);
 
@@ -289,7 +293,10 @@ class SetHistory {
     final hit = known[key];
     if (hit != null) return hit;
     try {
-      return known[key] = Emote.fromJson(jsonDecode(json) as Map<String, dynamic>);
+      final parsed = Emote.fromJson(jsonDecode(json) as Map<String, dynamic>);
+      // Reuse the live definition when it matches. A miss keeps the parsed
+      // one without touching the canon, so old art stays on old rows.
+      return known[key] = EmoteCanon.find(parsed) ?? parsed;
     } on Object catch (e) {
       logDebug('[SetHistory] bad emote def $key: $e');
       return null;
@@ -389,6 +396,7 @@ class ChannelSets {
             out['${m['set']}/${m['version']}'] = BadgeVersion(
               imageUrl: m['url'] as String,
               title: m['title'] as String?,
+              description: m['description'] as String?,
             );
           } on Object catch (e) {
             logDebug('[SetHistory] bad badge def: $e');
