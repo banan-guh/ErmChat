@@ -18,6 +18,17 @@ git fetch -q origin
 # Releases come from develop; the preflight below checks the tree that ships.
 git switch -q develop || die "cannot switch to develop"
 
+# Tests are the slow half of the preflight, so a passing run is reused for
+# identical code. The key covers the content of the files that decide them:
+# a version bump or a notes edit reruns nothing, any source change does.
+CODE_KEY="$(git ls-files -s -- lib test pubspec.lock | sha256sum | cut -d' ' -f1)"
+TEST_CACHE="$(git rev-parse --git-dir)/release-test-ok"
+if [[ -f $TEST_CACHE && "$(cat "$TEST_CACHE")" == "$CODE_KEY" ]]; then
+  TEST_CACHED=1
+else
+  TEST_CACHED=0
+fi
+
 # Tags come from GitHub: local ones can be stale after a history rewrite.
 remote_tags() {
   git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' | sort -V
@@ -98,7 +109,7 @@ NOTES="$(git rev-parse --git-dir)/RELEASE_NOTES-$TAG.md"
 # it twice. Publish waits for all three; a failure prints the log and stops.
 LOGS="$(mktemp -d)"
 trap 'rm -rf "$LOGS"' EXIT
-echo "release: format, analyze and test are running in the background"
+echo "release: preflight running in the background"
 (
   git ls-files '*.dart' | grep -v '^lib/l10n/app_localizations' |
     xargs -r dart format --output=none --set-exit-if-changed
@@ -106,8 +117,12 @@ echo "release: format, analyze and test are running in the background"
 FORMAT_PID=$!
 flutter analyze > "$LOGS/analyze.log" 2>&1 &
 ANALYZE_PID=$!
-flutter test > "$LOGS/test.log" 2>&1 &
-TEST_PID=$!
+if ((TEST_CACHED)); then
+  echo "release: tests already passed for this code; no rerun"
+else
+  flutter test > "$LOGS/test.log" 2>&1 &
+  TEST_PID=$!
+fi
 
 "${EDITOR:-nano}" "$NOTES"
 sed -i '/^\/\//d' "$NOTES"
@@ -157,10 +172,18 @@ wait_test() {
   tail -n 60 "$log" >&2
   return 1
 }
+preflight_test() {
+  if ((TEST_CACHED)); then
+    echo "release: test ok (cached)"
+    return 0
+  fi
+  wait_test "$TEST_PID" "$LOGS/test.log" || return 1
+  printf '%s\n' "$CODE_KEY" > "$TEST_CACHE"
+}
 echo "release: waiting for the preflight"
 wait_check "$FORMAT_PID" format "$LOGS/format.log" &&
   wait_check "$ANALYZE_PID" analyze "$LOGS/analyze.log" &&
-  wait_test "$TEST_PID" "$LOGS/test.log" ||
+  preflight_test ||
   die "preflight failed; nothing pushed"
 
 ask "Publish $TAG with these notes?" || die "stopped; nothing changed"
