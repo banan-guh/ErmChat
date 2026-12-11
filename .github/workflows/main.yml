@@ -224,7 +224,8 @@ jobs:
   # --- JOB 2: IOS BUILD ---
   build-ios:
     needs: check-version
-    runs-on: macos-latest
+    # Xcode 27 image: the iOS 27 SDK, instead of whatever macos-latest moves to.
+    runs-on: xcode-27
     env:
       BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
       BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
@@ -416,7 +417,8 @@ jobs:
   testflight:
     needs: [build-ios, test]
     if: github.ref_type == 'tag'
-    runs-on: macos-latest
+    # Same toolchain as the build that produced the IPA.
+    runs-on: xcode-27
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
