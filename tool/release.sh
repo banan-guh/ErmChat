@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Cuts a release: checks CHANGELOG.md, drafts the GitHub release notes for
-# editing, bumps pubspec on develop, fast-forwards main to it, tags,
-# publishes, closes the fixed-next issues and watches the store build.
+# editing while format, analyze and test run in the background, then bumps
+# pubspec on develop, fast-forwards main to it, tags, publishes, closes the
+# fixed-next issues and watches the store build. Nothing is pushed unless
+# the preflight passes.
 # Usage: tool/release.sh [x.y.z] [build]   (default: the next patch and build)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,6 +15,8 @@ ask() { read -r -p "$1 [y/N] " a; [[ $a == [yY]* ]]; }
 [[ -z "$(git status --porcelain)" ]] || die "working tree is not clean"
 gh auth status > /dev/null 2>&1 || die "gh is not signed in"
 git fetch -q origin
+# Releases come from develop; the preflight below checks the tree that ships.
+git switch -q develop || die "cannot switch to develop"
 
 # Tags come from GitHub: local ones can be stale after a history rewrite.
 remote_tags() {
@@ -89,11 +93,45 @@ NOTES="$(git rev-parse --git-dir)/RELEASE_NOTES-$TAG.md"
   echo
   echo "**Full Changelog**: https://github.com/$REPO/compare/$PREV...$TAG"
 } > "$NOTES"
+
+# Preflight runs while the notes are edited, so a release does not wait on
+# it twice. Publish waits for all three; a failure prints the log and stops.
+LOGS="$(mktemp -d)"
+trap 'rm -rf "$LOGS"' EXIT
+echo "release: format, analyze and test are running in the background"
+(
+  git ls-files '*.dart' | grep -v '^lib/l10n/app_localizations' |
+    xargs -r dart format --output=none --set-exit-if-changed
+) > "$LOGS/format.log" 2>&1 &
+FORMAT_PID=$!
+flutter analyze > "$LOGS/analyze.log" 2>&1 &
+ANALYZE_PID=$!
+tool/serialized_test.sh -- > "$LOGS/test.log" 2>&1 &
+TEST_PID=$!
+
 "${EDITOR:-nano}" "$NOTES"
 sed -i '/^\/\//d' "$NOTES"
 echo
 cat "$NOTES"
 echo
+
+# The gate: no tag, push or release until the tree that ships is clean.
+wait_check() {
+  local pid=$1 name=$2 log=$3
+  if wait "$pid"; then
+    echo "release: $name ok"
+    return 0
+  fi
+  echo "release: $name failed" >&2
+  tail -n 60 "$log" >&2
+  return 1
+}
+echo "release: waiting for the preflight"
+wait_check "$FORMAT_PID" format "$LOGS/format.log" &&
+  wait_check "$ANALYZE_PID" analyze "$LOGS/analyze.log" &&
+  wait_check "$TEST_PID" test "$LOGS/test.log" ||
+  die "preflight failed; nothing pushed"
+
 ask "Publish $TAG with these notes?" || die "stopped; nothing changed"
 
 # Main only fast-forwards to develop. Weblate's merges land on main, so

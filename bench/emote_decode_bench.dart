@@ -123,7 +123,8 @@ void main() {
         stats.printLine(
           'emote',
           'stream.$label.$variant',
-          extra: 'frames=${codec.frameCount} dims=${held.width}x${held.height} '
+          extra:
+              'frames=${codec.frameCount} dims=${held.width}x${held.height} '
               'authoredFps=${fps.toStringAsFixed(1)} cpuMsPerSec=${cpuMsPerSec.toStringAsFixed(2)} '
               'kbHeld=${kbHeld.toStringAsFixed(0)}',
         );
