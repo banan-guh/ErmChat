@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart' show FrameTiming, SchedulerBinding;
 import 'package:material_ui/material_ui.dart';
 
 import '../chat/chat.dart';
@@ -149,6 +150,7 @@ class UserSheets {
 
   Future<void> showUserProfile(BuildContext context, String username, String? userId, {String? displayName}) async {
     if (!context.mounted) return;
+    final prep = Stopwatch()..start();
     final prefs = this.prefs;
     final channel = selectedChannel();
     // Buffer snapshot oldest-first like chat; short-lived, no subscription.
@@ -169,6 +171,7 @@ class UserSheets {
       if (closed || reader == null || channel == null || archiveLoading) return;
       if (archiveOldest == null && archiveEnd) return;
       archiveLoading = true;
+      final pageWatch = Stopwatch()..start();
       List<TwitchMessage> page;
       try {
         page = await reader.userRows(
@@ -190,9 +193,11 @@ class UserSheets {
       if (page.isEmpty) return;
       archiveOldest = page.last.timestamp;
       history.value = mergeUserHistory(history.value, page, historyKeys);
+      if (pageWatch.elapsedMilliseconds >= 150) {
+        logDebug('[card] $username page rows=${page.length} ${pageWatch.elapsedMilliseconds}ms', persist: false);
+      }
     }
 
-    if (!archiveEnd) unawaited(loadOlder());
     // Badges active in this channel, newest message first. Empty when the
     // user has no buffered messages or nothing resolves.
     var cardBadges = const <CardBadge>[];
@@ -205,6 +210,7 @@ class UserSheets {
         }
       }
     }
+    final prepMs = prep.elapsedMilliseconds;
     // useSafeArea already insets to the status bar; a full fraction lands
     // on the same edge the thread/mention panels top out at.
     const maxChildSize = 1.0;
@@ -331,6 +337,7 @@ class UserSheets {
       if (sheetDragging) return;
       restTimer = Timer(const Duration(milliseconds: 150), settleIfStranded);
     });
+    JankLog.note('user card $username');
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -399,8 +406,27 @@ class UserSheets {
                 return;
               }
               if (!sizeMoved) return;
-              if ((target - size).abs() <= 0.001) return;
-              sheetController.animateTo(target, duration: PanelManager.sheetAnimDuration, curve: Motion.enter);
+              // The archive page loads only after the sheet is pulled fully
+              // open and settles there, never at the card detent.
+              final wantsArchive = target >= maxChildSize && archiveOldest == null;
+              if ((target - size).abs() <= 0.001) {
+                if (wantsArchive) unawaited(loadOlder());
+                return;
+              }
+              final settle = sheetController.animateTo(
+                target,
+                duration: PanelManager.sheetAnimDuration,
+                curve: Motion.enter,
+              );
+              if (wantsArchive) {
+                unawaited(
+                  settle.then((_) async {
+                    if (!closed && (sheetController.size - maxChildSize).abs() <= 0.005) await loadOlder();
+                  }),
+                );
+              } else {
+                unawaited(settle);
+              }
             },
             child: LayoutBuilder(
               builder: (_, sheetConstraints) {
@@ -467,6 +493,41 @@ class UserSheets {
         );
       },
     );
+    _probeCardFrames(username, prepMs, buffered.length);
+  }
+
+  // Debug probe for the frames after a user card opens: a spike should name
+  // whether it was the pre-sheet scan, the sheet's build, or raster.
+  void _probeCardFrames(String username, int prepMs, int rows) {
+    if (!debugLogEnabled) return;
+    final binding = SchedulerBinding.instance;
+    var frames = 0;
+    var missed = 0;
+    var worst = 0;
+    var worstBuild = 0;
+    var worstRaster = 0;
+    void onTimings(List<FrameTiming> timings) {
+      for (final t in timings) {
+        final span = t.totalSpan.inMilliseconds;
+        final build = t.buildDuration.inMilliseconds;
+        final raster = t.rasterDuration.inMilliseconds;
+        frames++;
+        if (span > 16) missed++;
+        if (span > worst) worst = span;
+        if (build > worstBuild) worstBuild = build;
+        if (raster > worstRaster) worstRaster = raster;
+      }
+    }
+
+    binding.addTimingsCallback(onTimings);
+    Timer(const Duration(milliseconds: 1200), () {
+      binding.removeTimingsCallback(onTimings);
+      logDebug(
+        '[card] $username prep=${prepMs}ms rows=$rows frames=$frames miss16=$missed '
+        'worst=${worst}ms build=$worstBuild raster=$worstRaster',
+        persist: false,
+      );
+    });
   }
 
   // Newest-first non-system messages from login.
