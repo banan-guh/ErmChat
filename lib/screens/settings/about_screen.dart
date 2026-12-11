@@ -8,6 +8,7 @@ import '../../l10n/l10n.dart';
 import '../../util/log.dart';
 import '../../services/fake_chat_feed.dart';
 import '../../widgets/app_snack.dart';
+import '../../widgets/sheet_grabber.dart';
 import 'dev_settings_screen.dart';
 import 'settings_page.dart';
 
@@ -51,6 +52,54 @@ class _AboutScreenState extends State<AboutScreen> {
     }
   }
 
+  /// Legal and contact links, kept off the About page so the identity block
+  /// stays the whole page.
+  Future<void> _showLegal() => showSettingsSheet<void>(context, (sheetContext) {
+    final l = sheetContext.l10n;
+    void close(VoidCallback action) {
+      Navigator.pop(sheetContext);
+      action();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SheetGrabber(),
+          const SizedBox(height: 8),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: Text(l.privacyPolicy),
+            onTap: () => close(() => _openLink(_privacyUrl)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.gavel_outlined),
+            title: Text(l.termsOfService),
+            onTap: () => close(() => _openLink(_termsUrl)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.mail_outline),
+            title: Text(l.contact),
+            onTap: () => close(() => _openLink(_contactUrl)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.description_outlined),
+            title: Text(l.openSourceLicenses),
+            onTap: () => close(
+              () => showLicensePage(
+                context: context,
+                applicationName: 'ErmChat',
+                applicationVersion: _failed ? null : _version,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  });
+
   Future<void> _openLink(Uri url) async {
     // Read strings before the await so no lookup follows it.
     final l = context.l10n;
@@ -91,31 +140,7 @@ class _AboutScreenState extends State<AboutScreen> {
               ),
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.privacy_tip_outlined),
-            title: Text(l.privacyPolicy),
-            onTap: () => _openLink(_privacyUrl),
-          ),
-          ListTile(
-            leading: const Icon(Icons.gavel_outlined),
-            title: Text(l.termsOfService),
-            onTap: () => _openLink(_termsUrl),
-          ),
-          ListTile(
-            leading: const Icon(Icons.mail_outline),
-            title: Text(l.contact),
-            subtitle: const Text('kuhwalri.contact@gmail.com'),
-            onTap: () => _openLink(_contactUrl),
-          ),
-          ListTile(
-            leading: const Icon(Icons.description_outlined),
-            title: Text(l.openSourceLicenses),
-            onTap: () => showLicensePage(
-              context: context,
-              applicationName: 'ErmChat',
-              applicationVersion: _failed ? null : _version,
-            ),
-          ),
+          SettingsNavTile(icon: Icons.policy_outlined, title: l.legal, onTap: _showLegal),
         ],
       ),
     );
