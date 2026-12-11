@@ -51,40 +51,34 @@ class _DevSettingsScreenState extends State<DevSettingsScreen> {
           ListTile(
             leading: const Icon(Icons.replay),
             title: const Text('Replay introduction'),
-            subtitle: const Text('Shows it again on next launch'),
             onTap: () => _replayIntro(context),
           ),
           const Divider(),
           PrefsSwitchTile(
             secondary: const Icon(Icons.system_update),
             title: 'Arm update available',
-            subtitle: 'Next launch fakes a newer version: snackbar, sheet, Settings banner',
             pref: Settings.armUpdate,
           ),
           PrefsSwitchTile(
             secondary: const Icon(Icons.gavel),
             title: 'Always show mod actions',
-            subtitle: 'User cards show timeout, ban and warn in any channel. Twitch still refuses them without mod',
             pref: Settings.forceModActions,
           ),
           PrefsSwitchTile(
             secondary: const Icon(Icons.live_tv_outlined),
             title: 'Show stream on offline channels',
-            subtitle: 'Adds Show stream to the view menu when the channel is not live',
             pref: Settings.devShowOfflineStream,
           ),
           PrefsSwitchTile(
             secondary: const Icon(Icons.shield_outlined),
             title: 'Always show mod tools',
-            subtitle:
-                'Mod view and message actions stay available on channels you own or moderate, without waiting for EventSub',
             pref: Settings.devForceModTools,
           ),
+          PrefsSwitchTile(secondary: const Icon(Icons.phone_iphone), title: 'iOS mode', pref: Settings.iosMode),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.speed),
             title: const Text('Performance'),
-            subtitle: const Text('Device, live frame times, start and stop, copy to App log'),
             onTap: () {
               Navigator.push(context, MaterialPageRoute(builder: (_) => const PerformanceScreen()));
             },
@@ -92,7 +86,6 @@ class _DevSettingsScreenState extends State<DevSettingsScreen> {
           ListTile(
             leading: const Icon(Icons.receipt_long),
             title: const Text('App log'),
-            subtitle: const Text('Recent sessions, newest first'),
             onTap: () {
               Navigator.push(context, MaterialPageRoute(builder: (_) => const AppLogScreen()));
             },

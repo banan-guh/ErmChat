@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 
 import 'chat_rows.dart';
 import 'island_metrics.dart';
+import '../util/settings.dart';
 
 /// Rows a re-anchor shifted within one sliver: new index by key, and layout offset per
 /// index. Live for the one rebuild and layout applying it.
@@ -143,16 +144,20 @@ class ChatListShell extends StatelessWidget {
   final int? semanticChildCount;
   final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
 
-  /// iOS only: a tap on empty chat dismisses the keyboard; rows are InkWells, so their taps win and never dismiss.
+  /// iOS only: a touch anywhere on chat dismisses the keyboard. A Listener
+  /// never competes with a row's tap, so the row action still runs.
   final bool dismissKeyboardOnTap;
 
   ScrollPhysics _physics() {
     final resolve = this.resolve;
+    final iosMode = Settings.iosMode.value && defaultTargetPlatform != TargetPlatform.iOS;
     final parent = alwaysScrollable ? AlwaysScrollableScrollPhysics(parent: physics) : physics;
     if (resolve == null) {
+      if (iosMode) return parent ?? const BouncingScrollPhysics();
       return parent ?? const ClampingScrollPhysics();
     }
-    return defaultTargetPlatform == TargetPlatform.iOS
+    final ios = defaultTargetPlatform == TargetPlatform.iOS || iosMode;
+    return ios
         ? _HoldBouncingPhysics(parent: parent, resolve: resolve)
         : _HoldClampingPhysics(parent: parent, resolve: resolve);
   }
@@ -161,51 +166,68 @@ class ChatListShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final atBottom = this.atBottom;
     final onJumpToBottom = this.onJumpToBottom;
-    Widget content = Stack(
-      clipBehavior: Clip.hardEdge,
-      children: [
-        Listener(
-          onPointerSignal: onPointerSignal,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: onScrollNotification,
-            child: CustomScrollView(
-              key: scrollViewKey,
-              controller: controller,
-              reverse: true,
-              physics: _physics(),
-              scrollCacheExtent: cacheExtent,
-              center: center,
-              semanticChildCount: semanticChildCount,
-              keyboardDismissBehavior: keyboardDismissBehavior,
-              slivers: slivers,
-            ),
-          ),
-        ),
-        if (atBottom != null && onJumpToBottom != null)
-          ValueListenableBuilder<bool>(
-            valueListenable: atBottom,
-            builder: (_, value, _) {
-              final button = Align(
-                alignment: Alignment.bottomRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 16, bottom: 16),
-                  child: ScrollDownButton(
-                    atBottom: value,
-                    heroTag: heroTag ?? 'scroll_down',
-                    onPressed: onJumpToBottom,
-                  ),
+    // The whole shell listens to the mode: physics, dismiss behavior and the
+    // keyboard listener all follow a toggle without a restart.
+    return ValueListenableBuilder<bool>(
+      valueListenable: Settings.iosMode,
+      builder: (context, iosMode, _) {
+        final dragDismiss =
+            iosMode &&
+            defaultTargetPlatform != TargetPlatform.iOS &&
+            keyboardDismissBehavior == ScrollViewKeyboardDismissBehavior.manual;
+        Widget content = Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            Listener(
+              onPointerSignal: onPointerSignal,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: onScrollNotification,
+                child: CustomScrollView(
+                  key: scrollViewKey,
+                  controller: controller,
+                  reverse: true,
+                  physics: _physics(),
+                  scrollCacheExtent: cacheExtent,
+                  center: center,
+                  semanticChildCount: semanticChildCount,
+                  keyboardDismissBehavior: dragDismiss
+                      ? ScrollViewKeyboardDismissBehavior.onDrag
+                      : keyboardDismissBehavior,
+                  slivers: slivers,
                 ),
-              );
-              return Positioned.fill(
-                child: clearsIsland ? IslandInset(page: islandPage, child: button) : button,
-              );
-            },
-          ),
-      ],
+              ),
+            ),
+            if (atBottom != null && onJumpToBottom != null)
+              ValueListenableBuilder<bool>(
+                valueListenable: atBottom,
+                builder: (_, value, _) {
+                  final button = Align(
+                    alignment: Alignment.bottomRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 16, bottom: 16),
+                      child: ScrollDownButton(
+                        atBottom: value,
+                        heroTag: heroTag ?? 'scroll_down',
+                        onPressed: onJumpToBottom,
+                      ),
+                    ),
+                  );
+                  return Positioned.fill(
+                    child: clearsIsland ? IslandInset(page: islandPage, child: button) : button,
+                  );
+                },
+              ),
+          ],
+        );
+        if (dismissKeyboardOnTap && Settings.iosInteraction) {
+          content = Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+            child: content,
+          );
+        }
+        return content;
+      },
     );
-    if (dismissKeyboardOnTap && defaultTargetPlatform == TargetPlatform.iOS) {
-      content = GestureDetector(onTap: () => FocusManager.instance.primaryFocus?.unfocus(), child: content);
-    }
-    return content;
   }
 }

@@ -685,6 +685,13 @@ abstract final class Settings {
     section: 'Messages',
     keywords: 'message copy gesture double tap long press menu',
   );
+
+  /// iOS scroll and keyboard behavior on Android, for debugging iOS UX.
+  static final iosMode = Setting('ios_mode', false, id: 'ios_mode', page: 'about', anchored: false, exported: false);
+
+  /// iOS interaction patterns: the platform itself, or iOS mode on Android.
+  static bool get iosInteraction => defaultTargetPlatform == TargetPlatform.iOS || iosMode.value;
+
   static final fastChannelSnap = Setting(
     'fast_channel_snap',
     true,
@@ -991,6 +998,7 @@ abstract final class Settings {
     compactRepeats,
     automodInChat,
     messageTapBehavior,
+    iosMode,
     fastChannelSnap,
     reopenLastChannel,
     layoutDensity,

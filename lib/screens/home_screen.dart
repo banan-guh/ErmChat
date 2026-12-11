@@ -1778,6 +1778,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (_panelManager.emoteSheetOpen) {
       unawaited(_panelManager.closeEmoteSheet());
     }
+    // iOS leaves the keyboard down behind a card, menu or page.
+    if (Settings.iosInteraction) _composer.unfocus();
   }
 
   // A covering route hands focus back on pop, and Android sometimes ignores
@@ -1785,6 +1787,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // Settings drops focus before it opens, so it never comes back here.
   @override
   void didPopNext() {
+    if (Settings.iosInteraction) {
+      // iOS does not raise the keyboard again after a card or page closes.
+      _composer.unfocus();
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_composer.hasFocus) return;
       unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.show'));
