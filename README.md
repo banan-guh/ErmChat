@@ -26,9 +26,9 @@
 </p>
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot1.jpeg" width="190" alt="Chat with a sub notice">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot1.jpeg" width="190" alt="Chat with mentions and replies">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot2.jpeg" width="190" alt="Chat with the stream open">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot3.jpeg" width="190" alt="Chat with a deleted message and a timeout">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot3.jpeg" width="190" alt="Chat with 7TV emotes">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/screenshot4.jpeg" width="190" alt="Emote settings">
 </p>
 
