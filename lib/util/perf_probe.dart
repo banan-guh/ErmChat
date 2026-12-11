@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'log.dart';
+import 'memory_map.dart';
 
 /// On-demand work counters. Start a capture from Dev settings > Performance
 /// (or the `ermchat/dev` adb portal on Android); it logs a compact `[perf]`
@@ -113,6 +114,8 @@ class PerfProbe {
       'in ${_secs(elapsedUs)}s peak=${_ms(_worstUs)}ms@${_secs(_worstAtUs)}s${_bootLine()}',
       persist: true,
     );
+    // Split the memory the outside world calls "Unknown" by mapping owner.
+    unawaited(MemoryMap.dump());
   }
 
   /// Installs the frame-timing callback without starting a capture.

@@ -21,6 +21,7 @@ import '../services/pubsub_service.dart';
 import '../services/recent_messages.dart';
 import '../services/seven_tv_event_client.dart';
 import '../services/stream_player_controller.dart';
+import '../util/perf_probe.dart';
 import '../util/settings.dart';
 import '../widgets/seven_tv_paint_service.dart';
 import '../services/third_party_badge_service.dart';
@@ -172,6 +173,8 @@ final thirdPartyBadgeServiceProvider = Provider<ThirdPartyBadgeService>((ref) {
 
 final sevenTvPaintServiceProvider = Provider<SevenTvPaintService>((ref) {
   final service = SevenTvPaintService(db: CacheDb.I, images: ref.watch(emoteImagesProvider));
+  PerfProbe.gauge('paintMB', () => service.cachedTextureBytes ~/ (1 << 20));
+  PerfProbe.gauge('paints', () => service.cachedTextureCount);
   ref.onDispose(service.dispose);
   return service;
 });

@@ -70,13 +70,21 @@ class _InlineEmoteViewState extends State<InlineEmoteView> {
       _rowRetained?.removeListener(_onRowRetention);
       _rowRetained = retained?..addListener(_onRowRetention);
     }
-    final enabled = TickerMode.valuesOf(context).enabled;
-    _tickerEnabled = enabled;
-    if (enabled == _subscribed) {
-      if (enabled && _mainStream == null) _resolveMain();
-      return;
-    }
-    if (enabled) {
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    if (_mainStream == null && _shouldListen) _resolveMain();
+    _syncSubscription();
+  }
+
+  /// Whether this view holds its stream listener: the page animates and the
+  /// row sits inside the retain margin. Outside either the completer loses
+  /// this listener, so playback parks instead of decoding frames no one
+  /// renders.
+  bool get _shouldListen => _tickerEnabled && (_rowRetained?.value ?? true);
+
+  /// Attaches or drops the listener to match [_shouldListen].
+  void _syncSubscription() {
+    if (_shouldListen == _subscribed) return;
+    if (_shouldListen) {
       _resume();
     } else {
       _pause();
@@ -87,7 +95,7 @@ class _InlineEmoteViewState extends State<InlineEmoteView> {
   void didUpdateWidget(InlineEmoteView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.url != oldWidget.url) {
-      final resume = _tickerEnabled;
+      final resume = _shouldListen;
       _resetFrames();
       if (resume) _resolveMain();
     }
@@ -144,10 +152,17 @@ class _InlineEmoteViewState extends State<InlineEmoteView> {
     _keepAlive = null;
   }
 
-  /// Past the retain margin the row already drops embeds; free this emote's
-  /// decoded cycle too. The codec stays open, so scroll-back resumes warm.
+  /// Past the retain margin the row already drops embeds; drop the listener
+  /// and free this emote's decoded cycle, so far playback parks instead of
+  /// decoding frames nobody renders. The listener leaves first: the trim
+  /// only frees a completer nobody listens to. The codec stays open, so
+  /// scroll-back resumes warm.
   void _onRowRetention() {
-    if (_rowRetained?.value ?? true) return;
+    if (_rowRetained?.value ?? true) {
+      _syncSubscription();
+      return;
+    }
+    _syncSubscription();
     EmoteUrlProvider.releaseUrl(widget.url);
   }
 

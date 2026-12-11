@@ -26,16 +26,47 @@ class SelectedChannelNotifier extends Notifier<String?> {
 final selectedChannelProvider = NotifierProvider<SelectedChannelNotifier, String?>(SelectedChannelNotifier.new);
 
 class MaxMessagesNotifier extends Notifier<int> {
+  /// Device RAM tier ceiling, set once from the boot memory budget alongside
+  /// the image cache cuts. Null until the budget lands, when the default
+  /// holds. Applied as a ceiling so an explicit smaller user setting stays.
+  static int? _tierCap;
+
+  /// Live notifiers, so a late tier landing still reaches built providers.
+  static final Set<MaxMessagesNotifier> _live = {};
+
+  /// Sets the tier ceiling and recomputes every live provider value.
+  static set memoryTierCap(int? cap) {
+    _tierCap = cap;
+    for (final n in List.of(_live)) {
+      n.state = n._effective();
+    }
+  }
+
+  static int? get memoryTierCap => _tierCap;
+
+  int _base() {
+    if (Settings.archiveEnabled.value) return kLiveBufferMessages;
+    return Settings.maxMessagesPerChannel.value;
+  }
+
+  int _effective() {
+    final base = _base();
+    final cap = _tierCap;
+    return cap == null || base <= cap ? base : cap;
+  }
+
   // With the archive on, history past the buffer reads from disk. Both read
   // the toggle once at launch.
   @override
   int build() {
+    _live.add(this);
+    ref.onDispose(() => _live.remove(this));
     final cap = Settings.maxMessagesPerChannel;
-    if (Settings.archiveEnabled.value) return kLiveBufferMessages;
-    void sync() => state = cap.value;
+    if (Settings.archiveEnabled.value) return _effective();
+    void sync() => state = _effective();
     cap.addListener(sync);
     ref.onDispose(() => cap.removeListener(sync));
-    return cap.value;
+    return _effective();
   }
 }
 

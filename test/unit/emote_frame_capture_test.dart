@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:clock/clock.dart';
 import 'package:ermchat/emotes/emote.dart';
 import 'package:ermchat/services/emote_images.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
@@ -16,8 +17,9 @@ import 'package:flutter_test/flutter_test.dart';
 //
 // The engine streams animated WebP frames one at a time on the real event
 // loop, so every cycle below alternates a fake-async pump (fires the frame
-// timer) with a real-async delay (lets the engine decode land). A bare pump
-// never elapses the timer and the loop looks frozen.
+// timer) with one short real wait (lets the landed engine decode run). Each
+// loop polls a debug condition after the wait and stops at once, so no wait
+// ever sleeps a fixed slice.
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,16 +32,36 @@ void main() {
     EmoteUrlProvider.debugCodecOpenOverride = null;
     EmoteUrlProvider.debugResetCapture();
     EmoteUrlProvider.applyGifsEnabled(true);
+    // Drive the stream schedule grid from the fake clock so pumped time and
+    // grid time stay in step instead of banking lead that stalls later ticks.
+    EmoteUrlProvider.debugGridNowUs = () => clock.now().microsecondsSinceEpoch;
   });
 
   tearDown(() {
     EmoteUrlProvider.debugFetchOverride = null;
     EmoteUrlProvider.debugCodecOpenOverride = null;
     EmoteUrlProvider.debugResetCapture();
+    EmoteUrlProvider.debugResetGridClock();
     EmoteUrlProvider.applyGifsEnabled(true);
     PaintingBinding.instance.imageCache.clearLiveImages();
     PaintingBinding.instance.imageCache.clear();
   });
+
+  /// Lets one pending engine decode land. Engine work never runs on the
+  /// fake clock, so each pump step pairs with one short real wait. Loops
+  /// below poll a debug condition after each wait and stop at once.
+  Future<void> landDecode(WidgetTester tester, [int ms = 2]) =>
+      tester.runAsync(() => Future<void>.delayed(Duration(milliseconds: ms)));
+
+  /// Lets the codec open settle after the first pump. The first open in the
+  /// process is cold and needs real time; later ones land at once. Bounded
+  /// and adaptive, so a broken fetch still fails fast in the main loop.
+  Future<void> waitForOpen(WidgetTester tester, String url) async {
+    for (var i = 0; i < 500 && EmoteUrlProvider.debugStreamState(url)?.hasCodec != true; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      await landDecode(tester, 5);
+    }
+  }
 
   /// Resolves [url], attaches a listener, and runs the decode loop. Callers can
   /// mark the URL first to make its frames capture-eligible. The returned
@@ -55,14 +77,13 @@ void main() {
     final listener = ImageStreamListener((_, _) {});
     stream.addListener(listener);
 
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump();
+    await waitForOpen(tester, url);
     // Break the moment the array handoff happens, before the next pump runs
     // the array clock, so the transition frame is observable.
-    for (var i = 0; i < maxIterations; i++) {
+    for (var i = 0; i < maxIterations && !EmoteUrlProvider.isFullyCaptured(url); i++) {
       await tester.pump(const Duration(milliseconds: 70));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
-      if (EmoteUrlProvider.isFullyCaptured(url)) break;
+      await landDecode(tester);
     }
     return (stream, listener);
   }
@@ -82,15 +103,14 @@ void main() {
     final listener = ImageStreamListener((_, _) {});
     stream.addListener(listener);
 
-    // Let the fetch and codec open settle before the first tick.
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    // Pump fires the fake timer, then one short real wait lets the engine
+    // decode land. The grid runs on the fake clock in tests, so each tick
+    // stays due without banking lead that stalls later frames.
     await tester.pump();
-    // Keep real time (the schedule grid's clock) in step with the fake pump so
-    // each tick is due: pump fires the fake timer, then a shorter real delay
-    // lets the engine decode land without letting the frame go stale.
+    await waitForOpen(tester, url);
     for (var i = 0; i < iterations; i++) {
       await tester.pump(const Duration(milliseconds: 70));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
+      await landDecode(tester);
     }
     return (stream, listener);
   }
@@ -108,7 +128,8 @@ void main() {
     const marked = 'https://capture.test/marked.webp';
     // Stop short of a full 47-frame cycle so the in-progress count is visible
     // (a completed capture transfers its frames into the array and resets it).
-    final (markedStream, markedListener) = await startStream(tester, marked, iterations: 60, mark: true);
+    // About one frame lands per iteration, so 20 stops well short of 47.
+    final (markedStream, markedListener) = await startStream(tester, marked, iterations: 20, mark: true);
     expect(EmoteUrlProvider.capturedFrameCount(marked), greaterThan(0));
     expect(EmoteUrlProvider.isFullyCaptured(marked), isFalse);
     markedStream.removeListener(markedListener);
@@ -166,7 +187,6 @@ void main() {
     final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener((_, _) {});
     stream.addListener(listener);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump();
     // Pausing right after a tick lands while its decode is in flight, so the
     // decoded frame is dropped.
@@ -174,7 +194,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 70));
       final pause = i < 12 && i % 3 == 1;
       if (pause) EmoteUrlProvider.applyGifsEnabled(false);
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
+      await landDecode(tester);
       if (!pause) continue;
       // The decode's continuation lands on the next pump, still paused.
       await tester.pump();
@@ -205,10 +225,11 @@ void main() {
     expect(EmoteUrlProvider.isFullyCaptured(url), isTrue);
 
     final before = EmoteUrlProvider.currentFrame(url);
-    // A real-time gap with no frames delivered, then one late pump. Array
-    // playback indexes by elapsed wall time, so the position jumps several
-    // frames instead of advancing by one.
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+    // A real-time gap delivers no frames, then one late pump. Array playback
+    // indexes by pump timestamps, not wall time, so the gap alone holds the
+    // position and the late pump jumps several frames instead of one.
+    await landDecode(tester);
+    expect(EmoteUrlProvider.currentFrame(url), before, reason: 'a real-time gap with no pump advanced the cycle');
     await tester.pump(const Duration(milliseconds: 500));
     final after = EmoteUrlProvider.currentFrame(url);
     expect((after - before + 47) % 47, greaterThanOrEqualTo(2));
@@ -230,7 +251,7 @@ void main() {
     stream.addListener(listener);
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await landDecode(tester);
     }
     expect(EmoteUrlProvider.currentFrame(url), frozenAt);
 
@@ -239,7 +260,7 @@ void main() {
     var resumed = false;
     for (var i = 0; i < 10 && !resumed; i++) {
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await landDecode(tester);
       resumed = EmoteUrlProvider.currentFrame(url) != frozenAt;
     }
     expect(resumed, isTrue);
@@ -270,7 +291,7 @@ void main() {
     var advanced = false;
     for (var i = 0; i < 20 && !advanced; i++) {
       await tester.pump(const Duration(milliseconds: 70));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
+      await landDecode(tester);
       advanced = EmoteUrlProvider.currentFrame(url) != start;
     }
     expect(advanced, isTrue);
@@ -330,11 +351,10 @@ void main() {
       ),
     );
     Future<void> pumpUntilCaptured() async {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
       await tester.pump();
       for (var i = 0; i < 250 && !EmoteUrlProvider.isFullyCaptured(url); i++) {
         await tester.pump(const Duration(milliseconds: 70));
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
+        await landDecode(tester);
       }
     }
 
@@ -368,6 +388,67 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('an unretained row parks playback and decodes nothing', (tester) async {
+    // A far row kept its listener, so trimmed emotes fell back to streaming
+    // and decoded every frame with nothing on screen.
+    final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (url) async => webp;
+
+    const url = 'https://capture.test/parked.webp';
+    final gates = <RowGateState>{};
+    Widget build() => MaterialApp(
+      home: Scaffold(
+        body: RowGate(
+          gates: gates,
+          child: InlineEmoteView(url: url, width: 32, height: 32, images: images),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(build());
+    await tester.pump();
+    for (var i = 0; i < 250 && (EmoteUrlProvider.debugStreamState(url)?.emitted ?? 0) == 0; i++) {
+      await tester.pump(const Duration(milliseconds: 70));
+      await landDecode(tester);
+    }
+    expect(
+      EmoteUrlProvider.debugStreamState(url)!.emitted,
+      greaterThan(0),
+      reason: 'playback never started before the park',
+    );
+
+    // Past the margin: the listener drops and the trim frees the cycle, so
+    // the completer parks instead of streaming invisible frames.
+    tester.state<RowGateState>(find.byType(RowGate)).retained.value = false;
+    await tester.pump();
+    await landDecode(tester);
+    await tester.pump();
+    expect(EmoteUrlProvider.debugRetainedBytes(url).framesBytes, 0, reason: 'the trim skipped a listened completer');
+    final parked = EmoteUrlProvider.debugStreamState(url)!.emitted;
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 70));
+      await landDecode(tester);
+    }
+    expect(
+      EmoteUrlProvider.debugStreamState(url)!.emitted,
+      parked,
+      reason: 'an unretained row kept decoding frames nobody rendered',
+    );
+
+    // Back inside the margin: playback resumes warm.
+    tester.state<RowGateState>(find.byType(RowGate)).retained.value = true;
+    await tester.pump();
+    var resumed = false;
+    for (var i = 0; i < 20 && !resumed; i++) {
+      await tester.pump(const Duration(milliseconds: 70));
+      await landDecode(tester);
+      resumed = EmoteUrlProvider.debugStreamState(url)!.emitted > parked;
+    }
+    expect(resumed, isTrue, reason: 'the parked stream never resumed');
+    await tester.pumpWidget(Container());
+    await tester.pump();
+  });
+
   testWidgets('a stale capture handoff starts the array clock', (tester) async {
     // A decode slower than the frame window makes the pass stale. The
     // handoff then happens mid-decode; it must clear the decoding flag or the
@@ -384,12 +465,11 @@ void main() {
     final stream = EmoteUrlProvider(url, images: images).resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener((_, _) {});
     stream.addListener(listener);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pump();
 
     for (var i = 0; i < 14 && !EmoteUrlProvider.isFullyCaptured(url); i++) {
       await tester.pump(const Duration(milliseconds: 130));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 130)));
+      await landDecode(tester);
       await tester.pump();
     }
     expect(EmoteUrlProvider.isFullyCaptured(url), isTrue);
@@ -403,7 +483,7 @@ void main() {
     var advanced = false;
     for (var i = 0; i < 10 && !advanced; i++) {
       await tester.pump(const Duration(milliseconds: 60));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await landDecode(tester);
       await tester.pump();
       advanced = EmoteUrlProvider.currentFrame(url) != start;
     }
@@ -424,13 +504,21 @@ void main() {
     // Chat swallows failed frames; the loop must recover on its own.
     final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
     stream.addListener(listener);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pump();
+    // Let the codec open, then flush one frame so the first attempt rejects.
+    // The retry waits on the fake clock, so these short pumps never fire it
+    // before the assertion below.
+    for (var i = 0; i < 100 && EmoteUrlProvider.debugStreamState(url)?.hasCodec != true; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      await landDecode(tester);
+    }
+    await tester.pump();
+    await landDecode(tester);
     expect(EmoteUrlProvider.debugStreamState(url)!.emitted, 0);
 
     for (var i = 0; i < 8 && EmoteUrlProvider.debugStreamState(url)!.emitted == 0; i++) {
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await landDecode(tester);
       await tester.pump();
     }
     expect(
@@ -466,7 +554,7 @@ void main() {
     }
     for (var i = 0; i < 10 && (EmoteUrlProvider.debugStreamState(url)?.emitted ?? 0) == 0; i++) {
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await landDecode(tester);
       await tester.pump();
     }
     expect(opens, greaterThanOrEqualTo(2), reason: 'the stalled codec was never reopened');
@@ -505,10 +593,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     // The reopened codec emits one frame, then stalls. Let the second stall
-    // exhaust its retries and the stall watchdog pass.
-    for (var i = 0; i < 14; i++) {
+    // exhaust its retries and the stall watchdog pass, stopping as soon as
+    // the reopened stream emits so no stalled decode is left in flight.
+    for (var i = 0; i < 30 && (opens < 3 || (EmoteUrlProvider.debugStreamState(url)?.emitted ?? 0) == 0); i++) {
       await tester.pump(const Duration(milliseconds: 600));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await landDecode(tester);
       await tester.pump();
     }
 
@@ -626,7 +715,7 @@ void main() {
     // budget, a silent cost no counter named. Exact catalog metadata puts
     // them on the custom loop like any other provider.
     Emote emote(EmoteMeta meta, {required bool animated}) =>
-        Emote(id: '1', code: 'Kappa', meta: meta, scales: const {}, isAnimated: animated);
+        Emote(id: '1', code: 'Kappa', meta: meta, isAnimated: animated);
     final animatedTwitch = emote(const TwitchMeta(kind: TwitchEmoteKind.standard), animated: true);
     expect(
       emoteUsesCustomLoop(animatedTwitch, animateGifs: true),

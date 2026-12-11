@@ -194,6 +194,12 @@ class _PaintTexture extends ChangeNotifier implements ValueListenable<ui.Image?>
   @override
   ui.Image? get value => current;
 
+  /// Pixels held by this texture at authored size, for the perf probe.
+  int get pixels {
+    final image = current;
+    return image == null ? 0 : image.width * image.height * 4;
+  }
+
   /// A name on screen follows it; evicting it would reload it at once.
   bool get inUse => hasListeners;
 
@@ -212,7 +218,10 @@ class _PaintTexture extends ChangeNotifier implements ValueListenable<ui.Image?>
   void _onFreeze() {
     if (EmoteUrlProvider.paintsFrozen) {
       _pause();
-    } else {
+    } else if (hasListeners || _info == null) {
+      // Wake names on screen, and a texture still fetching its first
+      // frame: an unwatched one past that frame decodes forever behind
+      // whatever the user is doing, so it stays parked.
       _play();
     }
   }
@@ -1206,9 +1215,24 @@ class SevenTvPaintService extends ChangeNotifier {
   bool _disposed = false;
 
   @override
+  @override
   void notifyListeners() {
     if (!_disposed) super.notifyListeners();
   }
+
+  /// Pixels held by the cached paint textures at authored size, for the perf
+  /// probe. Shader handles and the frame holder around each texture are not
+  /// counted, so this is the lower bound of the paint texture footprint.
+  int get cachedTextureBytes {
+    var bytes = 0;
+    for (final texture in _images.values) {
+      bytes += texture.pixels;
+    }
+    return bytes;
+  }
+
+  /// Cached paint textures, for the perf probe.
+  int get cachedTextureCount => _images.length;
 
   @override
   void dispose() {

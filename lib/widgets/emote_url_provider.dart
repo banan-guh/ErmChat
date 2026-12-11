@@ -194,7 +194,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   /// Stretches [waitUs] to end on the next shared tick at [frameRate].
   @visibleForTesting
   static int alignWaitUs(int waitUs, {int? nowUs}) {
-    final now = nowUs ?? DateTime.now().microsecondsSinceEpoch;
+    final now = nowUs ?? debugGridNowUs();
     // A frozen grid never schedules; fall back to 60 if something asks.
     final periodUs = 1000000 ~/ (frameRate > 0 ? frameRate : 60);
     final due = now + waitUs;
@@ -208,7 +208,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   /// Runs [f] on the shared tick at or after [waitUs], or at exactly [waitUs]
   /// when [align] is false (paints keep their authored frame times).
   static Timer runOnTick(int waitUs, void Function() f, {bool align = true}) {
-    final now = DateTime.now().microsecondsSinceEpoch;
+    final now = debugGridNowUs();
     final wait = align ? alignWaitUs(waitUs, nowUs: now) : waitUs;
     final due = now + wait;
     var bucket = _tickBuckets[due];
@@ -227,7 +227,7 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   /// frame source lands in the same frame as the emotes. Returns null when
   /// none is pending; the caller should act now.
   static Timer? joinPendingTick(void Function() f) {
-    final now = DateTime.now().microsecondsSinceEpoch;
+    final now = debugGridNowUs();
     final periodUs = 1000000 ~/ (frameRate > 0 ? frameRate : 60);
     _TickBucket? next;
     for (final bucket in _tickBuckets.values) {
@@ -257,6 +257,9 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
 
   /// No emitted frame for this long while playing counts as stalled.
   static const Duration _stallAfter = Duration(seconds: 4);
+
+  /// A load slower than this is logged with its fetch and decode split.
+  static const int slowLoadMs = 2000;
 
   /// How often the shared stall check runs.
   static const Duration _stallCheck = Duration(seconds: 2);
@@ -300,6 +303,19 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
     debugNowUs = () => _stallWatch.elapsedMicroseconds;
     _stallPausedUs = 0;
     _stallPausedAtUs = null;
+  }
+
+  /// Wall clock reader for the stream schedule grid, replaceable in tests.
+  /// Production reads the real clock. Tests point it at the fake clock so
+  /// pumped time and grid time stay in step: firing ticks early banks lead
+  /// that pushes every later tick further into the future.
+  @visibleForTesting
+  static int Function() debugGridNowUs = () => DateTime.now().microsecondsSinceEpoch;
+
+  /// Restores the real grid clock, for tests.
+  @visibleForTesting
+  static void debugResetGridClock() {
+    debugGridNowUs = () => DateTime.now().microsecondsSinceEpoch;
   }
 
   /// Arms or stops [EmoteUrlProvider._stallWatchdog] for the current listeners.
@@ -346,6 +362,10 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
   /// Last never-emitted diagnostic line, for tests.
   @visibleForTesting
   static String? debugNoFrameLog;
+
+  /// Last slow-load diagnostic line, for tests.
+  @visibleForTesting
+  static String? debugSlowLoadLog;
 
   static void _notePool(int nowUs) {
     final inflight = _EmoteImageCompleter._inFlightDecodes;
@@ -442,6 +462,32 @@ class EmoteUrlProvider extends ImageProvider<EmoteUrlProvider> {
       total += live._frames?.frames.length ?? live._capturedCount;
     }
     return total;
+  }
+
+  /// Frames held by captured cycles at authored size: completed cycles plus
+  /// any partial cycle still filling. CPU bytes only, so a GPU texture per
+  /// frame sits on top. Parked completers count, so this reads the whole
+  /// retained footprint, not just the visible band.
+  static ({int frames, int bytes}) get retainedFrames {
+    var frames = 0;
+    var bytes = 0;
+    for (final live in _liveByUrl.values) {
+      if (live._disposed) continue;
+      final data = live._frames;
+      if (data != null) {
+        for (final frame in data.frames) {
+          frames++;
+          bytes += frame.width * frame.height * 4;
+        }
+        continue;
+      }
+      for (final frame in live._captured) {
+        if (frame == null) continue;
+        frames++;
+        bytes += frame.width * frame.height * 4;
+      }
+    }
+    return (frames: frames, bytes: bytes);
   }
 
   /// Records that [url] holds captured frames and trims the oldest evictable
@@ -676,8 +722,27 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
   /// Codec reopens for this attach; a stuck engine gets one fresh codec.
   int _restarts = 0;
 
+  /// When the current load started, for the slow-load line.
+  int _loadStartUs = 0;
+  int _fetchDoneUs = 0;
+  bool _slowFetchLogged = false;
+
   /// Short URL id so logs stay one line and never dump the full URL.
   String get _id => url.hashCode.toRadixString(16);
+
+  /// Host and emote id from [url], enough to identify a slow load without
+  /// dumping the whole URL.
+  static final _numericId = RegExp(r'^\d+$');
+  static final _hexId = RegExp(r'^[0-9a-f]{24}$', caseSensitive: false);
+
+  String get _where {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return url;
+    for (final segment in uri.pathSegments.reversed) {
+      if (_numericId.hasMatch(segment) || _hexId.hasMatch(segment)) return '${uri.host}/$segment';
+    }
+    return uri.host;
+  }
 
   /// Whether this completer is expected to advance frames right now. A
   /// single-frame still is never stalled.
@@ -695,6 +760,23 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
     // A healthy frame restores the reopen budget; only a reopen that never
     // emits should stay exhausted.
     _restarts = 0;
+    _noteLoad(nowUs);
+  }
+
+  /// Logs one load over [EmoteUrlProvider.slowLoadMs], with the fetch and
+  /// decode split so a slow network and a slow decode are told apart. Runs
+  /// once per load, on the first emitted frame.
+  void _noteLoad(int nowUs) {
+    final start = _loadStartUs;
+    if (start == 0) return;
+    _loadStartUs = 0;
+    final totalMs = (nowUs - start) ~/ 1000;
+    if (totalMs < EmoteUrlProvider.slowLoadMs) return;
+    final fetchMs = _fetchDoneUs == 0 ? 0 : (_fetchDoneUs - start) ~/ 1000;
+    final decodeMs = _fetchDoneUs == 0 ? 0 : (nowUs - _fetchDoneUs) ~/ 1000;
+    final line = '[emote] slow load #$_id ${totalMs}ms fetch=$fetchMs decode=$decodeMs url=$_where';
+    EmoteUrlProvider.debugSlowLoadLog = line;
+    logDebug(line);
   }
 
   /// Logs a silent stall once, then nudges playback back to life once.
@@ -841,6 +923,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
 
   Future<void> _load() async {
     var fetched = false;
+    _loadStartUs = EmoteUrlProvider._activeUs;
     try {
       if (EmoteUrlProvider.loadBackoff.isBlocked(url)) {
         // Deferred so the error reaches listeners attached after construction.
@@ -849,6 +932,14 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       }
       final bytes = await _fetchBytes();
       fetched = true;
+      _fetchDoneUs = EmoteUrlProvider._activeUs;
+      final fetchMs = (_fetchDoneUs - _loadStartUs) ~/ 1000;
+      if (fetchMs >= EmoteUrlProvider.slowLoadMs && !_slowFetchLogged) {
+        _slowFetchLogged = true;
+        final line = '[emote] slow fetch #$_id ${fetchMs}ms url=$_where';
+        EmoteUrlProvider.debugSlowLoadLog = line;
+        logDebug(line);
+      }
       if (_disposed) return;
       final format = sniffEmoteFormat(bytes);
       _isAnimatedGif = format == EmoteFormat.gif;
@@ -1273,7 +1364,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
         // Drop frames whose window already elapsed so playback tracks the wall
         // clock instead of the decode rate. Bounded to one cycle per tick so a
         // background gap cannot burst-decode the whole animation.
-        final nowUs = DateTime.now().microsecondsSinceEpoch;
+        final nowUs = EmoteUrlProvider.debugGridNowUs();
         final windowUs = _safeStreamDuration(duration).inMicroseconds;
         final stale =
             !exactTiming &&
@@ -1372,7 +1463,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       return;
     }
     final windowUs = _safeStreamDuration(window).inMicroseconds;
-    final nowUs = DateTime.now().microsecondsSinceEpoch;
+    final nowUs = EmoteUrlProvider.debugGridNowUs();
     var dueUs = _streamDueUs < 0 ? nowUs + _emotesStartStaggerUs(url) : _streamDueUs;
     if (exactTiming) {
       // Paint frames decode unevenly; anchoring each one to now + its own
@@ -1385,7 +1476,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       dueUs = nowUs;
     }
     _streamDueUs = dueUs + windowUs;
-    var waitUs = _streamDueUs - DateTime.now().microsecondsSinceEpoch;
+    var waitUs = _streamDueUs - EmoteUrlProvider.debugGridNowUs();
     if (waitUs < 0) waitUs = 0;
     // Late frames past their window are skipped at decode, not slowed.
     _frameTimer = EmoteUrlProvider.runOnTick(waitUs, _onStreamTick, align: !exactTiming);
@@ -1416,7 +1507,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
             ? (_streamEmitted % codec.frameCount) == codec.frameCount - 1
             : false;
         if (!nextIsLast) {
-          final elapsed = DateTime.now().microsecondsSinceEpoch - _lastPaintDecodeUs;
+          final elapsed = EmoteUrlProvider.debugGridNowUs() - _lastPaintDecodeUs;
           if (elapsed < capUs) {
             _frameTimer = EmoteUrlProvider.runOnTick(capUs - elapsed, _onStreamTick, align: false);
             return;
@@ -1434,7 +1525,7 @@ class _EmoteImageCompleter extends ImageStreamCompleter {
       }
       return;
     }
-    if (exactTiming) _lastPaintDecodeUs = DateTime.now().microsecondsSinceEpoch;
+    if (exactTiming) _lastPaintDecodeUs = EmoteUrlProvider.debugGridNowUs();
     unawaited(_countedDecode());
   }
 

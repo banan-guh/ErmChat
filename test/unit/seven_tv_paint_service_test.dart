@@ -392,6 +392,59 @@ void main() {
     expect(identical(service.imageFor(layer), paused), isTrue, reason: 'an unfollowed paint stops decoding');
   });
 
+  // The wake path played every started texture, watched or not, so a paint
+  // whose name scrolled away decoded forever behind whatever came next.
+  testWidgets('a thaw does not resume an unfollowed paint', (tester) async {
+    final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
+    EmoteUrlProvider.debugFetchOverride = (_) async => webp;
+    final service = SevenTvPaintService(gqlQuery: (_) async => null, images: EmoteImages())..enabled = true;
+    addTearDown(() {
+      EmoteUrlProvider.debugFetchOverride = null;
+      EmoteUrlProvider.applyPaintFreeze(false);
+      service.dispose();
+      PaintingBinding.instance.imageCache
+        ..clearLiveImages()
+        ..clear();
+    });
+    const paint = SevenTvPaint(
+      id: 't',
+      name: 't',
+      layers: [
+        SevenTvImagePaintLayer(
+          images: [SevenTvPaintImage(url: 'https://paint.test/t/2x.webp', width: 128, height: 128, scale: 2)],
+          opacity: 1,
+        ),
+      ],
+      shadows: [],
+    );
+    final layer = paint.layers.single as SevenTvImagePaintLayer;
+
+    Future<void> run(int ticks) async {
+      for (var i = 0; i < ticks; i++) {
+        await tester.pump(const Duration(milliseconds: 70));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
+      }
+    }
+
+    final ticker = service.frameTicker(paint)!;
+    var frames = 0;
+    void onFrame() => frames++;
+    ticker.addListener(onFrame);
+    await run(10);
+    expect(frames, greaterThan(0), reason: 'the followed paint never started');
+
+    ticker.removeListener(onFrame);
+    final paused = service.imageFor(layer);
+    await run(6);
+    expect(identical(service.imageFor(layer), paused), isTrue, reason: 'the unfollowed paint kept decoding');
+
+    EmoteUrlProvider.applyPaintFreeze(true);
+    await run(4);
+    EmoteUrlProvider.applyPaintFreeze(false);
+    await run(10);
+    expect(identical(service.imageFor(layer), paused), isTrue, reason: 'the thaw resumed a paint with no follower');
+  });
+
   // Freezing paints while idle must stop the decoder, not just hide frames.
   testWidgets('a frozen paint holds its frame and stops decoding', (tester) async {
     final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();

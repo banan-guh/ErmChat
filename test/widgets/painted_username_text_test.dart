@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:clock/clock.dart';
 import 'package:ermchat/services/emote_images.dart';
 import 'package:ermchat/widgets/emote_url_provider.dart';
 import 'package:ermchat/widgets/painted_username_text.dart';
@@ -201,35 +202,45 @@ void main() {
   testWidgets('an animated paint repaints as its texture advances', (tester) async {
     final webp = File('test/fixtures/7tv_kiss_2x.webp').readAsBytesSync();
     EmoteUrlProvider.debugFetchOverride = (_) async => webp;
+    // Drive the paint decode cap from the fake clock so pumped time paces
+    // texture frames instead of real wall time.
+    EmoteUrlProvider.debugGridNowUs = () => clock.now().microsecondsSinceEpoch;
     final service = _RealCountingService();
     addTearDown(() {
       EmoteUrlProvider.debugFetchOverride = null;
+      EmoteUrlProvider.debugResetGridClock();
       service.dispose();
       PaintingBinding.instance.imageCache
         ..clearLiveImages()
         ..clear();
     });
 
+    // Lets one pending engine decode land. Texture frames never advance on
+    // the fake clock alone, so each pump step pairs with one short real wait.
+    Future<void> landDecode([int ms = 2]) => tester.runAsync(() => Future<void>.delayed(Duration(milliseconds: ms)));
+
     await tester.pumpWidget(_harness(service, _animatedPaint));
     // Let the first frame decode and land.
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+    for (var i = 0; i < 200 && service.frameTicker(_animatedPaint)?.value == null; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      await landDecode(5);
+    }
     final before = service.shaderCalls;
     var ticks = 0;
     void onTick() => ticks++;
     final probe = service.frameTicker(_animatedPaint)!..addListener(onTick);
-    for (var i = 0; i < 40; i++) {
+    for (var i = 0; i < 100 && !(ticks > 5 && service.shaderCalls > before + 5); i++) {
       await tester.pump(const Duration(milliseconds: 16));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await landDecode();
     }
     probe.removeListener(onTick);
     final first = await _namePixels(tester);
     var changed = false;
     for (var i = 0; i < 10 && !changed; i++) {
       final calls = service.shaderCalls;
-      for (var j = 0; j < 20 && service.shaderCalls <= calls + 2; j++) {
+      for (var j = 0; j < 30 && service.shaderCalls <= calls + 2; j++) {
         await tester.pump(const Duration(milliseconds: 16));
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+        await landDecode();
       }
       changed = !_sameBytes(first, await _namePixels(tester));
     }

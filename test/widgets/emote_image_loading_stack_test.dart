@@ -104,4 +104,35 @@ void main() {
     await _settle(tester);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a slow load logs its fetch and decode split', (tester) async {
+    EmoteUrlProvider.debugSlowLoadLog = null;
+    var fakeUs = 1000000;
+    EmoteUrlProvider.debugNowUs = () => fakeUs;
+    addTearDown(EmoteUrlProvider.debugResetStallClock);
+
+    final gate = Completer<Uint8List>();
+    EmoteUrlProvider.debugFetchOverride = (_) => gate.future;
+    const url = 'https://slow.test/emote/12345/2x.webp';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: EmoteImage(url: url, emoteImages: _images, width: 28, height: 28),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    fakeUs += 6000000;
+    gate.complete(_pngBytes());
+    await _settle(tester);
+
+    expect(
+      EmoteUrlProvider.debugSlowLoadLog,
+      allOf(contains('slow load'), contains('fetch=6000'), contains('url=slow.test/12345')),
+      reason: 'a load held for six seconds must name the fetch stage and the emote',
+    );
+  });
 }

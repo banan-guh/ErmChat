@@ -13,6 +13,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'l10n/l10n.dart';
 import 'providers/app_providers.dart';
 import 'providers/feature_providers.dart';
+import 'providers/ui_state_providers.dart';
 import 'irc/proxy_config.dart';
 import 'screens/home_screen.dart';
 import 'services/pip_service.dart';
@@ -85,8 +86,8 @@ Future<void> _boot() async {
   // free their codec, compositor canvas, seed, and frames. Some GPUs pad
   // each texture to 64KB, so the count cap binds first for tiny emotes.
   final imageCache = PaintingBinding.instance.imageCache;
-  imageCache.maximumSize = 500;
-  imageCache.maximumSizeBytes = 100 << 20;
+  imageCache.maximumSize = 250;
+  imageCache.maximumSizeBytes = 50 << 20;
   if (Platform.isAndroid) unawaited(_applyMemoryBudget(imageCache));
   // Edge-to-edge: draw behind the system bars and take manual ownership
   // of insets (bars via viewPadding, keyboard via viewInsets). The engine
@@ -112,6 +113,8 @@ Future<void> _boot() async {
   PerfProbe.gauge('live', () => EmoteUrlProvider.liveCount);
   PerfProbe.gauge('stream', () => EmoteUrlProvider.streamingCount);
   PerfProbe.gauge('array', () => EmoteUrlProvider.arrayCount);
+  PerfProbe.gauge('frames', () => EmoteUrlProvider.retainedFrames.frames);
+  PerfProbe.gauge('frameMB', () => EmoteUrlProvider.retainedFrames.bytes ~/ (1024 * 1024));
   PerfProbe.gauge('imgN', () => PaintingBinding.instance.imageCache.currentSize);
   PerfProbe.gauge('imgMB', () => PaintingBinding.instance.imageCache.currentSizeBytes ~/ (1024 * 1024));
   runApp(const TwitchChatApp());
@@ -140,20 +143,26 @@ Future<void> _logAppVersion() async {
 Future<void> _applyMemoryBudget(ImageCache imageCache) async {
   try {
     final total = await const MethodChannel('ermchat/device').invokeMethod<int>('totalMemBytes');
-    if (total == null || total >= 7 << 30) return;
+    if (total == null) return;
+    if (total >= 7 << 30) {
+      MaxMessagesNotifier.memoryTierCap = 500;
+      return;
+    }
     // The 4-6GB class, where a full 100MB cache of frames sits for hours:
     // memory pressure callbacks do not fire while the app is in front.
     if (total >= 7 << 29) {
-      imageCache.maximumSize = 250;
-      imageCache.maximumSizeBytes = 48 << 20;
+      imageCache.maximumSize = 125;
+      imageCache.maximumSizeBytes = 24 << 20;
       EmoteUrlProvider.maxCapturedEmotes = 10;
       EmoteUrlProvider.maxCapturedFrames = 240;
+      MaxMessagesNotifier.memoryTierCap = 300;
       return;
     }
-    imageCache.maximumSize = 160;
-    imageCache.maximumSizeBytes = 32 << 20;
+    imageCache.maximumSize = 80;
+    imageCache.maximumSizeBytes = 16 << 20;
     EmoteUrlProvider.maxCapturedEmotes = 8;
     EmoteUrlProvider.maxCapturedFrames = 160;
+    MaxMessagesNotifier.memoryTierCap = 200;
   } catch (_) {
     // Unknown device: keep the defaults.
   }
