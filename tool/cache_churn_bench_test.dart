@@ -463,12 +463,7 @@ Future<void> _runDuplicationCensus() async {
     // downloads it, so it carries no body here.
     tags[lUrl] = _DupUrl(lUrl, i, 'l');
     final list = [
-      Emote(
-        id: 'dup$i-a',
-        code: 'dup$i',
-        meta: const SevenTvMeta(),
-        scales: {EmoteScale.small: sUrl, EmoteScale.medium: mUrl, EmoteScale.large: lUrl},
-      ),
+      Emote(id: 'dup$i-a', code: 'dup$i', meta: const SevenTvMeta(), smallUrl: sUrl, mediumUrl: mUrl, largeUrl: lUrl),
     ];
     if (i % 12 == 0) {
       // Second provider, same roles, re-encoded bytes.
@@ -478,21 +473,14 @@ Future<void> _runDuplicationCensus() async {
       addBody(mB, (bodies[mUrl]!.sizeBytes * 1.3).round(), (i + 13) & 0xff);
       tags[sB] = _DupUrl(sB, i, 'fmt');
       tags[mB] = _DupUrl(mB, i, 'fmt');
-      list.add(
-        Emote(
-          id: 'dup$i-b',
-          code: 'dup$i',
-          meta: const SevenTvMeta(),
-          scales: {EmoteScale.small: sB, EmoteScale.medium: mB},
-        ),
-      );
+      list.add(Emote(id: 'dup$i-b', code: 'dup$i', meta: const SevenTvMeta(), smallUrl: sB, mediumUrl: mB));
     } else if (i % 12 == 6) {
       // Same content, distinct URL: shares the body instance, so identical()
       // proves the bytes match exactly.
       final url = 'https://alias.example.com/e$i/m.webp';
       bodies[url] = bodies[mUrl]!;
       tags[url] = _DupUrl(url, i, 'alias');
-      list.add(Emote(id: 'dup$i-c', code: 'dup$i', meta: const SevenTvMeta(), scales: {EmoteScale.medium: url}));
+      list.add(Emote(id: 'dup$i-c', code: 'dup$i', meta: const SevenTvMeta(), mediumUrl: url));
     }
     variants.add(list);
   }

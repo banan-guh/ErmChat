@@ -53,7 +53,7 @@ Emote _sevenTvEmote(String code) => Emote(
   id: benchTokenId(code),
   code: code,
   meta: const SevenTvMeta(),
-  scales: {EmoteScale.medium: 'https://cdn.7tv.app/emote/$code/2x.webp'},
+  mediumUrl: 'https://cdn.7tv.app/emote/$code/2x.webp',
   scope: EmoteScope.channel,
 );
 

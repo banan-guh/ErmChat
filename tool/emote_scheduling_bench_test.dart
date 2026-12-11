@@ -358,12 +358,7 @@ void _schedulingBench() {
     for (final size in [500, 2000]) {
       final emotes = [
         for (var i = size - 1; i >= 0; i--)
-          Emote(
-            id: 'id$i',
-            code: 'emote_${i.toString().padLeft(5, '0')}',
-            meta: const BttvMeta(),
-            scales: const <EmoteScale, String>{},
-          ),
+          Emote(id: 'id$i', code: 'emote_${i.toString().padLeft(5, '0')}', meta: const BttvMeta()),
       ];
       final walls = <double>[];
       for (var r = 0; r < 20; r++) {
