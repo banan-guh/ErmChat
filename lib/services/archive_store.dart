@@ -138,7 +138,7 @@ class ArchiveStore {
   static const int _readsKept = 16;
 
   /// How long a read keeps its channel's tables cached.
-  static const Duration keepTablesAfterRead = Duration(minutes: 10);
+  static const Duration keepTablesAfterRead = Duration(minutes: 2);
 
   DateTime? _lastPrune;
   DateTime? _lastUpkeep;
