@@ -144,7 +144,7 @@ final chatPipelineProvider = Provider<ChatConnectionManager>((ref) {
         onChatMessage: (channel, msg) =>
             ref.read(ttsControllerProvider).handleMessage(channel, msg, ref.read(selectedChannelProvider)),
       ),
-      // The focused 5s stream refresh is only worth a request on an unmetered
+      // The focused 10s stream refresh is only worth a request on an unmetered
       // connection with the app in front; the 30s batch covers everything else.
       fastPollAllowed: () {
         final connectivity = ref.read(connectivityServiceProvider);

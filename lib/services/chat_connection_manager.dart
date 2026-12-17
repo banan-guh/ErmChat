@@ -169,7 +169,7 @@ class ChatConnectionConfig {
   final ChatViewBridge bridge;
   final ChatSinks sinks;
 
-  /// Whether the focused 5s status refresh may spend a request right now.
+  /// Whether the focused 10s status refresh may spend a request right now.
   final bool Function()? fastPollAllowed;
 }
 
@@ -484,7 +484,7 @@ class ChatConnectionManager {
     connectionStateNotifier.dispose();
   }
 
-  /// Focuses the 5s stream refresh on the channel on screen; null stops it.
+  /// Focuses the 10s stream refresh on the channel on screen; null stops it.
   void setFocusedChannel(String? channel) => _channelSetup.setFocusedChannel(channel);
 
   void stopChatStatusTimer(String channel) {

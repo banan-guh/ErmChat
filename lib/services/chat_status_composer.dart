@@ -67,7 +67,7 @@ class ChatStatusComposer {
   /// its own cheap refresh. Null when nothing is focused.
   String? _focusedChannel;
   Timer? _focusTimer;
-  static const _focusInterval = Duration(seconds: 5);
+  static const _focusInterval = Duration(seconds: 10);
 
   /// Latest request per channel, so a slower older poll cannot apply.
   final _requestGenerations = <String, int>{};
@@ -201,7 +201,7 @@ class ChatStatusComposer {
     await _applyStreamMarkers(polls);
   }
 
-  /// Focuses the 5s refresh on [channel], the one on screen; null stops it.
+  /// Focuses the 10s refresh on [channel], the one on screen; null stops it.
   /// A switch refreshes at once, so the arrival state never waits a tick.
   void setFocusedChannel(String? channel) {
     if (_disposed || _focusedChannel == channel) return;

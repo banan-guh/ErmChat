@@ -172,7 +172,7 @@ void main() {
     expect(rows(), isEmpty);
   });
 
-  test('the focused channel refreshes every 5s while offline and allowed', () {
+  test('the focused channel refreshes every 10s while offline and allowed', () {
     fakeAsync((async) {
       // Built inside the fake zone so the join fetch and the timers share it.
       restart();
@@ -182,10 +182,10 @@ void main() {
       async.flushMicrotasks();
       expect(streamPolls, base + 1, reason: 'focusing refreshes at once');
 
-      async.elapse(const Duration(seconds: 5));
+      async.elapse(const Duration(seconds: 10));
       async.flushMicrotasks();
-      expect(streamPolls, base + 2, reason: 'an offline focused channel polls every 5s');
-      async.elapse(const Duration(seconds: 5));
+      expect(streamPolls, base + 2, reason: 'an offline focused channel polls every 10s');
+      async.elapse(const Duration(seconds: 10));
       async.flushMicrotasks();
       expect(streamPolls, base + 3);
     });
@@ -205,7 +205,7 @@ void main() {
       expect(streamPolls, base);
 
       fastAllowed = true;
-      async.elapse(const Duration(seconds: 5));
+      async.elapse(const Duration(seconds: 10));
       async.flushMicrotasks();
       expect(streamPolls, base + 1, reason: 'the next tick spends a request once allowed');
     });
@@ -220,13 +220,13 @@ void main() {
       composer.setFocusedChannel('test');
       async.flushMicrotasks();
       expect(streamPolls, base, reason: 'the start marker is already in');
-      async.elapse(const Duration(seconds: 5));
+      async.elapse(const Duration(seconds: 10));
       async.flushMicrotasks();
       expect(streamPolls, base, reason: 'a live channel waits for the batch');
     });
   });
 
-  test('moving focus away stops the 5s refresh', () {
+  test('moving focus away stops the 10s refresh', () {
     fakeAsync((async) {
       restart();
       async.flushMicrotasks();
