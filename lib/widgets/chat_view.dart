@@ -237,6 +237,12 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
   /// while the entry wraps that same tile (the shared cache can be rewritten by history).
   final Map<String?, ({Widget tile, Widget row})> _gatedRows = {};
 
+  /// The rows sliver, looked up directly so it works in release builds.
+  GlobalKey _sliverKey = GlobalKey();
+  String? _sliverKeyChannel;
+  int? _sliverKeyGen;
+  bool _sliverKeyLive = false;
+
   /// Long-press copy choice for tiles built this frame.
   bool _copyOnLongPress = false;
 
@@ -399,6 +405,12 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
     // Reversed: the last sliver tops the list under the floating bubbles; only the oldest row clears them.
     final top = SliverToBoxAdapter(child: SizedBox(height: widget.topPadding));
     if (!empty) {
+      if (!_sliverKeyLive || _sliverKeyChannel != widget.channel || _sliverKeyGen != _listGen) {
+        _sliverKey = GlobalKey();
+        _sliverKeyChannel = widget.channel;
+        _sliverKeyGen = _listGen;
+        _sliverKeyLive = true;
+      }
       final cache = widget.tileCache?.putIfAbsent(widget.channel, () => <String?, Widget>{});
       _refreshIndexMap(msgs, cache);
       _listMsgs = msgs;
@@ -411,6 +423,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
         slivers: [
           bottom,
           SliverList(
+            key: _sliverKey,
             delegate: SliverChildBuilderDelegate(
               (ctx, i) {
                 _noteBuiltIndex(i);
@@ -428,6 +441,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
       );
       return KeyedSubtree(key: ValueKey<int>(_listGen), child: list);
     }
+    _sliverKeyLive = false;
     // Distinct key from the content list, so swapping item sets cannot graft a stale row onto empty state.
     final emptyMsg = TwitchMessage(
       login: '',
@@ -847,26 +861,9 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
 
   /// The list's sliver, so child offsets can be read during layout.
   RenderSliverMultiBoxAdaptor? _findSliver() {
-    final context = _position?.context.notificationContext;
-    // debugIsActive is always false in release builds, which disabled the hold.
-    if (context == null || !context.mounted) return null;
-    final root = context.findRenderObject();
-    if (root == null) return null;
-    final viewport = _findDescendant<RenderViewport>(root);
-    // The island spacer comes first; the rows are the one list sliver.
-    for (var s = viewport?.firstChild; s != null; s = viewport!.childAfter(s)) {
-      if (s is RenderSliverMultiBoxAdaptor) return s;
-    }
-    return null;
-  }
-
-  T? _findDescendant<T extends RenderObject>(RenderObject node) {
-    if (node is T) return node;
-    T? found;
-    node.visitChildren((child) {
-      found ??= _findDescendant<T>(child);
-    });
-    return found;
+    if (!_sliverKeyLive) return null;
+    final renderObject = _sliverKey.currentContext?.findRenderObject();
+    return renderObject is RenderSliverMultiBoxAdaptor ? renderObject : null;
   }
 
   /// Captures the reader's anchor once the frame settles, so the next content change has a stable hold.
