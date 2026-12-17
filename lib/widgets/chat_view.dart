@@ -848,9 +848,8 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
   /// The list's sliver, so child offsets can be read during layout.
   RenderSliverMultiBoxAdaptor? _findSliver() {
     final context = _position?.context.notificationContext;
-    if (context == null || context is! Element || !context.debugIsActive) {
-      return null;
-    }
+    // debugIsActive is always false in release builds, which disabled the hold.
+    if (context == null || !context.mounted) return null;
     final root = context.findRenderObject();
     if (root == null) return null;
     final viewport = _findDescendant<RenderViewport>(root);

@@ -166,6 +166,23 @@ void main() {
       fail('the UI does not construct app objects failed:\n${lines.join('\n')}');
     }
   });
+
+  test('release paths use no debug-only liveness checks', () {
+    final violations = <String>[];
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final relative = _libRelative(entity.path);
+      final lines = _stripCommentsAndStrings(entity.readAsStringSync()).split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        if (lines[i].contains('debugIsActive') || lines[i].contains('debugIsDefunct')) {
+          violations.add('  release paths use no debug-only liveness checks: lib/$relative:${i + 1}');
+        }
+      }
+    }
+    if (violations.isNotEmpty) {
+      fail('release paths use no debug-only liveness checks failed:\n${violations.join('\n')}');
+    }
+  });
 }
 
 final _directiveRe = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''');
