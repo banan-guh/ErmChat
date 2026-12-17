@@ -1,3 +1,2 @@
-- reduced memory
-- revamp ios keyboard triggers
-- add legal stuff in about
+- fix scroll bug
+- update legal / listings
