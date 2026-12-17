@@ -119,6 +119,79 @@ void main() {
     expect(find.byType(ChatWidgetMinimizedBar), findsOneWidget, reason: 'the next keyboard folds it again');
   });
 
+  testWidgets('transient cards expire when their end event is missed', (tester) async {
+    final widgets = BroadcastWidgets(selectedChannel: () => 'c');
+    addTearDown(widgets.dispose);
+
+    HypeTrainEvent train(String channel, {Duration? expiresIn}) => HypeTrainEvent(
+      channel: channel,
+      kind: HypeTrainKind.begin,
+      rawKind: 'begin',
+      level: 1,
+      progress: 0,
+      goal: 100,
+      total: 0,
+      expiresAt: expiresIn == null ? null : DateTime.now().add(expiresIn),
+    );
+    PollEvent poll(String channel) => PollEvent(
+      channel: channel,
+      kind: PollKind.progress,
+      rawKind: 'progress',
+      title: 'poll',
+      choices: [PollChoice(title: 'yes', votes: 1)],
+      status: 'ACTIVE',
+    );
+    PredictionEvent prediction(String channel) => PredictionEvent(
+      channel: channel,
+      kind: PredictionKind.progress,
+      rawKind: 'progress',
+      title: 'prediction',
+      outcomes: [PredictionOutcome(title: 'yes', users: 1, channelPoints: 10)],
+      status: 'ACTIVE',
+    );
+
+    widgets.onHypeTrain(train('expiring', expiresIn: const Duration(seconds: 10)));
+    widgets.onHypeTrain(
+      HypeTrainEvent(
+        channel: 'expiring',
+        kind: HypeTrainKind.progress,
+        rawKind: 'progress',
+        level: 2,
+        progress: 50,
+        goal: 100,
+        total: 50,
+      ),
+    );
+    expect(widgets.hypeTrains['expiring']?.expiresAt, isNotNull, reason: 'progress kept the begin expiry');
+    widgets.onHypeTrain(train('fallback'));
+    widgets.onPoll(poll('poll'));
+    widgets.onPrediction(prediction('prediction'));
+
+    await tester.pump(const Duration(seconds: 9));
+    expect(widgets.hypeTrains.keys, containsAll(['expiring', 'fallback']));
+    expect(widgets.polls, hasLength(1));
+    expect(widgets.predictions, hasLength(1));
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(widgets.hypeTrains.keys, ['fallback'], reason: 'hype train outlived expires_at');
+
+    await tester.pump(const Duration(minutes: 5));
+    expect(widgets.hypeTrains, isEmpty, reason: 'hype train without expires_at outlived its TTL');
+    expect(widgets.polls, hasLength(1));
+    expect(widgets.predictions, hasLength(1));
+
+    widgets.onPoll(poll('poll'));
+    await tester.pump(const Duration(minutes: 25));
+    expect(widgets.polls, hasLength(1), reason: 'a fresh poll event refreshed the TTL');
+    expect(widgets.predictions, hasLength(1));
+
+    await tester.pump(const Duration(minutes: 5));
+    expect(widgets.polls, isEmpty, reason: 'poll outlived its TTL after the last event');
+
+    await tester.pump(const Duration(minutes: 30));
+    expect(widgets.predictions, isEmpty, reason: 'prediction outlived its TTL after the last event');
+  });
+
   testWidgets('restore returns to the focused card and page', (tester) async {
     final widgets = BroadcastWidgets(selectedChannel: () => 'c');
     addTearDown(widgets.dispose);

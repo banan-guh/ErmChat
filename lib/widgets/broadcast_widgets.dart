@@ -39,6 +39,15 @@ class BroadcastWidgets {
   // Lapses timed pins, which get no unpin event.
   final _pinExpiry = <String, Timer>{};
 
+  // Fallback expiry for transient cards whose end event never arrived.
+  final _hypeExpiry = <String, Timer>{};
+  final _pollExpiry = <String, Timer>{};
+  final _predictionExpiry = <String, Timer>{};
+
+  static const _hypeTrainTtl = Duration(minutes: 5);
+  static const _pollTtl = Duration(minutes: 30);
+  static const _predictionTtl = Duration(hours: 1);
+
   // Re-reads the selected channel's pin, which can outlive a missed unpin; background channels
   // keep cards but cost no read.
   final _pinRefresh = <String, Timer>{};
@@ -52,11 +61,10 @@ class BroadcastWidgets {
 
   void dispose() {
     mounted = false;
-    for (final t in _pinExpiry.values) {
-      t.cancel();
-    }
-    for (final t in _pinRefresh.values) {
-      t.cancel();
+    for (final timers in [_pinExpiry, _pinRefresh, _hypeExpiry, _pollExpiry, _predictionExpiry]) {
+      for (final t in timers.values) {
+        t.cancel();
+      }
     }
     for (final c in _pageCtrls.values) {
       c.dispose();
@@ -68,36 +76,86 @@ class BroadcastWidgets {
   // channel shows; pins always show too. End events clear the card.
   void onHypeTrain(HypeTrainEvent event) {
     if (!mounted) return;
-    final shown = _shownCard();
+    final channel = event.channel;
     if (event.kind == HypeTrainKind.end) {
-      hypeTrains.remove(event.channel);
-    } else {
-      hypeTrains[event.channel] = event;
+      _dropHypeTrain(channel);
+      return;
     }
+    final shown = _shownCard();
+    final previous = hypeTrains[channel];
+    final expiresAt = event.expiresAt ?? (event.kind == HypeTrainKind.begin ? null : previous?.expiresAt);
+    hypeTrains[channel] = expiresAt != event.expiresAt ? event.withExpiresAt(expiresAt) : event;
+    _armCardExpiry(_hypeExpiry, channel, expiresAt, _hypeTrainTtl, _dropHypeTrain);
     notifier.value++;
     _clampPage(shown);
   }
 
   void onPoll(PollEvent event) {
     if (!mounted) return;
-    final shown = _shownCard();
+    final channel = event.channel;
     if (event.kind == PollKind.end) {
-      polls.remove(event.channel);
-    } else {
-      polls[event.channel] = event;
+      _dropPoll(channel);
+      return;
     }
+    final shown = _shownCard();
+    polls[channel] = event;
+    _armCardExpiry(_pollExpiry, channel, null, _pollTtl, _dropPoll);
     notifier.value++;
     _clampPage(shown);
   }
 
   void onPrediction(PredictionEvent event) {
     if (!mounted) return;
-    final shown = _shownCard();
+    final channel = event.channel;
     if (event.kind == PredictionKind.end) {
-      predictions.remove(event.channel);
-    } else {
-      predictions[event.channel] = event;
+      _dropPrediction(channel);
+      return;
     }
+    final shown = _shownCard();
+    predictions[channel] = event;
+    _armCardExpiry(_predictionExpiry, channel, null, _predictionTtl, _dropPrediction);
+    notifier.value++;
+    _clampPage(shown);
+  }
+
+  /// Arms [channel]'s fallback removal at [deadline], or [ttl] from now when
+  /// the event gives no deadline.
+  void _armCardExpiry(
+    Map<String, Timer> timers,
+    String channel,
+    DateTime? deadline,
+    Duration ttl,
+    void Function(String) expire,
+  ) {
+    timers.remove(channel)?.cancel();
+    final left = deadline?.difference(DateTime.now());
+    final delay = left == null ? ttl : (left.isNegative ? Duration.zero : left);
+    timers[channel] = Timer(delay, () => expire(channel));
+  }
+
+  void _dropHypeTrain(String channel) {
+    _hypeExpiry.remove(channel)?.cancel();
+    if (!hypeTrains.containsKey(channel) || !mounted) return;
+    final shown = _shownCard();
+    hypeTrains.remove(channel);
+    notifier.value++;
+    _clampPage(shown);
+  }
+
+  void _dropPoll(String channel) {
+    _pollExpiry.remove(channel)?.cancel();
+    if (!polls.containsKey(channel) || !mounted) return;
+    final shown = _shownCard();
+    polls.remove(channel);
+    notifier.value++;
+    _clampPage(shown);
+  }
+
+  void _dropPrediction(String channel) {
+    _predictionExpiry.remove(channel)?.cancel();
+    if (!predictions.containsKey(channel) || !mounted) return;
+    final shown = _shownCard();
+    predictions.remove(channel);
     notifier.value++;
     _clampPage(shown);
   }
@@ -327,6 +385,9 @@ class BroadcastWidgets {
     hypeTrains.remove(channel);
     polls.remove(channel);
     predictions.remove(channel);
+    _hypeExpiry.remove(channel)?.cancel();
+    _pollExpiry.remove(channel)?.cancel();
+    _predictionExpiry.remove(channel)?.cancel();
     _pinExpiry.remove(channel)?.cancel();
     _pinRefresh.remove(channel)?.cancel();
     pins.remove(channel);

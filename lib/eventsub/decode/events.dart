@@ -330,6 +330,18 @@ class HypeTrainEvent {
     this.expiresAt,
     this.topContributions = const [],
   });
+
+  HypeTrainEvent withExpiresAt(DateTime? expiresAt) => HypeTrainEvent(
+    channel: channel,
+    kind: kind,
+    rawKind: rawKind,
+    level: level,
+    progress: progress,
+    goal: goal,
+    total: total,
+    expiresAt: expiresAt,
+    topContributions: topContributions,
+  );
 }
 
 class HypeTrainContribution {
