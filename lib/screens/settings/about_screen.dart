@@ -75,11 +75,6 @@ class _AboutScreenState extends State<AboutScreen> {
             onTap: () => close(() => _openLink(_privacyUrl)),
           ),
           ListTile(
-            leading: const Icon(Icons.gavel_outlined),
-            title: Text(l.termsOfService),
-            onTap: () => close(() => _openLink(_termsUrl)),
-          ),
-          ListTile(
             leading: const Icon(Icons.mail_outline),
             title: Text(l.contact),
             onTap: () => close(() => _openLink(_contactUrl)),
@@ -110,7 +105,6 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 
   static final _privacyUrl = Uri.parse('https://banan-guh.github.io/ErmChat/');
-  static final _termsUrl = Uri.parse('https://banan-guh.github.io/ErmChat/');
   static final _contactUrl = Uri.parse('mailto:kuhwalri.contact@gmail.com');
 
   @override
