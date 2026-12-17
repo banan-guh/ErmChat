@@ -1,2 +1,3 @@
 - fix scroll bug
 - update legal / listings
+- add popup ttls
